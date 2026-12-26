@@ -1311,6 +1311,7 @@ final class TableFlowTests: XCTestCase {
 
         settings.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5))
+        reveal(face, in: app)
         XCTAssertEqual(face.value as? String, selection)
     }
 
@@ -1318,15 +1319,16 @@ final class TableFlowTests: XCTestCase {
         let top = app.frame.minY + 95
         let bottom = app.frame.maxY - 40
         for _ in 0..<4 {
-            let y = control.frame.midY
-            if control.isHittable && (top...bottom).contains(y) { return }
+            // Form creates rows lazily. Scroll down to materialize the picker before reading its frame.
+            let y = control.exists ? control.frame.midY : bottom + 1
+            if (top...bottom).contains(y) && control.isHittable { return }
             let below = y > (top + bottom) / 2
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: below ? 0.77 : 0.30))
             start.press(forDuration: 0.05,
                         thenDragTo: start.withOffset(CGVector(dx: 0, dy: below ? -120 : 120)),
                         withVelocity: .slow, thenHoldForDuration: 0)
         }
-        XCTAssertTrue(control.isHittable && (top...bottom).contains(control.frame.midY))
+        XCTAssertTrue(control.exists && control.isHittable && (top...bottom).contains(control.frame.midY))
     }
 
     private func expectValue(of picker: XCUIElement, in values: [String], timeout: TimeInterval = 3) {
