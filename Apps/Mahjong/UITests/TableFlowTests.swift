@@ -1940,6 +1940,7 @@ final class TableFlowTests: XCTestCase {
         let fold = try setUpFoldedDuo()
         let app = try launchSavedMatch(match(seed: 56, after: 47))
         fold()
+        assertFoldedPickerPlacement(in: app, posture: .book, pickerID: "table-actions")
         let chow = app.buttons["table-move-chow"]
         XCTAssertTrue(chow.waitForExistence(timeout: 5))
         let rack = element("table-rack", in: app)

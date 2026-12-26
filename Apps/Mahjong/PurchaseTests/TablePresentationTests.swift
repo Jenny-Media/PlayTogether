@@ -508,12 +508,30 @@ final class TablePresentationTests: XCTestCase {
         table.current = .east
         let actor = Seat.east.id
         let size = CGSize(width: 600, height: 240)
-        func render(pending: Seat?) throws -> Data {
+        func render(pending: Seat?) throws -> [UInt8] {
             let board = LiveTable(table: table, names: [:], latest: nil, opening: nil, drawingFromReserve: nil,
                                   pendingDraw: pending, paused: false, size: size, showsDrawDock: false,
                                   flyingDiscard: nil, flyingClaim: nil, inspectedSeat: .constant(nil),
                                   onOfferedTileFrame: { _, _ in }) { EmptyView() } drawDock: { EmptyView() }
-            return try XCTUnwrap(ImageRenderer(content: board).uiImage?.pngData())
+            let image = try XCTUnwrap(ImageRenderer(content: board).cgImage)
+            let width = Int(size.width), height = Int(size.height)
+            XCTAssertEqual(image.width, width)
+            XCTAssertEqual(image.height, height)
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            try pixels.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(origin: .zero, size: size))
+            }
+            return pixels
+        }
+
+        // On Mac, identical stationary racks can round a color channel one step apart.
+        // Require the landing to exceed the same tolerance used for the in-flight frame.
+        func matches(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+            guard ProcessInfo.processInfo.isiOSAppOnMac else { return a == b }
+            return a.indices.allSatisfy { abs(Int(a[$0]) - Int(b[$0])) <= 1 }
         }
 
         for total in [17, 14] {
@@ -525,8 +543,8 @@ final class TablePresentationTests: XCTestCase {
             table.players[actor].rackCount = total
             let inFlight = try render(pending: .east)
             let landed = try render(pending: nil)
-            XCTAssertTrue(before == inFlight, "The stationary rack gained a back during flight (\(total) tiles)")
-            XCTAssertTrue(inFlight != landed, "The rack did not gain a visible back on landing (\(total) tiles)")
+            XCTAssertTrue(matches(before, inFlight), "The stationary rack gained a back during flight (\(total) tiles)")
+            XCTAssertFalse(matches(inFlight, landed), "The rack did not gain a visible back on landing (\(total) tiles)")
         }
     }
 

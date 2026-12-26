@@ -42,3 +42,18 @@ The suffix isolates validation from the installed app's saves and license cache.
 Policy tests cover exact expiry, local-day allowance, saved hands, clock rollback, migration, and free guests. Native tests exercise verified StoreKit transactions, restoration, cancellation, pending and failed/unverified purchases, refunds, Keychain reuse before any network request, and continuation of an active hand after expiry. UI tests cover the free allowance and purchase screen in portrait and landscape.
 
 Physical offline purchase caching, the real App Store sandbox, family account behavior, and multiple nearby phones remain release acceptance checks. Local StoreKit and encrypted loopback tests cannot establish radio behavior on a cruise.
+
+### Apple silicon Mac
+
+Run the app-hosted tests on **My Mac (Designed for iPad)**. Use a dedicated validation suffix so the tests can reset their own transactions without touching a manual play session. Use Xcode's default Derived Data location for this run. With a custom location we observed StoreKit service errors during simulated external purchases and missing approval and refund updates.
+
+```sh
+xcodebuild -project FuzhouMahjong.xcodeproj \
+  -scheme FuzhouMahjongPurchases -testPlan Purchases \
+  -destination 'platform=macOS,arch=arm64,variant=Designed for iPad' \
+  -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+  DEVELOPMENT_TEAM=5736QK4NZX VALIDATION_BUNDLE_SUFFIX=.MacPurchaseTests \
+  -only-testing:FuzhouPurchasesTests test
+```
+
+On Mac the transaction can arrive before it appears in current entitlements. The restore and relaunch fixtures wait for that exact verified transaction. The app's approval and refund listeners must still deliver their updates without a manual refresh.
