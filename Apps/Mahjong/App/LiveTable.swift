@@ -70,6 +70,7 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
     @ViewBuilder let drawDock: () -> DrawDock
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.largeTableActions) private var largeTableActions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardStyle) private var board
     @Environment(\.tileMaterial) private var tileMaterial
@@ -78,7 +79,10 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
     private let inset: CGFloat = 10
     private let gap: CGFloat = 6
     private let stripHeight: CGFloat = 24
-    private var liveControlsHeight: CGFloat { reservesActionSpace ? TeaTheme.hitTarget + 48 + 4 + 12 : 0 }
+    private var liveControlsHeight: CGFloat {
+        // The two rows each grow by 8 points in a large Mac window.
+        reservesActionSpace ? TeaTheme.hitTarget + 48 + 4 + 12 + (largeTableActions ? 16 : 0) : 0
+    }
     private var usesCompactLayout: Bool { scrollsInShortWindows && size.height - 2 * inset < 365 }
     private var tableEvent: TableDiscard? {
         table.kongOfferTile.map { TableDiscard(seat: table.current, tile: $0) } ?? latest
@@ -482,15 +486,20 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
         }
     }
 
+    private var seatScale: CGFloat {
+        guard tabletSeating, ProcessInfo.processInfo.isiOSAppOnMac else { return 1 }
+        return min(1.4, max(1, min(size.width / 1_000, size.height / 620)))
+    }
+
     private func seatedTable(width: CGFloat, height: CGFloat) -> some View {
-        let endWidth = min(tabletSeating ? 360 : 280, width * 0.77)
-        let endHeight = min(tabletSeating ? 76 : 54, max(38, height * 0.16))
+        let endWidth = min(tabletSeating ? 360 * seatScale : 280, width * 0.77)
+        let endHeight = min(tabletSeating ? 76 * seatScale : 54, max(38, height * 0.16))
         let playerEndHeight = showsDrawDock ? max(72, endHeight) : endHeight
-        let sideWidth = min(tabletSeating ? 144 : 108, width * 0.25)
+        let sideWidth = min(tabletSeating ? 144 * seatScale : 108, width * 0.25)
         let middleWidth = max(0, width - 2 * (sideWidth + gap))
         let middleHeight = max(0, height - endHeight - playerEndHeight - stripHeight - gap * 3)
         let liveFocusHeight = max(0, middleHeight - liveControlsHeight)
-        let sideHeight = min(liveFocusHeight, tabletSeating ? 142 : 118)
+        let sideHeight = min(liveFocusHeight, tabletSeating ? 142 * seatScale : 118)
 
         return VStack(spacing: gap) {
             boardSeat(at: 2, width: endWidth, height: endHeight)
@@ -868,7 +877,7 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
     private func discardFocus(width: CGFloat, height: CGFloat, stacked: Bool) -> some View {
         let nearRack = tabletSeating && opening == nil && table.result == nil
         let rackSpacing: CGFloat = nearRack && height >= 112 ? 8 : 0
-        let tileWidth = min(tabletSeating ? 70 : 53, width * 0.35, height * (stacked ? 0.34 : 0.64))
+        let tileWidth = min(tabletSeating ? 70 * seatScale : 53, width * 0.35, height * (stacked ? 0.34 : 0.64))
         let labelWidth = stacked ? width - 8 : width * 0.55
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         return ZStack {

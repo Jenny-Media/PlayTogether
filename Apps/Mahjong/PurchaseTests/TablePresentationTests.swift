@@ -1,4 +1,5 @@
 @testable import FuzhouCore
+import FuzhouAccess
 import SwiftUI
 import XCTest
 @testable import FuzhouMahjong
@@ -56,6 +57,65 @@ final class TablePresentationTests: XCTestCase {
         XCTAssertFalse(table.hasKnownDiscard)
         table.players[0].melds = [Meld(kind: .openKong, tiles: tiles, from: .south)]
         XCTAssertTrue(table.hasKnownDiscard)
+    }
+
+    func testPurchaseAndSettingsPresentWithoutAnInheritedAccessManager() async throws {
+        let suite = "MahjongSheetTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = GameAccess(defaults: defaults, keychainService: nil)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+
+        func present<Content: View>(_ sheet: Content) async throws {
+            let window = UIWindow(windowScene: scene)
+            var appeared = false
+            let root = Color.clear.sheet(isPresented: .constant(true)) {
+                sheet.onAppear { appeared = true }
+            }
+            .environment(GameLanguagePreference.shared)
+            let controller = UIHostingController(rootView: root)
+            window.rootViewController = controller
+            window.isHidden = false
+            defer {
+                controller.dismiss(animated: false)
+                window.isHidden = true
+            }
+            try await waitFor { appeared }
+        }
+
+        XCTAssertFalse(access.canHost)
+        try await present(PurchaseSheet(reason: .hosting, access: access))
+        try await present(SettingsView(access: access).mahjongPresentationLanguage())
+    }
+
+    func testLargeMacWindowExpandsTableAndRackWithoutChangingIPadMetrics() {
+        let size = CGSize(width: 1_920, height: 1_200)
+        let mac = TableLayout(size: size, onMac: true)
+        let pad = TableLayout(size: size, onMac: false)
+        XCTAssertEqual(pad.width, 1_280)
+        XCTAssertEqual(pad.height, 842)
+        XCTAssertEqual(pad.overviewWidth, 264)
+        XCTAssertEqual(pad.maximumCellWidth, 56)
+        XCTAssertEqual(mac.width, size.width - 2 * TeaTheme.tableGutter)
+        XCTAssertEqual(mac.height, size.height - 8)
+        XCTAssertGreaterThan(mac.tableWidth, pad.tableWidth)
+        XCTAssertGreaterThan(mac.maximumCellWidth, pad.maximumCellWidth)
+        XCTAssertTrue(mac.showsOverview)
+        XCTAssertTrue(TableLayout.largeMacActions(in: size))
+        XCTAssertFalse(TableLayout.largeMacActions(in: CGSize(width: 1_280, height: 650)))
+        XCTAssertFalse(TableLayout.largeMacActions(in: CGSize(width: 980, height: 1_200)))
+        XCTAssertLessThanOrEqual(mac.tableWidth + mac.overviewWidth + 12, mac.width)
+
+        let portrait = CGSize(width: 1_100, height: 1_200)
+        XCTAssertFalse(TableLayout(size: portrait, onMac: false).showsOverview)
+        XCTAssertTrue(TableLayout(size: portrait, onMac: true).showsOverview)
+        for width in [680, 800, 1_049, 1_050] {
+            let narrow = TableLayout(size: CGSize(width: width, height: 620), onMac: true)
+            XCTAssertEqual(narrow.showsOverview, width >= 1_050)
+            XCTAssertLessThanOrEqual(narrow.width, CGFloat(width) - 2 * TeaTheme.tableGutter)
+            XCTAssertEqual(narrow.maximumCellWidth, 56)
+            if narrow.showsOverview { XCTAssertTrue(RackTile.singleRowFits(in: narrow.tableWidth)) }
+        }
     }
 
     func testIPadRackKeepsTwoRowsUntilAllTilesAndTheDrawSlotFit() {
@@ -448,12 +508,30 @@ final class TablePresentationTests: XCTestCase {
         table.current = .east
         let actor = Seat.east.id
         let size = CGSize(width: 600, height: 240)
-        func render(pending: Seat?) throws -> Data {
+        func render(pending: Seat?) throws -> [UInt8] {
             let board = LiveTable(table: table, names: [:], latest: nil, opening: nil, drawingFromReserve: nil,
                                   pendingDraw: pending, paused: false, size: size, showsDrawDock: false,
                                   flyingDiscard: nil, flyingClaim: nil, inspectedSeat: .constant(nil),
                                   onOfferedTileFrame: { _, _ in }) { EmptyView() } drawDock: { EmptyView() }
-            return try XCTUnwrap(ImageRenderer(content: board).uiImage?.pngData())
+            let image = try XCTUnwrap(ImageRenderer(content: board).cgImage)
+            let width = Int(size.width), height = Int(size.height)
+            XCTAssertEqual(image.width, width)
+            XCTAssertEqual(image.height, height)
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            try pixels.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(image, in: CGRect(origin: .zero, size: size))
+            }
+            return pixels
+        }
+
+        // On Mac, identical stationary racks can round a color channel one step apart.
+        // Require the landing to exceed the same tolerance used for the in-flight frame.
+        func matches(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+            guard ProcessInfo.processInfo.isiOSAppOnMac else { return a == b }
+            return a.indices.allSatisfy { abs(Int(a[$0]) - Int(b[$0])) <= 1 }
         }
 
         for total in [17, 14] {
@@ -465,8 +543,8 @@ final class TablePresentationTests: XCTestCase {
             table.players[actor].rackCount = total
             let inFlight = try render(pending: .east)
             let landed = try render(pending: nil)
-            XCTAssertTrue(before == inFlight, "The stationary rack gained a back during flight (\(total) tiles)")
-            XCTAssertTrue(inFlight != landed, "The rack did not gain a visible back on landing (\(total) tiles)")
+            XCTAssertTrue(matches(before, inFlight), "The stationary rack gained a back during flight (\(total) tiles)")
+            XCTAssertFalse(matches(inFlight, landed), "The rack did not gain a visible back on landing (\(total) tiles)")
         }
     }
 

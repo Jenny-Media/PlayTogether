@@ -1311,6 +1311,7 @@ final class TableFlowTests: XCTestCase {
 
         settings.tap()
         XCTAssertTrue(title.waitForExistence(timeout: 5))
+        reveal(face, in: app)
         XCTAssertEqual(face.value as? String, selection)
     }
 
@@ -1318,15 +1319,16 @@ final class TableFlowTests: XCTestCase {
         let top = app.frame.minY + 95
         let bottom = app.frame.maxY - 40
         for _ in 0..<4 {
-            let y = control.frame.midY
-            if control.isHittable && (top...bottom).contains(y) { return }
+            // Form creates rows lazily. Scroll down to materialize the picker before reading its frame.
+            let y = control.exists ? control.frame.midY : bottom + 1
+            if (top...bottom).contains(y) && control.isHittable { return }
             let below = y > (top + bottom) / 2
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: below ? 0.77 : 0.30))
             start.press(forDuration: 0.05,
                         thenDragTo: start.withOffset(CGVector(dx: 0, dy: below ? -120 : 120)),
                         withVelocity: .slow, thenHoldForDuration: 0)
         }
-        XCTAssertTrue(control.isHittable && (top...bottom).contains(control.frame.midY))
+        XCTAssertTrue(control.exists && control.isHittable && (top...bottom).contains(control.frame.midY))
     }
 
     private func expectValue(of picker: XCUIElement, in values: [String], timeout: TimeInterval = 3) {
@@ -1937,8 +1939,10 @@ final class TableFlowTests: XCTestCase {
 
     func testFoldedDuoKeepsChowPickerInHandPaneAcrossRotation() throws {
         continueAfterFailure = false
-        try setUpFoldedDuo()
+        let fold = try setUpFoldedDuo()
         let app = try launchSavedMatch(match(seed: 56, after: 47))
+        fold()
+        assertFoldedPickerPlacement(in: app, posture: .book, pickerID: "table-actions")
         let chow = app.buttons["table-move-chow"]
         XCTAssertTrue(chow.waitForExistence(timeout: 5))
         let rack = element("table-rack", in: app)
@@ -1972,8 +1976,9 @@ final class TableFlowTests: XCTestCase {
 
     func testFoldedDuoKeepsOneBambooKongInHandPane() throws {
         continueAfterFailure = false
-        try setUpFoldedDuo()
+        let fold = try setUpFoldedDuo()
         let (app, kongIDs, startingMatch) = try launchOneBambooKongHand()
+        fold()
         let rack = element("table-rack", in: app)
         let postures: [FoldedPosture] = [.book, .tabletop]
         for posture in postures {
@@ -2076,7 +2081,7 @@ final class TableFlowTests: XCTestCase {
         var orientation: UIDeviceOrientation { self == .book ? .portrait : .landscapeLeft }
     }
 
-    private func setUpFoldedDuo() throws {
+    private func setUpFoldedDuo() throws -> @MainActor () -> Void {
         // XCUIHinge first ships with the Xcode 27.3 XCUIAutomation module.
         #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
         guard #available(iOS 27.1, *) else { throw XCTSkip("Requires iOS fold regions") }
@@ -2088,8 +2093,10 @@ final class TableFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = originalOrientation
             XCUIDevice.shared.hinge?.angle = originalAngle
         }
-        hinge.angle = .pi / 2
+        // Launch on the inner screen. Folding directly from closed can leave the app on the cover.
+        hinge.angle = .pi
         device.orientation = FoldedPosture.book.orientation
+        return { hinge.angle = .pi / 2 }
         #else
         throw XCTSkip("Requires simulator hinge control in Xcode 27.3 or later")
         #endif
