@@ -70,6 +70,7 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
     @ViewBuilder let drawDock: () -> DrawDock
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.largeTableActions) private var largeTableActions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.boardStyle) private var board
     @Environment(\.tileMaterial) private var tileMaterial
@@ -78,7 +79,10 @@ struct LiveTable<Controls: View, DrawDock: View>: View {
     private let inset: CGFloat = 10
     private let gap: CGFloat = 6
     private let stripHeight: CGFloat = 24
-    private var liveControlsHeight: CGFloat { reservesActionSpace ? TeaTheme.hitTarget + 48 + 4 + 12 : 0 }
+    private var liveControlsHeight: CGFloat {
+        // The two rows each grow by 8 points in a large Mac window.
+        reservesActionSpace ? TeaTheme.hitTarget + 48 + 4 + 12 + (largeTableActions ? 16 : 0) : 0
+    }
     private var usesCompactLayout: Bool { scrollsInShortWindows && size.height - 2 * inset < 365 }
     private var tableEvent: TableDiscard? {
         table.kongOfferTile.map { TableDiscard(seat: table.current, tile: $0) } ?? latest

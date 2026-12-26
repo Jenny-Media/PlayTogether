@@ -24,6 +24,10 @@ struct FlowerHighlights {
 // anchors and hit targets stay in the same coordinate space after resizing.
 struct TableLayout {
     static let macWindow = CGSize(width: 1_920, height: 1_280)
+    static func largeMacActions(in window: CGSize) -> Bool {
+        window.width >= 1_280 && window.height >= 840
+    }
+
     let width: CGFloat
     let height: CGFloat
     let overviewWidth: CGFloat
@@ -60,6 +64,7 @@ struct MatchView<Session: MatchSession>: View {
     @State private var tablePurchaseReason: AccessReason?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.largeTableActions) private var largeTableActions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.boardStyle) private var boardStyle
@@ -2524,15 +2529,18 @@ struct MatchView<Session: MatchSession>: View {
     private func tableControlLabel(_ title: String, prominent: Bool = false, primary: Bool = false,
                                    winning: Bool = false, holdStarted: ContinuousClock.Instant? = nil) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10)
+        let width = winning ? 64 : primary ? min(112, primaryControlWidth) : TeaTheme.hitTarget
+        let height = winning ? 48 : TeaTheme.hitTarget
+        let font: Font = winning ? (largeTableActions ? .title2 : .title3) : (largeTableActions ? .headline : .subheadline)
         return Text(title)
-            .font(winning ? .title3.weight(.bold) : .subheadline.weight(.semibold))
+            .font(font.weight(winning ? .bold : .semibold))
             .lineLimit(2)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.7)
             .foregroundStyle(prominent ? TeaTheme.brassInk : TeaTheme.ink)
             .padding(.horizontal, 5)
-            .frame(minWidth: winning ? 64 : primary ? min(112, primaryControlWidth) : TeaTheme.hitTarget,
-                   minHeight: winning ? 48 : TeaTheme.hitTarget)
+            .frame(minWidth: width + (largeTableActions ? 16 : 0),
+                   minHeight: height + (largeTableActions ? 8 : 0))
             .background {
                 ZStack {
                     shape.fill(prominent ? TeaTheme.brassFinish : TeaTheme.panelFinish)

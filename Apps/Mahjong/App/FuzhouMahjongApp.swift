@@ -48,14 +48,21 @@ private final class HomeGames: ObservableObject {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var largeTableActions = false
+}
+
 private struct MahjongWindowLayout: ViewModifier {
     func body(content: Content) -> some View {
         if ProcessInfo.processInfo.isiOSAppOnMac {
             // Keep the navigation controls aligned with the table on large displays.
-            content
-                .frame(maxWidth: TableLayout.macWindow.width, maxHeight: TableLayout.macWindow.height)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(TeaTheme.canvas.ignoresSafeArea())
+            GeometryReader { window in
+                content
+                    .environment(\.largeTableActions, TableLayout.largeMacActions(in: window.size))
+                    .frame(maxWidth: TableLayout.macWindow.width, maxHeight: TableLayout.macWindow.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(TeaTheme.canvas.ignoresSafeArea())
+            }
         } else {
             content
         }

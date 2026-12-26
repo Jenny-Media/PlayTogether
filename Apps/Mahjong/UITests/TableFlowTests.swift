@@ -1937,8 +1937,9 @@ final class TableFlowTests: XCTestCase {
 
     func testFoldedDuoKeepsChowPickerInHandPaneAcrossRotation() throws {
         continueAfterFailure = false
-        try setUpFoldedDuo()
+        let fold = try setUpFoldedDuo()
         let app = try launchSavedMatch(match(seed: 56, after: 47))
+        fold()
         let chow = app.buttons["table-move-chow"]
         XCTAssertTrue(chow.waitForExistence(timeout: 5))
         let rack = element("table-rack", in: app)
@@ -1972,8 +1973,9 @@ final class TableFlowTests: XCTestCase {
 
     func testFoldedDuoKeepsOneBambooKongInHandPane() throws {
         continueAfterFailure = false
-        try setUpFoldedDuo()
+        let fold = try setUpFoldedDuo()
         let (app, kongIDs, startingMatch) = try launchOneBambooKongHand()
+        fold()
         let rack = element("table-rack", in: app)
         let postures: [FoldedPosture] = [.book, .tabletop]
         for posture in postures {
@@ -2076,7 +2078,7 @@ final class TableFlowTests: XCTestCase {
         var orientation: UIDeviceOrientation { self == .book ? .portrait : .landscapeLeft }
     }
 
-    private func setUpFoldedDuo() throws {
+    private func setUpFoldedDuo() throws -> @MainActor () -> Void {
         // XCUIHinge first ships with the Xcode 27.3 XCUIAutomation module.
         #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
         guard #available(iOS 27.1, *) else { throw XCTSkip("Requires iOS fold regions") }
@@ -2088,8 +2090,10 @@ final class TableFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = originalOrientation
             XCUIDevice.shared.hinge?.angle = originalAngle
         }
-        hinge.angle = .pi / 2
+        // Launch on the inner screen. Folding directly from closed can leave the app on the cover.
+        hinge.angle = .pi
         device.orientation = FoldedPosture.book.orientation
+        return { hinge.angle = .pi / 2 }
         #else
         throw XCTSkip("Requires simulator hinge control in Xcode 27.3 or later")
         #endif

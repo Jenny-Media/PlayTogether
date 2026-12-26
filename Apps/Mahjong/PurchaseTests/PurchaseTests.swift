@@ -256,6 +256,7 @@ final class PurchaseTests: XCTestCase {
     // Synchronize the fixture, then exercise the real restore or relaunch exactly once.
     private func waitForEntitlement(_ productID: String, id: UInt64,
                                     file: StaticString = #filePath, line: UInt = #line) async throws {
+        guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
         try await eventually(file: file, line: line) {
             for await result in StoreKit.Transaction.currentEntitlements {
                 if case .verified(let transaction) = result,

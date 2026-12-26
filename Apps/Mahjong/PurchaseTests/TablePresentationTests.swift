@@ -101,6 +101,9 @@ final class TablePresentationTests: XCTestCase {
         XCTAssertGreaterThan(mac.tableWidth, pad.tableWidth)
         XCTAssertGreaterThan(mac.maximumCellWidth, pad.maximumCellWidth)
         XCTAssertTrue(mac.showsOverview)
+        XCTAssertTrue(TableLayout.largeMacActions(in: size))
+        XCTAssertFalse(TableLayout.largeMacActions(in: CGSize(width: 1_280, height: 650)))
+        XCTAssertFalse(TableLayout.largeMacActions(in: CGSize(width: 980, height: 1_200)))
         XCTAssertLessThanOrEqual(mac.tableWidth + mac.overviewWidth + 12, mac.width)
 
         let portrait = CGSize(width: 1_100, height: 1_200)
