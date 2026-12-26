@@ -86,10 +86,7 @@ private struct LineupSheet: View {
     }
 
     private func rules(_ selection: LineupDraft) -> GroupSetup {
-        // A stopped round may have used computers. Choose bots only when selecting players.
-        guard choosingGame else { return selection.setup }
-        return GroupSetup(selection.title, players: selection.starPlayers, group: true,
-                          variant: selection.variant, goSize: selection.goSize)
+        choosingGame ? selection.lobbyRules(for: room) : selection.setup
     }
 
     @ViewBuilder private var options: some View {

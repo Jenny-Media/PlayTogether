@@ -314,6 +314,55 @@ final class UnifiedRoomTests: XCTestCase {
     }
 
     @MainActor
+    func testStoppedCheckersKeepsComputersOnlyWhenLobbyRulesStayTheSame() async throws {
+        let host = GroupSession.forGroups(), guest = GroupSession.forGroups()
+        defer { guest.leave(); host.leave() }
+        let setup = GroupSetup(.star, players: 4, computers: 2)
+        try host.host(.gathering(BoardTitle.star.newRound(players: 4), host: "A"), name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        try guest.join(XCTUnwrap(host.localAdvertisement), name: "B", token: UUID())
+        try await until { guest.status == .joined }
+        try host.startUnified(setup: setup, members: [0, 1], expected: XCTUnwrap(host.hostRoom))
+        try host.stopUnifiedRound(epoch: XCTUnwrap(host.snapshot?.unified?.epoch))
+        try await until { guest.snapshot?.phase == .lobby }
+        let stopped = try XCTUnwrap(host.hostRoom)
+        var draft = try XCTUnwrap(LineupDraft(room: stopped, mode: .game))
+        try host.configureLobby(draft.lobbyRules(for: stopped), expected: stopped)
+        XCTAssertEqual(host.hostRoom?.revision, stopped.revision)
+        XCTAssertEqual(host.hostRoom?.unified?.epoch, stopped.unified?.epoch)
+        XCTAssertEqual(host.localAdvertisement?.record["game"], setup.unifiedTitle)
+        XCTAssertEqual(host.snapshot?.lobbyDraft?.setup.computers, 2)
+
+        draft.choose(.go)
+        XCTAssertEqual(draft.lobbyRules(for: stopped).computers, 0)
+        draft.choose(.star)
+        draft.choosePlayers(6)
+        XCTAssertEqual(draft.lobbyRules(for: stopped).unifiedTitle, "room.star.6.0")
+        draft.choosePlayers(4)
+        XCTAssertEqual(draft.lobbyRules(for: stopped).unifiedTitle, setup.unifiedTitle)
+
+        guest.background()
+        try await until { host.snapshot?.seats[1].status == .disconnected }
+        let offline = try XCTUnwrap(host.hostRoom)
+        XCTAssertThrowsError(try host.configureLobby(setup, expected: stopped))
+        let same = draft.lobbyRules(for: offline)
+        XCTAssertTrue(host.canSwitchGame(to: same.unifiedTitle))
+        try host.configureLobby(same, expected: offline)
+        XCTAssertEqual(host.hostRoom?.revision, offline.revision)
+        draft.choosePlayers(6)
+        XCTAssertFalse(host.canSwitchGame(to: draft.lobbyRules(for: offline).unifiedTitle))
+
+        guest.foreground()
+        try await until { guest.status == .joined && host.snapshot?.seats[1].status == .connected }
+        let current = try XCTUnwrap(host.hostRoom)
+        XCTAssertThrowsError(try host.configureLobby(GroupSetup(.star, players: 6, computers: 2), expected: current))
+        try host.configureLobby(draft.lobbyRules(for: current), expected: current)
+        try await until { guest.snapshot?.lobbyTitle == "room.star.6.0" }
+        XCTAssertEqual(host.snapshot?.lobbyDraft?.setup.computers, 0)
+        XCTAssertEqual(host.snapshot?.roomID, stopped.id)
+    }
+
+    @MainActor
     func testConfigureWaitingRoomBeforeAndAfterJoinWithoutStarting() async throws {
         let store = Storage()
         let host = GroupSession.forGroups(recovery: .init(storage: store, rulesVersion: "1"))
