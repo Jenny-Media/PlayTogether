@@ -137,6 +137,15 @@ struct LineupDraft: Equatable {
         GroupSetup(title, players: starPlayers, computers: starComputers, group: true, variant: variant, goSize: goSize)
     }
 
+    /// Change Game hides computer seats. Keep them only when the visible rules are unchanged.
+    func lobbyRules(for room: GameRoom<BoardGroup>) -> GroupSetup {
+        if title == .star, let current = GroupSetup(advertisement: room.game.advertisedTitle),
+           current.title == .star, current.players == starPlayers {
+            return current
+        }
+        return GroupSetup(title, players: starPlayers, group: true, variant: variant, goSize: goSize)
+    }
+
     var teamGame: Bool { title == .junqi && variant.seatCount == 4 }
     var waiting: [LineupMember] { people.filter { !slots.contains($0.id) } }
     var selected: [LineupMember] { slots.compactMap { person(at: $0) } }
