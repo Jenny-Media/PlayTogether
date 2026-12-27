@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/malaysian-three-player/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/fei.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -59,13 +60,20 @@
       <a href="#basics">How to play</a>
       <a href="#scoring">Winning and scoring</a>
       <a href="#comparison">What to agree before play</a>
-      <a href="#examples">Worked examples</a>
+      <a href="#examples">How do you use a Fei in Malaysian mahjong?</a>
       <a href="#sources">References</a>
     </nav>
     <article class="article rules-article">
       <section id="basics">
         <h2>How to play</h2>
-        <p>Three players use 84 tiles, including honors and bonus tiles. Reveal flowers, seasons, animals, and faces, then take replacements. A Fei can substitute in the hand or be exposed for one fan and a replacement.</p>
+        <p>Three players use 84 tiles. Keep the dots and set aside the bamboo and character suits. When you draw a flower, season, animal or face tile, reveal it and draw a replacement.</p>
+        <h3 class="tile-heading">The 84-tile set</h3>
+        <dl class="tile-set">
+            <div><dt><span class="tile tile-dots" aria-hidden="true"></span>Dots</dt><dd>× 36</dd></div>
+            <div><dt><span class="tile tile-honors" aria-hidden="true">東</span>Winds and dragons</dt><dd>× 28</dd></div>
+            <div><dt><span class="tile tile-bonus" aria-hidden="true">花</span>Bonus tiles</dt><dd>× 16</dd></div>
+            <div><dt><span class="tile tile-fei" aria-hidden="true">飛</span>Fei</dt><dd>× 4</dd></div>
+        </dl>
       </section>
       <section id="scoring">
         <h2>Winning and scoring</h2>
@@ -76,10 +84,30 @@
         <p>Confirm the tile set, the minimum to win, and the payout cap. At a KL table, agree when a matching natural tile can retrieve a Fei from an exposed set.</p>
       </section>
       <section id="examples">
-        <h2>Worked examples</h2>
-        <div class="rules-example">
-          <h3>Use the Fei or offer it</h3>
-          <p>You can keep a Fei in hand to pair with 4 dots. Alternatively, offer it for one fan and take a replacement. A Fei offered as a bonus stays exposed, so you cannot use it for the pair later.</p>
+        <h2>How do you use a Fei in Malaysian mahjong?</h2>
+        <fieldset class="fei-choice">
+          <legend>You hold a 4 of dots and draw a Fei. What would you do before discarding?</legend>
+          <div class="fei-options">
+            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-description" checked> Keep the Fei</label>
+            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-description"> Expose the Fei</label>
+          </div>
+          <div class="fei-outcome" id="keep-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-dots"></span><span class="tile tile-fei">飛</span>
+            </div>
+            <div id="keep-description"><h3>You have a pair</h3><p>The Fei stands in for a second 4 of dots. You can use the pair in your hand, but you don’t earn the extra fan for exposing the Fei.</p></div>
+          </div>
+          <div class="fei-outcome" id="offer-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-fei">飛</span><span>→</span><span class="tile tile-back"></span>
+            </div>
+            <div id="offer-description"><h3>Gain one fan and draw again</h3><p>Set the Fei face up beside your hand and take a replacement from the end of the wall. The exposed Fei earns one fan and can no longer pair with your 4 of dots.</p></div>
+          </div>
+        </fieldset>
+        <div class="fei-setup">
+          <h3>Playing with two friends?</h3>
+          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/tools/mahjong-game-night-planner/">Set up a three-player game <span aria-hidden="true">↗</span></a>
+          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/play-mahjong-nearby-without-internet/">Play together without internet <span aria-hidden="true">↗</span></a>
         </div>
       </section>
       <section id="sources">

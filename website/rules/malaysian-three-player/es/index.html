@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/malaysian-three-player/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/fei.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -59,13 +60,20 @@
       <a href="#basics">Cómo se juega</a>
       <a href="#scoring">Cómo ganar y puntuar</a>
       <a href="#comparison">Qué acordar antes de jugar</a>
-      <a href="#examples">Ejemplos</a>
+      <a href="#examples">¿Cómo se usa el fei en el mahjong malasio?</a>
       <a href="#sources">Referencias</a>
     </nav>
     <article class="article rules-article">
       <section id="basics">
         <h2>Cómo se juega</h2>
-        <p>Juegan tres personas con 84 fichas, entre ellas honores y fichas extra. Al robar flores, estaciones, animales o caras, se muestran y se reponen. Puedes guardar un fei como comodín o mostrarlo para sumar un fan y robar otra ficha.</p>
+        <p>Tres personas juegan con 84 fichas. Conserva los círculos y retira los bambúes y los caracteres. Cuando robes una flor, una estación, un animal o una cara, muéstrala y roba otra ficha.</p>
+        <h3 class="tile-heading">Las 84 fichas</h3>
+        <dl class="tile-set">
+            <div><dt><span class="tile tile-dots" aria-hidden="true"></span>Círculos</dt><dd>× 36</dd></div>
+            <div><dt><span class="tile tile-honors" aria-hidden="true">東</span>Vientos y dragones</dt><dd>× 28</dd></div>
+            <div><dt><span class="tile tile-bonus" aria-hidden="true">花</span>Fichas extra</dt><dd>× 16</dd></div>
+            <div><dt><span class="tile tile-fei" aria-hidden="true">飛</span>Fei</dt><dd>× 4</dd></div>
+        </dl>
       </section>
       <section id="scoring">
         <h2>Cómo ganar y puntuar</h2>
@@ -76,10 +84,30 @@
         <p>Confirmen qué fichas se usan y el mínimo y tope de fan. Acuerden cuándo una ficha natural puede sustituir un fei de un grupo expuesto para recuperarlo.</p>
       </section>
       <section id="examples">
-        <h2>Ejemplos</h2>
-        <div class="rules-example">
-          <h3>Guardar el fei o mostrarlo</h3>
-          <p>Puedes guardar un fei para emparejarlo con el 4 de círculos. También puedes mostrarlo, sumar un fan y robar una ficha. Si lo puntúas como ficha extra, se queda expuesto y ya no sirve para esa pareja.</p>
+        <h2>¿Cómo se usa el fei en el mahjong malasio?</h2>
+        <fieldset class="fei-choice">
+          <legend>Tienes un 4 de círculos y robas un fei. ¿Qué haces antes de descartar?</legend>
+          <div class="fei-options">
+            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-description" checked> Guardar el fei</label>
+            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-description"> Mostrar el fei</label>
+          </div>
+          <div class="fei-outcome" id="keep-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-dots"></span><span class="tile tile-fei">飛</span>
+            </div>
+            <div id="keep-description"><h3>Tienes una pareja</h3><p>El fei hace de segundo 4 de círculos. Puedes usar la pareja en la mano, pero no sumas el fan por mostrar el fei.</p></div>
+          </div>
+          <div class="fei-outcome" id="offer-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-fei">飛</span><span>→</span><span class="tile tile-back"></span>
+            </div>
+            <div id="offer-description"><h3>Suma un fan y roba otra ficha</h3><p>Deja el fei boca arriba junto a tu mano y roba una ficha del final del muro. El fei expuesto vale un fan y ya no puede formar pareja con tu 4 de círculos.</p></div>
+          </div>
+        </fieldset>
+        <div class="fei-setup">
+          <h3>¿Van a jugar tres personas?</h3>
+          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/tools/mahjong-game-night-planner/">Prepara una partida para tres (en inglés) <span aria-hidden="true">↗</span></a>
+          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/play-mahjong-nearby-without-internet/">Juega sin internet (en inglés) <span aria-hidden="true">↗</span></a>
         </div>
       </section>
       <section id="sources">

@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/malaysian-three-player/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/fei.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -59,13 +60,20 @@
       <a href="#basics">基本玩法</a>
       <a href="#scoring">胡牌與計分</a>
       <a href="#comparison">開打前先確認</a>
-      <a href="#examples">牌例</a>
+      <a href="#examples">馬來西亞三人麻將的飛牌怎麼用？</a>
       <a href="#sources">參考資料</a>
     </nav>
     <article class="article rules-article">
       <section id="basics">
         <h2>基本玩法</h2>
-        <p>三人使用 84 張牌。花、季節、動物、人頭等獎牌要亮出補牌。飛牌可留作百搭，也可依規定亮出計一番並補牌。</p>
+        <p>三人使用 84 張牌。只留筒子，拿掉萬子和條子。摸到花、季節、動物或人頭牌，就要亮出來再補一張。</p>
+        <h3 class="tile-heading">84 張牌怎麼配</h3>
+        <dl class="tile-set">
+            <div><dt><span class="tile tile-dots" aria-hidden="true"></span>筒子</dt><dd>× 36</dd></div>
+            <div><dt><span class="tile tile-honors" aria-hidden="true">東</span>風牌和三元牌</dt><dd>× 28</dd></div>
+            <div><dt><span class="tile tile-bonus" aria-hidden="true">花</span>花牌等</dt><dd>× 16</dd></div>
+            <div><dt><span class="tile tile-fei" aria-hidden="true">飛</span>飛牌</dt><dd>× 4</dd></div>
+        </dl>
       </section>
       <section id="scoring">
         <h2>胡牌與計分</h2>
@@ -76,10 +84,30 @@
         <p>地區不同，三人牌的牌組也會不同。確認是不是吉隆坡飛牌版、幾番起胡，以及什麼時候能換回副露裡的飛牌。</p>
       </section>
       <section id="examples">
-        <h2>牌例</h2>
-        <div class="rules-example">
-          <h3>一張飛牌，兩種用途</h3>
-          <p>手上一張飛牌可以與四筒作將，也可亮出得一番再補牌。當作獎牌亮出後，這張飛牌就不能再作將。</p>
+        <h2>馬來西亞三人麻將的飛牌怎麼用？</h2>
+        <fieldset class="fei-choice">
+          <legend>手上有一張四筒，又摸到一張飛牌。出牌前，你會怎麼選？</legend>
+          <div class="fei-options">
+            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-description" checked> 留下飛牌</label>
+            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-description"> 亮出飛牌</label>
+          </div>
+          <div class="fei-outcome" id="keep-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-dots"></span><span class="tile tile-fei">飛</span>
+            </div>
+            <div id="keep-description"><h3>湊成一對</h3><p>飛牌當作第二張四筒，兩張就能當眼。這張飛牌不另計亮牌的一番。</p></div>
+          </div>
+          <div class="fei-outcome" id="offer-result">
+            <div class="fei-tiles" aria-hidden="true">
+              <span class="tile tile-fei">飛</span><span>→</span><span class="tile tile-back"></span>
+            </div>
+            <div id="offer-description"><h3>加一番，補一張</h3><p>把飛牌亮在手牌外，得一番，再從牌牆尾補一張。這張飛牌不能再拿回來和四筒配對。</p></div>
+          </div>
+        </fieldset>
+        <div class="fei-setup">
+          <h3>三個人想一起玩？</h3>
+          <a class="text-link" hreflang="zh-TW" href="https://jenny.media/tw/apps/tools/mahjong-game-night-planner/">安排三人牌局 <span aria-hidden="true">↗</span></a>
+          <a class="text-link" hreflang="zh-TW" href="https://jenny.media/tw/apps/guides/play-mahjong-nearby-without-internet/">沒有網路時怎麼一起玩 <span aria-hidden="true">↗</span></a>
         </div>
       </section>
       <section id="sources">
