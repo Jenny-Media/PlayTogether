@@ -21,7 +21,15 @@ extension JunqiView {
             guard let owner = pieces[point]?.owner else { return false }
             return owner % 2 != seat % 2 && pieces[point]?.rank == .flag
         }
-        if goals.isEmpty {
+        var certainFlags = Set<Int>()
+        if expert && variant != .flip && variant != .open {
+            let locations = flagCandidates()
+            goals = []
+            for owner in locations.indices where owner % 2 != seat % 2 {
+                goals += locations[owner]
+                if locations[owner].count == 1 { certainFlags.insert(locations[owner][0]) }
+            }
+        } else if goals.isEmpty {
             goals = geometry.points.filter { point in
                 guard let owner = pieces[point]?.owner else { return false }
                 return owner % 2 != seat % 2 && geometry.headquarters.contains(point)
@@ -94,6 +102,7 @@ extension JunqiView {
             guard let rank = pieces[start]?.rank else { continue }
             let before = distance(start)
             for target in targets(from: start) {
+                if certainFlags.contains(target) { return .move(from: start, to: target) }
                 let after = distance(target)
                 let opponent = pieces[target]
                 let progress = before - after
@@ -129,7 +138,8 @@ extension JunqiView {
                     case .flagCaptured: value += 1000
                     }
                 } else if opponent != nil {
-                    value += coveredAttack(rank, headquarters: geometry.headquarters.contains(target),
+                    let headquarters = geometry.headquarters.contains(target) && (!expert || goals.contains(target))
+                    value += coveredAttack(rank, headquarters: headquarters,
                                            progress: progress, distance: after, difficulty: difficulty)
                 } else if geometry.headquarters.contains(target) {
                     value -= 40

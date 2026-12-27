@@ -164,6 +164,13 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertNil(after.pieces[30])
         XCTAssertNil(after.pieces[25])
         XCTAssertEqual(after.pieces.compactMap { $0?.rank }, [.flag, .flag])
+        let options = after.possibleRanks()
+        for owner in 0..<2 {
+            let home = after.board.home(for: owner)
+            XCTAssertEqual(home.filter { options[$0].contains(.flag) }.count, 1)
+            XCTAssertFalse(home.contains { options[$0].contains(.commander) })
+            XCTAssertEqual(home.filter { before.possibleRanks()[$0].contains(.flag) }.count, 2)
+        }
         XCTAssertEqual(after.replay(at: 0), before)
         XCTAssertTrue(after.targets(from: 29).isEmpty)
     }
@@ -464,6 +471,85 @@ final class JunqiGameTests: XCTestCase {
         var badPoint = json
         badPoint["history"] = [["event": ["moved": ["from": -3, "to": 36]], "flags": []]]
         XCTAssertThrowsError(try JSONDecoder().decode(JunqiView.self, from: JSONSerialization.data(withJSONObject: badPoint)))
+    }
+
+    func testTeamPlayersTakeACertainFlagEvenWhenAnotherArmyRevealedItsFlag() throws {
+        let armies: [[JunqiRank]] = [
+            [.engineer, .division, .company, .flag, .battalion, .engineer, .mine, .mine, .platoon, .mine,
+             .regiment, .bomb, .division, .company, .company, .regiment, .bomb, .platoon, .brigade,
+             .platoon, .army, .brigade, .battalion, .engineer, .commander],
+            [.platoon, .platoon, .engineer, .flag, .platoon, .company, .mine, .mine, .mine, .company,
+             .division, .brigade, .brigade, .regiment, .bomb, .bomb, .division, .battalion, .commander,
+             .regiment, .company, .engineer, .army, .engineer, .battalion],
+            [.battalion, .battalion, .mine, .flag, .regiment, .regiment, .company, .engineer, .mine, .mine,
+             .engineer, .division, .brigade, .bomb, .platoon, .division, .company, .engineer, .platoon,
+             .bomb, .brigade, .platoon, .company, .army, .commander],
+            [.bomb, .brigade, .mine, .flag, .mine, .mine, .brigade, .company, .division, .platoon,
+             .regiment, .company, .regiment, .engineer, .bomb, .company, .engineer, .engineer, .army,
+             .battalion, .commander, .division, .platoon, .battalion, .platoon]
+        ]
+        for variant in [JunqiVariant.teamHidden, .teamOpen] {
+            var game = JunqiGame(variant: variant)
+            for (seat, army) in armies.enumerated() {
+                XCTAssertTrue(game.play(.deploy(army), by: seat))
+            }
+            for (from, to) in [
+                (193,176), (138,121), (91,108), (181,180), (176,175), (121,138), (108,107), (180,197),
+                (175,174), (138,121), (107,106), (150,133), (174,173), (121,138), (106,105), (133,150),
+                (173,172), (138,121), (105,104), (150,133), (172,171), (121,138), (104,103), (133,150),
+                (171,170), (138,121), (103,102), (150,133), (212,211), (121,138), (102,119), (133,150)
+            ] {
+                XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+            }
+            let view = try roundTrip(game.view(for: 0))
+            XCTAssertEqual(view.pieces[135]?.rank, .flag)
+            XCTAssertNil(view.pieces[153]?.rank)
+            let before = try XCTUnwrap(view.replay(at: 30))
+            XCTAssertEqual(Set(before.flagCandidates()[1]), [119, 153])
+            XCTAssertEqual(before.flagCandidates()[3], [135])
+            XCTAssertEqual(view.possibleRanks()[153], [.flag])
+            for level in [BoardDifficulty.expert, .ultimate] {
+                XCTAssertEqual(view.computerMove(difficulty: level), .move(from: 170, to: 153))
+            }
+            XCTAssertTrue(game.play(.move(from: 170, to: 153), by: 0))
+            XCTAssertEqual(game.result, .win(0))
+        }
+    }
+
+    func testFlipUltimateSavesTheDrawButStillTakesAFlagOnTheLastPly() throws {
+        let board = JunqiBoard(variant: .flip)
+        let points = board.home(for: 0) + board.home(for: 1)
+        let visible: [(Int, Int, JunqiRank)] = [
+            (0, 0, .flag), (5, 1, .engineer), (10, 0, .bomb),
+            (15, 1, .army), (34, 0, .commander), (29, 1, .division)
+        ]
+        var deck = JunqiGame.flipArmy
+        for (point, owner, rank) in visible {
+            let i = try XCTUnwrap(points.firstIndex(of: point))
+            let j = try XCTUnwrap(deck.firstIndex(of: .init(owner: owner, rank: rank)))
+            deck.swapAt(i, j)
+        }
+        var game = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        for (point, _, _) in visible {
+            XCTAssertTrue(game.play(.flip(point), by: try XCTUnwrap(game.turn)))
+        }
+        for _ in 0..<58 {
+            for (from, to) in [(34,38), (15,11), (38,34), (11,15)] {
+                XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+            }
+        }
+        game = try roundTrip(game)
+        XCTAssertEqual(game.moveCount, 238)
+        let defense = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(defense, .move(from: 10, to: 5))
+        var trap = game
+        XCTAssertTrue(trap.play(.move(from: 34, to: 29), by: 0))
+        let win = try XCTUnwrap(trap.computerMove(difficulty: .ultimate))
+        XCTAssertTrue(trap.play(win, by: 1))
+        XCTAssertEqual(trap.result, .win(1))
+        XCTAssertTrue(game.play(defense, by: 0))
+        XCTAssertTrue(game.play(try XCTUnwrap(game.computerMove(difficulty: .ultimate)), by: 1))
+        XCTAssertEqual(game.result, .draw)
     }
 
     func testDrawLimitAndReplayKeepTurnAndPrivateRanks() throws {

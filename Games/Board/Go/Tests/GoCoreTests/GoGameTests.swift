@@ -69,6 +69,47 @@ final class GoGameTests: XCTestCase {
         XCTAssertTrue(game.play(action, by: .white))
     }
 
+    func testLowerLevelsIgnoreCanceledScoringEditsAtStrategyThresholds() throws {
+        func compare(size: GoSize, moves: [Int], next: Int, edits: Int, levels: [BoardDifficulty]) throws {
+            var game = GoGame(size: size)
+            for p in moves {
+                XCTAssertTrue(game.play(.place(p), by: try XCTUnwrap(game.turn)))
+            }
+            for _ in 0..<2 { XCTAssertTrue(game.play(.pass, by: try XCTUnwrap(game.turn))) }
+            let marker = try XCTUnwrap(game.stones.firstIndex { $0 != nil })
+            func resume(_ count: Int) throws -> GoGame {
+                var copy = game
+                let side = try XCTUnwrap(copy.turn)
+                for _ in 0..<count { XCTAssertTrue(copy.play(.mark(marker), by: side)) }
+                XCTAssertTrue(copy.play(.resume, by: side))
+                XCTAssertTrue(copy.play(.place(next), by: side))
+                return try restored(copy)
+            }
+            let direct = try resume(0)
+            let edited = try resume(edits)
+            XCTAssertEqual(direct.stones, edited.stones)
+            XCTAssertEqual(direct.playCount, edited.playCount)
+            for level in levels {
+                let move = try XCTUnwrap(direct.computerMove(difficulty: level))
+                XCTAssertEqual(edited.computerMove(difficulty: level), move)
+            }
+        }
+        // Crossing 56 recorded actions used to change Easy White's reply.
+        try compare(size: .thirteen, moves: [
+            9, 42, 43, 48, 47, 120, 55, 126, 61, 107, 113, 121, 125, 44, 94, 46, 122, 68,
+            81, 74, 57, 100, 59, 124, 123, 69, 56, 70, 82, 73, 60, 72, 83, 99, 112, 109,
+            111, 96, 137, 95, 98, 85, 110, 29, 30, 35, 34, 41, 54, 49
+        ], next: 21, edits: 2, levels: [.easy])
+        try compare(size: .thirteen, moves: [
+            42, 100, 43, 34, 44, 66, 55, 105, 68, 113, 67, 138, 45, 97, 46, 110, 47, 107,
+            33, 21, 20, 94, 81, 5, 35, 52, 22, 157, 8, 85, 60, 135, 61, 118, 74, 80, 87
+        ], next: 126, edits: 2, levels: [.hard])
+        for size in GoSize.allCases {
+            try compare(size: size, moves: [1], next: 2, edits: 2 * size.rawValue * size.rawValue,
+                        levels: [.easy, .medium, .hard, .expert])
+        }
+    }
+
     func testUltimateIgnoresScoringEditsInResumedPlay() throws {
         func resumed(_ edits: [GoMove]) throws -> GoGame {
             var game = try position([40, 42])

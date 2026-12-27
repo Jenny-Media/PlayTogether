@@ -101,6 +101,10 @@ public struct JunqiView: Equatable, Codable, Sendable {
     }
 
     func canPlay(_ seat: Int) -> Bool {
+        canPlay(seat, on: pieces)
+    }
+
+    func canPlay(_ seat: Int, on pieces: [JunqiPiece?]) -> Bool {
         if variant == .flip && pieces.contains(where: { $0 != nil && $0?.owner == nil }) { return true }
         let geometry = board
         return geometry.points.contains { point in
@@ -216,6 +220,23 @@ extension JunqiView {
 }
 
 extension JunqiView {
+    /// Each army has one immobile flag. An attack that didn't end the
+    /// game rules out that headquarters, even if its owner retakes it.
+    func flagCandidates() -> [[Int]] {
+        let geometry = board
+        var attacked = Set<Int>()
+        for step in history {
+            if case .moved(_, let to, _) = step.event, geometry.headquarters.contains(to) {
+                attacked.insert(to)
+            }
+        }
+        return (0..<seatCount).map { owner in
+            let homes = geometry.home(for: owner).prefix(5).filter(geometry.headquarters.contains)
+            if let flag = homes.first(where: { pieces[$0]?.rank == .flag }) { return [flag] }
+            return homes.filter { pieces[$0]?.owner == owner && !attacked.contains($0) }
+        }
+    }
+
     /// Track possibilities from this player's masked opening and public
     /// events. Surviving a battle rules out ranks that could not survive it.
     /// Retain duplicates so ranks with several pieces keep their frequency.
@@ -268,7 +289,18 @@ extension JunqiView {
             case .bothRemoved: options[to] = []
             default: options[to] = moving
             }
-            for point in step.flags { options[point] = [.flag] }
+            for point in step.flags {
+                guard let owner = past.pieces[point]?.owner else { continue }
+                // A flag reveal announces the loss of this army's only
+                // commander. Do not eliminate ranks in the other armies.
+                for p in geometry.points where past.pieces[p]?.owner == owner && p != to {
+                    options[p].removeAll { $0 == .flag || $0 == .commander }
+                }
+                options[point] = [.flag]
+            }
+        }
+        for locations in flagCandidates() where locations.count == 1 {
+            options[locations[0]] = [.flag]
         }
         return options
     }

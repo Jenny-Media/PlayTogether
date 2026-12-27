@@ -21,10 +21,10 @@ extension GoGame {
         case (.medium, .thirteen): blackContact = 9
         case (.medium, .nineteen):
             // Once space is scarce, leave some room for connections.
-            blackContact = moves.count < stones.count / 2 ? 3 : 2
+            blackContact = playCount < stones.count / 2 ? 3 : 2
         case (.hard, .nine): blackContact = 19
         case (.hard, .thirteen):
-            blackContact = moves.count < stones.count / 4 ? 15 : 14
+            blackContact = playCount < stones.count / 4 ? 15 : 14
         case (.hard, .nineteen): blackContact = 8
         case (.expert, .nine): blackContact = 16
         case (.expert, .thirteen): blackContact = 19
@@ -36,7 +36,7 @@ extension GoGame {
         let whiteContact: Int
         switch (difficulty, size) {
         case (.easy, .nine): whiteContact = 0
-        case (.easy, .thirteen): whiteContact = moves.count < stones.count / 3 ? 2 : 3
+        case (.easy, .thirteen): whiteContact = playCount < stones.count / 3 ? 2 : 3
         case (.expert, _): whiteContact = n == 13 ? 12 : 6
         default: whiteContact = 3
         }
@@ -56,11 +56,11 @@ extension GoGame {
         }
         // Black needs a lead before White's komi. On larger boards, favor
         // expanding over filling a second connection between friendly stones.
-        // On 19×19, restore normal connection priority after 241 actions.
+        // On 19×19, restore normal connection priority after 241 plays.
         let spaceBonus: Int
         if side == .black && n == 13 {
             spaceBonus = 2
-        } else if side == .black && n == 19 && 3 * moves.count < 2 * stones.count {
+        } else if side == .black && n == 19 && 3 * playCount < 2 * stones.count {
             spaceBonus = 1
         } else {
             spaceBonus = 0
@@ -99,10 +99,10 @@ extension GoGame {
             }
             // Avoid restarting lost fights in long endgames. Extend living
             // groups into neutral space, then focus on captures once the
-            // number of actions reaches twice the board area.
-            if moves.count >= stones.count && captures == 0 {
+            // number of plays reaches twice the board area.
+            if playCount >= stones.count && captures == 0 {
                 if regions[p] != nil || friends.isEmpty || liberties.count == 1 { continue }
-                if moves.count >= 2 * stones.count { continue }
+                if playCount >= 2 * stones.count { continue }
             }
             let edge = min(p / n, n - 1 - p / n, p % n, n - 1 - p % n)
             let line = n == 9 ? 2 : 3
@@ -171,7 +171,7 @@ extension GoGame {
                 weight += min(liberties.count, 8) * 3
                 if friends.count >= 2 && enemies.isEmpty { weight -= 15 }
             }
-            if regions[p] == side && moves.count > n && captures == 0 && weight < 200 { continue }
+            if regions[p] == side && playCount > n && captures == 0 && weight < 200 { continue }
             // Validate improving candidates against superko before selecting them.
             if weight > value, canPlace(p) { value = weight; best = p }
         }

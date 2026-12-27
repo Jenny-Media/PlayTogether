@@ -15,8 +15,8 @@ extension JunqiView {
             guard let owner = pieces[point]?.owner else { return false }
             return owner % 2 != seat % 2
         }
-        let flags = rivals.filter { pieces[$0]?.rank == .flag }
-        let goals = flags.isEmpty ? rivals.filter { options[$0].contains(.flag) } : flags
+        let goals = rivals.filter { options[$0].contains(.flag) }
+        let flags = goals.filter { options[$0] == [.flag] }
         let guards = geometry.points.filter { point in
             pieces[point]?.owner.map { $0 % 2 == seat % 2 } == true && pieces[point]?.rank == .flag
         }

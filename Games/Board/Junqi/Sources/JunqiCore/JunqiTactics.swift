@@ -42,7 +42,7 @@ struct JunqiTactics {
         // Unknown flips quickly make a long principal variation unreliable.
         let horizon = view.variant == .flip ? 3 : 4
         for depth in 1...horizon {
-            guard let score = search(view.pieces, seat, depth, 0, -200_000, 200_000) else { break }
+            guard let score = search(view.pieces, seat, depth, 0, 0, -200_000, 200_000) else { break }
             if abs(score) >= 90_000 { break }
         }
         if Task.isCancelled { return nil }
@@ -50,10 +50,17 @@ struct JunqiTactics {
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,
-                                 _ alpha: Int, _ beta: Int) -> Int? {
+                                 _ balance: Int, _ alpha: Int, _ beta: Int) -> Int? {
         guard remaining > 0, !budget.shouldStop else { return nil }
         remaining -= 1
-        if depth <= -2 { return 0 }
+        let turnsLeft = view.seatCount * JunqiGame.movesPerSeat - view.moveCount - ply
+        if turnsLeft <= 0 {
+            // Flag captures are resolved by the parent. Immobilization also
+            // beats the move limit. A draw cancels all accumulated gains.
+            return view.canPlay(seat, on: pieces) ? -balance : ply * 100 - 100_000
+        }
+        if depth <= -2 && turnsLeft > 1 { return 0 }
+        let quietSearch = depth <= 0 && turnsLeft > 1
         let enemy = 1 - seat
         let flag = pieces.firstIndex(of: JunqiPiece(owner: enemy, rank: .flag))
         let ownFlag = pieces.firstIndex(of: JunqiPiece(owner: seat, rank: .flag))
@@ -70,7 +77,7 @@ struct JunqiTactics {
             guard unit.owner == seat, let rank = unit.rank, rank.mobile else { continue }
             for to in board.targets(from: from, for: seat, pieces: pieces) {
                 let victim = pieces[to]?.rank
-                if depth <= 0 && victim == nil { continue }
+                if quietSearch && victim == nil { continue }
                 let battle = victim.map { JunqiBattle.resolve(rank, against: $0) }
                 if battle == .flagCaptured {
                     if ply == 0 { choice = .move(from: from, to: to) }
@@ -120,25 +127,25 @@ struct JunqiTactics {
             }
         }
 
-        var best = depth <= 0 ? max(0, alpha) : alpha
+        var best = quietSearch ? max(0, alpha) : alpha
         if best >= beta { return best }
         var decision: JunqiMove?
-        if depth > 0 && covered {
+        if !quietSearch && covered {
             // Evaluate the opportunity cost of flipping before assuming a quiet
             // move is free. An unrevealed flag can be anywhere in Flip.
             let gain = (flag == nil ? 0 : -60) + (ownFlag == nil ? 0 : 10)
                 + (ply == 0 ? flip?.value ?? 0 : 0)
-            guard let reply = search(pieces, enemy, depth - 1, ply + 1, gain - beta, gain - best) else { return nil }
+            guard let reply = search(pieces, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
             if gain - reply > best {
                 best = gain - reply
                 if ply == 0, let flip { decision = .flip(flip.point) }
             }
             if best >= beta { return best }
         }
-        if depth > 0 && !covered && moves.isEmpty { return ply * 100 - 100_000 }
+        if !quietSearch && !covered && moves.isEmpty { return ply * 100 - 100_000 }
         moves.sort { $0.priority > $1.priority }
-        for candidate in moves.prefix(ply == 0 ? moves.count : (depth > 0 ? 9 : 4)) {
-            if depth <= 0 && candidate.gain <= best { continue }
+        for candidate in moves.prefix(ply == 0 || turnsLeft == 1 ? moves.count : (depth > 0 ? 9 : 4)) {
+            if quietSearch && candidate.gain <= best { continue }
             var next = pieces
             next[candidate.from] = nil
             switch candidate.battle {
@@ -147,7 +154,7 @@ struct JunqiTactics {
             default: next[candidate.to] = pieces[candidate.from]
             }
             let gain = candidate.gain
-            guard let reply = search(next, enemy, depth - 1, ply + 1, gain - beta, gain - best) else { return nil }
+            guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
             if gain - reply > best {
                 best = gain - reply
                 decision = candidate.move
