@@ -9,6 +9,7 @@ struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
                    [--pairs 128] [--skip 0] [--match medium|hard|expert|ultimate] [--output NEW_FOLDER] [--check] [--check-target] [--max-go-gap POINTS]
+    BoardBenchmark beginner --help lists the optional learner probes.
     BoardBenchmark external --help lists the optional local reference opponents.
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
@@ -100,6 +101,11 @@ func run(_ options: Options) throws -> Bool {
 
 let args = Array(CommandLine.arguments.dropFirst())
 do {
+    if args.first == "beginner" {
+        if args.dropFirst() == ["--help"] { print(BeginnerTrial.help); exit(0) }
+        try BeginnerTrial(Array(args.dropFirst())).run()
+        exit(0)
+    }
     if args.first == "external" {
         if args.dropFirst() == ["--help"] { print(ExternalOptions.help); exit(0) }
         if args.dropFirst().first == "report" {
@@ -116,6 +122,7 @@ do {
     if args == ["--help"] { print(Options.help); exit(0) }
     if try !run(Options(args)) { print("Benchmark check failed."); exit(1) }
 } catch {
-    FileHandle.standardError.write(Data("BoardBenchmark: \(error)\n\(args.first == "external" ? ExternalOptions.help : Options.help)\n".utf8))
+    let help = args.first == "beginner" ? BeginnerTrial.help : args.first == "external" ? ExternalOptions.help : Options.help
+    FileHandle.standardError.write(Data("BoardBenchmark: \(error)\n\(help)\n".utf8))
     exit(2)
 }
