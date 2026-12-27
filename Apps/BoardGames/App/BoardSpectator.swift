@@ -117,6 +117,10 @@ struct BoardSpectator: View {
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
 
     var body: some View {
+        layout.modifier(BoardScreenAwake(playing: BoardIdleTimer.liveRoom(session.snapshot?.phase, session.status)))
+    }
+
+    @ViewBuilder private var layout: some View {
         #if os(visionOS)
         YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView) {
             board

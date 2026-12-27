@@ -111,6 +111,11 @@ the mode. At a local result, rematch or choose a new game. Shared-screen
 Junqi always uses 翻棋. The gear opens feedback, purchase, support and
 privacy settings.
 
+On iPhone, iPad and Vision Pro, an active table keeps the display awake
+while playing or watching a live round, including the other player's turn.
+Normal auto-lock resumes when the last active table closes, pauses, loses
+its connection, finishes or leaves the foreground.
+
 Tap your nickname to edit it, refresh suggestions or page through family
 titles. Only Save changes your name. New names can use up to 12 characters
 and 240 UTF-8 bytes. Existing names up to 18 characters still work. Name
