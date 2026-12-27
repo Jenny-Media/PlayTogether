@@ -1,7 +1,25 @@
+import ChessCore
 import XCTest
 @testable import BoardBenchmark
 
 final class BeginnerTests: XCTestCase {
+    func testChessLearnerTakesEnPassantOnAnEmptyDestination() throws {
+        // e4 h6 e5 d5. The only capture is exd6 en passant.
+        var game = ChessGame()
+        for (from, to) in [(52,36), (15,23), (36,28), (11,27)] {
+            let move = ChessMove(from: .init(row: from / 8, column: from % 8),
+                                 to: .init(row: to / 8, column: to % 8))
+            XCTAssertTrue(game.play(move, by: try XCTUnwrap(game.turn)))
+        }
+        let capture = ChessMove(from: .init(row: 3, column: 4), to: .init(row: 2, column: 3))
+        XCTAssertTrue(game.legalMoves.allSatisfy { game.piece(at: $0.to) == nil })
+        XCTAssertEqual(game.enPassantTarget, capture.to)
+        for seed in 1...8 {
+            var rng = Generator(seed: UInt64(seed))
+            XCTAssertEqual(rng.simple(game), capture)
+        }
+    }
+
     func testLearnerRunsCannotBeMistakenForProgressionChecks() throws {
         for flags in [["--check"], ["--check-target"], ["--match", "medium"], ["--max-go-gap", "15"]] {
             XCTAssertThrowsError(try BeginnerTrial(flags))

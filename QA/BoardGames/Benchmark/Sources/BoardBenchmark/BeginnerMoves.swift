@@ -23,7 +23,9 @@ extension Generator {
     mutating func simple(_ game: ChessGame) -> ChessMove? {
         let values: [ChessKind: Int] = [.pawn: 1, .knight: 3, .bishop: 3, .rook: 5, .queen: 9]
         return best(game.legalMoves) { move in
-            let taken = game.piece(at: move.to).map { values[$0.kind, default: 0] } ?? 0
+            // A legal en passant capture lands on an empty square.
+            let enPassant = move.to == game.enPassantTarget && game.piece(at: move.from)?.kind == .pawn
+            let taken = game.piece(at: move.to).map { values[$0.kind, default: 0] } ?? (enPassant ? 1 : 0)
             let advance = (game.turn == .white ? -1 : 1) * (move.to.row - move.from.row)
             return 20 * (taken + (move.promotion == .queen ? 8 : 0)) + (advance > 0 ? 1 : 0)
         }
