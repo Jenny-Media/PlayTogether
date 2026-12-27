@@ -168,7 +168,11 @@ targets:
     type: bundle.unit-test
     platform: visionOS
     deploymentTarget: '26.0'
-    sources: [Tests, VisionTests]
+    sources:
+      - path: Tests
+      - path: VisionTests
+      - path: PurchaseTests/BoardGames.storekit
+        buildPhase: resources
     dependencies:
       - package: BoardKit
       - package: PlayTogetherAccess

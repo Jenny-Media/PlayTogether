@@ -89,6 +89,7 @@ struct BoardHome: View {
     @Binding var mode: MatchMode
     #if os(visionOS)
     @Environment(\.yashiCovered) private var covered
+    @State private var editingProfile = false
     #endif
     let hostSave: BoardHostSave
     let resumeRoom: (BoardHostSave) -> Void
@@ -205,6 +206,7 @@ struct BoardHome: View {
     #if os(visionOS)
     private var yashiHome: some View {
         GeometryReader { geometry in
+            let reserved: CGFloat = (hostSave.needsReview ? 106 : 0) + (access.practiceLibrary.isEmpty ? 0 : 86)
             VStack(spacing: 16) {
                 HStack(spacing: 12) {
                     Text(verbatim: "雅")
@@ -214,13 +216,16 @@ struct BoardHome: View {
                         .accessibilityHidden(true)
                     Text("同桌棋院").font(.system(.largeTitle, design: .serif, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Spacer()
+                    Divider().frame(height: 32).padding(.horizontal, 8)
                     BoardNicknameButton()
-                    YashiEnvironmentButton()
+                    YashiEnvironmentButton().labelStyle(.iconOnly)
                     GameLanguageButton()
                     Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }
                         .accessibilityIdentifier("board-settings")
                 }
+                .lineLimit(1).minimumScaleFactor(0.78)
+                .padding(.leading, 10).tint(.white.opacity(0.15)).yashiPill()
+                .onPreferenceChange(GameEditorPresentedKey.self) { editingProfile = $0 }
                 ScrollView {
                     VStack(spacing: 16) {
                         savedRoom
@@ -237,23 +242,21 @@ struct BoardHome: View {
                                     .accessibilityIdentifier("all-practice")
                             }
                         }
-                        HomeGameGrid(selection: nil, wide: true, artHeight: min(205, max(115, (geometry.size.height - 380) / 2))) {
+                        HomeGameGrid(selection: nil, wide: true, artHeight: min(285, max(138, (geometry.size.height - 394 - reserved) / 2))) {
                             title = $0
                             setup = true
                         }
-                        .environment(\.yashiCovered, covered || panel != nil || pendingDiscard != nil || resumeFailed)
+                        .environment(\.yashiCovered, covered || editingProfile || panel != nil || pendingDiscard != nil || resumeFailed)
                     }
                     .padding(12)
-                    .frame(minHeight: max(0, geometry.size.height - 220))
+                    .frame(minHeight: max(0, geometry.size.height - 246))
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                roomActions.frame(maxWidth: 640)
+                roomActions.frame(maxWidth: 646)
             }
             .padding(.horizontal, 42).padding(.vertical, 30)
-            .frame(maxWidth: 1140).frame(maxWidth: .infinity)
-            .background {
-                YashiLandscape().opacity(0.21).allowsHitTesting(false).accessibilityHidden(true)
-            }
+            .frame(maxWidth: 1120).frame(maxWidth: .infinity)
+
         }
     }
     #endif
@@ -383,7 +386,13 @@ struct BoardHome: View {
                     .accessibilityIdentifier("home-room-options")
                 }
             }
+            #if os(visionOS)
+            .padding(14).tint(.mint)
+            .background(.black.opacity(0.23), in: .rect(cornerRadius: 24))
+            .glassBackgroundEffect(in: .rect(cornerRadius: 24))
+            #else
             .padding(12).background(.background, in: RoundedRectangle(cornerRadius: 16))
+            #endif
             .alert("放弃后所有棋手都不能再继续这局棋。",
                    isPresented: Binding(get: { pendingDiscard != nil },
                                         set: { if !$0 { pendingDiscard = nil } }),
@@ -405,18 +414,35 @@ struct BoardHome: View {
                 Label("创建房间", systemImage: "plus")
                     .frame(maxWidth: .infinity, minHeight: 28)
             }
+            #if os(visionOS)
+            .overlay {
+                Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.56), .white.opacity(0.07), .white.opacity(0.24)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+            #endif
             .accessibilityIdentifier("board-create")
             Button { join(.browse(nil)) } label: {
                 Label("加入房间", systemImage: "rectangle.portrait.and.arrow.right")
                     .frame(maxWidth: .infinity, minHeight: 28)
             }
+            #if os(visionOS)
+            .buttonStyle(.bordered)
+            .tint(.white.opacity(0.12))
+            .background(.black.opacity(0.48), in: Capsule())
+            .glassBackgroundEffect(in: Capsule())
+            #endif
             .accessibilityIdentifier("board-join")
             .accessibilityHint("附近房间或邀请码")
         }
         .buttonStyle(.borderedProminent)
+        #if os(visionOS)
+        .font(.title2).controlSize(.extraLarge).buttonBorderShape(.capsule)
+        #else
         .font(.headline)
         .controlSize(.large)
         .buttonBorderShape(.roundedRectangle(radius: 15))
+        #endif
     }
 
     private var library: some View {
@@ -494,7 +520,7 @@ struct HomeGameGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: gap), count: count), spacing: gap) {
             ForEach(order, id: \.self) { game in
                 #if os(visionOS)
-                YashiShelfButton(game: game, selected: selection == game, height: artHeight) { choose(game) }
+                YashiShelfButton(game: game, selected: selection == game, height: max(92, artHeight)) { choose(game) }
                     .accessibilityIdentifier(idPrefix + game.rawValue)
                 #else
                 tile(game)

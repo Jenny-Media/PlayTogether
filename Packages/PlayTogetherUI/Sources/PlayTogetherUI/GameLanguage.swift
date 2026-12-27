@@ -82,6 +82,16 @@ public struct GameLanguageHost<Content: View>: View {
     }
 }
 
+#if os(visionOS)
+/// A window can use this to lower 3D content while an editor is presented.
+public struct GameEditorPresentedKey: PreferenceKey {
+    public static let defaultValue = false
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = nextValue() || value
+    }
+}
+#endif
+
 public struct GameLanguageButton: View {
     @AppStorage(GameLanguage.key) private var choice = GameLanguage.initialChoice
     @State private var editing = false
@@ -100,6 +110,9 @@ public struct GameLanguageButton: View {
         }
         .accessibilityValue(Text(verbatim: GameLanguage.current.name))
         .accessibilityIdentifier("game-language")
+        #if os(visionOS)
+        .preference(key: GameEditorPresentedKey.self, value: editing)
+        #endif
         .sheet(isPresented: $editing) {
             LanguageChooser(cards: false, selected: GameLanguage(rawValue: choice)) {
                 choice = $0.rawValue

@@ -1,0 +1,108 @@
+#if DEBUG && targetEnvironment(simulator)
+import SwiftUI
+import GoCore
+import GomokuCore
+import PlayTogetherKit
+
+struct YashiCapture: View {
+    let frame: String
+    let access: BoardAccess
+    @Environment(\.openImmersiveSpace) var open
+    @State private var host = GroupSession.forGroups()
+    @State private var other = GroupSession.forGroups()
+    @State private var guest = GroupSession.forGroups()
+    @State private var history: BoardHistory?
+    @State private var show = false
+    @State private var closed = false
+
+    private var title: BoardTitle { BoardTitle(rawValue: frame) ?? .go }
+    private var size: GoSize { frame == "dense" ? .nineteen : .thirteen }
+    private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
+
+    private var round: BoardRound {
+        if title == .go {
+            var game = GoGame(size: size)
+            if size == .thirteen {
+                for i in points { if let side = game.turn { _ = game.play(.place(i), by: side) } }
+            }
+            return .go(GoMatch(board: game))
+        }
+        if title == .gomoku {
+            var game = BoardTitle.gomoku.newRound()
+            for (n, i) in [112,113,97,96,127,128,98,99,142,82,126,141].enumerated() {
+                try? game.apply(.gomoku(.place(.init(row: i / 15,column: i % 15))), by: n % 2)
+            }
+            return game
+        }
+        return title.newRound(players: 6)
+    }
+
+    var body: some View {
+        Group {
+            if closed || frame == "home" {
+                BoardGamesRoot(access: access)
+            } else if frame == "lineup" {
+                if show {
+                    if host.snapshot?.viewerIsPlaying == true {
+                        BoardTable(title: .go, mode: .nearby, players: 2, goSize: size, nearby: host, access: access,
+                                   history: $history, purchase: {}, exit: { closed = true })
+                    } else {
+                        UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
+                    }
+                } else { ProgressView() }
+            } else if frame == "watch" {
+                if show, let position = guest.snapshot?.game?.spectator {
+                    BoardSpectator(session: guest, access: access, position: position) { closed = true }
+                } else { ProgressView() }
+            } else {
+                BoardTable(title: title, mode: .local, players: 6, goSize: size, nearby: host, access: access,
+                           initialRound: round, history: $history, purchase: {}, exit: { closed = true })
+                .sheet(item: $history) { $0.replay }
+            }
+        }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("--study") {
+                _ = await open(id: YashiStudy.spaceID)
+            } else if ProcessInfo.processInfo.arguments.contains("--clear-surroundings") {
+                _ = await open(id: "yashi-review-room")
+            }
+            if frame == "watch" || frame == "lineup" {
+                do {
+                    try await seatRoom(start: frame == "watch")
+                    show = true
+                } catch { print("Yashi scene failed", error) }
+            }
+        }
+    }
+
+    private func waitFor(_ ready: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(8)
+        while !ready() {
+            if ContinuousClock.now > deadline { throw NearbyRoomError.unavailable }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private func seatRoom(start: Bool) async throws {
+        let rules = GroupSetup(.go, goSize: .thirteen)
+        try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
+        try await waitFor { host.simulatorLoopback != nil }
+        guard let ad = host.simulatorLoopback else { throw NearbyRoomError.unavailable }
+        try other.join(ad, name: "云舟", token: UUID())
+        try await waitFor { other.status == .joined }
+        if start {
+            guard let room = host.hostRoom else { throw NearbyRoomError.unavailable }
+            try host.startUnified(setup: rules, members: [0,1], expected: room)
+        }
+        try guest.join(ad, name: "小静", token: UUID())
+        try await waitFor { guest.status == .joined }
+        guard start else { return }
+        for (i,point) in points.enumerated() {
+            let player = i % 2 == 0 ? host : other
+            try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }
+            try player.submitBoardMove(.go(.play(.place(point))))
+        }
+        try await waitFor { guest.snapshot?.game?.spectator?.moveCount == points.count }
+    }
+}
+#endif

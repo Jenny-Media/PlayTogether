@@ -11,6 +11,24 @@ import XiangqiCore
 @testable import BoardGames
 
 final class YashiTests: XCTestCase {
+    @MainActor
+    func testStudyClosesIfLastWindowDisappearsDuringPresentation() {
+        let study = YashiStudy()
+        let id = UUID()
+        study.windows.insert(id)
+        study.transitioning = true
+        study.windows.remove(id)
+        XCTAssertFalse(study.shouldClose)
+        study.visible = true
+        XCTAssertTrue(study.shouldClose)
+        study.windows.insert(id)
+        XCTAssertFalse(study.shouldClose)
+        study.visible = false
+        study.isolatedPassthrough = true
+        study.windows.remove(id)
+        XCTAssertTrue(study.shouldClose)
+    }
+
     private let size = CGSize(width: 600, height: 600)
 
     @MainActor
@@ -78,6 +96,67 @@ final class YashiTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testMagnifiedRegionsCoverAllPointsFromEitherSeat() {
+        for n in [13, 15, 19] {
+            for flipped in [false, true] {
+                var seen = Set<BoardPoint>()
+                for sector in 0..<9 {
+                    let region = YashiRegion(side: n, sector: sector, flipped: flipped)
+                    let cells = (0..<(region.count * region.count)).map(region.point)
+                    XCTAssertEqual(Set(cells).count, cells.count)
+                    XCTAssertTrue(cells.allSatisfy { (0..<n).contains($0.row) && (0..<n).contains($0.column) })
+                    let topLeft = region.point(at: 0)
+                    XCTAssertEqual(topLeft.row, flipped ? n - region.row - 1 : region.row)
+                    XCTAssertEqual(topLeft.column, flipped ? n - region.column - 1 : region.column)
+                    seen.formUnion(cells)
+                }
+                XCTAssertEqual(seen.count, n * n)
+            }
+        }
+    }
+
+    @MainActor
+    func testBatchedStonesRoundTripAndReuse() throws {
+        let layer = YashiModelLayer()
+        let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
+        let pieces = (0..<361).map { i in
+            YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)
+        }
+        layer.display(pieces, in: size, margin: 0)
+        let entities = layer.children.map(\.id)
+        XCTAssertEqual(entities.count, 3)
+        let batches = layer.children.compactMap { $0.components[MeshInstancesComponent.self] }
+        let counts = batches.compactMap { $0[partIndex: 0]?.data.instanceCount }
+        XCTAssertEqual(counts.sorted(), [180,181])
+        layer.display(pieces, in: size, margin: 0)
+        XCTAssertEqual(layer.children.map(\.id), entities)
+        layer.display(Array(pieces.prefix(10)), in: size, margin: 0)
+        XCTAssertEqual(layer.children.count, 11)
+        XCTAssertFalse(layer.children.contains { $0.components.has(MeshInstancesComponent.self) })
+        layer.display([], in: size, margin: 0)
+        XCTAssertEqual(layer.children.count, 1)
+        XCTAssertNotNil(YashiCraft.wood)
+        XCTAssertNotNil(YashiCraft.walnutMap)
+        XCTAssertNotNil(YashiCraft.image("Stillwater"))
+    }
+
+    @MainActor
+    func testDenseBoardUpdateCost() {
+        let layer = YashiModelLayer()
+        let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
+        let stones = (0..<361).map { i in
+            YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)
+        }
+        let rewind = Array(stones.dropLast(10))
+        layer.display(stones, in: size, margin: 0)
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            for i in 0..<100 { layer.display(i.isMultiple(of: 2) ? rewind : stones, in: size, margin: 0) }
+        }
+        print("Yashi dense layer, 100 alternating updates in \(elapsed)")
+        XCTAssertEqual(layer.children.count, 3)
     }
 
     private final class Store: NearbyHostStorage {

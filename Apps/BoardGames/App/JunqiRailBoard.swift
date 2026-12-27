@@ -25,7 +25,7 @@ struct JunqiRailBoard: View {
             ZStack {
                 JunqiSurface(grid: grid).accessibilityHidden(true)
                 #if os(visionOS)
-                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid))
+                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid), outline: board.columns == 5 ? nil : .cross)
                 #endif
                 ForEach(board.points, id: \.self) { point in
                     let cell = JunqiCell(point: point, state: position, drag: drag, target: target,

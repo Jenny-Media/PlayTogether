@@ -185,16 +185,21 @@ struct WoodSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: grid.step * 0.65, style: .continuous)
-        edge.fill(LinearGradient(colors: [
+        #if os(visionOS)
+        let wood = YashiGrain(radius: grid.step * 0.35)
+        #else
+        let wood = edge.fill(LinearGradient(colors: [
             Color(red: 0.99, green: 0.85, blue: 0.60),
             Color(red: 0.94, green: 0.74, blue: 0.46),
             Color(red: 0.88, green: 0.64, blue: 0.34)
         ], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .overlay {
+        #endif
+        return wood.overlay {
             Canvas { context, size in
                 let side = size.width
                 let step = grid.step
                 let ink = Color(red: 0.28, green: 0.15, blue: 0.06)
+                #if !os(visionOS)
                 // Fixed curves keep the grain in place as the board redraws.
                 for i in 0 ..< 90 {
                     let n = CGFloat(i)
@@ -211,6 +216,7 @@ struct WoodSurface: View {
                     context.stroke(grain, with: .color(tint), lineWidth: step * 0.046)
                 }
 
+                #endif
                 let low = grid.inset
                 let high = side - low
                 var lines = Path()
@@ -240,6 +246,7 @@ struct WoodSurface: View {
             }
             .clipShape(edge)
         }
+        #if !os(visionOS)
         .overlay {
             edge.strokeBorder(
                 LinearGradient(colors: [.white.opacity(0.58), .brown.opacity(0.5)],
@@ -248,6 +255,7 @@ struct WoodSurface: View {
             )
         }
         .shadow(color: .brown.opacity(0.22), radius: grid.step * 0.32, y: grid.step * 0.16)
+        #endif
     }
 }
 

@@ -17,15 +17,25 @@ struct BoardGamesApp: App {
     var body: some Scene {
         WindowGroup {
             GameLanguageHost(.board) { invitation in
+                #if os(visionOS) && DEBUG && targetEnvironment(simulator)
+                if BoardAccess.isolatedHostFixture, let frame = ProcessInfo.processInfo.environment["YASHI_SCENE"] {
+                    YashiCapture(frame: frame, access: access)
+                } else {
+                    BoardGamesRoot(access: access, initialURL: invitation)
+                }
+                #else
                 BoardGamesRoot(access: access, initialURL: invitation)
+                #endif
             }
             #if os(visionOS)
+            .modifier(YashiWindowLifecycle())
             .environment(study)
             .frame(minWidth: 960, minHeight: 660)
             #endif
         }
         #if os(visionOS)
-        .defaultSize(width: 1190, height: 820)
+        .windowStyle(.plain)
+        .defaultSize(width: 1300, height: 1000)
         .windowResizability(.contentMinSize)
         #endif
         #if os(visionOS)
@@ -33,7 +43,14 @@ struct BoardGamesApp: App {
         ImmersiveSpace(id: YashiStudy.spaceID) {
             YashiInterior().environment(study)
         }
+        .immersionStyle(selection: .constant(.full), in: .full)
+        #if DEBUG && targetEnvironment(simulator)
+        // Isolate passthrough captures without closing another app's windows.
+        ImmersiveSpace(id: "yashi-review-room") {
+            Color.clear.modifier(YashiSpaceLifecycle(passthrough: true)).environment(study)
+        }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
+        #endif
         #endif
     }
 }
@@ -132,6 +149,11 @@ struct BoardGamesRoot: View {
                 } else {
                     BoardLobby(session: nearby, invitation: $invitation, request: joinRequest,
                                authorizeHost: authorizeHosting, exit: goHome)
+                        #if os(visionOS)
+                        .frame(maxWidth: 1080, maxHeight: 620)
+                        .glassBackgroundEffect(in: .rect(cornerRadius: 44))
+                        .tint(.mint)
+                        #endif
                 }
             case .local, .computer:
                 if let mode { table(mode).id(localID) }
@@ -139,7 +161,8 @@ struct BoardGamesRoot: View {
         }
         #if os(visionOS)
         .environment(\.yashiCovered, roomRequest != nil || showPurchase || pending != nil || hostError != nil)
-        .tint(Color(red: 0.12, green: 0.40, blue: 0.34))
+        .glassBackgroundEffect(in: .rect(cornerRadius: 46), displayMode: showingLobby ? .always : .never)
+        .tint(Color(red: 0.1, green: 0.44, blue: 0.33))
         #else
         .tint(scheme == .dark ? .mint : .jade)
         #endif
@@ -297,6 +320,13 @@ struct BoardGamesRoot: View {
             hostError = "存档已变更或暂时不可用，请重新选择。"
         }
     }
+
+    #if os(visionOS)
+    private var showingLobby: Bool {
+        guard mode == .nearby, let snapshot = nearby.snapshot else { return false }
+        return snapshot.unified == nil && snapshot.game != nil && snapshot.game?.position == nil
+    }
+    #endif
 
     static var advertiseRoom: Bool {
         #if DEBUG && os(visionOS) && targetEnvironment(simulator)

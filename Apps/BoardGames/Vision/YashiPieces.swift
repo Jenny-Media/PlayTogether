@@ -31,7 +31,7 @@ struct YashiPiece: Equatable {
 
     // Compact sculptures keep the far rank legible in a tilted view.
     var depthScale: Float {
-        if case .chess = kind { return 0.68 }
+        if case .chess = kind { return 0.90 }
         return 1
     }
 
@@ -48,6 +48,8 @@ struct YashiPiece: Equatable {
     private var masters = [YashiPiece.Kind: Entity]()
     private let ball = MeshResource.generateSphere(radius: 0.5)
     private let cube = MeshResource.generateBox(size: 1, cornerRadius: 0.065)
+    private lazy var knightHead = YashiCraft.knightHead()
+    private lazy var battlement = MeshResource.generateBox(size: 1, cornerRadius: 0.16)
     private let cylinder = MeshResource.generateCylinder(height: 1, radius: 0.5)
     private let ivory = UIColor(red: 0.97, green: 0.90, blue: 0.73, alpha: 1)
     private let ink = UIColor(red: 0.12, green: 0.105, blue: 0.10, alpha: 1)
@@ -59,7 +61,7 @@ struct YashiPiece: Equatable {
         let root = Entity()
         switch kind {
         case .stone(let black):
-            part(root, ball, [0.9, 0.9, 0.36], [0, 0, 0.18], black ? ink : ivory)
+            root.addChild(YashiCraft.pebble(black: black))
         case .disk:
             drum(root, 0.86, 0.16, 0.08, walnut)
             drum(root, 0.87, 0.028, 0.092, brass)
@@ -71,6 +73,14 @@ struct YashiPiece: Equatable {
             part(root, ball, [0.77, 0.77, 0.77], [0, 0, 0.29], UIColor(StarMark.forSeat(seat).color))
         case .chess(let piece):
             chess(piece, root)
+            // Let the upper silhouettes clear the near rank at sitting height.
+            let profile = Entity()
+            for part in Array(root.children) {
+                part.removeFromParent()
+                profile.addChild(part)
+            }
+            profile.orientation = simd_quatf(angle: -0.18, axis: [1,0,0])
+            root.addChild(profile)
         }
         masters[kind] = root
         return root.clone(recursive: true)
@@ -79,7 +89,7 @@ struct YashiPiece: Equatable {
     @discardableResult
     private func part(_ parent: Entity, _ mesh: MeshResource, _ scale: SIMD3<Float>,
                       _ position: SIMD3<Float>, _ color: UIColor) -> ModelEntity {
-        let material = SimpleMaterial(color: color, roughness: 0.29, isMetallic: color == brass)
+        let material = YashiCraft.finish(color, roughness: 0.28, wood: color == walnut, metal: color == brass)
         let m = ModelEntity(mesh: mesh, materials: [material])
         m.position = position
         m.scale = scale
@@ -103,35 +113,67 @@ struct YashiPiece: Equatable {
         case .king: 0.94
         }
         let width: Float = piece.kind == .pawn ? 0.59 : 0.74
-        drum(root, width, 0.10, 0.05, c)
-        drum(root, width * 0.96, 0.026, 0.11, brass)
-        part(root, ball, [width * 0.96, width * 0.96, 0.26], [0, 0, 0.135], c)
-        drum(root, width * 0.73, 0.05, 0.225, c)
-        drum(root, width * (piece.kind == .rook ? 0.61 : 0.43), height - 0.20, (height + 0.20) / 2, c)
-        part(root, ball, [width * 0.68, width * 0.68, height * 0.63], [0, 0, height * 0.38], c)
-        drum(root, width * 0.76, 0.074, height, c)
-        drum(root, width * 0.62, 0.026, height + 0.047, brass)
+        let r = width * 0.5
+        let waist = r * (piece.kind == .rook ? 0.6 : 0.38)
+        let profile: YashiCraft.Profile = [
+            (0,0), (r * 0.90,0), (r,0.042), (r,0.087), (r * 0.93,0.112),
+            (r * 0.92,0.13), (r * 0.88,0.162), (r * 0.64,0.21), (r * 0.65,0.24),
+            (waist + 0.032,0.27), (waist, height * 0.72), (waist, height - 0.07),
+            (r * 0.68,height - 0.035), (r * 0.79,height), (r * 0.68,height + 0.032),
+            (r * 0.40, height + 0.045), (0,height + 0.045)
+        ]
+        part(root, YashiCraft.turned(profile, sides: 28), [1,1,1], [0,0,0], c)
+        let trim = piece.side == .white ? walnut : brass
+        drum(root, width * 0.97, 0.027, 0.109, trim)
+        drum(root, width * 0.67, 0.032, height + 0.038, trim)
         switch piece.kind {
         case .pawn:
             part(root, ball, [0.42, 0.42, 0.41], [0, 0, height + 0.195], c)
         case .rook:
-            drum(root, 0.64, 0.12, height + 0.09, c)
+            // A recessed contrasting center and rounded battlements keep the
+            // castle recognizable even against the light squares.
+            let turret = YashiCraft.turned([(0,0),(0.265,0),(0.323,0.052),(0.331,0.119),
+                                            (0.319,0.132),(0.188,0.132),(0.18,0.102),(0,0.102)], sides: 40)
+            part(root, turret, [1,1,1], [0,0,height + 0.035], c)
+            drum(root, 0.662, 0.025, height + 0.125, trim)
+            drum(root, 0.407, 0.026, height + 0.164, trim)
             for i in 0..<6 {
                 let a = Float(i) * .pi / 3
-                let block = part(root, cube, [0.14, 0.18, 0.17], [cos(a) * 0.245, sin(a) * 0.245, height + 0.19], c)
+                let block = part(root, battlement, [0.139, 0.164, 0.126],
+                                 [cos(a) * 0.253, sin(a) * 0.253, height + 0.207], c)
                 block.orientation = simd_quatf(angle: a, axis: [0, 0, 1])
             }
         case .bishop:
-            part(root, ball, [0.41, 0.41, 0.53], [0, 0, height + 0.23], c)
-            part(root, ball, [0.14, 0.14, 0.14], [0, 0, height + 0.51], brass)
+            // Two turned caps around an oblique axis leave a genuine
+            // recessed groove across the mitre. It survives a quarter turn.
+            let mitre = Entity()
+            mitre.position.z = height + 0.244
+            mitre.scale = [0.218,0.218,0.30]
+            root.addChild(mitre)
+            let axis = Entity()
+            axis.orientation = simd_quatf(from: [0,0,1], to: simd_normalize(SIMD3<Float>(0.72,-0.62,0.31)))
+            mitre.addChild(axis)
+            let lower = YashiCraft.turned([(0,-1),(0.53,-0.85),(0.86,-0.51),(0.976,-0.21),
+                                           (1,0),(0.981,0.17),(0.955,0.195),(0.73,0.195),(0,0.185)], sides: 32)
+            let upper = YashiCraft.turned([(0,0.415),(0.87,0.415),(0.893,0.443),(0.8,0.6),
+                                           (0.57,0.815),(0.32,0.946),(0,1)], sides: 32)
+            part(axis, lower, [1,1,1], [0,0,0], c)
+            part(axis, upper, [1,1,1], [0,0,0], c)
+            drum(axis, 1.63, 0.263, 0.3, trim)
+            part(root, ball, [0.123, 0.123, 0.123], [0, 0, height + 0.547], brass)
         case .knight:
-            let neck = part(root, ball, [0.39, 0.35, 0.73], [-0.08, 0, height + 0.14], c)
-            neck.orientation = simd_quatf(angle: -0.28, axis: [0, 1, 0])
-            let muzzle = part(root, ball, [0.61, 0.31, 0.33], [0.06, 0, height + 0.37], c)
-            muzzle.orientation = simd_quatf(angle: 0.37, axis: [0, 1, 0])
+            let carving = Entity()
+            carving.position.z = height + 0.039
+            carving.orientation = simd_quatf(angle: -0.31, axis: [0,0,1])
+            root.addChild(carving)
+            part(carving, knightHead, [1,1,1], [0,0,0], c)
+            let mane = part(carving, ball, [0.13,0.14,0.52], [-0.222,0,0.278], trim)
+            mane.orientation = simd_quatf(angle: -0.086, axis: [0,1,0])
             for sign: Float in [-1, 1] {
-                part(root, ball, [0.13, 0.10, 0.23], [-0.14, 0.075 * sign, height + 0.55], c)
-                part(root, ball, [0.055, 0.055, 0.055], [0.04, 0.15 * sign, height + 0.42], brass)
+                let ear = part(carving, ball, [0.088,0.074,0.206], [-0.101,0.079 * sign,0.545], c)
+                ear.orientation = simd_quatf(angle: -0.36, axis: [0,1,0])
+                part(carving, ball, [0.052,0.048,0.058], [0.054,0.133 * sign,0.428], trim)
+                part(carving, ball, [0.033,0.023,0.023], [0.328,0.078 * sign,0.251], trim)
             }
         case .queen:
             part(root, ball, [0.48, 0.48, 0.42], [0, 0, height + 0.21], c)
@@ -147,10 +189,27 @@ struct YashiPiece: Equatable {
         }
     }
 
-    func base() -> Entity {
+    private var cuts: [YashiOutline: MeshResource] = [:]
+
+    func base(outline: YashiOutline? = nil) -> Entity {
+        if let outline {
+            let mesh = cuts[outline] ?? outline.extrusion()
+            cuts[outline] = mesh
+            let body = Entity()
+            part(body, mesh, [1,1,0.58], [0,0,-0.31], ivory)
+            part(body, mesh, [0.997,0.997,0.06], [0,0,-0.62], brass)
+            part(body, mesh, [0.989,0.989,0.46], [0,0,-0.87], walnut)
+            return body
+        }
         let body = Entity()
-        part(body, cube, [1, 1, 0.94], [0, 0, -0.51], walnut)
-        part(body, cube, [1.002, 1.002, 0.065], [0, 0, -0.48], brass)
+        let leaf = MeshResource.generateBox(size: [0.983,0.987,0.05], cornerRadius: 0.024)
+        let honey = UIColor(red: 0.95, green: 0.89, blue: 0.80, alpha: 1)
+        let rim = ModelEntity(mesh: leaf, materials: [YashiCraft.finish(honey, roughness: 0.35, wood: true)])
+        rim.scale = [1,1,13.6]
+        rim.position.z = -0.36
+        body.addChild(rim)
+        part(body, leaf, [0.994,0.994,10.88], [0,0,-0.92], walnut)
+        part(body, leaf, [0.996,0.996,1.25], [0,0,-0.68], brass)
         return body
     }
 }
@@ -160,21 +219,24 @@ struct YashiPiece: Equatable {
 struct YashiRelief: View {
     let pieces: [YashiPiece]
     var margin: CGFloat = 0
+    var outline: YashiOutline?
     @Environment(\.physicalMetrics) private var metrics
 
     var body: some View {
         GeometryReader { proxy in
+            YashiContactShadows(pieces: pieces)
             RealityView { content in
                 content.add(YashiModelLayer())
+                content.add(YashiCraft.windowLight())
             } update: { content in
-                guard let layer = content.entities.first as? YashiModelLayer else { return }
+                guard let layer = content.entities.first(where: { $0 is YashiModelLayer }) as? YashiModelLayer else { return }
                 let size = proxy.size
                 guard size.width > 0, size.height > 0 else { return }
                 // RealityView already centers its entity origin and applies
                 // the ancestors' transforms. A converted frame would include
                 // the miniature's rotation and distort the point scale.
                 layer.scale = .init(repeating: Float(metrics.convert(CGFloat(1), to: .meters)))
-                layer.display(pieces, in: size, margin: margin)
+                layer.display(pieces, in: size, margin: margin, outline: outline)
             }
         }
         .allowsHitTesting(false)
@@ -184,7 +246,12 @@ struct YashiRelief: View {
 
 @MainActor final class YashiModelLayer: Entity {
     private var previous: [CGPointKey: (YashiPiece, Entity)] = [:]
-    private let slab = YashiModels.shared.base()
+    private var slab = YashiModels.shared.base()
+    private var cut: YashiOutline?
+    private var dense: [Bool: Entity] = [:]
+    private var lastSize: CGSize = .zero
+    private var lastMargin: CGFloat = 0
+    private var lastPieces: [YashiPiece]?
 
     // Exact grid coordinates give stable identity even when several stones
     // disappear together or the local viewer scrubs back through a capture.
@@ -198,12 +265,31 @@ struct YashiRelief: View {
         addChild(slab)
     }
 
-    func display(_ pieces: [YashiPiece], in size: CGSize, margin: CGFloat) {
+    func display(_ pieces: [YashiPiece], in size: CGSize, margin: CGFloat, outline: YashiOutline? = nil) {
+        guard lastSize != size || lastMargin != margin || lastPieces != pieces || cut != outline else { return }
+        lastSize = size
+        lastMargin = margin
+        lastPieces = pieces
+        if cut != outline {
+            slab.removeFromParent()
+            slab = YashiModels.shared.base(outline: outline)
+            addChild(slab)
+            cut = outline
+        }
         slab.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
-                      Float(min(size.width, size.height) * 0.05)]
+                      Float(min(size.width, size.height) * 0.081)]
+        for model in dense.values { model.removeFromParent() }
+        dense.removeAll(keepingCapacity: true)
+        var groups = [Bool: [Transform]]()
         var remaining = previous
         previous.removeAll(keepingCapacity: true)
         for item in pieces {
+            if pieces.count >= 12, !item.ghost, case .stone(let black) = item.kind {
+                let scale = SIMD3<Float>(repeating: Float(item.size.width))
+                groups[black, default: []].append(Transform(scale: scale, rotation: .init(angle: 0, axis: [0,0,1]),
+                                                            translation: item.position(in: size)))
+                continue
+            }
             let key = CGPointKey(item.center)
             let existing = remaining.removeValue(forKey: key)
             let model: Entity
@@ -221,5 +307,10 @@ struct YashiRelief: View {
             previous[key] = (item, model)
         }
         remaining.values.forEach { $0.1.removeFromParent() }
+        for (black, transforms) in groups {
+            let model = YashiCraft.pebbles(black: black, stones: transforms)
+            dense[black] = model
+            addChild(model)
+        }
     }
 }

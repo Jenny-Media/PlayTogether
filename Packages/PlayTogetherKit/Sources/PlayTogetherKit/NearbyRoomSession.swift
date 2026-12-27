@@ -331,6 +331,12 @@ public final class NearbyRoomSession<Game: RoomGame> {
         status = .hosting
     }
 
+    #if os(visionOS) && DEBUG && targetEnvironment(simulator)
+    /// Loopback-only transport for native review fixtures. An advertised room
+    /// never has a local advertisement.
+    public var simulatorLoopback: NearbyService.Advertisement? { localAdvertisement }
+    #endif
+
     var localAdvertisement: NearbyService.Advertisement? {
         guard listening, let hosting, !hosting.advertise, let port = listener.port else { return nil }
         return service.advertisement(from: hosting.record, endpoint: .hostPort(host: "127.0.0.1", port: port))

@@ -39,9 +39,12 @@ struct HomeGameSetup: View {
         let entry = mode == .computer ? access.practiceEntry(rules) : nil
         BoardPanes {
             #if os(visionOS)
-            HStack(spacing: 20) {
-                VStack {
+            HStack(spacing: 25) {
+                VStack(spacing: 16) {
                     navigation
+                        .padding(.horizontal, 8)
+                        .tint(.white.opacity(0.14))
+                        .yashiPill()
                     YashiPreview(setup: GroupSetup(rules.title, players: rules.players, variant: rules.variant, goSize: rules.goSize))
                         .environment(\.yashiCovered, covered || showingRules || replacement != nil || failure)
                     Menu {
@@ -51,14 +54,21 @@ struct HomeGameSetup: View {
                     } label: {
                         Label("更换游戏", systemImage: "square.grid.2x2")
                     }
+                    .tint(.white.opacity(0.14)).yashiPill()
                 }
                 BoardPaneScroll { _ in
-                    options(entry)
-                    actions(entry)
+                    VStack(spacing: 24) {
+                        options(entry).tint(.mint)
+                        actions(entry).controlSize(.large)
+                    }
+                    .padding(26)
+                    .background(.black.opacity(0.16), in: .rect(cornerRadius: 38))
+                    .glassBackgroundEffect(in: .rect(cornerRadius: 38))
                 }
-                .frame(maxWidth: 525)
+                .frame(maxWidth: 560)
             }
-            .padding(28)
+            .frame(maxWidth: 1280, maxHeight: 790)
+            .padding(34)
             #else
             standard(entry)
             #endif
@@ -157,6 +167,9 @@ struct HomeGameSetup: View {
                 Label("玩法", systemImage: "book").frame(minHeight: 44)
             }
             .accessibilityIdentifier("board-rules")
+            #if os(visionOS)
+            YashiEnvironmentButton().labelStyle(.iconOnly)
+            #endif
         }
         .font(.subheadline.weight(.medium))
     }

@@ -10,18 +10,34 @@ struct YashiShelfButton: View {
     let selected: Bool
     let height: CGFloat
     let choose: () -> Void
+    @Environment(\.yashiCovered) private var covered
+    private var shelfDepth: CGFloat { covered ? 0 : height * 0.21 }
 
     var body: some View {
         Button(action: choose) {
             VStack(spacing: 4) {
-                YashiPreview(setup: GroupSetup(game, players: 6, variant: .teamHidden))
+                YashiPreview(setup: GroupSetup(game, players: 6, variant: .teamHidden, goSize: .thirteen), shelf: true)
                     .frame(height: height)
-                Text(game.name).font(.system(.headline, design: .serif))
+                Text(game.name).font(.system(.title, design: .serif, weight: .medium))
                     .lineLimit(2).minimumScaleFactor(0.8)
+                    .offset(z: shelfDepth)
             }
-            .padding(.vertical, 10).frame(maxWidth: .infinity)
-            .background(selected ? Color.mint.opacity(0.26) : .white.opacity(0.065), in: .rect(cornerRadius: 26))
-            .overlay { if selected { RoundedRectangle(cornerRadius: 26).strokeBorder(.mint, lineWidth: 3) } }
+            .padding(.vertical, 14).frame(maxWidth: .infinity)
+            .background(alignment: .bottom) {
+                let plinth = RoundedRectangle(cornerRadius: 32, style: .continuous)
+                plinth.fill(selected ? Color.mint.opacity(0.29) : .black.opacity(0.12))
+                    .frame(height: height * 0.46 + 64)
+                    .glassBackgroundEffect(in: plinth)
+                    .overlay {
+                        plinth.strokeBorder(selected ? Color.mint : .white.opacity(0.22), lineWidth: selected ? 3 : 1.5)
+                    }
+                    .overlay {
+                        plinth.strokeBorder(.linearGradient(colors: [.white.opacity(0.48), .clear, .white.opacity(0.18)],
+                                                            startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2)
+                    }
+                    .padding(.horizontal, 10)
+                    .offset(z: shelfDepth)
+            }
             .contentShape(.hoverEffect, .rect(cornerRadius: 26))
             .contentShape(.interaction, .rect(cornerRadius: 26))
             .hoverEffect()
@@ -36,6 +52,7 @@ struct YashiShelfButton: View {
 /// the army display is strictly a set of face-down tiles from board geometry.
 struct YashiPreview: View {
     let setup: GroupSetup
+    var shelf = false
     @Environment(\.yashiCovered) private var covered
 
     var body: some View {
@@ -46,28 +63,30 @@ struct YashiPreview: View {
             case .star: 0.875
             default: 1
             }
-            let h = max(1, min(proxy.size.width / aspect, proxy.size.height) * 0.85)
+            let h = max(1, min(proxy.size.width / aspect, proxy.size.height) * (shelf ? 0.84 : 0.695))
             let size = CGSize(width: h * aspect, height: h)
             // A modal sheet has a finite distance from the window. Put
             // the preview back on the glass while that space is occupied.
             Group {
-                if covered {
-                    BoardIllustration(game: setup.title)
-                        .clipShape(.rect(cornerRadius: 24))
-                        .opacity(0.45)
-                } else {
-                    let small = h <= 195
-                    surface(size)
-                        .rotationEffect(.degrees(-6))
-                        .rotation3DEffect(.degrees(small ? 20 : 32), axis: (x: 1, y: 0, z: 0))
-                        .offset(z: h * (small ? 0.245 : 0.36))
-                }
+                surface(size)
+                    .rotation3DEffect(.degrees(covered ? 0 : (shelf ? 39 : 32)), axis: (x: 1, y: 0, z: 0))
+                    .scaleEffect(covered ? 0.81 : 1)
+                    .offset(z: covered ? 0 : h * (shelf ? 0.405 : 0.337))
+                    .offset(y: h * (shelf ? shelfAdjustment : -0.044))
+                    .opacity(covered ? 0.38 : 1)
             }
             .frame(width: size.width, height: size.height)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var shelfAdjustment: CGFloat {
+        switch setup.title {
+        case .go, .gomoku, .star: 0.020
+        case .junqi, .xiangqi, .chess: -0.085
+        }
     }
 
     @ViewBuilder private func surface(_ size: CGSize) -> some View {
@@ -113,7 +132,7 @@ struct YashiPreview: View {
             let game = StarGame(seatCount: setup.players) ?? StarGame()
             ZStack {
                 StarSurface(grid: grid, orientation: 0, game: game, showsCampNumbers: false)
-                YashiRelief(pieces: YashiPositions.star(game, grid: grid))
+                YashiRelief(pieces: YashiPositions.star(game, grid: grid), outline: .star)
             }
         case .junqi:
             let board = JunqiBoard(variant: setup.variant)
@@ -126,7 +145,7 @@ struct YashiPreview: View {
             }
             ZStack {
                 JunqiSurface(grid: grid)
-                YashiRelief(pieces: pieces)
+                YashiRelief(pieces: pieces, outline: board.columns == 5 ? nil : .cross)
             }
         }
     }

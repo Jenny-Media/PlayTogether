@@ -133,6 +133,10 @@ struct UnifiedRoomHall: View {
                     .id(watching)
             } else {
                 hall
+                    #if os(visionOS)
+                    .frame(maxWidth: 1190, maxHeight: 814)
+                    .glassBackgroundEffect(in: .rect(cornerRadius: 46))
+                    #endif
             }
         }
         .modifier(RoundSheets(session: session, access: access, presentation: roundUI))
@@ -307,7 +311,9 @@ struct UnifiedRoomHall: View {
     @ViewBuilder private func header(_ snapshot: RoomSnapshot<GroupPosition>, _ state: UnifiedRoomState) -> some View {
         if let setup = snapshot.lobbyTitle.flatMap(GroupSetup.init(advertisement:)) {
             HStack {
+                #if !os(visionOS)
                 BoardIllustration(game: setup.title).frame(width: 78, height: 66).clipShape(RoundedRectangle(cornerRadius: 12))
+                #endif
                 VStack(alignment: .leading, spacing: 5) {
                     Text(setup.summary).font(.headline)
                     switch snapshot.phase {
@@ -368,6 +374,9 @@ struct UnifiedRoomHall: View {
             .font(.subheadline)
         }
         .accessibilityElement(children: .combine)
+        #if os(visionOS)
+        .tint(.mint)
+        #endif
     }
 }
 

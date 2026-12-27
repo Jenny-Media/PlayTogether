@@ -312,11 +312,19 @@ struct XiangqiSurface: View {
         let edge = RoundedRectangle(cornerRadius: step * 0.42, style: .continuous)
         let honey = Color(red: 0.97, green: 0.79, blue: 0.51)
         let oak = Color(red: 0.85, green: 0.60, blue: 0.33)
-        edge.fill(LinearGradient(colors: [honey, honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #if !os(visionOS)
+        let wood = edge.fill(LinearGradient(colors: [honey, honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #else
+        let wood = Group {
+            YashiGrain(radius: step * 0.42)
+        }
+        #endif
+        return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
                     let ink = Color(red: 0.29, green: 0.16, blue: 0.065)
+                    #if !os(visionOS)
                     for i in 0 ..< 72 {
                         let y = size.height * (CGFloat(i) + 0.5) / 72
                         let bow = sin(CGFloat(i) * 0.28) * step * 0.45
@@ -328,6 +336,7 @@ struct XiangqiSurface: View {
                         let tint = i.isMultiple(of: 3) ? ink.opacity(0.06) : Color.white.opacity(0.11)
                         context.stroke(grain, with: .color(tint), lineWidth: step * 0.035)
                     }
+                    #endif
                     for (offset, title) in [(-2, "楚  河"), (2, "漢  界")] {
                         let label = Text(verbatim: title)
                             .font(.system(size: step * 0.52, weight: .medium, design: .serif))

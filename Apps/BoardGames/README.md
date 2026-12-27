@@ -35,13 +35,22 @@ own position. Only moves and existing room messages travel between players.
 - Choose a game for practice or open **Create Room** directly. Invite friends by
   sharing a link or reading out the four-character code. On the headset, use
   nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
-- Open **Study** to surround the current window with a landscape and lanterns.
-  Leaving the study keeps the game and room active. Use **Inspect Board** for a read-only view with
-  tilt and rotation. Return to play to place pieces on the front-facing grid.
-  Spectators have these viewing controls throughout. Angles are local.
+- The window starts in passthrough. Open **Study** to play in the lakeside
+  pavilion. Leaving the study keeps the game and room active. **Inspect Board**
+  lets you tilt, resize and rotate the board without placing a piece. Return
+  to play to make moves. Spectators can adjust the view while watching live
+  or rewinding. Use the angle button for a preset or the slider for fine
+  adjustments. Each player controls their own view.
+- In 13×13 or 19×19 Go and Gomoku, the magnifying glass lets you select one
+  of nine regions. Tap an enlarged intersection to return to the full board.
+  The usual instant and confirmation modes still apply. During Go scoring
+  the same control enlarges occupied points for marking and unmarking dead
+  groups. It cannot place new stones during scoring.
 - The host can change the game, swap first player and select a lineup between
   rounds. Friends can request a seat or watch. A spectator sees the public
-  position and can rewind independently. Army deployment remains private.
+  position and can rewind independently. Use the five timeline marks for
+  jumps in a long game, the arrows for individual turns, and **Back to Live**
+  to catch up. Army deployment remains private.
 - **Save and Leave** pauses a hosted room. Resume it on Home to let friends
   reconnect. **End Room** removes its checkpoint.
 
@@ -52,11 +61,23 @@ The immersive space contains no game state. The app window owns the room.
 
 For validation, run the BoardGamesVision scheme on a reserved Vision Pro
 simulator with a separate validation bundle suffix. Its UI tests use an
-isolated host entitlement and disable advertising. Run the existing iPhone,
+isolated host entitlement and disable advertising. The three-person tests
+run genuine host, guest and viewer sessions on loopback. They exercise the
+local transport without a public listener. Run the existing iPhone,
 Duo and iPad tests separately, one destination at a time. On physical hardware
 also check gaze precision at the board edges, direct and indirect gestures,
 window resizing, returning from immersion, StoreKit, and mixed-device network
 recovery in both hosting directions.
+
+### Spatial assets
+
+Kaya.png and Walnut.png supply wood grain. Stillwater.png supplies the
+distant panorama and image-based light. All three are original generated
+textures. The app bundles them in the spatial target only. RealityKit draws
+the movable board and pieces, the two bowls and the near study geometry.
+SwiftUI draws the markings, actions, projected move feedback and hit targets.
+The board can move independently of the desk. It does not require room
+scanning, plane detection, or camera access.
 
 ## Play
 

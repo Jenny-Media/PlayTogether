@@ -71,7 +71,7 @@ struct StarBoardView: View {
                         .allowsHitTesting(false)
                     #if os(visionOS)
                     if layer != .lens {
-                        YashiRelief(pieces: YashiPositions.star(game, grid: grid, path: preview))
+                        YashiRelief(pieces: YashiPositions.star(game, grid: grid, path: preview), outline: .star)
                         YashiMarbleMarks(game: game, grid: grid, origin: origin)
                     }
                     #endif
@@ -129,7 +129,7 @@ struct StarBoardView: View {
             Color.clear.frame(width: grid.step, height: grid.step).contentShape(Circle())
         }
         #if os(visionOS)
-        .buttonStyle(YashiPointStyle())
+        .buttonStyle(YashiPointStyle(circular: true))
         #else
         .buttonStyle(.plain)
         #endif
@@ -211,7 +211,13 @@ struct StarRouteControls: View {
                         .font(.subheadline.bold())
                 }
                 .accessibilityElement(children: .combine)
-                instruction.font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                instruction.font(.callout)
+                    #if os(visionOS)
+                    .foregroundStyle(.white.opacity(0.91))
+                    #else
+                    .foregroundStyle(.secondary)
+                    #endif
+                    .multilineTextAlignment(.center)
                     .accessibilityIdentifier("star-instruction")
             }
         }
@@ -364,10 +370,18 @@ struct StarSurface: View {
         let goals = (0 ..< 6).map { camp in
             (0 ..< game.seatCount).first { game.targetCamp(for: $0) == camp }
         }
-        return edge.fill(LinearGradient(colors: [honey, birch], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #if !os(visionOS)
+        let wood = edge.fill(LinearGradient(colors: [honey, birch], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #else
+        let wood = Group {
+            YashiCarving(outline: .star)
+        }
+        #endif
+        return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
+                    #if !os(visionOS)
                     for i in 0 ..< 80 {
                         let y = size.height * (CGFloat(i) + 0.5) / 80
                         let bow = cos(CGFloat(i) * 0.32) * step * 0.32
@@ -379,6 +393,7 @@ struct StarSurface: View {
                         let tint = i.isMultiple(of: 3) ? ink.opacity(0.055) : .white.opacity(0.13)
                         context.stroke(line, with: .color(tint), lineWidth: step * 0.044)
                     }
+                    #endif
 
                     for camp in 0 ..< 6 {
                         let color = goals[camp].map { StarMark.forSeat($0).color } ?? ink
@@ -392,7 +407,11 @@ struct StarSurface: View {
                         let radius = step * 0.47
                         let seal = Path(ellipseIn: CGRect(origin: center, size: .zero)
                             .insetBy(dx: -radius, dy: -radius))
+                        #if os(visionOS)
+                        context.fill(seal, with: .color(goals[camp] == nil ? Color(white: 0.16) : color))
+                        #else
                         context.fill(seal, with: .color(color.opacity(goals[camp] == nil ? 0.64 : 1)))
+                        #endif
                         context.stroke(seal, with: .color(honey), lineWidth: step * 0.042)
                         let label = Text(verbatim: String(camp + 1))
                             .font(.system(size: step * 0.57, weight: .bold, design: .rounded))
@@ -413,12 +432,16 @@ struct StarSurface: View {
                             endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
                     }
                 }
+                #if !os(visionOS)
                 .clipShape(edge)
+                #endif
             }
+            #if !os(visionOS)
             .overlay {
                 edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.74), .brown.opacity(0.56)],
                                                  startPoint: .top, endPoint: .bottom), lineWidth: step * 0.10)
             }
+            #endif
             .shadow(color: .brown.opacity(0.20), radius: step * 0.26, y: step * 0.16)
     }
 

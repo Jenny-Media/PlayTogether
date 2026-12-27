@@ -192,13 +192,6 @@ struct MatchPanes<Flat: View, Board: View, Controls: View>: View {
     @ViewBuilder let controls: (BoardFold) -> Controls
 
     var body: some View {
-        #if os(visionOS)
-        YashiTable(watching: watching) {
-            board(.book)
-        } controls: {
-            controls(.book)
-        }
-        #else
         BoardPanes {
             flat()
         } first: { fold in
@@ -206,7 +199,6 @@ struct MatchPanes<Flat: View, Board: View, Controls: View>: View {
         } second: { fold in
             pane(fold, first: false)
         }
-        #endif
     }
 
     @ViewBuilder private func pane(_ fold: BoardFold, first: Bool) -> some View {
