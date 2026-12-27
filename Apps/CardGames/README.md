@@ -7,20 +7,92 @@ Open [PlayTogether.xcworkspace](../../PlayTogether.xcworkspace) and select
 | Scheme | Use |
 | --- | --- |
 | `CardGames` | App and UI tests with the `CardGames` plan |
-| `CardGamesCI` | App, [CardKit](../../Packages/CardKit/README.md), Big Two, shared room and access suites |
+| `CardGamesCI` | App, [CardKit](../../Packages/CardKit/README.md), Big Two, ChineseCards, shared room and access suites |
 | `CardGamesPurchases` | Debug StoreKit catalog and the `CardPurchases` plan |
 
-## Play a hand
+## Start a table
 
 Choose 简体中文, 繁體中文, English or Español on first launch. Use the globe
 on the home screen to change the language independently of Board Games
-and the device.
+and the device. The [support and privacy links](../../Sites/CardGames/README.md)
+on Home follow your chosen game language.
 
-Start Big Two practice against three computers or invite two to four
-people including the host. The host chooses how many human seats to
-reserve. Computers fill the rest. The [rules and scoring](../../Games/Card/BigTwo/README.md)
-are available from home, the lobby and the table. Every seat starts with
-13 cards. The first play must include 3♦.
+Tap the current game name to choose from ten games. Big Two is the
+initial choice. For games with a variable table size, choose the total seat
+count under the name. **Create Room** opens a waiting room for that game.
+Share the QR, link or four-character code. In **Game and players**, select a
+different game or reserve fewer human seats to fill the rest with computers.
+The host and at least one guest must play. Changes keep the room code and
+cannot remove a guest. When shrinking the room would displace a guest,
+the remaining players move up in order and keep their reservations and
+pending confirmations. Open **Custom rules** in the same editor for
+one switch per title or two independent switches for Run Fast. A new room
+always uses standard rules. **Reset to standard** clears just the rule
+changes. Switching games also resets the rule choices.
+
+The room advertises its game, seats and rule preset together. Standard
+room IDs remain compatible with previous versions. A guest who cannot
+interpret a custom preset cannot join it. To switch games or change rules,
+all seated guests must be connected and able to confirm the change.
+The host must wait for each confirmation, including after a reconnect.
+Changing only the number of players leaves confirmations intact.
+
+**Join Room** opens the free nearby browser directly. Enter a nickname,
+scan the QR, enter the code or choose a nearby table. Check the advertised
+game, seat counts and each custom setting before joining. **Rules and scoring**
+opens the complete active rules from the preview, lobby or table. If the host
+changes the setup during preview, Join shows the updated settings for
+confirmation. Another change closes that confirmation. Tapping Join on an
+outdated listing returns to the latest preview if a seat is open or reserved
+for that guest, even after relaunch. If the room is full or the
+remaining seats are reserved for others, the guest sees the rejection.
+
+A guest can reconnect automatically while their seat is reserved. After
+release, a current guest must preview the table and tap Join again. Older
+Big Two guests cannot distinguish a new Join from a retry, so the host
+must approve their seat request. A change to the advertised setup cancels
+that request. When names overlap, use the seat numbers to identify players.
+
+A host save with pending rule confirmations or released seats requires
+a current build to restore it. A deal, saved hand and rematch all keep their
+original rules. **Game and players** is available only before the first
+hand, even if a rematch returns to the lobby to wait for a guest.
+Start a new room to change a running series.
+
+Replacing a player in a waiting rematch starts a fresh series under the
+same rules, including a new deal without prior tribute or levels. Once
+the hand has started, a replacement takes over the current cards and turn.
+Reconnecting to a reserved seat preserves the series in either case.
+
+From home, **Rules and scoring** also lets you set preferences for new
+practice games, saved separately per title. Resuming a practice hand shows
+its original rules. See [Big Two](../../Games/Card/BigTwo/README.md)
+and [ChineseCards](../../Games/Card/ChineseCards/README.md) for details.
+
+| Game | Seats | Main decision |
+| --- | --- | --- |
+| 大老二 · Big Two | 4 | Open with 3♦ and beat the lead |
+| 斗地主 · Dou Dizhu | 3 | Bid or play against the landlord |
+| 跑得快 · Run Fast | 3 | Beat the lead whenever possible |
+| 掼蛋 · Guan Dan | 4 | Help your partner finish and advance |
+| 十三水 · Chinese Poker | 2–4 | Set three private rows |
+| 升级 · Tractor | 4 | Choose trump, bury eight and win tricks |
+| 争上游 · Zheng Shangyou | 3–6 | Finish early for the next hand’s tribute |
+| 五十K · Five Ten King | 4 | Capture point cards with a partner |
+| 红十 · Red Tens | 4–5 | Find your hidden partner or play alone |
+| 炸金花 · Golden Flower | 2–6 | Look, call, raise, compare or fold for points only |
+
+Practice fills the rest of the table with computers. Each game keeps its
+own practice hand with the original seat count. A clock marks a resumable
+game in the chooser. The daily allowance is shared. There are no purchases,
+transfers, prizes or cash value for game points. The earlier Big Two
+store draft predates this catalogue. Review the full experience, including
+Golden Flower, before preparing new store materials or rating answers.
+
+## Big Two
+
+[Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.
+The first play must include 3♦.
 
 Drag a single card onto the table to play it. For a combination, tap the
 cards to select them and drag any selected card to the table, or tap Play.
@@ -35,7 +107,7 @@ actions to move it. The selection and order stay on this device. Each
 guest sees only their own hand, public plays, scores and remaining counts.
 
 Leaving solo practice saves the hand. To recover a hosted game after a
-restart, open Nearby and resume the previous table. Rejoin on the same
+restart, select the previous hosted table on Home. Rejoin on the same
 device. A released seat loses its reservation. A replacement takes over
 the remaining hand and starts a fresh series for everyone's scores.
 If discovery is unavailable after a restart, check Wi-Fi and Local Network
@@ -50,7 +122,11 @@ public scheme. For a parallel QA install set `VALIDATION_BUNDLE_SUFFIX`
 and use that suffix on the registered system scheme too. Discovery uses
 `_cards._tcp`. Never put another app's purchase IDs or recovery keys here.
 
-The provisional catalog uses an independent trial and lifetime unlock.
+Debug UI tests with `--isolated-practice` keep guest seat history under
+the run ID in temporary storage. Use the same `CARDS_HOST_TEST` UUID
+across launches of one test.
+
+The local StoreKit catalog mirrors the 14-day trial and US $4.99 lifetime unlock.
 A free player can start two practice hands a day. Joining, reconnecting
 and resuming a hand do not require payment. Verify the real terms and
 pricing separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)

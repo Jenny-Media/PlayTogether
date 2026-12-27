@@ -1,0 +1,9 @@
+{
+  "id" : "83d80336-e738-4b25-8df5-466cec0d2dda",
+  "targets" : [
+    {
+      "id" : "9da84561-e34d-4b16-87b2-f5ec7ccb560a",
+      "name" : "CardGames"
+    }
+  ]
+}

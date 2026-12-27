@@ -1,0 +1,194 @@
+[
+  {
+    "id": "big-two",
+    "name": "Big Two",
+    "seats": "4",
+    "play": [
+      "Each player gets 13 cards. The first play must include the 3♦. Ranks run from 3 to 2, with ties broken by suit in the order ♦ < ♣ < ♥ < ♠. Play a single, pair, triple or five-card combination. Three passes in a row clear the table.",
+      "Beat the previous play with the same number of cards. From lowest to highest, five-card hands are straight, flush, full house, four of a kind plus one card, and straight flush.",
+      "You can play again after passing. When three players pass in a row, the last player to play cards leads with any valid combination.",
+      "The first player to run out of cards wins. Everyone else loses 1 point per card left, doubled for 8 to 12 cards and tripled for 13. The winner earns all those points.",
+      "The same group keeps its scores across hands and reconnects. Releasing or replacing a player resets everyone’s totals, keeping the current hand.",
+      "Tap a card to select or deselect it. Drag one card or a selected group to the table to play. You can also select cards and tap Play. Use the Sort menu to move a single card. Hint only selects cards."
+    ],
+    "switches": [
+      [
+        "Allow A2345",
+        "A2345 is the lowest straight or straight flush. No other straight can include a 2.",
+        "Aces are high in straights. Twos are excluded."
+      ]
+    ]
+  },
+  {
+    "id": "landlord",
+    "name": "Dou Dizhu",
+    "seats": "3",
+    "play": [
+      "Start with 17 cards. Bid 1–3 or pass. The highest bidder takes three extra cards and faces both farmers. All passes trigger a redeal.",
+      "Play singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, or quads with two singles or two pairs. A plane is a run of two or more consecutive triples. Play it alone or add one single per triple or one pair per triple. The wings cannot include both jokers. Bombs, rockets and springs double the score. The landlord pays or earns twice as much.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
+    ],
+    "switches": [
+      [
+        "Require distinct singles with a four",
+        "Four with two singles cannot carry a pair or both jokers. 6666 + 78 is legal, 6666 + 77 is not.",
+        "A four with two singles may carry a pair or both jokers."
+      ]
+    ]
+  },
+  {
+    "id": "runFast",
+    "name": "Run Fast",
+    "seats": "3",
+    "play": [
+      "Deal 16 each. Keep only the ♠2 among twos and remove ♠A. Open with ♠3. Beat a play if possible. If the next player has one card left, any single you play must be your highest, whether leading or replying.",
+      "Play singles, pairs, triples, triples with two extra cards, runs of 5 or more cards, two or more consecutive pairs, or quads with three extra cards. A plane is a run of two or more consecutive triples. Play it alone or add two extra cards per triple, as in 333444 + 5678. Bombs beat regular plays. A full hand costs double.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers.",
+      "The first player out wins all points lost by the others. Each card left costs 1 point. The room rule determines whether a lone card counts."
+    ],
+    "switches": [
+      [
+        "No three plus one to finish",
+        "You can’t go out with a triple plus one or a plane with one extra card per triple.",
+        "To go out, a triple or each triple in a plane may carry just one extra card."
+      ],
+      [
+        "Count the last card",
+        "One card left costs 1 point.",
+        "One card left costs no points."
+      ]
+    ]
+  },
+  {
+    "id": "guandan",
+    "name": "Guan Dan",
+    "seats": "4",
+    "play": [
+      "Two decks. Sit opposite your partner. Heart level cards can stand for any non-joker. The first finisher’s team advances 1–3 levels based on the partner’s place.",
+      "Singles, pairs, triples, full houses, five-card straights, three pairs or two triples in sequence. Straight flush beats a five-card bomb, six beats that, four jokers beat all. Tribute is automatic unless blocked by both big jokers.",
+      "Start at 2. Each new hand uses the level of the team that finished first last hand. Level cards rank below the jokers and above all other cards. The rest rank from 2, A, K down to 3, skipping the level. A heart of the active level can replace any non-joker.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Runs cannot include jokers. Twos can appear only in A2345, AA 22 33 or AAA 222. If the wild hearts allow several plays, tap Play to choose the combination and rank.",
+      "If the first finisher’s partner finishes second, third or fourth, the winning team advances 3, 2 or 1 levels respectively. Each winner gains that many points and each opponent loses the same amount. Levels stop at ace. When a team already at ace wins, both teams reset to 2."
+    ],
+    "switches": [
+      [
+        "Higher tribute leads",
+        "After a double loss, the higher tribute goes to the winner and its giver leads. The higher seat number breaks ties.",
+        "After a double loss, the higher-numbered losing seat gives tribute to the winner and leads unless tribute is blocked."
+      ]
+    ]
+  },
+  {
+    "id": "thirteen",
+    "name": "Chinese Poker",
+    "seats": "2–4",
+    "play": [
+      "Select 13 cards in order for rows of 3, 5 and 5. Each row must be at least as strong as the previous one.",
+      "Tap cards in order and tap again to remove. The front allows high card, pair or trips. Compare each row with every rival. Win one point per row.",
+      "Once everyone confirms, all three rows of every hand are revealed. Tied rows score zero."
+    ],
+    "switches": [
+      [
+        "No sweep bonus",
+        "Winning all three rows against one player scores 3 points.",
+        "Winning all three rows against one player scores 6 points."
+      ]
+    ]
+  },
+  {
+    "id": "tractor",
+    "name": "Tractor",
+    "seats": "4",
+    "play": [
+      "Two decks and opposite partners. The dealer chooses trump and buries eight cards. Challengers take over at 80 points.",
+      "Lead a single, a pair or consecutive pairs of one suit (a tractor). Fives score 5 points. Tens and kings score 10 each.",
+      "Start at level 2. Each hand uses the dealer’s team level. The chosen suit, all cards of that level in every suit and both jokers count as trump.",
+      "The big joker beats the small joker, followed by the level card in the chosen suit, then the other level cards (tied). The remaining trumps and each side suit rank from A down to 2, skipping the level.",
+      "Play as many cards as the leader. All trumps form one suit. Follow the led suit. If you’re short, play all you have in that suit and fill with other cards. If you have none, you can win with trumps of the same shape.",
+      "Against a pair, you must play a pair in the led suit if you can. Against a tractor, match its full length in that suit if possible. Otherwise play as many pairs in that suit as you can.",
+      "Defenders advance 3 levels if the challengers score 0, 2 levels for 1–39 and 1 level for 40–79. At 80 the challengers take over and gain a level per full 40 above 80. Each player wins or loses the number of levels gained, with a minimum of 1 point."
+    ],
+    "switches": [
+      [
+        "Fixed 2× bottom bonus",
+        "When attackers take the last trick, buried points always count twice, even with a pair.",
+        "Attackers winning the last trick multiply buried points by twice the lead length. A single gives 2×, a pair 4×."
+      ]
+    ]
+  },
+  {
+    "id": "shangyou",
+    "name": "Zheng Shangyou",
+    "seats": "3–6",
+    "play": [
+      "Finish early to rank higher. Next hand, last gives first their highest card and receives the lowest in return.",
+      "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Both jokers together form the highest bomb and beat any four of a kind. Places are two points apart. Scores sum to zero. Last place leads the next hand.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
+    ],
+    "switches": [
+      [
+        "Skip tribute",
+        "No tribute or return card on the next deal.",
+        "Next deal, last place gives their highest card to first place and receives the lowest in return."
+      ]
+    ]
+  },
+  {
+    "id": "fiftyK",
+    "name": "Five Ten King",
+    "seats": "4",
+    "play": [
+      "Two decks and opposite partners. Make 5-10-K bombs and capture points. The first team out takes the remaining points.",
+      "Play singles, pairs, triples, full houses, straights and runs of pairs or triples. Bombs rank from mixed 5-10-K to suited 5-10-K, four or more alike and four jokers.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers.",
+      "Each 5 is worth 5 points. Tens and kings are worth 10 each. Each player scores their team’s total minus 100."
+    ],
+    "switches": [
+      [
+        "Tie suited 5–10–K sets",
+        "Suited 5–10–K sets tie with one another and still beat mixed sets.",
+        "Suited 5–10–K sets rank ♦ < ♣ < ♥ < ♠."
+      ]
+    ]
+  },
+  {
+    "id": "redTen",
+    "name": "Red Tens",
+    "seats": "4–5",
+    "play": [
+      "The ♥10 and ♦10 holders are secret partners. Holding both means playing alone. First team out wins.",
+      "Singles, pairs, triples, runs and four-card bombs. A red ten is the highest single. Both red tens beat bombs. Gain or lose one point per opponent.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
+    ],
+    "switches": [
+      [
+        "Reveal teams at the deal",
+        "Red Ten holders are marked from the deal. Hands stay private.",
+        "Red Ten holders start hidden."
+      ]
+    ]
+  },
+  {
+    "id": "goldenFlower",
+    "name": "Golden Flower",
+    "seats": "2–6",
+    "play": [
+      "Three cards each. Points only, no money or prizes. Play blind, look, raise, compare or fold.",
+      "Start at one point each, base capped at five. Looking doubles the cost, comparing doubles it again. Challenger loses ties. Trips beat straight flush, flush, straight, pair and high card in that order. A-2-3 is the lowest straight and, when suited, the lowest straight flush.",
+      "The last player in wins without showing cards. At the turn limit, all remaining hands are revealed. The strongest wins, with ties going to the lower seat number. The winner takes the pool. Everyone subtracts their own contribution."
+    ],
+    "switches": [
+      [
+        "Short round",
+        "The table gets 3 turns per starting player in total. Calls, raises, comparisons and folds count. Peeking is free.",
+        "The table gets 6 turns per starting player in total. Calls, raises, comparisons and folds count. Peeking is free."
+      ]
+    ]
+  }
+]

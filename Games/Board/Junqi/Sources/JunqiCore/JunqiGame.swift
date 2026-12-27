@@ -16,8 +16,14 @@ public struct JunqiGame: Equatable, Codable, Sendable {
     public var result: JunqiResult? { state.result }
 
     public init(variant: JunqiVariant = .flip, startingSeat: Int = 0) {
+        var rng = SystemRandomNumberGenerator()
+        self.init(variant: variant, startingSeat: startingSeat, using: &rng)
+    }
+
+    /// Supply a generator to reproduce a deal without exposing the hidden deck.
+    public init<R: RandomNumberGenerator>(variant: JunqiVariant = .flip, startingSeat: Int = 0, using rng: inout R) {
         self.init(variant: variant, startingSeat: startingSeat,
-                  deck: variant == .flip ? Self.flipArmy.shuffled() : [])
+                  deck: variant == .flip ? Self.flipArmy.shuffled(using: &rng) : [])
     }
 
     static let flipArmy: [JunqiPiece] = [0, 1].flatMap { owner in

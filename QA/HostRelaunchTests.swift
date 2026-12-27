@@ -143,9 +143,9 @@ final class HostRelaunchTests: XCTestCase {
         XCTAssertEqual(try position(guest).firstSeat, 1)
         XCTAssertEqual(try position(guest).moveCount, 0)
         #else
-        let view = try position(guest).visible
+        let view = try XCTUnwrap(position(guest).visible)
         XCTAssertEqual(view.moveCount, 1)
-        let other = try XCTUnwrap(host.snapshot?.game?.visible.hand)
+        let other = try XCTUnwrap(host.snapshot?.game?.visible?.hand)
         XCTAssertTrue(Set(view.hand).isDisjoint(with: other))
         while host.snapshot?.phase == .playing {
             let revision = try XCTUnwrap(host.snapshot?.revision)
@@ -153,12 +153,12 @@ final class HostRelaunchTests: XCTestCase {
             try await until { !guest.pendingAction && guest.snapshot?.revision == revision + 1 }
         }
         XCTAssertEqual(guest.snapshot?.phase, .finished)
-        let scores = try position(guest).visible.scores
-        XCTAssertEqual(host.snapshot?.game?.visible.scores, scores)
+        let scores = try XCTUnwrap(position(guest).visible).scores
+        XCTAssertEqual(host.snapshot?.game?.visible?.scores, scores)
         try host.rematch(game: XCTUnwrap(host.hostRoom?.game).nextRound())
         try await until { guest.snapshot?.phase == .playing }
-        XCTAssertEqual(try position(guest).visible.scores, scores)
-        XCTAssertEqual(try position(guest).visible.hand.count, 13)
+        XCTAssertEqual(try XCTUnwrap(position(guest).visible).scores, scores)
+        XCTAssertEqual(try XCTUnwrap(position(guest).visible).hand.count, 13)
         #endif
         guard try XCTUnwrap(testRun).failureCount == 0 else { return }
         guard host.leave(), try host.savedHost() == nil else {
@@ -174,9 +174,9 @@ final class HostRelaunchTests: XCTestCase {
         let board = try XCTUnwrap(host.hostRoom?.game.board)
         let seat = try XCTUnwrap(board.turn)
         let move = try XCTUnwrap(board.view(for: seat).computerMove())
-        if seat == 0 { try host.submit(move) }
-        else if seat == 1 { try guest.submit(move) }
-        else { try host.submitComputer(move, at: seat) }
+        if seat == 0 { try host.submit(CardMove(move)) }
+        else if seat == 1 { try guest.submit(CardMove(move)) }
+        else { try host.submitComputer(CardMove(move), at: seat) }
     }
     #endif
 

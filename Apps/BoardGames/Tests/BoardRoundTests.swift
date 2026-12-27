@@ -125,7 +125,9 @@ final class BoardRoundTests: XCTestCase {
             var game = title.newRound()
             var easyDiffers = false
             var hardDiffers = false
-            for _ in 0..<16 {
+            // Easy and Medium first diverge on move 28 of the two-player Star opening.
+            let limit = title == .star ? 32 : 16
+            for _ in 0..<limit {
                 let position = game.view(for: 0)
                 guard let seat = position.activeSeat else { break }
                 let medium = try XCTUnwrap(game.computerMove())

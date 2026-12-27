@@ -17,10 +17,10 @@ extension ChessGame {
     public func computerMove(difficulty: ChessDifficulty = .medium) -> ChessMove? {
         guard turn != nil else { return nil }
         var candidate = self
-        return candidate.search(depth: difficulty.depth, alpha: -100_000, beta: 100_000).move
+        return candidate.search(depth: difficulty.depth, level: difficulty, alpha: -100_000, beta: 100_000).move
     }
 
-    private mutating func search(depth: Int, alpha: Int, beta: Int) -> (score: Int, move: ChessMove?) {
+    private mutating func search(depth: Int, level: ChessDifficulty, alpha: Int, beta: Int) -> (score: Int, move: ChessMove?) {
         if outcome == .draw { return (0, nil) }
         if winner != nil { return (-90_000 - depth, nil) }
         guard depth > 0 else { return (evaluate(), nil) }
@@ -34,8 +34,32 @@ extension ChessGame {
         var best = alpha
         var choice: ChessMove?
         for (move, _) in ordered {
+            let captured = piece(at: move.to)
             playLegalMove(move)
-            let score = -search(depth: depth - 1, alpha: -beta, beta: -best).score
+            var score = -search(depth: depth - 1, level: level, alpha: -beta, beta: -best).score
+            if depth == 1, outcome == .playing, level == .easy {
+                // Price immediate material threats without searching quiet replies.
+                var risk = 0
+                for attack in legalMoves {
+                    guard let victim = piece(at: attack.to), victim.kind.value > risk else { continue }
+                    let defended = current.advancing(attack).legalMoves.contains { $0.to == attack.to }
+                    let trade = defended ? (piece(at: attack.from)?.kind.value ?? 0) / 2 : 0
+                    risk = max(risk, victim.kind.value - trade)
+                }
+                score -= risk
+            }
+            if depth == 1, outcome == .playing, level == .medium, captured != nil,
+               legalMoves.contains(where: { $0.to == move.to }) {
+                // Estimate the immediate recapture at the horizon.
+                score -= piece(at: move.to)?.kind.value ?? 0
+            }
+            if depth == 1, level == .hard, outcome == .playing,
+               let captured, captured.kind != .queen, piece(at: move.to)?.kind == .queen,
+               legalMoves.contains(where: { $0.to == move.to }) {
+                // A queen raid at the search horizon may invite a recapture.
+                // Discount the risk by half a pawn without assuming the exchange is forced.
+                score -= ChessKind.pawn.value / 2
+            }
             undo()
             if score > best {
                 best = score

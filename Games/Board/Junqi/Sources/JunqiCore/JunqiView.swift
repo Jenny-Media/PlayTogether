@@ -90,6 +90,16 @@ public struct JunqiView: Equatable, Codable, Sendable {
         return piece.owner == nil
     }
 
+    /// Look only at public movement, never the concealed ranks.
+    func reversedRecentMove(from: Int, to: Int) -> Bool {
+        history.suffix(seatCount * 2).contains { step in
+            if case .moved(let start, let target, _) = step.event {
+                return start == to && target == from
+            }
+            return false
+        }
+    }
+
     func canPlay(_ seat: Int) -> Bool {
         if variant == .flip && pieces.contains(where: { $0 != nil && $0?.owner == nil }) { return true }
         let geometry = board

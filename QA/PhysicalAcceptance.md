@@ -100,7 +100,10 @@ return to their original seats without receiving a new invitation.
 | [Board Games](../Apps/BoardGames/README.md) | Play two-phone 五子棋 through five in a row. Check turns, rematch colors and replay. With waiting enabled, add two guests, verify read-only live play, previous move, return to live and seat requests for waiting members and switch the group to four-person 跳棋. In Confirm Move, drag across multiple jumps and cancel, then tap the same destination and confirm. Compare move counts. Repeat with two humans and two computers. In 军棋, check an early lift or slide off cancels a flip. Check ranks stay private until the host accepts a release or explicit confirmation. Verify changing hints and connection messages leave the board and confirm buttons in place. |
 | Board Games practice and Go | Compare the three practice levels and switch games to check each saved level. In 围棋, drag on 19×19, capture and request a takeback. Pass on both phones, mark dead groups, reconnect before the other player approves, change a proposal and confirm that both sides must accept again. Resume, finish and swap colors. Check that an older client can still play Gomoku without being switched to Go. |
 | [Big Two](../Games/Card/BigTwo/README.md) | Use four human devices, then two humans and two computers. Check 13 cards each, 3♦ opening, private reordering, three passes, scoring and carryover. The returning guest must recover exactly their cards, turn and score. Nobody sees an opponent’s hand, including via VoiceOver. |
-| Board and Card host restart | Terminate the host app midgame without choosing Leave. Reopen the app (Home for Board Games, Nearby for Card Games), resume the saved room and reconnect guests. Check the same invite, seats, turn and last committed action with no duplicate. Explicitly ending the room should clear recovery. |
+| Card Games seat release | Background a guest and release the seat. Switch from Big Two to Run Fast with both custom rules. Return the guest and check that they must review the new setup and tap Join. Repeat with a reset to standard rules. Reconnect without releasing the seat and verify normal recovery. |
+| Card Games rematch | Start the next hand while a guest is offline. In the waiting room replace that guest. Verify a fresh series, unchanged rules, no inherited tribute and initial levels in Guan Dan and Tractor. Check a live takeover preserves the dealt cards. |
+| Guan Dan wildcards | Use both heart level cards with two tens and two jacks at level 2. Choose between three pairs and two triples. Check that guests see the chosen shape and high rank after reconnection and can only answer with a matching higher run or a bomb. |
+| Board and Card host restart | Terminate the host app midgame without choosing Leave. Reopen the app, select the saved room on Home, resume it and reconnect guests. Check the same invite, seats, turn and last committed action with no duplicate. Explicitly ending the room should clear recovery. |
 
 Record each check separately. Use pass, fail, blocked or pending. Keep
 evidence private and omit account details, invite codes and hidden hands.
@@ -124,7 +127,7 @@ a separate test environment.
 | --- | --- | --- | --- | --- | --- | --- |
 | Mahjong | Pending | Pending | Pending | Pending | Pending | Pending / pending |
 | Board Games | 1.0.0 (19), `c1da832` | Complete | Internal and external testing | Room-first update pending | [Checklist](BoardGamesRelease.md) | Public version unsubmitted |
-| Card Games | Pending | Pending | Pending | Pending | Pending | Pending / pending |
+| Card Games | Pending | Pending | Pending | Pending | [Store preparation](CardGamesStoreDraft.md) | Pending / pending |
 
 For each app check localized descriptions, promotional text, screenshots,
 purchase terms, reviewer notes, TestFlight instructions, support and privacy
@@ -193,9 +196,9 @@ before changing any identifiers or prices.
 
 ## Store preparation and recovery
 
-The [Board Games](BoardGamesStoreDraft.md) and [Big Two](CardGamesStoreDraft.md)
-drafts cover the five proposed storefront locales, tester instructions and
-gallery shots. Treat names, access terms and screenshots as proposals.
+Use the [Board Games draft](BoardGamesStoreDraft.md) and the
+[Card Games store preparation guide](CardGamesStoreDraft.md). The historical
+Big Two copy and gallery plan need updating for the full ten-game collection.
 Use [the support checklist](SupportReadiness.md) before entering any new URL.
 
 Tag the exact approved commit independently per product. Keep App Review

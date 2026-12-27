@@ -2,7 +2,7 @@
 import SwiftUI
 import GoCore
 import GomokuCore
-import PlayTogetherKit
+@_spi(Testing) import PlayTogetherKit
 
 struct YashiCapture: View {
     let frame: String
@@ -91,8 +91,8 @@ struct YashiCapture: View {
     private func seatRoom(start: Bool) async throws {
         let rules = GroupSetup(.go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
-        try await waitFor { host.simulatorLoopback != nil }
-        guard let ad = host.simulatorLoopback else { throw NearbyRoomError.unavailable }
+        try await waitFor { other.discoverLoopback(host) }
+        guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
         try other.join(ad, name: "云舟", token: UUID())
         try await waitFor { other.status == .joined }
         if start {

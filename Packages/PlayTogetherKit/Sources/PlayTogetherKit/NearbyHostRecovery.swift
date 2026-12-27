@@ -85,8 +85,10 @@ public struct NearbyHostRecovery {
 
     func save<Game: RoomGame>(_ room: GameRoom<Game>, name: String, key: Curve25519.KeyAgreement.PrivateKey,
                               service: NearbyService, gameID: String, version: String, creating: Bool) throws {
-        // A legacy build could otherwise decode a unified party, then rewrite it without memberships.
-        let header = Header(format: room.unified == nil ? 1 : 2, rulesVersion: rulesVersion, service: service.type,
+        // Older builds must not silently discard pending confirmations, released
+        // reservations or unified memberships when rewriting the host save.
+        let format = room.unified != nil ? 2 : (room.needsLobbyProtection ? 3 : 1)
+        let header = Header(format: format, rulesVersion: rulesVersion, service: service.type,
                             gameID: gameID, wireVersion: version)
         let checkpoint = Checkpoint(header: header, room: room, name: name, identity: key.rawRepresentation)
         guard let data = try? JSONEncoder().encode(checkpoint) else { throw NearbyRoomError.checkpointFailed }
@@ -101,12 +103,14 @@ public struct NearbyHostRecovery {
         guard let header = try? decoder.decode(Envelope.self, from: data).header else {
             throw NearbyRoomError.invalidCheckpoint
         }
-        guard (1...2).contains(header.format), header.rulesVersion == rulesVersion, header.gameID == gameID,
+        guard (1...3).contains(header.format), header.rulesVersion == rulesVersion, header.gameID == gameID,
               header.service == service.type, service.supportedVersions.contains(header.wireVersion) else {
             throw NearbyRoomError.incompatibleCheckpoint
         }
         guard let saved = try? decoder.decode(Checkpoint<Game>.self, from: data),
-              (saved.room.unified == nil ? 1 : 2) == header.format,
+              // Earlier fixed-table checkpoints may already contain a review in format 1.
+              (saved.room.unified != nil) == (header.format == 2),
+              header.format != 3 || saved.room.needsLobbyProtection,
               saved.room.validCheckpoint,
               let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: saved.identity) else {
             throw NearbyRoomError.invalidCheckpoint

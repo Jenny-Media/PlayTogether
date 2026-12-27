@@ -63,7 +63,10 @@ recomputing the board, checks, repetition and final result. An undo reverses
 one move or the latest resignation or agreed draw. The room or app handles
 consent. Replay takes a move count, with zero showing the starting position.
 
-Computer practice uses a deterministic opponent. It takes an immediate win,
-then ranks moves by the value captured, the opponent's best available capture,
-check, progress and central control. Ties follow source and destination in
-row order. Run `swift test` from this directory to exercise the package.
+The practice computer takes an immediate win and scores captures, check,
+progress and central control. Easy considers whether the moving piece
+would be exposed. Medium checks all opposing captures. Hard considers
+recaptures and checks opposing replies for forced losses. Ties follow
+source and destination in row order.
+
+Run `swift test` from this directory to exercise the package.

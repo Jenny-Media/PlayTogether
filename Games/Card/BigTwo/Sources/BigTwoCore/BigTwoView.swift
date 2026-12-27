@@ -6,6 +6,7 @@ public struct BigTwoView: Sendable, Codable, Equatable {
     public let viewer: Int?
     public let hand: [PlayingCard]
 
+    public var lowAce: Bool { round.lowAce }
     public var counts: [Int] { round.counts }
     public var turn: Int? { round.turn }
     public var winner: Int? { round.winner }
@@ -25,7 +26,7 @@ public struct BigTwoView: Sendable, Codable, Equatable {
     public var canPass: Bool { canAct && lead != nil }
 
     public func canPlay(_ cards: [PlayingCard]) -> Bool {
-        guard let viewer, canAct, let play = BigTwoPlay(cards, by: viewer) else { return false }
+        guard let viewer, canAct, let play = BigTwoPlay(cards, by: viewer, lowAce: lowAce) else { return false }
         return round.accepts(play) && Set(cards).isSubset(of: hand)
     }
 
@@ -61,7 +62,7 @@ public struct BigTwoView: Sendable, Codable, Equatable {
             func visit(_ offset: Int) {
                 let needed = size - selection.count
                 if needed == 0 {
-                    guard let play = BigTwoPlay(sorted: selection, seat: viewer), round.accepts(play) else { return }
+                    guard let play = BigTwoPlay(sorted: selection, seat: viewer, lowAce: lowAce), round.accepts(play) else { return }
                     if best?.beats(play) ?? true { best = play }
                     return
                 }

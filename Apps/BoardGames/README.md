@@ -252,6 +252,8 @@ those rooms before creating a new one.
 
 ## Practice difficulty
 
+Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to compare adjacent levels with paired openings and replay checks.
+
 Each game remembers Easy, Medium or Hard locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The
 host also controls the level of any computer seats in Chinese Checkers.
@@ -259,12 +261,12 @@ A change applies to the next computer decision and keeps the saved game.
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |
-| Gomoku | Build own lines | Block wins and forks | Compare forcing moves and replies |
-| Xiangqi | Seek captures | Consider material at risk | Read captures and recaptures |
-| Chinese Checkers | Step or single jump | Plan multi-jump routes | Leave jumps for trailing pieces |
-| Junqi | Prefer attacking | Evaluate visible battles | Protect the flag and avoid costly blind attacks |
-| Chess | Search one ply | Two plies | Three plies |
-| Go | Prefer captures | Save threatened chains | Read possible recaptures |
+| Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies |
+| Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures |
+| Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes |
+| Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines |
+| Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check |
+| Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures |
 
 ## Go
 

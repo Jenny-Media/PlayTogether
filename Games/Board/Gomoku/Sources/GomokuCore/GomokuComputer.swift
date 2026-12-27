@@ -19,7 +19,8 @@ extension GomokuGame {
                 if attack.wins {
                     priority = 4
                 } else if difficulty == .easy {
-                    priority = 0
+                    // Notice an uninterrupted four. Broken threats need a closer look.
+                    priority = defense.straightFour ? 3 : 0
                 } else if defense.wins {
                     priority = 3
                 } else if attack.nextWins.count > 1 {
@@ -31,7 +32,10 @@ extension GomokuGame {
                 }
                 let dx = column - center
                 let dy = row - center
-                let weight = attack.score + (difficulty == .easy ? defense.score / 8 : defense.score)
+                var weight = attack.score + (difficulty == .easy ? defense.score / 2 : defense.score)
+                if difficulty == .hard {
+                    weight += attack.pressure + defense.pressure
+                }
                 let rank = (priority, attack.wins ? 0 : weight, -(dx * dx + dy * dy))
                 if difficulty == .hard { candidates.append((point, rank)) }
                 if rank > bestRank {
@@ -41,11 +45,17 @@ extension GomokuGame {
             }
         }
         guard difficulty == .hard, bestRank.0 < 2 else { return best }
+        candidates.sort { $0.rank > $1.rank }
+        var budget = 14
+        if let win = forcingWin(points: candidates.map(\.point), forcedBlock: nil, depth: 4, budget: &budget) {
+            return win
+        }
+        if bestRank.0 == 1 { return best }
 
         // Compare the strongest answers to the leading moves. A forced block
         // gives us the initiative, even when the first move scores less.
         var value = Int.min
-        for (point, rank) in candidates.sorted(by: { $0.rank > $1.rank }).prefix(8) {
+        for (point, rank) in candidates.prefix(8) {
             var next = self
             guard next.place(point, by: stone) else { continue }
             let attack = threats(at: point, for: stone).0
@@ -55,22 +65,48 @@ extension GomokuGame {
             for (reply, _) in candidates where reply != point && (forced == nil || forced == reply) {
                 let (response, followUp) = next.threats(at: reply, for: stone.opponent)
                 if followUp.nextWins.count > 1 { continuations += 1 }
-                risk = max(risk, response.score + (response.nextWins.count > 1 ? 10_000 : 0))
+                risk = max(risk, response.score + response.pressure + (response.nextWins.count > 1 ? 10_000 : 0))
             }
             // Count ways to create an open four. The opponent can occupy
             // one of these points, so multiple continuations are valuable.
-            let initiative = attack.score / 2 + min(continuations, 4) * 45
+            let initiative = min(continuations, 4) * 80 + attack.pressure * 2 + attack.score
             let net = rank.1 + initiative - risk + (forced == nil ? 0 : 60)
             if net > value { value = net; best = point }
         }
         return best
     }
 
+    /// Search continuous fours. Each defender reply must fill the attacker's
+    /// only winning point. A counter-threat also constrains our next move.
+    private func forcingWin(points: [GomokuPoint], forcedBlock: GomokuPoint?,
+                            depth: Int, budget: inout Int) -> GomokuPoint? {
+        guard let stone = turn, depth > 0, budget > 0 else { return nil }
+        budget -= 1
+        for point in points where (forcedBlock == nil || forcedBlock == point) && canPlace(at: point) {
+            let attack = threats(at: point, for: stone).0
+            if attack.wins || attack.nextWins.count > 1 { return point }
+            guard depth > 1, budget > 0, let block = attack.nextWins.first else { continue }
+            var next = self
+            guard next.place(point, by: stone) else { continue }
+            let answer = next.threats(at: block, for: stone.opponent).0
+            guard !answer.wins, answer.nextWins.count < 2, next.place(block, by: stone.opponent) else { continue }
+            if next.forcingWin(points: points, forcedBlock: answer.nextWins.first,
+                               depth: depth - 1, budget: &budget) != nil { return point }
+        }
+        return nil
+    }
+
     private struct Threats {
         var wins = false
+        var straightFour = false
         // Two different winning replies cannot both be blocked in one turn.
         var nextWins: Set<GomokuPoint> = []
         var score = 0
+        var openThrees = 0
+        var pressure: Int {
+            // Two intersecting open threes can force a fork on the next move.
+            openThrees * 65 + (openThrees >= 2 ? 1500 : 0)
+        }
 
         mutating func record(stones: Int, gap: GomokuPoint?) {
             switch stones {
@@ -91,6 +127,8 @@ extension GomokuGame {
         var attack = Threats()
         var defense = Threats()
         for axis in Self.axes {
+            var priorAttack = false, priorDefense = false
+            var openAttack = false, openDefense = false
             for start in -4...0 {
                 guard point.offset(axis, by: start).index != nil,
                       point.offset(axis, by: start + 4).index != nil else { continue }
@@ -105,9 +143,20 @@ extension GomokuGame {
                         gap = neighbor
                     }
                 }
+                // Adjacent five-cell windows with the same three stones
+                // give an open four after filling the gap between their ends.
+                let emptyStart = start != 0 && stone(at: point.offset(axis, by: start)) == nil
+                let emptyEnd = start != -4 && stone(at: point.offset(axis, by: start + 4)) == nil
+                if priorAttack && emptyEnd && friendly == 2 && enemy == 0 { openAttack = true }
+                if priorDefense && emptyEnd && enemy == 2 && friendly == 0 { openDefense = true }
+                priorAttack = friendly == 2 && enemy == 0 && emptyStart
+                priorDefense = enemy == 2 && friendly == 0 && emptyStart
                 if enemy == 0 { attack.record(stones: friendly, gap: gap) }
+                if enemy == 4 && (start == -4 || start == 0) { defense.straightFour = true }
                 if friendly == 0 { defense.record(stones: enemy, gap: gap) }
             }
+            if openAttack { attack.openThrees += 1 }
+            if openDefense { defense.openThrees += 1 }
         }
         return (attack, defense)
     }
