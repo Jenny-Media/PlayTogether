@@ -54,12 +54,12 @@ struct JunqiTactics {
         guard remaining > 0, !budget.shouldStop else { return nil }
         remaining -= 1
         let turnsLeft = view.seatCount * JunqiGame.movesPerSeat - view.moveCount - ply
-        if turnsLeft <= 0 {
-            // Flag captures are resolved by the parent. Immobilization also
-            // beats the move limit. A draw cancels all accumulated gains.
-            return view.canPlay(seat, on: pieces) ? -balance : ply * 100 - 100_000
+        if turnsLeft <= 0 || (depth <= -2 && turnsLeft > 1) {
+            // Immobilization takes precedence over both the move limit
+            // and the evaluation cutoff. A draw cancels accumulated gains.
+            guard view.canPlay(seat, on: pieces) else { return ply * 100 - 100_000 }
+            return turnsLeft <= 0 ? -balance : 0
         }
-        if depth <= -2 && turnsLeft > 1 { return 0 }
         let quietSearch = depth <= 0 && turnsLeft > 1
         let enemy = 1 - seat
         let flag = pieces.firstIndex(of: JunqiPiece(owner: enemy, rank: .flag))
@@ -71,11 +71,13 @@ struct JunqiTactics {
         let flipping = view.variant == .flip
         var moves = [Option]()
         var coveredCount = 0
+        var canMove = false
         for from in board.points {
             guard let unit = pieces[from] else { continue }
             if unit.owner == nil { coveredCount += 1; continue }
             guard unit.owner == seat, let rank = unit.rank, rank.mobile else { continue }
             for to in board.targets(from: from, for: seat, pieces: pieces) {
+                canMove = true
                 let victim = pieces[to]?.rank
                 if quietSearch && victim == nil { continue }
                 let battle = victim.map { JunqiBattle.resolve(rank, against: $0) }
@@ -127,6 +129,8 @@ struct JunqiTactics {
             }
         }
 
+        // A quiet move still prevents immobilization in a capture-only search.
+        if coveredCount == 0 && !canMove { return ply * 100 - 100_000 }
         // With at least two pieces still covered a final move always leaves
         // another possible flip. Only a flag capture (handled above) can win.
         if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
@@ -140,17 +144,12 @@ struct JunqiTactics {
             let gain = (flag == nil ? 0 : -60) + (ownFlag == nil ? 0 : 10)
                 + (ply == 0 ? flip?.value ?? 0 : 0)
             var next = pieces
-            // The final ply is searched even at the usual depth cutoff.
-            let nearLimit = turnsLeft <= Self.flipHorizon + 1
-            if nearLimit && coveredCount == 1, let flip {
-                // The final piece is determined entirely by public reveals.
-                for owner in 0...1 {
-                    if let rank = view.unflippedRanks(for: owner).first {
-                        next[flip.point] = JunqiPiece(owner: owner, rank: rank)
-                    }
-                }
+            if coveredCount == 1, let flip, let piece = flip.knownPiece {
+                next[flip.point] = piece
             }
             guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
+            // The final ply is searched even at the usual depth cutoff.
+            let nearLimit = turnsLeft <= Self.flipHorizon + 1
             if nearLimit && turnsLeft > 1 && coveredCount > 1 {
                 // A reveal could expose the flag or uncover an attacker.
                 // Search visible moves without using an uncertain draw as
@@ -162,7 +161,6 @@ struct JunqiTactics {
             }
             if best >= beta { return best }
         }
-        if !quietSearch && coveredCount == 0 && moves.isEmpty { return ply * 100 - 100_000 }
         moves.sort { $0.priority > $1.priority }
         for candidate in moves.prefix(ply == 0 || turnsLeft == 1 ? moves.count : (depth > 0 ? 9 : 4)) {
             if quietSearch && candidate.gain <= best { continue }

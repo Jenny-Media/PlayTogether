@@ -1,3 +1,4 @@
+import JunqiCore
 import XCTest
 @testable import BoardBenchmark
 
@@ -120,6 +121,36 @@ final class BenchmarkTests: XCTestCase {
         let tail = try Mode.flip.run(Options(["--pairs", "2", "--skip", "3"]))
         XCTAssertEqual(full[0].pairs.map(\.seed), full[1].pairs.map(\.seed))
         XCTAssertEqual(Array(full[1].pairs.suffix(2)).map(\.seed), tail[1].pairs.map(\.seed))
+    }
+
+    func testFlipUltimateDoesNotRevealTheKnownAttackerBesideItsFlag() throws {
+        var generator = Generator(seed: 13_720)
+        var game = JunqiGame(variant: .flip, using: &generator)
+        for _ in 0..<93 {
+            let seat = try XCTUnwrap(game.turn)
+            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 0 ? .expert : .easy))
+            XCTAssertTrue(game.play(move, by: seat))
+        }
+        game = try JSONDecoder().decode(JunqiGame.self, from: JSONEncoder().encode(game))
+        let view = game.view(for: 1)
+        XCTAssertEqual(view.board.points.filter(view.canFlip), [59])
+        var trap = game
+        XCTAssertTrue(trap.play(.flip(59), by: 1))
+        XCTAssertTrue(trap.play(.move(from: 59, to: 58), by: 0))
+        XCTAssertEqual(trap.result, .win(0))
+
+        let defense = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        XCTAssertTrue(game.play(defense, by: 1))
+        let reply = game.view(for: 0)
+        for p in reply.board.points {
+            var replies = reply.targets(from: p).map { JunqiMove.move(from: p, to: $0) }
+            if reply.canFlip(p) { replies.append(.flip(p)) }
+            for move in replies {
+                var end = game
+                XCTAssertTrue(end.play(move, by: 0))
+                XCTAssertNotEqual(end.result, .win(0))
+            }
+        }
     }
 
     func testLargeGoEndgameFinishesFromBothSeats() throws {

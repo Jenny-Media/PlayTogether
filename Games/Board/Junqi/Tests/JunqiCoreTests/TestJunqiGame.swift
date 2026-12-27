@@ -516,6 +516,52 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testUltimateWinsByRevealingTheLastMineBeforeTheMoveLimit() throws {
+        // Trade equal ranks in pairs. Seat 0's last bomb is locked in HQ.
+        // If seat 1 trades its platoon for that bomb, the other player
+        // takes the last flip instead and wins by immobilizing seat 1.
+        let board = JunqiBoard(variant: .flip)
+        let homes = board.home(for: 0) + board.home(for: 1)
+        var pieces: [Int: JunqiPiece] = [:]
+        pieces[0] = .init(owner: 1, rank: .platoon)
+        pieces[1] = .init(owner: 0, rank: .bomb)
+        pieces[3] = .init(owner: 1, rank: .flag)
+        pieces[56] = .init(owner: 0, rank: .flag)
+        for p in [16, 18, 58] { pieces[p] = .init(owner: 1, rank: .mine) }
+        for p in [45, 49, 59] { pieces[p] = .init(owner: 0, rank: .mine) }
+        let pairs = [(7,2), (9,4), (5,6), (15,10), (19,14), (25,20), (27,22), (29,24),
+                     (37,32), (26,28), (35,30), (31,33), (39,34), (41,40), (43,44),
+                     (51,52), (53,54), (55,50), (8,12), (57,47)]
+        var ranks = JunqiRank.armySet.filter(\.mobile)
+        ranks.remove(at: try XCTUnwrap(ranks.firstIndex(of: .platoon)))
+        for (i, pair) in pairs.enumerated() {
+            let owner = i >= 18 ? 1 : 1 - i % 2
+            pieces[pair.0] = .init(owner: owner, rank: ranks[i])
+            pieces[pair.1] = .init(owner: 1 - owner, rank: i == 0 ? .platoon : ranks[i])
+        }
+        let deck = try homes.map { try XCTUnwrap(pieces[$0]) }
+        var game = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        for p in homes where p != 16 {
+            XCTAssertTrue(game.play(.flip(p), by: try XCTUnwrap(game.turn)))
+        }
+        for (from, to) in pairs.dropLast(2) + [(8,7), (12,7), (57,52), (47,52)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        game = try roundTrip(game)
+        let view = try roundTrip(game.view(for: 1))
+        XCTAssertEqual(view.moveCount, 71)
+        XCTAssertEqual(view.unflippedRanks(for: 0), [])
+        XCTAssertEqual(view.unflippedRanks(for: 1), [.mine])
+        var loss = game
+        XCTAssertTrue(loss.play(.move(from: 0, to: 1), by: 1))
+        XCTAssertTrue(loss.play(.flip(16), by: 0))
+        XCTAssertEqual(loss.result, .win(0))
+        let decision = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(decision, .flip(16))
+        XCTAssertTrue(game.play(decision, by: 1))
+        XCTAssertEqual(game.result, .win(1))
+    }
+
     private func flipWithTwoTurnsLeft(atZero rankAtZero: JunqiRank) throws -> JunqiGame {
         let board = JunqiBoard(variant: .flip)
         let points = board.home(for: 0) + board.home(for: 1)

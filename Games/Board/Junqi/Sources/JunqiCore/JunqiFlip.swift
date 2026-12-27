@@ -3,6 +3,7 @@
 struct JunqiFlip {
     let point: Int
     let value: Int
+    let knownPiece: JunqiPiece?
 
     init?(view: JunqiView, board: JunqiBoard) {
         guard view.variant == .flip, let seat = view.viewer else { return nil }
@@ -10,6 +11,13 @@ struct JunqiFlip {
         guard !covered.isEmpty else { return nil }
         let friend = view.unflippedRanks(for: seat)
         let foe = view.unflippedRanks(for: 1 - seat)
+        // Only a single remaining piece has a certain identity. Compute it
+        // once from public reveals, including pieces no longer on the board.
+        if covered.count == 1, friend.count + foe.count == 1 {
+            knownPiece = JunqiPiece(owner: friend.isEmpty ? 1 - seat : seat, rank: friend.first ?? foe.first)
+        } else {
+            knownPiece = nil
+        }
         let count = max(1, friend.count + foe.count)
         let ownFlagHidden = friend.contains(.flag)
         let otherFlagHidden = foe.contains(.flag)
