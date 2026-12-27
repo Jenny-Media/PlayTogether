@@ -47,6 +47,12 @@ runs. Check the binary hash against the prior panel separately. The 95%
 interval resamples whole pairs across the combined range. Never average
 percentiles or confidence limits from separate runs.
 
+## Keeping runs together
+
+Keep `scores.json` and `replays.jsonl` from the same run together. New results include `nativeSHA256` for the running BoardBenchmark executable and `replaySHA256` for the exact replay bytes. Both commands verify the replay digest before scoring. `external report` lists each build separately in the CSV. `external check-go` requires one native build across all pooled batches. Build once and use that executable for the entire comparison. Rebuilding can change the binary digest even from the same source.
+
+Runs recorded before these fields were added are rejected by default. To inspect one historical folder, use `external report --allow-legacy RUN_FOLDER` or `external check-go --allow-legacy RUN_FOLDER`. The output marks the run as `legacy-unverified`. It still has to pass the opening, legality and score checks. Historical runs cannot be pooled. Neither flag bypasses a missing field in a partially recorded pair of hashes or a replay digest mismatch.
+
 ## Tested builds
 
 | Opponent | Build and configuration |

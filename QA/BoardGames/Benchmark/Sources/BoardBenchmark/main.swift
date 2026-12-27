@@ -111,10 +111,13 @@ do {
     }
     if args.first == "external" {
         if args.dropFirst() == ["--help"] { print(ExternalOptions.help); exit(0) }
-        if args.dropFirst().first == "report" {
-            print(try ExternalReport.csv(Array(args.dropFirst(2))))
-        } else if args.dropFirst().first == "check-go" {
-            let result = try ExternalReport.checkGo(Array(args.dropFirst(2)))
+        let command = args.dropFirst().first
+        let legacy = args.dropFirst(2).first == "--allow-legacy"
+        let directories = Array(args.dropFirst(legacy ? 3 : 2))
+        if command == "report" {
+            print(try ExternalReport.csv(directories, allowLegacy: legacy))
+        } else if command == "check-go" {
+            let result = try ExternalReport.checkGo(directories, allowLegacy: legacy)
             print(result.summary)
             if !result.passed { exit(1) }
         } else {

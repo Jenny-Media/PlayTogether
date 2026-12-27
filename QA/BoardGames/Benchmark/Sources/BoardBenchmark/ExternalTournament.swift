@@ -43,6 +43,8 @@ struct ExternalReport: Codable {
     let skill: Double?
     let nnRandomize: Bool?
     let scores: [ExternalScore]
+    // Both are absent in historical archives. Never pool those runs.
+    let nativeSHA256, replaySHA256: String?
 }
 
 struct ExternalReplay<Game: Codable>: Codable {
@@ -59,6 +61,8 @@ extension ExternalOptions {
         if game.isGo && levels.contains(.ultimate) { try NativeGoModel.require() }
         let networkHash = try verifiedNetwork()
         let binaryHash = try Self.checksum(binary)
+        guard let executable = Bundle.main.executableURL else { throw Failure("Missing native executable") }
+        let nativeHash = try Self.checksum(executable)
         var log: FileHandle?
         if let output {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
@@ -92,11 +96,16 @@ extension ExternalOptions {
         }
         try player.finish()
         try log?.close()
-        let report = ExternalReport(game: game, engine: engine, name: player.name, binarySHA256: binaryHash,
-                                    networkSHA256: networkHash, threads: 1, pairs: pairs, skip: skip,
-                                    nodes: game.isGo ? nil : budget, visits: game.isGo ? budget : nil,
-                                    skill: skill, nnRandomize: game.isGo ? false : nil, scores: scores)
         if let output {
+            guard try Self.checksum(executable) == nativeHash else {
+                throw Failure("Native executable changed during the run")
+            }
+            let replayHash = try Self.checksum(output.appendingPathComponent("replays.jsonl"))
+            let report = ExternalReport(game: game, engine: engine, name: player.name, binarySHA256: binaryHash,
+                                        networkSHA256: networkHash, threads: 1, pairs: pairs, skip: skip,
+                                        nodes: game.isGo ? nil : budget, visits: game.isGo ? budget : nil,
+                                        skill: skill, nnRandomize: game.isGo ? false : nil, scores: scores,
+                                        nativeSHA256: nativeHash, replaySHA256: replayHash)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
             try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"), options: .withoutOverwriting)

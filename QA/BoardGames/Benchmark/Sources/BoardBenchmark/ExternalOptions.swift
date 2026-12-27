@@ -26,8 +26,9 @@ struct ExternalOptions {
     stockfish   chess             [--nodes 1000] [--skill 20] (bundled evaluation)
     rapfi       gomoku            [--nodes 1000] (internal configuration)
     katago      go9, go13 or go19 [--visits 4] --network PATH
-    BoardBenchmark external report RUN_FOLDER [RUN_FOLDER ...] checks replays and prints CSV.
-    BoardBenchmark external check-go RUN_FOLDER [RUN_FOLDER ...] checks one size against two-visit KataGo.
+    BoardBenchmark external report [--allow-legacy] RUN_FOLDER [RUN_FOLDER ...] checks replays and prints CSV.
+    BoardBenchmark external check-go [--allow-legacy] RUN_FOLDER [RUN_FOLDER ...] checks one size against two-visit KataGo.
+    --allow-legacy permits one historical folder without native or replay hashes. It cannot be pooled.
     Use trusted local executables. See External.md for supported network checksums.
     """
     let engine: ReferenceEngine
@@ -82,8 +83,11 @@ struct ExternalOptions {
     }
 
     static func checksum(_ file: URL) throws -> String {
-        let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
-        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        try checksum(Data(contentsOf: file, options: .mappedIfSafe))
+    }
+
+    static func checksum(_ bytes: Data) -> String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
 
     static let goNetworkHash = "f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d"

@@ -77,7 +77,7 @@ Ultimate faced Expert on another 32 opening pairs per size at offset 21,400. Tim
 
 ## Reproduce
 
-Build the [benchmark](README.md) and supply external files as in the [KataGo instructions](External.md). Use a new directory each time. For the older player, run only the external matches at `4e95db5` and use the new report command against the output. The old player fails all three targets, so expect exit 1 from each target check. Set aside a new offset for future validation.
+Build the [benchmark](README.md) and supply external files as in the [KataGo instructions](External.md). Use a new directory each time. For the older player, run only the external matches at `4e95db5`, with one folder per full 32-pair range. Inspect each folder using the current runner with `external report --allow-legacy "$run"` and `external check-go --allow-legacy "$run"`. The old player fails all three targets, so expect exit 1 from each target check. Set aside a new offset for future validation.
 
 ```sh
 set -eu

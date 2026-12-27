@@ -7,12 +7,29 @@ import XiangqiCore
 
 extension ExternalReport {
     /// Summarize saved runs offline. No engine, model or benchmark subprocess is needed.
-    static func csv(_ directories: [String]) throws -> String {
+    static func csv(_ directories: [String], allowLegacy: Bool = false) throws -> String {
         guard !directories.isEmpty else { throw Failure("Supply at least one run folder") }
         var rows = ["game,engine,binarySHA256,networkSHA256,nodes,visits,skill,skip,pairs,level,wins,draws,losses,"
-                    + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms,nnRandomize"]
-        rows += try verify(directories.map(load))
+                    + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms,nnRandomize,"
+                    + "nativeSHA256,replaySHA256"]
+        rows += try verify(loadRuns(directories, allowLegacy: allowLegacy))
         return rows.joined(separator: "\n")
+    }
+
+    private static func loadRuns(_ directories: [String], allowLegacy: Bool) throws -> [(Self, URL)] {
+        let runs = try directories.map(load)
+        for (report, _) in runs {
+            if report.nativeSHA256 == nil && report.replaySHA256 == nil {
+                guard allowLegacy && runs.count == 1 else {
+                    throw Failure("Missing native and replay hashes. Inspect a single legacy run with --allow-legacy.")
+                }
+                continue
+            }
+            guard let native = report.nativeSHA256, native.utf8.count == 64,
+                  native.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+                  report.replaySHA256 != nil else { throw Failure("Incomplete or invalid run hashes") }
+        }
+        return runs
     }
 
     private static func load(_ directory: String) throws -> (Self, URL) {
@@ -51,6 +68,9 @@ extension ExternalReport {
             guard let seeds = sequences[report.game] else { throw Failure("Missing opening sequence") }
             let range = report.skip..<(report.skip + report.pairs)
             let log = try Data(contentsOf: url, options: .mappedIfSafe)
+            if let digest = report.replaySHA256, ExternalOptions.checksum(log) != digest {
+                throw Failure("Replay SHA-256 does not match scores.json in \(url.deletingLastPathComponent().path)")
+            }
             return try report.checkedRows(log, seeds: seeds[range], collect: collect)
         }
     }
@@ -146,7 +166,7 @@ extension ExternalReport {
             let percentages = [score.score, score.lower95, score.upper95, score.firstScore, score.secondScore]
                 .map { String(format: "%.3f", 100 * $0) }
             let details = [margin.map { String($0) } ?? "", String(score.nativeP95ms), String(score.engineP95ms),
-                           nnRandomize.map { String($0) } ?? ""]
+                           nnRandomize.map { String($0) } ?? "", nativeSHA256 ?? "legacy-unverified", replaySHA256 ?? ""]
             return (prefix + counts + percentages + details).joined(separator: ",")
         }
         guard lines.next() == nil else { throw Failure("Extra replays after last pair") }
@@ -157,12 +177,15 @@ extension ExternalReport {
 /// Pool full opening pairs, never percentages or interval endpoints. Ranges
 /// may be split across runs for parallel local validation.
 extension ExternalReport {
-    static func checkGo(_ directories: [String]) throws -> (summary: String, passed: Bool) {
-        let parts = try directories.map(load).sorted { $0.0.skip < $1.0.skip }
+    static func checkGo(_ directories: [String], allowLegacy: Bool = false) throws -> (summary: String, passed: Bool) {
+        let parts = try loadRuns(directories, allowLegacy: allowLegacy).sorted { $0.0.skip < $1.0.skip }
         guard let first = parts.first?.0, first.game.isGo
         else { throw Failure("Supply runs for one Go size") }
         var count = 0
         for (report, _) in parts {
+            guard report.nativeSHA256 == first.nativeSHA256 else {
+                throw Failure("Cannot pool different native benchmark builds")
+            }
             guard report.game == first.game, report.engine == .katago,
                   report.name == "KataGo 1.19.0+g170-b6c96-s175M",
                   report.networkSHA256 == ExternalOptions.goNetworkHash,
@@ -189,6 +212,7 @@ extension ExternalReport {
             String(format: "%.1f%% [%.1f, %.1f] Black/White %.1f/%.1f, target %d%%",
                    100 * Double(score.wins) / Double(games), 100 * score.lower95, 100 * score.upper95,
                    100 * score.firstScore, 100 * score.secondScore, target)
-        return (summary, score.wins * 100 >= target * games)
+        let build = first.nativeSHA256 ?? "legacy-unverified"
+        return (summary + " native \(build)", score.wins * 100 >= target * games)
     }
 }

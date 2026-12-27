@@ -21,13 +21,23 @@ In the fresh sample Expert won 1,351 games and Hard won 497. Other seats won 709
 
 ## Reproduce
 
-Use the [benchmark guide](README.md) from the repository root. Run the same commands on `7afcccb` for the earlier policy. The target check on the first command applies to the updated policy. The second checks ordering at every step.
+Run from the repository root. Extract the baseline at `7afcccb` and the updated four-level policy at `608ad89` into separate temporary directories. Running the current five-level code adds Ultimate to the second comparison. The original Expert missed the target, so check the 60–75% band only for the updated policy on the first set. The second set checks ordering at all three steps.
 
 ```sh
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark \
-  --games star6 --match expert --skip 7168 --pairs 1024 --check --check-target
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark \
-  --games star6 --skip 12544 --pairs 1280 --check
+set -eu
+work=$(mktemp -d)
+for revision in 7afcccb 608ad89; do
+  mkdir "$work/$revision"
+  git archive "$revision" Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+    tar -x -C "$work/$revision"
+  package="$work/$revision/QA/BoardGames/Benchmark"
+  swift build -c release --package-path "$package"
+  bench="$package/.build/release/BoardBenchmark"
+  set -- --games star6 --match expert --skip 7168 --pairs 1024 --check
+  if [ "$revision" = 608ad89 ]; then set -- "$@" --check-target; fi
+  "$bench" "$@"
+  "$bench" --games star6 --skip 12544 --pairs 1280 --check
+done
 ```
 
 The measurements pooled eight consecutive batches of 128 pairs for the original set and eight of 160 for the fresh set. Opening indices and challenger rotation continue across batches. The sensitivity test used a temporary copy of the runner with just the four other seat levels changed.

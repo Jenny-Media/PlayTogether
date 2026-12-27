@@ -69,11 +69,15 @@ A separate self-play check used identical levels on both sides of the same openi
 
 ## Reproduce
 
-Use the mode, skip and pair count from any row. For example, this runs all three matchups for 9×9 Go.
+Run from the repository root with the four-level runner and policies at `7afcccb`. The current runner also plays Ultimate and includes later changes to the other policies. This example runs exactly the three historical matchups for 9×9 Go in a temporary directory.
 
 ```sh
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark \
+set -eu
+work=$(mktemp -d)
+git archive 7afcccb Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+  tar -x -C "$work"
+swift run -c release --package-path "$work/QA/BoardGames/Benchmark" BoardBenchmark \
   --games go9 --skip 5120 --pairs 512 --check --check-target --max-go-gap 15
 ```
 
-Omit `--max-go-gap` for modes other than Go. Some batches were split at consecutive offsets for runtime. Pool the underlying pairs before computing confidence bounds or checking the target. The [benchmark guide](README.md) describes flags, replay logs and fresh ranges.
+For other rows, substitute the listed mode, skip and pair count. Omit `--max-go-gap` for modes other than Go. Expect a nonzero target check for the two historical exceptions. Some batches were split at consecutive offsets for runtime. Pool the underlying pairs before computing confidence bounds or checking the target. The [benchmark guide](README.md) describes flags, replay logs and fresh ranges.

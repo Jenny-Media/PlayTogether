@@ -51,6 +51,7 @@ final class ExternalTests: XCTestCase {
     // White wins by komi in both seats. Invalid controls keep the same outcomes
     // so the aggregate score checks alone cannot detect the mismatch.
     private func save(_ game: Mode, skip: Int, total: Int, visits: Int = 2,
+                      native: String? = String(repeating: "a", count: 64),
                       final: ((GoGame) throws -> GoGame)? = nil) throws -> String {
         let folder = directory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -73,7 +74,8 @@ final class ExternalTests: XCTestCase {
         let report = ExternalReport(game: game, engine: .katago, name: "KataGo 1.19.0+g170-b6c96-s175M",
                                     binarySHA256: "fixture", networkSHA256: ExternalOptions.goNetworkHash,
                                     threads: 1, pairs: total, skip: skip, nodes: nil, visits: visits,
-                                    skill: nil, nnRandomize: false, scores: [score])
+                                    skill: nil, nnRandomize: false, scores: [score],
+                                    nativeSHA256: native, replaySHA256: native == nil ? nil : ExternalOptions.checksum(log))
         try encoder.encode(report).write(to: folder.appendingPathComponent("scores.json"))
         try log.write(to: folder.appendingPathComponent("replays.jsonl"))
         return folder.path
@@ -98,6 +100,48 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 17, total: 16)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 16, total: 16, visits: 4)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go13, skip: 16, total: 16)]))
+    }
+
+    func testGoEvidenceRequiresMatchingBuildAndReplayBytes() throws {
+        let first = try save(.go9, skip: 0, total: 16)
+        let second = try save(.go9, skip: 16, total: 16, native: String(repeating: "b", count: 64))
+        XCTAssertThrowsError(try ExternalReport.checkGo([first, second])) { error in
+            XCTAssertTrue(String(describing: error).contains("different native"))
+        }
+        // CSV lists independent runs without pooling, identifying both builds.
+        let rows = try ExternalReport.csv([first, second])
+        XCTAssertTrue(rows.contains(String(repeating: "a", count: 64)))
+        XCTAssertTrue(rows.contains(String(repeating: "b", count: 64)))
+
+        // A legal log with the same openings, seats and scores but different plays.
+        let other = try save(.go9, skip: 0, total: 16) { start in
+            var game = start
+            let p = try XCTUnwrap(game.stones.indices.first(where: game.canPlace))
+            XCTAssertTrue(game.play(.place(p), by: .black))
+            return try self.finish(game)
+        }
+        _ = try ExternalReport.csv([other])
+        let log = "replays.jsonl"
+        try Data(contentsOf: URL(fileURLWithPath: other).appendingPathComponent(log))
+            .write(to: URL(fileURLWithPath: first).appendingPathComponent(log))
+        XCTAssertThrowsError(try ExternalReport.csv([first], allowLegacy: true)) { error in
+            XCTAssertTrue(String(describing: error).contains("Replay SHA-256"))
+        }
+        XCTAssertThrowsError(try ExternalReport.checkGo([first, save(.go9, skip: 16, total: 16)]))
+    }
+
+    func testLegacyRunsRequireExplicitSingleFolderInspection() throws {
+        let old = try save(.go9, skip: 0, total: 32, native: nil)
+        let more = try save(.go9, skip: 32, total: 16, native: nil)
+        let current = try save(.go9, skip: 32, total: 16)
+        XCTAssertThrowsError(try ExternalReport.checkGo([old]))
+        XCTAssertThrowsError(try ExternalReport.csv([old]))
+        XCTAssertTrue(try ExternalReport.csv([old], allowLegacy: true).contains("legacy-unverified"))
+        XCTAssertTrue(try ExternalReport.checkGo([old], allowLegacy: true).summary.contains("legacy-unverified"))
+        for other in [more, current] {
+            XCTAssertThrowsError(try ExternalReport.checkGo([old, other], allowLegacy: true))
+            XCTAssertThrowsError(try ExternalReport.csv([old, other], allowLegacy: true))
+        }
     }
 
     func testReportsVerifyDeclaredRangeEvenWhenAllScoresMatch() throws {
@@ -157,10 +201,6 @@ final class ExternalTests: XCTestCase {
                                    line: UInt = #line) throws {
             let pair = Pair(seed: 1, higherFirst: draw ? .draw : .loss, higherSecond: draw ? .draw : .win)
             let score = ExternalScore(level: .hard, pairs: [pair], native: [], engine: [])
-            let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
-                                        binarySHA256: "fixture", networkSHA256: nil, threads: 1, pairs: 1, skip: 0,
-                                        nodes: 100, visits: nil, skill: nil, nnRandomize: nil, scores: [score])
-            try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"))
             var log = Data()
             for seat in 0...1 {
                 let row = ExternalReplay(game: mode, seed: 1, level: .hard, nativeSeat: seat,
@@ -169,6 +209,12 @@ final class ExternalTests: XCTestCase {
                 log.append(try encoder.encode(row))
                 log.append(10)
             }
+            let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
+                                        binarySHA256: "fixture", networkSHA256: nil, threads: 1, pairs: 1, skip: 0,
+                                        nodes: 100, visits: nil, skill: nil, nnRandomize: nil, scores: [score],
+                                        nativeSHA256: String(repeating: "a", count: 64),
+                                        replaySHA256: ExternalOptions.checksum(log))
+            try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"))
             try log.write(to: output.appendingPathComponent("replays.jsonl"))
             XCTAssertThrowsError(try ExternalReport.csv([output.path]), line: line) { error in
                 XCTAssertTrue(String(describing: error).contains("game history"), line: line)
