@@ -49,7 +49,7 @@ struct GoBoard: View {
             BoardWithLoupe(focus: focus, cell: CGSize(width: grid.step, height: grid.step),
                            valid: drag == nil || preview != nil) { layer in
                 ZStack {
-                    artwork(grid).accessibilityHidden(true).allowsHitTesting(false)
+                    artwork(grid, layer: layer).accessibilityHidden(true).allowsHitTesting(false)
                     if layer != .lens {
                         ForEach(game.stones.indices, id: \.self) { i in
                             intersection(i, grid: grid)
@@ -80,7 +80,11 @@ struct GoBoard: View {
         } label: {
             Color.clear.frame(width: bounds.width, height: bounds.height).contentShape(Rectangle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle())
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!input)
         .accessibilityIdentifier("go-point-\(p.row)-\(p.column)")
         .accessibilityLabel(Text("第 \(p.row + 1) 行，第 \(p.column + 1) 列"))
@@ -111,7 +115,7 @@ struct GoBoard: View {
         return Text("空位")
     }
 
-    private func artwork(_ grid: BoardGrid) -> some View {
+    private func artwork(_ grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
         let step = grid.step
         let last = if case .place(let p) = game.moves.last { p } else { nil as Int? }
         var projection = game
@@ -119,11 +123,20 @@ struct GoBoard: View {
         let removed = preview != nil ? projection.lastCaptures : []
         return ZStack {
             WoodSurface(grid: grid)
+            #if os(visionOS)
+            if layer != .lens {
+                YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed)))
+            }
+            #endif
             ForEach(game.stones.indices, id: \.self) { i in
                 let center = grid.center(point(i))
                 if let stone = game.stones[i] {
                     Stone(stone: stone == .black ? .black : .white, diameter: step * 0.93)
+                        #if os(visionOS)
+                        .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
+                        #else
                         .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : 1)
+                        #endif
                         .position(center)
                     if game.dead.contains(i) {
                         Image(systemName: "xmark").font(.system(size: step * 0.52, weight: .bold))
@@ -131,6 +144,9 @@ struct GoBoard: View {
                     } else if last == i {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)
                             .frame(width: step * 0.38, height: step * 0.38).position(center)
+                            #if os(visionOS)
+                            .offset(z: layer == .lens ? 0 : step * 0.39)
+                            #endif
                     }
                 } else if let owner = score?.territory[i] {
                     Rectangle().fill(owner == .black ? Color.black : Color.white)

@@ -86,7 +86,7 @@ struct BoardHostRestore: View {
                         guard state.matches(preview, in: session) else { changed = true; return }
                         guard state.canResume(authorizeHost: authorizeHost) else { return }
                         do {
-                            try session.restoreHost()
+                            try session.restoreHost(advertise: BoardGamesRoot.advertiseRoom)
                             resumed()
                         } catch { state.failed(error) }
                     } label: {

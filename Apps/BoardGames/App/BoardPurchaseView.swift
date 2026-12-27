@@ -8,6 +8,18 @@ struct BoardPurchaseView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
 
+    #if os(visionOS)
+    @Environment(\.purchase) private var presentPurchase
+    #endif
+
+    private func buy(_ id: String) async {
+        #if os(visionOS)
+        await access.purchase(id) { product in try await presentPurchase(product) }
+        #else
+        await access.purchase(id)
+        #endif
+    }
+
     private var needsProducts: Bool {
         access.tier != .lifetime &&
             (access.lifetimeProduct == nil || (access.trialEligibility == .eligible && access.trialProduct == nil))
@@ -85,7 +97,7 @@ struct BoardPurchaseView: View {
                     Text("确认后可免费体验完整版 14 天。到期后恢复免费版，不会自动扣费。你也可以选择一次支付 \(price) 永久解锁。")
                         .font(.subheadline)
                     Button {
-                        Task { await access.purchase(BoardAccess.trialID) }
+                        Task { await buy(BoardAccess.trialID) }
                     } label: {
                         offerLabel("开始 14 天免费体验", productID: BoardAccess.trialID)
                     }
@@ -93,7 +105,7 @@ struct BoardPurchaseView: View {
                     .accessibilityIdentifier("trial-start")
                 }
                 Button {
-                    Task { await access.purchase(BoardAccess.lifetimeID) }
+                    Task { await buy(BoardAccess.lifetimeID) }
                 } label: {
                     offerLabel("永久解锁 · \(price)", productID: BoardAccess.lifetimeID)
                 }

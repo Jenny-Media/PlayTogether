@@ -68,6 +68,11 @@ struct XiangqiBoard: View {
                         .position(x: grid.frame.midX, y: grid.frame.midY)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
+                    #if os(visionOS)
+                    if layer != .lens {
+                        YashiRelief(pieces: YashiPositions.xiangqi(game, grid: grid, selected: origin, preview: pendingMove))
+                    }
+                    #endif
                     ForEach(0 ..< 90, id: \.self) { index in
                         let point = XiangqiPoint(row: index / 9, column: index % 9)
                         let piece = game.piece(at: point)
@@ -86,6 +91,9 @@ struct XiangqiBoard: View {
                     if drag == nil, let pendingMove, let piece = game.piece(at: pendingMove.from) {
                         XiangqiToken(piece: piece, diameter: grid.step)
                             .opacity(0.72)
+                            #if os(visionOS)
+                            .offset(z: layer == .lens ? 0 : grid.step * 0.34)
+                            #endif
                             .position(grid.center(BoardPoint(row: pendingMove.to.row, column: pendingMove.to.column)))
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
@@ -129,6 +137,9 @@ struct XiangqiBoard: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
             .position(grid.center(position))
+            #if os(visionOS)
+            .offset(z: layer == .lens ? 0 : step * (cell.selected ? 0.33 : 0.22))
+            #endif
         if layer != .lens {
             Button {
                 guard enabled, drag == nil else { return }
@@ -136,7 +147,11 @@ struct XiangqiBoard: View {
             } label: {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
+            #if os(visionOS)
+            .buttonStyle(YashiPointStyle())
+            #else
             .buttonStyle(.plain)
+            #endif
             .disabled(!enabled)
             .accessibilityIdentifier("xq-point-\(point.row)-\(point.column)")
             .accessibilityLabel(Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列"))
@@ -261,7 +276,7 @@ private extension XiangqiPiece {
     }
 }
 
-private struct XiangqiToken: View {
+struct XiangqiToken: View {
     let piece: XiangqiPiece
     let diameter: CGFloat
 
@@ -290,7 +305,7 @@ private struct XiangqiToken: View {
 
 /// The unoccupied board has half-turn symmetry. Only the pieces and input
 /// targets rotate, keeping the river lettering upright from either seat.
-private struct XiangqiSurface: View {
+struct XiangqiSurface: View {
     let step: CGFloat
 
     var body: some View {

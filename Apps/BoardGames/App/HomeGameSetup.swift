@@ -12,6 +12,9 @@ struct HomeGameSetup: View {
     @Binding var goSize: GoSize
     @Binding var mode: MatchMode
     let access: BoardAccess
+    #if os(visionOS)
+    @Environment(\.yashiCovered) private var covered
+    #endif
     var changingFrom: BoardRound? = nil
     let cancel: () -> Void
     let purchase: () -> Void
@@ -35,7 +38,30 @@ struct HomeGameSetup: View {
     var body: some View {
         let entry = mode == .computer ? access.practiceEntry(rules) : nil
         BoardPanes {
+            #if os(visionOS)
+            HStack(spacing: 20) {
+                VStack {
+                    navigation
+                    YashiPreview(setup: GroupSetup(rules.title, players: rules.players, variant: rules.variant, goSize: rules.goSize))
+                        .environment(\.yashiCovered, covered || showingRules || replacement != nil || failure)
+                    Menu {
+                        ForEach(BoardTitle.allCases, id: \.self) { game in
+                            Button(game.name) { title = game }
+                        }
+                    } label: {
+                        Label("更换游戏", systemImage: "square.grid.2x2")
+                    }
+                }
+                BoardPaneScroll { _ in
+                    options(entry)
+                    actions(entry)
+                }
+                .frame(maxWidth: 525)
+            }
+            .padding(28)
+            #else
             standard(entry)
+            #endif
         } first: { fold in
             BoardPaneScroll { size in
                 navigation
@@ -306,7 +332,11 @@ struct HomeGameSetup: View {
         if entry?.game != nil { return "续局不消耗次数 · 新开会替换这份存档" }
         if entry != nil { return "新棋局会替换原存档，并按当前方案计入陪练次数。" }
         return switch mode {
+        #if os(visionOS)
+        case .nearby: "附近房间或邀请码"
+        #else
         case .nearby: "免费加入 · 浏览附近房间、扫码或输入邀请码"
+        #endif
         case .local: "在同一台设备上轮流下棋"
         case .computer: rules.players > 2 ? "1 位真人 · \(rules.players - 1) 位电脑棋手" : "与电脑对弈 · 可随时续局"
         }

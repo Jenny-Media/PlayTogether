@@ -81,7 +81,9 @@ struct BoardNicknameEditor: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            #if !os(visionOS)
             .scrollDismissesKeyboard(.interactively)
+            #endif
             .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("更改昵称")
             .navigationBarTitleDisplayMode(.inline)

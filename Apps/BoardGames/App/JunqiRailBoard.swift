@@ -24,6 +24,9 @@ struct JunqiRailBoard: View {
             let target = drag.flatMap { grid.hitTest($0.location) }
             ZStack {
                 JunqiSurface(grid: grid).accessibilityHidden(true)
+                #if os(visionOS)
+                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid))
+                #endif
                 ForEach(board.points, id: \.self) { point in
                     let cell = JunqiCell(point: point, state: position, drag: drag, target: target,
                                          queued: point == queuedPoint)
@@ -34,6 +37,9 @@ struct JunqiRailBoard: View {
                         .accessibilityHidden(true)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: position.pick)
                         .position(grid.center(point))
+                        #if os(visionOS)
+                        .offset(z: grid.height * 0.21)
+                        #endif
                     if cell.visible {
                         button(for: cell, grid: grid)
                             .id(grid.rotation).id(grid.width).id(grid.height)
@@ -71,7 +77,11 @@ struct JunqiRailBoard: View {
         } label: {
             Color.clear.frame(width: grid.width, height: grid.height).contentShape(Rectangle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle())
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!cell.enabled)
         .accessibilityIdentifier("jq-point-\(point)")
         .accessibilityLabel(grid.board.coordinate(at: point, rotation: grid.rotation).label)
@@ -290,7 +300,11 @@ private struct TileTilt: ViewModifier {
     let angle: Double
 
     func body(content: Content) -> some View {
+        #if os(visionOS)
+        content.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))
+        #else
         content.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        #endif
     }
 }
 

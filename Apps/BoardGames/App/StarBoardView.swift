@@ -69,6 +69,12 @@ struct StarBoardView: View {
                     StarSurface(grid: grid, orientation: orientation, game: game, showsCampNumbers: showsCampNumbers)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
+                    #if os(visionOS)
+                    if layer != .lens {
+                        YashiRelief(pieces: YashiPositions.star(game, grid: grid, path: preview))
+                        YashiMarbleMarks(game: game, grid: grid, origin: origin)
+                    }
+                    #endif
                     trace(grid, points: preview.isEmpty ? last : preview, previous: preview.isEmpty)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -77,7 +83,7 @@ struct StarBoardView: View {
                         let cell = StarCell(point: point, owner: game.piece(at: point),
                                             active: allowsInput ? game.turn : nil,
                                             steps: move.map { $0.path.count - 1 }, path: preview, last: last)
-                        cell.artwork(step: grid.step)
+                        cell.artwork(step: grid.step, layer: layer)
                             .opacity(drag?.origin == point ? 0.35 : 1)
                             .animation(reduceMotion || drag != nil ? nil : .easeOut(duration: 0.12), value: preview)
                             .position(grid.center(point))
@@ -122,7 +128,11 @@ struct StarBoardView: View {
         } label: {
             Color.clear.frame(width: grid.step, height: grid.step).contentShape(Circle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle())
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!cell.enabled)
         .accessibilityIdentifier("star-point-\(point.q)-\(point.r)")
         .accessibilityLabel(cell.label(orientation: orientation))
@@ -213,7 +223,7 @@ private enum StarInk {
     static let previous = Color(red: 0.18, green: 0.15, blue: 0.43)
 }
 
-private struct StarMark {
+struct StarMark {
     let color: Color
     let icon: String
     let label: LocalizedStringKey
@@ -298,7 +308,7 @@ private struct StarCell {
         return point == last.last ? Text("\(name)，最后一手") : name
     }
 
-    func artwork(step: CGFloat) -> some View {
+    func artwork(step: CGFloat, layer: BoardDrawingLayer = .normal) -> some View {
         ZStack {
             if let steps, steps > 1 || preview {
                 Circle().fill(StarInk.focus)
@@ -314,6 +324,9 @@ private struct StarCell {
             } else if let seat = owner {
                 StarMark.forSeat(seat).marble(step * 0.77)
                     .opacity(first && path.count > 1 ? 0.45 : 1)
+                    #if os(visionOS)
+                    .opacity(layer == .lens ? 1 : 0)
+                    #endif
             } else if let landing {
                 Circle().fill(StarInk.focus)
                     .overlay {
@@ -336,7 +349,7 @@ private struct StarCell {
 
 /// The six numbered camps stay fixed to the board. Their markers and piece
 /// symbols stay upright. A tinted camp carries the color of its incoming marbles.
-private struct StarSurface: View {
+struct StarSurface: View {
     let grid: StarBoard
     let orientation: Int
     let game: StarGame

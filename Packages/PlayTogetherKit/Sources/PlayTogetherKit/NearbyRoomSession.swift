@@ -785,6 +785,22 @@ public final class NearbyRoomSession<Game: RoomGame> {
         browse()
     }
 
+    #if os(visionOS)
+    /// Return to the shelf without sending .closed or deleting the checkpoint.
+    /// A failed save leaves ownership with this session so it can be retried.
+    public func saveAndSuspendHost() throws {
+        guard let hostRecovery, isHost, hosting?.closePending == false, status == .hosting,
+              error != .checkpointFailed else { throw NearbyRoomError.unavailable }
+        suspendHost()
+        guard let hostRoom else { throw NearbyRoomError.unavailable }
+        try saveHost(hostRoom)
+        hostRecovery.release(self, gameID: gameID)
+        hosting = nil
+        self.hostRoom = nil
+        endGuest(.idle, reason: nil)
+    }
+    #endif
+
     public func background() {
         backgrounded = true
         stopSearch()

@@ -65,6 +65,10 @@ extension HomeRules {
 }
 
 extension Color {
+    #if os(visionOS)
+    static let homePaper = Color.clear
+    static let homeTile = Color.white.opacity(0.09)
+    #else
     static let homePaper = Color(uiColor: UIColor { trait in
         trait.userInterfaceStyle == .dark
             ? UIColor(red: 0.086, green: 0.114, blue: 0.114, alpha: 1)
@@ -74,6 +78,7 @@ extension Color {
         trait.userInterfaceStyle == .dark
             ? UIColor(red: 0.137, green: 0.176, blue: 0.176, alpha: 1) : .white
     })
+    #endif
 }
 
 struct BoardHome: View {
@@ -82,6 +87,9 @@ struct BoardHome: View {
     @Binding var variant: JunqiVariant
     @Binding var goSize: GoSize
     @Binding var mode: MatchMode
+    #if os(visionOS)
+    @Environment(\.yashiCovered) private var covered
+    #endif
     let hostSave: BoardHostSave
     let resumeRoom: (BoardHostSave) -> Void
     let discardRoom: (BoardHostSave) -> Void
@@ -114,7 +122,11 @@ struct BoardHome: View {
                           purchase: purchase, join: { join(.browse(title)) }, launch: launch)
         } else {
             BoardPanes {
+                #if os(visionOS)
+                yashiHome
+                #else
                 home
+                #endif
             } first: { fold in
                 BoardPaneScroll { size in
                     header(wide: true, folded: true)
@@ -143,11 +155,13 @@ struct BoardHome: View {
                     VStack(spacing: 14) {
                         roomActions
                         Divider()
+                        #if !os(visionOS)
                         Button { join(.scan) } label: {
                             Label("扫描邀请二维码", systemImage: "qrcode.viewfinder")
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .accessibilityIdentifier("nearby-scan")
+                        #endif
                         BoardInviteEntry(code: $inviteCode, editing: $editingCode, find: { join(.code($0)) })
                             .textFieldStyle(.roundedBorder)
                     }
@@ -187,6 +201,62 @@ struct BoardHome: View {
                 }
         }
     }
+
+    #if os(visionOS)
+    private var yashiHome: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Text(verbatim: "雅")
+                        .font(.system(size: 28, weight: .medium, design: .serif))
+                        .frame(width: 44, height: 44)
+                        .background(Color(red: 0.63, green: 0.19, blue: 0.11), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                    Text("同桌棋院").font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    BoardNicknameButton()
+                    YashiEnvironmentButton()
+                    GameLanguageButton()
+                    Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }
+                        .accessibilityIdentifier("board-settings")
+                }
+                ScrollView {
+                    VStack(spacing: 16) {
+                        savedRoom
+                        if !access.practiceLibrary.isEmpty {
+                            HStack {
+                                if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
+                                    Button { resume(recent) } label: {
+                                        Label(recent.rules.summary, systemImage: "clock.arrow.circlepath")
+                                    }
+                                    .accessibilityIdentifier("continue-practice")
+                                }
+                                Spacer()
+                                Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
+                                    .accessibilityIdentifier("all-practice")
+                            }
+                        }
+                        HomeGameGrid(selection: nil, wide: true, artHeight: min(205, max(115, (geometry.size.height - 380) / 2))) {
+                            title = $0
+                            setup = true
+                        }
+                        .environment(\.yashiCovered, covered || panel != nil || pendingDiscard != nil || resumeFailed)
+                    }
+                    .padding(12)
+                    .frame(minHeight: max(0, geometry.size.height - 220))
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                roomActions.frame(maxWidth: 640)
+            }
+            .padding(.horizontal, 42).padding(.vertical, 30)
+            .frame(maxWidth: 1140).frame(maxWidth: .infinity)
+            .background {
+                YashiLandscape().opacity(0.21).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+    #endif
 
     private var home: some View {
         let entries = access.practiceLibrary
@@ -423,7 +493,12 @@ struct HomeGameGrid: View {
         let gap: CGFloat = wide ? 14 : 9
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: gap), count: count), spacing: gap) {
             ForEach(order, id: \.self) { game in
+                #if os(visionOS)
+                YashiShelfButton(game: game, selected: selection == game, height: artHeight) { choose(game) }
+                    .accessibilityIdentifier(idPrefix + game.rawValue)
+                #else
                 tile(game)
+                #endif
             }
         }
         .accessibilityElement(children: .contain)

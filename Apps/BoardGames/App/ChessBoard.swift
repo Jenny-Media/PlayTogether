@@ -64,6 +64,9 @@ struct ChessBoard: View {
     @Binding var selection: ChessSelection
     var pendingMove: ChessMove? = nil
     let play: (ChessMove) -> Void
+    #if os(visionOS)
+    @Environment(\.yashiAngled) private var angled
+    #endif
     @GestureState private var contact: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
@@ -92,6 +95,13 @@ struct ChessBoard: View {
             BoardWithLoupe(focus: focus, cell: CGSize(width: grid.step, height: grid.step),
                            valid: drag == nil || target == origin || target.map(legal.contains) == true) { layer in
                 ZStack {
+                    #if os(visionOS)
+                    if layer != .lens {
+                        YashiRelief(pieces: YashiPositions.chess(game, grid: grid, selected: origin,
+                                                                  preview: projection, angled: angled),
+                                    margin: grid.step * 0.32)
+                    }
+                    #endif
                     ForEach(0..<64, id: \.self) { index in
                         let square = ChessPoint(row: index / 8, column: index % 8)
                         let cell = ChessCell(
@@ -151,14 +161,30 @@ struct ChessBoard: View {
         let enabled = allowsInput && phase == .active && selection.promotionChoices.isEmpty && (cell.legal || own)
         let projected = projection?.piece(at: point)
         let changed = projection != nil && projected != cell.piece
-        cell.artwork(step: grid.step)
+        cell.artwork(step: grid.step, layer: layer)
             .frame(width: grid.step, height: grid.step)
             .opacity(changed ? 0.18 : drag != nil && cell.selected ? 0.45 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: selection)
             .accessibilityHidden(true)
             .allowsHitTesting(false)
             .position(x: area.midX, y: area.midY)
-        if changed, let projected {
+        #if os(visionOS)
+        let useFlatPreview = layer == .lens
+        // From overhead, raised medallions carry the same silhouettes as
+        // the phone. At an angle the full sculptures are distinguishable.
+        if !angled, !useFlatPreview, let piece = (projection ?? game).piece(at: point) {
+            ChessToken(piece: piece)
+                .frame(width: grid.step * 0.83, height: grid.step * 0.83)
+                .offset(z: grid.step * (cell.selected ? 0.34 : 0.23))
+                .opacity(changed ? 0.65 : 1)
+                .position(x: area.midX, y: area.midY)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        #else
+        let useFlatPreview = true
+        #endif
+        if useFlatPreview, changed, let projected {
             ChessToken(piece: projected)
                 .frame(width: grid.step, height: grid.step)
                 .opacity(0.78)
@@ -172,7 +198,11 @@ struct ChessBoard: View {
             } label: {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
+            #if os(visionOS)
+            .buttonStyle(YashiPointStyle())
+            #else
             .buttonStyle(.plain)
+            #endif
             .disabled(!enabled)
             .accessibilityIdentifier("chess-point-\(point.row)-\(point.column)")
             .accessibilityLabel(Text(verbatim: point.notation))
@@ -264,7 +294,7 @@ private struct ChessCell {
         return label
     }
 
-    func artwork(step: CGFloat) -> some View {
+    func artwork(step: CGFloat, layer: BoardDrawingLayer) -> some View {
         let jade = Color(red: 0.00, green: 0.33, blue: 0.26)
         let indigo = Color(red: 0.16, green: 0.18, blue: 0.43)
         let red = Color(red: 0.75, green: 0.10, blue: 0.03)
@@ -276,7 +306,11 @@ private struct ChessCell {
                         .frame(width: step * 0.48, height: step * 0.48)
                 }
             }
+            #if os(visionOS)
+            if layer == .lens, let piece { ChessToken(piece: piece) }
+            #else
             if let piece { ChessToken(piece: piece) }
+            #endif
             if point == last?.to {
                 Rectangle().fill(indigo).overlay { Rectangle().stroke(.white, lineWidth: step * 0.025) }
                     .frame(width: step * 0.16, height: step * 0.16)

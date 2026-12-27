@@ -1025,6 +1025,9 @@ final class UnifiedRoomTests: XCTestCase {
         defer { window.isHidden = true }
         window.rootViewController = UIHostingController(
             rootView: view.environment(\.locale, Locale(identifier: "zh-Hans")).tint(Color.jade)
+                #if os(visionOS)
+                .environment(YashiStudy())
+                #endif
         )
         window.isHidden = false
         try await Task.sleep(for: .milliseconds(400))

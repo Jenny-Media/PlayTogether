@@ -15,6 +15,7 @@ root after changing targets or adding files. Keep Mahjong at its existing path.
 | Scheme | Purpose |
 | --- | --- |
 | `BoardGames` | Regular app and `BoardGames` plan for app and UI tests |
+| `BoardGamesVision` | Native visionOS app, local StoreKit catalog, shared app tests and spatial tests |
 | `BoardGamesCI` | App tests plus all rules engines, BoardKit, room and purchase policy suites |
 | `BoardGamesPurchases` | Debug only local StoreKit catalog and `BoardPurchases` plan |
 
@@ -24,6 +25,38 @@ installs. Set the same suffix on both QA builds. Public QR codes use
 system routing in QA uses the scheme registered by that build. Bonjour uses
 `_boards._tcp`. Each app owns its purchase products, license cache and saves.
 Prices in the local fixture are for automated testing.
+
+## 雅室 on Apple Vision Pro
+
+Open the **BoardGamesVision** scheme with a visionOS 26 or newer destination.
+The headset, iPhone and iPad can be in the same room. Each device renders its
+own position. Only moves and existing room messages travel between players.
+
+- Choose a game for practice or open **Create Room** directly. Invite friends by
+  sharing a link or reading out the four-character code. On the headset, use
+  nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
+- Open **Study** to surround the current window with a landscape and lanterns.
+  Leaving the study keeps the game and room active. Use **Inspect Board** for a read-only view with
+  tilt and rotation. Return to play to place pieces on the front-facing grid.
+  Spectators have these viewing controls throughout. Angles are local.
+- The host can change the game, swap first player and select a lineup between
+  rounds. Friends can request a seat or watch. A spectator sees the public
+  position and can rewind independently. Army deployment remains private.
+- **Save and Leave** pauses a hosted room. Resume it on Home to let friends
+  reconnect. **End Room** removes its checkpoint.
+
+The spatial target builds the same app sources and rule packages plus the
+Vision directory. RealityKit receives only projected piece locations and
+appearance. Ranks and move legality remain in the existing per-viewer logic.
+The immersive space contains no game state. The app window owns the room.
+
+For validation, run the BoardGamesVision scheme on a reserved Vision Pro
+simulator with a separate validation bundle suffix. Its UI tests use an
+isolated host entitlement and disable advertising. Run the existing iPhone,
+Duo and iPad tests separately, one destination at a time. On physical hardware
+also check gaze precision at the board edges, direct and indirect gestures,
+window resizing, returning from immersion, StoreKit, and mixed-device network
+recovery in both hosting directions.
 
 ## Play
 

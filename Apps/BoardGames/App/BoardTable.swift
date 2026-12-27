@@ -649,7 +649,9 @@ struct BoardTable: View {
                 .updating($adjusting) { _, state, _ in state = true },
             including: moveMode == .confirm ? .all : .subviews
         )
+        #if !os(visionOS)
         .shadow(color: .black.opacity(0.15), radius: 9, y: 5)
+        #endif
     }
 
     @ViewBuilder private func actions(undoBesideBoard: Bool = false) -> some View {

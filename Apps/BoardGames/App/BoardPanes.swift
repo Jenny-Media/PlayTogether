@@ -36,7 +36,7 @@ struct BoardPanes<Flat: View, First: View, Second: View>: View {
     @ViewBuilder let second: (BoardFold) -> Second
 
     var body: some View {
-        #if canImport(SwiftUI, _version: 8.0.85)
+        #if !os(visionOS) && canImport(SwiftUI, _version: 8.0.85)
         if #available(iOS 27.1, *) {
             GeometryReader { geometry in
                 if let fold = geometry.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
@@ -130,8 +130,33 @@ struct FittedBoard<Content: View>: View {
 struct BoardLists<Main: View, Details: View>: View {
     @ViewBuilder let main: () -> Main
     @ViewBuilder let details: () -> Details
+    #if os(visionOS)
+    @Environment(\.yashiLobby) private var lobby
+    #endif
 
     var body: some View {
+        #if os(visionOS)
+        GeometryReader { proxy in
+            if proxy.size.width < 850 {
+                List { main(); details() }
+            } else if let lobby {
+                HStack(spacing: 22) {
+                    VStack {
+                        YashiPreview(setup: lobby)
+                        Text(lobby.summary).font(.title2)
+                    }
+                    .padding(32)
+                    List { main(); details() }.frame(width: proxy.size.width * 0.53)
+                }
+            } else {
+                HStack {
+                    List { main() }
+                    Divider()
+                    List { details() }
+                }
+            }
+        }
+        #else
         BoardPanes {
             List {
                 main()
@@ -142,6 +167,7 @@ struct BoardLists<Main: View, Details: View>: View {
         } second: { _ in
             List { details() }
         }
+        #endif
     }
 }
 
@@ -166,6 +192,13 @@ struct MatchPanes<Flat: View, Board: View, Controls: View>: View {
     @ViewBuilder let controls: (BoardFold) -> Controls
 
     var body: some View {
+        #if os(visionOS)
+        YashiTable(watching: watching) {
+            board(.book)
+        } controls: {
+            controls(.book)
+        }
+        #else
         BoardPanes {
             flat()
         } first: { fold in
@@ -173,6 +206,7 @@ struct MatchPanes<Flat: View, Board: View, Controls: View>: View {
         } second: { fold in
             pane(fold, first: false)
         }
+        #endif
     }
 
     @ViewBuilder private func pane(_ fold: BoardFold, first: Bool) -> some View {
