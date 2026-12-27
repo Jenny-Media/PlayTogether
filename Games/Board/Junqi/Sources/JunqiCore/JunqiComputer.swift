@@ -2,7 +2,8 @@ import BoardKit
 
 extension JunqiView {
     /// Evaluate only the same projection delivered to a human player.
-    public func computerMove(difficulty: BoardDifficulty = .medium) -> JunqiMove? {
+    public func computerMove(difficulty requested: BoardDifficulty = .medium) -> JunqiMove? {
+        let difficulty = requested.standardLevel
         guard let seat = viewer, seat == turn else { return nil }
         let geometry = board
         if deploying { return .deploy(geometry.deployment(for: seat)) }

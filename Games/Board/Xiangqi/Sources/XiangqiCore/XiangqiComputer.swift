@@ -28,7 +28,8 @@ extension XiangqiGame {
                 let advance = side.forward * (move.to.row - move.from.row)
                 let centrality = abs(move.from.column - 4) - abs(move.to.column - 4)
                 let development = piece(at: move.from)?.kind == .general ? -10 : min(advance, 2) + centrality
-                score = capture - reply + development + (next.inCheck ? 15 : 0)
+                let activity = difficulty == .expert ? activityChange(move, next: next) : 0
+                score = capture - reply + development + (next.inCheck ? 15 : 0) + activity
             }
             if score > bestScore {
                 bestScore = score
@@ -37,25 +38,60 @@ extension XiangqiGame {
         }
         return best
     }
+
+    private func activityChange(_ move: XiangqiMove, next: Self) -> Int {
+        // A repeated check can lose the game. Prefer a fresh line if material is equal.
+        let repetition = next.hasPriorOccurrence ? 40 : 0
+        switch piece(at: move.from)?.kind {
+        case .chariot, .horse, .cannon:
+            let change = next.current.mobility(from: move.to) - current.mobility(from: move.from)
+            return 2 * change - repetition
+        default:
+            return -repetition
+        }
+    }
+
     // Hard examines the opponent's captures and our best legal recapture.
     // A defended piece can be worth offering for a more valuable attacker.
     private func exchangeRisk(_ difficulty: BoardDifficulty) -> Int {
-        var risk = 0
+        // After giving check, the opponent must respond. Expert credits only the
+        // material we can still win after their best evasion, even on another square.
+        let forcing = difficulty == .expert && inCheck
+        var risk = forcing ? -90_000 : 0
         for reply in legalMoves {
             let cost = piece(at: reply.to)?.kind.value ?? 0
-            if difficulty == .hard {
+            if difficulty == .hard || difficulty == .expert {
                 // Even a quiet move or a small capture can end the game.
                 guard let response = current.after(reply) else { continue }
                 if !response.hasLegalMove { return 90_000 }
                 guard cost > risk else { continue }
-                let recapture = response.legalMoves.contains { $0.to == reply.to }
-                let gain = recapture ? (piece(at: reply.from)?.kind.value ?? 0) : 0
+                let gain: Int
+                if forcing {
+                    gain = response.bestCaptureGain
+                } else {
+                    let attacker = piece(at: reply.from)?.kind.value ?? 0
+                    gain = response.legalMoves.contains { $0.to == reply.to } ? attacker : 0
+                }
                 risk = max(risk, cost - gain)
             } else {
                 risk = max(risk, cost)
             }
         }
         return risk
+    }
+}
+
+private extension XiangqiPosition {
+    var bestCaptureGain: Int {
+        var gain = 0
+        for move in legalMoves {
+            guard let target = piece(at: move.to), target.kind.value > gain,
+                  let next = after(move) else { continue }
+            let exposed = next.legalMoves.contains { $0.to == move.to }
+            let cost = exposed ? (piece(at: move.from)?.kind.value ?? 0) : 0
+            gain = max(gain, target.kind.value - cost)
+        }
+        return gain
     }
 }
 

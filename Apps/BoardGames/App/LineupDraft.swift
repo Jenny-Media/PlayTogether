@@ -126,7 +126,7 @@ struct LineupDraft: Equatable {
             goSize = size
         }
         if let value = UserDefaults.standard.string(forKey: BoardTitle.star.difficultyKey),
-           let saved = BoardDifficulty(rawValue: value) { difficulty = saved }
+           let saved = BoardDifficulty(rawValue: value) { difficulty = saved.standardLevel }
     }
 
     func applies(to room: GameRoom<BoardGroup>) -> Bool {

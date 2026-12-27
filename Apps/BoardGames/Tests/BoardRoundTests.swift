@@ -14,7 +14,10 @@ final class BoardRoundTests: XCTestCase {
         XCTAssertEqual(BoardTitle.chess.difficultyKey, "chess.difficulty")
         XCTAssertEqual(Set(BoardTitle.allCases.map(\.difficultyKey)).count, BoardTitle.allCases.count)
         for title in BoardTitle.allCases {
-            for level in BoardDifficulty.allCases {
+            let hasExpert = title == .chess || title == .xiangqi
+            XCTAssertEqual(title.difficulties, hasExpert ? [.easy, .medium, .hard, .expert] : [.easy, .medium, .hard])
+            XCTAssertEqual(title.supportedLevel(.expert), hasExpert ? .expert : .hard)
+            for level in title.difficulties {
                 var game = title.newRound()
                 for _ in 0..<2 {
                     let move = try XCTUnwrap(game.computerMove(difficulty: level))
@@ -33,7 +36,9 @@ final class BoardRoundTests: XCTestCase {
             var game = title.newRound()
             var easyDiffers = false
             var hardDiffers = false
-            for _ in 0..<16 {
+            // Easy and Medium first diverge on move 28 of the two-player Star opening.
+            let limit = title == .star ? 32 : 16
+            for _ in 0..<limit {
                 let position = game.view(for: 0)
                 guard let seat = position.activeSeat else { break }
                 let medium = try XCTUnwrap(game.computerMove())

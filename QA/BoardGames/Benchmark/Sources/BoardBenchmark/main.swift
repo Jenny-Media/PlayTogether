@@ -8,9 +8,10 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 128] [--skip 0] [--match medium|hard] [--output NEW_FOLDER] [--check] [--max-go-gap POINTS]
+                   [--pairs 128] [--skip 0] [--match medium|hard|expert] [--output NEW_FOLDER] [--check] [--max-go-gap POINTS]
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
+    --match expert selects Expert vs Hard in chess and xiangqi.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
     --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
@@ -33,12 +34,14 @@ struct Options {
     }
 
     init(_ arguments: [String]) throws {
+        var selectedGames = false
         var args = arguments.makeIterator()
         while let flag = args.next() {
             if flag == "--check" { check = true; continue }
             guard let value = args.next(), !value.hasPrefix("--") else { throw Failure("Missing value for \(flag)") }
             switch flag {
             case "--games":
+                selectedGames = true
                 games = try value == "all" ? Mode.allCases : value.components(separatedBy: ",").map {
                     guard let mode = Mode(rawValue: $0) else { throw Failure("Unknown game \($0)") }
                     return mode
@@ -51,7 +54,7 @@ struct Options {
                 guard let n = Int(value), (1...5000).contains(n) else { throw Failure("Invalid pair count") }
                 pairs = n
             case "--skip":
-                guard let n = Int(value), (0...5000).contains(n) else { throw Failure("Invalid skip count") }
+                guard let n = Int(value), (0...45_000).contains(n) else { throw Failure("Invalid skip count") }
                 skip = n
             case "--max-go-gap":
                 guard let gap = Int(value), (0...100).contains(gap) else { throw Failure("Invalid Go gap") }
@@ -60,6 +63,10 @@ struct Options {
                 output = URL(fileURLWithPath: value, isDirectory: true)
             default: throw Failure("Unknown option \(flag)")
             }
+        }
+        if matchups == [.expert] {
+            if !selectedGames { games = Mode.standard.filter(\.supportsExpert) }
+            guard games.allSatisfy(\.supportsExpert) else { throw Failure("Expert requires chess or xiangqi") }
         }
         if maxGoGap != nil && !games.contains(where: { $0.isGo }) { throw Failure("Select a Go mode") }
         if (check || maxGoGap != nil) && pairs < 32 { throw Failure("Use at least 32 pairs for checks") }

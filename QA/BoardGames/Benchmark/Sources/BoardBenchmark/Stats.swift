@@ -2,9 +2,23 @@ import BoardKit
 import Foundation
 
 enum Matchup: String, CaseIterable, Codable {
-    case medium, hard
-    var higher: BoardDifficulty { self == .hard ? .hard : .medium }
-    var lower: BoardDifficulty { self == .hard ? .medium : .easy }
+    case medium, hard, expert
+
+    var higher: BoardDifficulty {
+        switch self {
+        case .medium: .medium
+        case .hard: .hard
+        case .expert: .expert
+        }
+    }
+
+    var lower: BoardDifficulty {
+        switch self {
+        case .medium: .easy
+        case .hard: .medium
+        case .expert: .hard
+        }
+    }
 }
 
 enum Result: String, Codable {

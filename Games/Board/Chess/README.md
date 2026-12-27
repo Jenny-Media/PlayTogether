@@ -55,7 +55,10 @@ Medium or Hard. Easy discounts material exposed to immediate capture,
 giving partial credit for defenders. Medium estimates a recapture at the
 end of its search. Hard searches the third half-move directly and discounts
 a queen capture of a lesser piece by half a pawn if the opponent can take
-the queen in reply. All levels use the same legal moves, history and results.
+the queen in reply. Expert keeps three plies and charges the full value of
+the capturing piece when a legal recapture is available at the horizon.
+This includes en passant and capture promotions. All levels use the same
+legal moves, history and results.
 
 Run `swift test` here. The move generation tests count legal continuations
 through three half-moves in the opening (8,902), Kiwipete (97,862), a

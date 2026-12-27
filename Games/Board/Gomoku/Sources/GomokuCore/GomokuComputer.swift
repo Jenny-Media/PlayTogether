@@ -2,7 +2,8 @@ import BoardKit
 
 extension GomokuGame {
     /// Considers every legal point. Equal scores prefer the center, then row-major order.
-    public func computerMove(difficulty: BoardDifficulty = .medium) -> GomokuPoint? {
+    public func computerMove(difficulty requested: BoardDifficulty = .medium) -> GomokuPoint? {
+        let difficulty = requested.standardLevel
         guard let stone = turn else { return nil }
         let center = Self.size / 2
         if moves.isEmpty { return GomokuPoint(row: center, column: center) }

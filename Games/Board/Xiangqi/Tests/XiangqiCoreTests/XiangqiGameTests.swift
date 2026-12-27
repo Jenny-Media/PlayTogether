@@ -43,6 +43,25 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
     }
 
+    func testExpertPrefersACheckingForkToTakingASoldier() {
+        var game = position([point(4, 2): red(.horse), point(3, 5): black(.chariot),
+                             point(6, 3): black(.soldier)])
+        let fork = move(4, 2, 2, 3)
+        let start = game
+        XCTAssertEqual(game.computerMove(difficulty: .hard), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
+        XCTAssertEqual(game, start)
+        XCTAssertTrue(game.play(fork, by: .red))
+        XCTAssertTrue(game.inCheck)
+        XCTAssertFalse(game.legalMoves.isEmpty)
+        for escape in game.legalMoves {
+            var line = game
+            XCTAssertTrue(line.play(escape, by: .black))
+            XCTAssertTrue(line.play(move(2, 3, 3, 5), by: .red))
+            XCTAssertFalse(line.legalMoves.contains { $0.to == point(3, 5) })
+        }
+    }
+
     func testOpeningAndRejectedMovesLeaveNoTrace() {
         var game = XiangqiGame()
         let opening = game

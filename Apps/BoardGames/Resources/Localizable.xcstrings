@@ -1912,6 +1912,13 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "白方馬" } }
       }
     },
+    "专家": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expert" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Experto" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "專家" } }
+      }
+    },
     "进阶": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Hard" } },

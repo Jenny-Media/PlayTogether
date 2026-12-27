@@ -11,6 +11,28 @@ final class BenchmarkTests: XCTestCase {
         }
     }
 
+    func testExpertIsOnlyMatchedAgainstHardInChessAndXiangqi() throws {
+        let expert = try Options(["--match", "expert"])
+        XCTAssertEqual(expert.games, [.chess, .xiangqi])
+        XCTAssertEqual(try Options(["--skip", "5120"]).skip, 5120)
+        XCTAssertThrowsError(try Options(["--skip", "45001"]))
+        XCTAssertEqual(expert.matchups, [.expert])
+        XCTAssertEqual(Matchup.expert.higher, .expert)
+        XCTAssertEqual(Matchup.expert.lower, .hard)
+        XCTAssertThrowsError(try Options(["--games", "chess,go9", "--match", "expert"]))
+
+        let options = try Options(["--pairs", "1"])
+        for mode in Mode.allCases {
+            let stats = try Tournament(game: mode, options: options, log: nil).run(
+                opening: { _ in try Opening(0, layout: 0) }, turn: { $0 == 0 ? 0 : nil },
+                seat: { $0 }, winner: { _ in 0 }, move: { _, _ in 1 },
+                play: { state, _, _ in state += 1; return true }
+            )
+            let expected: [Matchup] = mode == .chess || mode == .xiangqi ? [.medium, .hard, .expert] : [.medium, .hard]
+            XCTAssertEqual(stats.map(\.matchup), expected)
+        }
+    }
+
     func testGoColorCheckIsTwoSidedAndUsesPairedDifferences() throws {
         let options = try Options(["--games", "go9,star2", "--max-go-gap", "15"])
         for args in [["--max-go-gap", "-1"], ["--max-go-gap", "101"],

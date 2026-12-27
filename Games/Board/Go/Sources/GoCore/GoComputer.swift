@@ -3,7 +3,8 @@ import BoardKit
 extension GoGame {
     /// Local practice policy. Leave life and death judgments to the human
     /// during scoring. They may edit the proposal or resume before accepting.
-    public func computerMove(difficulty: BoardDifficulty = .medium) -> GoMove? {
+    public func computerMove(difficulty requested: BoardDifficulty = .medium) -> GoMove? {
+        let difficulty = requested.standardLevel
         guard let side = turn else { return nil }
         if scoring { return .accept }
         if passed { return .pass }

@@ -3,7 +3,8 @@ import BoardKit
 extension StarGame {
     /// Search each reachable landing once. The first route there uses the
     /// fewest jumps. Fixed hole and direction order makes equal choices stable.
-    public func computerMove(difficulty: BoardDifficulty = .medium) -> StarMove? {
+    public func computerMove(difficulty requested: BoardDifficulty = .medium) -> StarMove? {
+        let difficulty = requested.standardLevel
         guard let seat = turn else { return nil }
         let home = homeCamp(for: seat)
         let goal = targetCamp(for: seat)

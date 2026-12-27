@@ -20,14 +20,28 @@ final class ChessFlowTests: XCTestCase {
 
     func testDifficultyFollowsTheSelectedGame() {
         let app = open()
-        app.segmentedControls.buttons["入门"].tap()
+        let expert = app.segmentedControls.buttons["专家"]
+        XCTAssertTrue(expert.waitForExistence(timeout: 3))
+        expert.tap()
         for game in ["gomoku", "xiangqi", "junqi", "star", "go"] {
             app.buttons["choose-" + game].tap()
             let hard = app.segmentedControls.buttons["进阶"]
             XCTAssertTrue(hard.waitForExistence(timeout: 3))
-            hard.tap()
-            XCTAssertTrue(hard.isSelected)
+            if game == "xiangqi" {
+                XCTAssertTrue(expert.exists)
+                expert.tap()
+                XCTAssertTrue(expert.isSelected)
+            } else {
+                XCTAssertFalse(expert.exists)
+                hard.tap()
+                XCTAssertTrue(hard.isSelected)
+            }
         }
+        app.buttons["choose-chess"].tap()
+        XCTAssertTrue(expert.isSelected)
+        app.segmentedControls.buttons["入门"].tap()
+        app.buttons["choose-xiangqi"].tap()
+        XCTAssertTrue(expert.isSelected)
         app.buttons["choose-chess"].tap()
         XCTAssertTrue(app.segmentedControls.buttons["入门"].isSelected)
         app.buttons["choose-gomoku"].tap()
@@ -152,6 +166,26 @@ final class ChessFlowTests: XCTestCase {
             capture("board-setup-" + language)
             app.terminate()
         }
+    }
+
+    func testExpertReplyAfterChangingDifficultyInGame() {
+        let app = open()
+        app.segmentedControls.buttons["入门"].tap()
+        app.startBoardGame("computer")
+        let turn = app.staticTexts["chess-turn"]
+        XCTAssertTrue(turn.waitForExistence(timeout: 6))
+        let human = turn.label
+        app.buttons["move-mode"].tap()
+        app.buttons["陪练难度"].tap()
+        app.buttons["专家"].tap()
+        play(app, "6-4", "4-4")
+        let undo = app.buttons["undo-move"]
+        let ready = expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: undo)
+        wait(for: [ready], timeout: 12)
+        XCTAssertEqual(turn.label, human)
+        app.buttons["match-leave"].tap()
+        app.openBoardSetup("chess")
+        XCTAssertTrue(app.segmentedControls.buttons["专家"].isSelected)
     }
 
     func testPracticeDifficultyResumeAndUndo() {

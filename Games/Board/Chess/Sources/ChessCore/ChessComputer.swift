@@ -7,7 +7,7 @@ extension BoardDifficulty {
         switch self {
         case .easy: 1
         case .medium: 2
-        case .hard: 3
+        case .hard, .expert: 3
         }
     }
 }
@@ -35,6 +35,8 @@ extension ChessGame {
         var choice: ChessMove?
         for (move, _) in ordered {
             let captured = piece(at: move.to)
+            let enPassant = depth == 1 && level == .expert && move.to == enPassantTarget
+                && piece(at: move.from)?.kind == .pawn
             playLegalMove(move)
             var score = -search(depth: depth - 1, level: level, alpha: -beta, beta: -best).score
             if depth == 1, outcome == .playing, level == .easy {
@@ -48,9 +50,11 @@ extension ChessGame {
                 }
                 score -= risk
             }
-            if depth == 1, outcome == .playing, level == .medium, captured != nil,
+            if depth == 1, outcome == .playing, level == .medium || level == .expert,
+               captured != nil || enPassant,
                legalMoves.contains(where: { $0.to == move.to }) {
-                // Estimate the immediate recapture at the horizon.
+                // Medium estimates recaptures at two plies. Expert does so at three,
+                // including equal trades, en passant and the promoted piece's full value.
                 score -= piece(at: move.to)?.kind.value ?? 0
             }
             if depth == 1, level == .hard, outcome == .playing,

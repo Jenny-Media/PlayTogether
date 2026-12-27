@@ -22,6 +22,17 @@ enum BoardWebsite: String, CaseIterable {
 
 extension BoardTitle {
     var difficultyKey: String { rawValue + ".difficulty" }
+
+    var difficulties: [BoardDifficulty] {
+        switch self {
+        case .chess, .xiangqi: BoardDifficulty.allCases
+        case .go, .gomoku, .star, .junqi: BoardDifficulty.standard
+        }
+    }
+
+    func supportedLevel(_ level: BoardDifficulty) -> BoardDifficulty {
+        difficulties.contains(level) ? level : level.standardLevel
+    }
 }
 
 struct DifficultyPicker: View {
@@ -34,8 +45,11 @@ struct DifficultyPicker: View {
     }
 
     var body: some View {
-        Picker("陪练难度", selection: $difficulty) {
-            ForEach(BoardDifficulty.allCases, id: \.self) { level in
+        Picker("陪练难度", selection: Binding(
+            get: { title.supportedLevel(difficulty) },
+            set: { difficulty = $0 }
+        )) {
+            ForEach(title.difficulties, id: \.self) { level in
                 Text(level.homeName).tag(level)
             }
         }
@@ -49,6 +63,7 @@ extension BoardDifficulty {
         case .easy: "入门"
         case .medium: "标准"
         case .hard: "进阶"
+        case .expert: "专家"
         }
     }
 }
@@ -533,7 +548,7 @@ private struct HomeProgress: View {
     }
 
     var body: some View {
-        Text("第 \(entry.moves ?? 0) 手 · \(Text(difficulty.homeName))")
+        Text("第 \(entry.moves ?? 0) 手 · \(Text(entry.rules.title.supportedLevel(difficulty).homeName))")
             .font(.subheadline).monospacedDigit()
     }
 }

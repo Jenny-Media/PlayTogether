@@ -159,6 +159,18 @@ final class ChessResultsTests: XCTestCase {
         XCTAssertEqual(game.computerMove(difficulty: .hard), move("c4b5"))
     }
 
+    func testExpertDefendsKnightAgainstFourthPlyRecapture() {
+        var game = ChessGame()
+        game.play("g1f3 b7b5 b2b3 b8c6 b1c3 e7e6 c3b5 a7a6 b5d4 d8f6")
+        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. With c3, White
+        // can take the queen on d4 if Black tries the same exchange.
+        let start = game
+        XCTAssertEqual(game.computerMove(difficulty: .hard), move("a2a4"))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), move("c2c3"))
+        XCTAssertEqual(game, start)
+        game.play("c2c3 c6d4 f3d4 f6d4 c3d4")
+    }
+
     func testComputerLooksAheadToAvoidLosingTheQueen() {
         let game = ChessGame(start: position("r6k/p7/8/8/8/8/8/Q5K1 w - -"))
         let trap = move("a1a7")
