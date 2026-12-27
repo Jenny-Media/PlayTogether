@@ -9,6 +9,31 @@ import XCTest
 
 final class NearbyCardTests: XCTestCase {
     @MainActor
+    func testPracticeKeepsDisplayAwakeDuringOpponentTurnsUntilSettlement() throws {
+        var match = CardMatch(humanCount: 1)
+        var opponentPlayed = false
+        while case .player(let seat) = match.turn {
+            let position = match.view(for: 0)
+            XCTAssertTrue(position.isLive(in: nil))
+            if seat != 0 { opponentPlayed = true }
+            try match.apply(XCTUnwrap(match.view(for: seat).computerMove()), by: seat)
+        }
+        XCTAssertTrue(opponentPlayed)
+        XCTAssertFalse(match.view(for: 0).isLive(in: nil))
+        XCTAssertTrue(try match.nextRound().view(for: 0).isLive(in: nil))
+    }
+
+    func testCardWebsiteUsesTheChosenGameLanguage() {
+        let paths: [GameLanguage: String] = [.simplified: "", .traditional: "zh-hant/", .english: "en/", .spanish: "es/"]
+        for language in GameLanguage.allCases {
+            for page in CardWebsite.allCases {
+                XCTAssertEqual(page.url(for: language).absoluteString,
+                               "https://cards.jenny.media/\(page.rawValue)/" + (paths[language] ?? "unknown"))
+            }
+        }
+    }
+
+    @MainActor
     func testReturningInvitationNeedsAnExistingSeatAndRejoinsTheSameHand() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -173,6 +198,27 @@ final class NearbyCardTests: XCTestCase {
     @MainActor
     func testFourPeopleFinishAndRematchAfterGuestDisconnects() async throws {
         try await playHand(humanCount: 4)
+    }
+
+    @MainActor
+    func testDiscoveryFailureKeepsCardsLiveUntilAPlayerDisconnects() async throws {
+        let host = CardSession.forCards(), guest = CardSession.forCards()
+        defer { guest.leave(); host.leave() }
+        let room = try CardMatch.room(host: "A", humanCount: 2, computerName: "CPU")
+        try host.host(room, name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        try guest.join(XCTUnwrap(host.localAdvertisement), name: "B", token: UUID())
+        try await until { guest.status == .joined }
+        try host.start()
+        try await until { guest.snapshot?.phase == .playing }
+        host.listener.cancel()
+        host.listenerChanged(.failed)
+        XCTAssertTrue(host.canRetry)
+        XCTAssertTrue(try XCTUnwrap(host.snapshot?.game).isLive(in: host))
+        XCTAssertTrue(try XCTUnwrap(guest.snapshot?.game).isLive(in: guest))
+        guest.background()
+        try await until { host.snapshot?.phase == .paused }
+        XCTAssertFalse(try XCTUnwrap(host.snapshot?.game).isLive(in: host))
     }
 
     @MainActor
@@ -361,6 +407,7 @@ final class NearbyCardTests: XCTestCase {
             try await until { host.snapshot?.ruleReview == nil }
             try host.start()
             try await until { guest.snapshot?.phase == .playing }
+            XCTAssertTrue(try XCTUnwrap(guest.snapshot?.game).isLive(in: guest))
             var step = 0
             while let latest = host.hostRoom, case .player(let seat) = latest.game.turn {
                 step += 1
@@ -370,9 +417,11 @@ final class NearbyCardTests: XCTestCase {
                     let before = try XCTUnwrap(guest.snapshot?.game)
                     guest.background()
                     try await until { host.snapshot?.phase == .paused }
+                    XCTAssertFalse(try XCTUnwrap(host.snapshot?.game).isLive(in: host))
                     guest.foreground()
                     try await until { guest.status == .joined && guest.snapshot?.phase == .playing }
                     XCTAssertEqual(guest.snapshot?.game, before)
+                    XCTAssertTrue(before.isLive(in: guest))
                     continue
                 }
                 let action = try XCTUnwrap(latest.game.view(for: seat).computerMove())
@@ -384,11 +433,13 @@ final class NearbyCardTests: XCTestCase {
                 try await until { !guest.pendingAction && guest.snapshot?.revision == latest.revision + 1 }
             }
             XCTAssertEqual(guest.snapshot?.phase, .finished)
+            XCTAssertFalse(try XCTUnwrap(guest.snapshot?.game).isLive(in: guest))
             let scores = try XCTUnwrap(guest.snapshot?.game?.player?.table.scores)
             XCTAssertEqual(scores.reduce(0, +), 0)
             let next = try XCTUnwrap(host.hostRoom).game.nextRound()
             try host.rematch(game: next)
             try await until { guest.snapshot?.phase == .playing }
+            XCTAssertTrue(try XCTUnwrap(guest.snapshot?.game).isLive(in: guest))
             XCTAssertEqual(guest.snapshot?.game?.player?.table.scores, scores)
             XCTAssertEqual(guest.snapshot?.game?.player?.table.number, 2)
             XCTAssertEqual(guest.snapshot?.game?.setup, setup)

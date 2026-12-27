@@ -182,28 +182,56 @@ public final class PlayAccess<Policy: AccessPolicy> {
         }
         #endif
     }
-    public func refreshEntitlements() async {
-        let revision = entitlementRevision
-        var refreshed = LicenseState()
-        var trial: VerificationResult<Transaction>?
-        var unverifiedCurrentTrial: VerificationResult<Transaction>?
+
+    private static func currentPurchases() async -> [String: VerificationResult<Transaction>] {
+        var current: [String: VerificationResult<Transaction>] = [:]
         for await result in Transaction.currentEntitlements {
-            if case .unverified(let candidate, _) = result, candidate.productID == Self.trialID {
-                // An untrusted result can prevent a new offer, but can never unlock the trial.
-                unverifiedCurrentTrial = result
-            }
-            guard case .verified(let transaction) = result, transaction.revocationDate == nil,
-                  transaction.productType == .nonConsumable else { continue }
-            if transaction.productID == Self.lifetimeID { refreshed.lifetime = true }
-            if transaction.productID == Self.trialID {
-                refreshed.trialStart = transaction.originalPurchaseDate
-                trial = result
+            switch result {
+            case .verified(let transaction) where Self.owns(transaction.productID):
+                current[transaction.productID] = result
+            case .unverified(let candidate, _) where Self.owns(candidate.productID):
+                // Missing and unverified are different. Never replace a verification
+                // failure with a grant from purchase history.
+                if current[candidate.productID] == nil { current[candidate.productID] = result }
+            default: break
             }
         }
-        if trial == nil { trial = await Transaction.latest(for: Self.trialID) ?? unverifiedCurrentTrial }
+
+        return current
+    }
+
+    public func refreshEntitlements() async {
+        await refreshEntitlements(readCurrent: Self.currentPurchases)
+    }
+
+    func refreshEntitlements(readCurrent: () async -> [String: VerificationResult<Transaction>]) async {
+        let revision = entitlementRevision
+        let current = await readCurrent()
+        // StoreKit can return a verified purchase before listing it in currentEntitlements.
+        // Check the current customer's latest transaction only for missing products.
+        var trial = current[Self.trialID]
+        var lifetime = current[Self.lifetimeID]
+        if trial == nil { trial = await Transaction.latest(for: Self.trialID) }
+        if lifetime == nil { lifetime = await Transaction.latest(for: Self.lifetimeID) }
+
         // A purchase/update that arrived during enumeration is newer than this snapshot.
-        guard entitlementRevision == revision else { await refreshEntitlements(); return }
-        reconcile(refreshed, trialHistory: trial)
+        guard entitlementRevision == revision else { await refreshEntitlements(readCurrent: readCurrent); return }
+        let trialGrant = Self.grant(trial, for: Self.trialID, isCurrent: current[Self.trialID] != nil)
+        let fullGrant = Self.grant(lifetime, for: Self.lifetimeID, isCurrent: current[Self.lifetimeID] != nil)
+        // Keep trial history even after a refund. The original start still controls expiry.
+        reconcile(LicenseState(lifetime: fullGrant != nil, trialStart: trialGrant?.originalPurchaseDate),
+                  trialHistory: trial)
+    }
+
+    private static func grant(_ result: VerificationResult<Transaction>?, for productID: String,
+                              isCurrent: Bool) -> Transaction? {
+        guard case .verified(let transaction) = result,
+              transaction.productID == productID, transaction.appBundleID == Bundle.main.bundleIdentifier,
+              transaction.productType == .nonConsumable, transaction.revocationDate == nil,
+              transaction.expirationDate == nil, !transaction.isUpgraded,
+              // Only the current entitlement list can confirm continued family access.
+              isCurrent || transaction.ownershipType == .purchased else { return nil }
+        return transaction
     }
 
     private func reconcile(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?) {
@@ -281,7 +309,22 @@ public final class PlayAccess<Policy: AccessPolicy> {
         productID == trialID || productID == lifetimeID
     }
 
+    #if os(visionOS)
+    /// Use the scene-bound StoreKit action from the presenting window.
+    public func purchase(
+        _ productID: String, presenting: @MainActor (Product) async throws -> Product.PurchaseResult
+    ) async {
+        await performPurchase(productID, presenting: presenting)
+    }
+    #else
     public func purchase(_ productID: String) async {
+        await performPurchase(productID) { try await $0.purchase() }
+    }
+    #endif
+
+    private func performPurchase(
+        _ productID: String, presenting: @MainActor (Product) async throws -> Product.PurchaseResult
+    ) async {
         guard !busy, !loadingProducts, Self.owns(productID) else { return }
         busy = true
         message = nil
@@ -301,7 +344,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
             message = .lifetimePriceRequired
             return
         }
-        do { await complete(try await product.purchase(), productID: productID) }
+        do { await complete(try await presenting(product), productID: productID) }
         catch where hasVerifiedPurchase(productID) { return }
         catch StoreKitError.userCancelled { await complete(.userCancelled, productID: productID) }
         catch Product.PurchaseError.purchaseNotAllowed {

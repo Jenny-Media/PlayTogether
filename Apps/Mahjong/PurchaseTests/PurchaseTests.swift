@@ -446,7 +446,11 @@ final class PurchaseTests: XCTestCase {
         date = start.addingTimeInterval(1)
         access.refreshClock()
         XCTAssertTrue(access.authorizeHosting())
-        try await waitForEntitlement(GameAccess.trialID, id: UInt64(transaction.identifier))
+        await access.refreshEntitlements()
+        XCTAssertEqual(access.license.trialStart, start)
+        XCTAssertTrue(access.authorizeHosting())
+        await access.restore()
+        XCTAssertEqual(access.message, .trialRestored)
         let reopened = manager()
         await reopened.start()
         XCTAssertEqual(reopened.license.trialStart, start)
@@ -469,7 +473,8 @@ final class PurchaseTests: XCTestCase {
         XCTAssertEqual(access.tier, .lifetime)
         for i in 0..<4 { XCTAssertTrue(access.beginSoloHand(key: "\(i)", match: Data())) }
         XCTAssertTrue(access.authorizeHosting())
-        try await waitForEntitlement(GameAccess.lifetimeID, id: UInt64(purchase.identifier))
+        await access.refreshEntitlements()
+        XCTAssertEqual(access.tier, .lifetime)
         let restored = manager()
         await restored.start()
         XCTAssertEqual(restored.tier, .lifetime)
@@ -477,6 +482,8 @@ final class PurchaseTests: XCTestCase {
         XCTAssertEqual(restored.tier, .lifetime)
         try session.refundTransaction(identifier: purchase.identifier)
         try await eventually { access.tier == .free }
+        await restored.restore()
+        XCTAssertFalse(restored.authorizeHosting())
         XCTAssertFalse(access.authorizeHosting())
     }
     func testCancelledPendingUnverifiedAndFailedPurchasesDoNotUnlock() async throws {

@@ -57,10 +57,19 @@ struct JunqiSurface: View {
         let honey = Color(red: 1, green: 0.87, blue: 0.64)
         let oak = Color(red: 0.85, green: 0.62, blue: 0.35)
         let ink = Color(red: 0.28, green: 0.16, blue: 0.06)
-        border.fill(LinearGradient(colors: [honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #if !os(visionOS)
+        let wood = border.fill(LinearGradient(colors: [honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #else
+        let wood = Group {
+            if grid.board.columns == 5 { YashiGrain(radius: unit * 0.42) }
+            else { YashiCarving(outline: .cross) }
+        }
+        #endif
+        return wood
             .overlay {
                 Canvas { context, size in
                     guard unit > 0 else { return }
+                    #if !os(visionOS)
                     for i in 0..<90 {
                         let y = size.height * (CGFloat(i) + 0.5) / 90
                         let rise = sin(CGFloat(i) * 0.32) * unit * 0.37
@@ -72,6 +81,7 @@ struct JunqiSurface: View {
                         let tint = i.isMultiple(of: 3) ? ink.opacity(0.06) : Color.white.opacity(0.13)
                         context.stroke(grain, with: .color(tint), lineWidth: unit * 0.042)
                     }
+                    #endif
                     var roads = Path(), tracks = Path()
                     for link in grid.board.links {
                         if link.rail {
@@ -105,12 +115,16 @@ struct JunqiSurface: View {
                         }
                     }
                 }
+                #if !os(visionOS)
                 .clipShape(border)
+                #endif
             }
+            #if !os(visionOS)
             .overlay {
                 border.strokeBorder(LinearGradient(colors: [.white.opacity(0.77), .brown.opacity(0.72)],
                                                    startPoint: .top, endPoint: .bottom), lineWidth: unit * 0.08)
             }
+            #endif
             .shadow(color: .brown.opacity(0.22), radius: unit * 0.22, y: unit * 0.14)
     }
 }

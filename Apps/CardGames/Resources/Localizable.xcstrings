@@ -1,6 +1,20 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "帮助与支持": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Help & Support" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ayuda y soporte" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "幫助與支援" } }
+      }
+    },
+    "隐私政策": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Privacy Policy" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Política de privacidad" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "隱私權政策" } }
+      }
+    },
     "创建房间": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Create Room" } },
@@ -346,8 +360,8 @@
     },
     "每人 16 张，留 ♠2、去 ♠A。首出带 ♠3，能管必管。下家报单时出单须出最大。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Deal 16 each. Keep only the ♠2 among twos and remove ♠A. Open with ♠3. Beat a play if possible. If the next player has one card, lead your highest single when playing one." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, juega tu carta más alta al salir con una sola." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Deal 16 each. Keep only the ♠2 among twos and remove ♠A. Open with ♠3. Beat a play if possible. If the next player has one card left, any single you play must be your highest, whether leading or replying." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, toda carta que juegues sola debe ser la más alta de tu mano, tanto al abrir como al responder." } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人 16 張，留 ♠2、去 ♠A。首出帶 ♠3，能管必管。下家報單時出單須出最大。" } }
       }
     },
@@ -400,18 +414,18 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人三張，只計本局積分，無現金或獎品。可以暗跟、看牌、加分、比牌或棄牌。" } }
       }
     },
-    "单、对、三、三带一或一对、顺子、连对、飞机带单或对、四带二单或二对。炸弹、王炸、春天翻倍。地主输赢双份。": {
+    "可出单张、对子、三张、三带一或一对、顺子、连对、四带二单或二对。两组或以上连续的三张可组成飞机，能单独出，也可每组带一张或每组带一对。飞机的翅膀不能同时带大小王。炸弹、王炸、春天翻倍。地主输赢双份。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, planes with singles or pairs, and quads with two singles or two pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas, aviones con cartas sueltas o parejas y póquer con dos cartas o dos parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶一或一對、順子、連對、飛機帶單或對、四帶二單或二對。炸彈、王炸、春天翻倍。地主輸贏雙份。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, or quads with two singles or two pairs. A plane is a run of two or more consecutive triples. Play it alone or add one single per triple or one pair per triple. The wings cannot include both jokers. Bombs, rockets and springs double the score. The landlord pays or earns twice as much." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas o póquer con dos cartas o dos parejas. Un avión consta de dos o más tríos consecutivos. Puedes jugarlo solo o añadir una carta por trío o una pareja por trío. Las alas no pueden incluir ambos comodines. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單張、對子、三張、三帶一或一對、順子、連對、四帶二單或二對。兩組以上連續的三張可組成飛機，能單獨出，也可每組帶一張或每組帶一對。飛機的翅膀不能同時帶大小王。炸彈、王炸、春天翻倍。地主輸贏雙份。" } }
       }
     },
-    "可出单、对、三、三带二、五张起顺子、两连对起、飞机和四带三。炸弹压普通牌。未出过牌双扣。": {
+    "可出单张、对子、三张、三带二、五张起的顺子、两对起的连对和四带三。两组或以上连续的三张可组成飞机，能单独出，也可每组带两张，例如 333444 + 5678。炸弹压普通牌。未出过牌双扣。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with two, runs of 5+, consecutive pairs or triples and quads with three. Bombs beat regular plays. A full hand costs double." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單、對、三、三帶二、五張起順子、兩連對起、飛機和四帶三。炸彈壓普通牌。未出過牌雙扣。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with two extra cards, runs of 5 or more cards, two or more consecutive pairs, or quads with three extra cards. A plane is a run of two or more consecutive triples. Play it alone or add two extra cards per triple, as in 333444 + 5678. Bombs beat regular plays. A full hand costs double." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas sueltas, parejas, tríos, tríos con dos cartas, escaleras de 5 o más cartas, dos o más parejas consecutivas o póquer con tres cartas. Un avión consta de dos o más tríos consecutivos. Puedes jugarlo solo o añadir dos cartas por trío, como en 333444 + 5678. Las bombas superan las jugadas normales. Una mano completa cuesta el doble." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單張、對子、三張、三帶二、五張起的順子、兩對起的連對和四帶三。兩組或以上連續的三張可組成飛機，能單獨出，也可每組帶兩張，例如 333444 + 5678。炸彈壓普通牌。未出過牌雙扣。" } }
       }
     },
     "单、对、三、三带对、五张顺、三连对或两连三。同花顺压五炸，六炸更大，四王最大。下一局自动进还贡，双大王抗贡。": {

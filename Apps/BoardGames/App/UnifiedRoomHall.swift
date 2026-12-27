@@ -124,11 +124,17 @@ struct UnifiedRoomHall: View {
     let session: GroupSession
     let access: BoardAccess
     let exit: () -> Void
+    #if os(visionOS)
+    @Environment(\.yashiCovered) private var covered
+    #endif
     var fromTable = false
     @Environment(\.dismiss) private var dismiss
     @Binding var history: BoardHistory?
     @State private var roundUI = RoundPresentation()
     @State private var watching: UUID?
+    #if os(visionOS)
+    @State private var saving: RoomExit?
+    #endif
     @State private var leaving: RoomExit?
     @State private var stopping: UUID?
     @State private var release: Reservation?
@@ -148,6 +154,13 @@ struct UnifiedRoomHall: View {
                     .id(watching)
             } else {
                 hall
+                    // A host who sits out still relays every move between the seated guests.
+                    .modifier(LiveTableDisplay(playing: session.isHost &&
+                        LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
+                    #if os(visionOS)
+                    .frame(maxWidth: 1190, maxHeight: 814)
+                    .glassBackgroundEffect(in: .rect(cornerRadius: 46))
+                    #endif
             }
         }
         .modifier(RoundSheets(session: session, access: access, presentation: roundUI))
@@ -222,12 +235,47 @@ struct UnifiedRoomHall: View {
                         }
                     }
                     if host && live && !snapshot.activePlayerLeft { stopButton(state.epoch) }
+                    #if os(visionOS)
+                    if host {
+                        Button { saving = intent } label: {
+                            Label { Text("保留并离开", tableName: "Yashi") } icon: { Image(systemName: "pause.circle") }
+                        }
+                        .disabled(session.status != .hosting)
+                        .accessibilityIdentifier("room-suspend")
+                    }
+                    #endif
                     Button(intent.label, role: .destructive) { leaving = intent }
                         .accessibilityIdentifier("nearby-leave")
                 }
+                #if os(visionOS)
+                .environment(\.yashiCovered, covered || roundUI.editing != nil || roundUI.purchase || saving != nil ||
+                             leaving != nil || release != nil || failed)
+                .environment(\.yashiLobby, !fromTable && snapshot.phase == .lobby
+                    ? snapshot.lobbyTitle.flatMap(GroupSetup.init(advertisement:)) : nil)
+                .alert(Text("暂停房间？", tableName: "Yashi"), isPresented: Binding(
+                    get: { saving != nil }, set: { if !$0 { saving = nil } }
+                ), presenting: saving) { target in
+                    Button {
+                        guard target.action == .end, RoomExit(session) == target else { failed = true; return }
+                        do {
+                            try session.saveAndSuspendHost()
+                            exit()
+                        } catch { failed = true }
+                    } label: { Text("保留并离开", tableName: "Yashi") }
+                    .accessibilityIdentifier("confirm-suspend-room")
+                    Button("取消", role: .cancel) {}
+                } message: { _ in
+                    Text("回到首页可继续，好友可按原座位重连。", tableName: "Yashi")
+                }
+                #endif
                 .navigationTitle("房间 \(NearbyService.shortCode(for: snapshot.roomID))")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    #if os(visionOS)
+                    if !fromTable {
+                        ToolbarItem(placement: .topBarTrailing) { YashiEnvironmentButton() }
+                    }
+                    #endif
                     if fromTable {
                         ToolbarItem(placement: .confirmationAction) { Button("返回") { dismiss() } }
                     }
@@ -271,7 +319,12 @@ struct UnifiedRoomHall: View {
         } message: { reservation in
             Text("\(reservation.label) 将无法自动回到这个座位。")
         }
+        #if os(visionOS)
+        .alert(session.error == .checkpointFailed ? "存档操作失败，棋局已暂停。请解锁设备后重试。" : "座位已变化，请重试。",
+               isPresented: $failed) { Button("关闭") {} }
+        #else
         .alert("座位已变化，请重试。", isPresented: $failed) { Button("关闭") {} }
+        #endif
     }
 
     private func stopButton(_ epoch: UUID) -> some View {
@@ -283,7 +336,9 @@ struct UnifiedRoomHall: View {
     @ViewBuilder private func header(_ snapshot: RoomSnapshot<GroupPosition>, _ state: UnifiedRoomState) -> some View {
         if let setup = snapshot.lobbyTitle.flatMap(GroupSetup.init(advertisement:)) {
             HStack {
+                #if !os(visionOS)
                 BoardIllustration(game: setup.title).frame(width: 78, height: 66).clipShape(RoundedRectangle(cornerRadius: 12))
+                #endif
                 VStack(alignment: .leading, spacing: 5) {
                     Text(setup.summary).font(.headline)
                     switch snapshot.phase {
@@ -344,6 +399,9 @@ struct UnifiedRoomHall: View {
             .font(.subheadline)
         }
         .accessibilityElement(children: .combine)
+        #if os(visionOS)
+        .tint(.mint)
+        #endif
     }
 }
 

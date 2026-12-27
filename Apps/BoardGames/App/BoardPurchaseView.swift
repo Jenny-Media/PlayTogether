@@ -8,6 +8,18 @@ struct BoardPurchaseView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
 
+    #if os(visionOS)
+    @Environment(\.purchase) private var presentPurchase
+    #endif
+
+    private func buy(_ id: String) async {
+        #if os(visionOS)
+        await access.purchase(id) { product in try await presentPurchase(product) }
+        #else
+        await access.purchase(id)
+        #endif
+    }
+
     private var needsProducts: Bool {
         access.tier != .lifetime &&
             (access.lifetimeProduct == nil || (access.trialEligibility == .eligible && access.trialProduct == nil))
@@ -54,7 +66,11 @@ struct BoardPurchaseView: View {
             status
                 .font(.headline)
                 .accessibilityIdentifier("access-status")
+            #if os(visionOS)
+            Label { Text("加入朋友的附近棋局和断线重连均免费。", tableName: "Yashi") } icon: { Image(systemName: "person.2") }
+            #else
             Label("同屏对弈免费，不限局数。加入朋友的附近棋局和断线重连也免费。", systemImage: "person.2")
+            #endif
             Label("每天可免费新开 \(BoardPolicy.dailyLimit) 局电脑陪练。继续上次的棋局不扣次数。", systemImage: "cpu")
             Divider()
             Label("完整版可创建附近棋局，电脑陪练不限局数。", systemImage: "person.2.wave.2")
@@ -85,7 +101,7 @@ struct BoardPurchaseView: View {
                     Text("确认后可免费体验完整版 14 天。到期后恢复免费版，不会自动扣费。你也可以选择一次支付 \(price) 永久解锁。")
                         .font(.subheadline)
                     Button {
-                        Task { await access.purchase(BoardAccess.trialID) }
+                        Task { await buy(BoardAccess.trialID) }
                     } label: {
                         offerLabel("开始 14 天免费体验", productID: BoardAccess.trialID)
                     }
@@ -93,7 +109,7 @@ struct BoardPurchaseView: View {
                     .accessibilityIdentifier("trial-start")
                 }
                 Button {
-                    Task { await access.purchase(BoardAccess.lifetimeID) }
+                    Task { await buy(BoardAccess.lifetimeID) }
                 } label: {
                     offerLabel("永久解锁 · \(price)", productID: BoardAccess.lifetimeID)
                 }

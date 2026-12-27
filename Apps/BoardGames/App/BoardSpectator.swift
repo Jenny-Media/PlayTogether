@@ -109,11 +109,71 @@ struct BoardSpectator: View {
     @Environment(\.scenePhase) private var phase
     @State private var roundUI = RoundPresentation()
     @State private var review: Int?
+    #if os(visionOS)
+    @State private var tableView = YashiPose.spectator
+    #endif
 
     private var finished: Bool { session.snapshot?.phase == .finished }
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
 
     var body: some View {
+        layout.modifier(LiveTableDisplay(playing: LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
+    }
+
+    @ViewBuilder private var layout: some View {
+        #if os(visionOS)
+        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView,
+                   session: session) {
+            board
+        } header: {
+            HStack(spacing: 16) {
+                Button(action: exit) { Label("房间", systemImage: "chevron.left") }
+                    .accessibilityIdentifier("watch-back")
+                if let snapshot = session.snapshot, let members = snapshot.game?.membersBySeat, members.count == 2 {
+                    side(0)
+                    Text(verbatim: snapshot.boardPlayerLabel(at: 0) ?? "—")
+                } else { Text(position.title.name) }
+                Label { watchState } icon: { Image(systemName: "eye") }
+                    .padding(.horizontal, 16).frame(height: 52).background(.black.opacity(0.2), in: Capsule())
+                if let snapshot = session.snapshot, let members = snapshot.game?.membersBySeat, members.count == 2 {
+                    side(1)
+                    Text(verbatim: snapshot.boardPlayerLabel(at: 1) ?? "—")
+                }
+                Button { showRoster = true } label: { Image(systemName: "person.3") }
+                    .accessibilityLabel(Text("房间成员", tableName: "Yashi")).accessibilityIdentifier("watch-roster")
+            }.lineLimit(1).yashiPill()
+        } tools: {
+            previous
+            if position.moveCount > 0 {
+                YashiTimeline(count: position.moveCount, cursor: cursor) { i in
+                    review = i >= position.moveCount ? nil : max(0, i)
+                }
+            }
+            Text(verbatim: "\(cursor) / \(position.moveCount)").monospacedDigit().frame(width: 114)
+            next
+            Button(finished ? "回到终局" : "回到实时") { review = nil }
+                .buttonStyle(.borderedProminent).tint(Color.jade)
+                .disabled(review == nil).accessibilityIdentifier("watch-live")
+        }
+        .environment(\.yashiCovered, covered || showRoster)
+        .sheet(isPresented: $showRoster) {
+            controls(tabletop: false).padding(30)
+        }
+        .onOpenURL { url in
+            if let id = BoardInvite.id(from: url), id != session.snapshot?.roomID { showRoster = false }
+        }
+        .onChange(of: covered) { if covered { showRoster = false } }
+        .onChange(of: session.yashiRecovery, initial: true) {
+            if !covered && session.yashiRecovery.needsPanel { showRoster = true }
+        }
+        .onChange(of: session.snapshot?.phase, initial: true) {
+            if !covered && (session.snapshot?.phase == .paused || finished) { showRoster = true }
+        }
+        .onChange(of: finished) { review = nil }
+        .onChange(of: position.moveCount) {
+            if let review, review >= position.moveCount { self.review = nil }
+        }
+        #else
         MatchPanes(placement: placement, watching: true) {
             GeometryReader { proxy in
                 let wide = proxy.size.width > proxy.size.height
@@ -144,7 +204,27 @@ struct BoardSpectator: View {
         .onChange(of: position.moveCount) {
             if let review, review >= position.moveCount { self.review = nil }
         }
+        #endif
     }
+
+    #if os(visionOS)
+    @State private var showRoster = false
+    @Environment(\.yashiCovered) private var covered
+    private var inactive: Bool {
+        session.status != .joined && session.status != .hosting
+    }
+    @ViewBuilder private var watchState: some View {
+        if session.isHost && session.yashiRecovery == .retry {
+            Text("房间暂时不可用", tableName: "Yashi")
+        } else if inactive {
+            Text("连接中断", tableName: "Yashi")
+        } else if session.snapshot?.phase == .paused {
+            Text("棋局暂停", tableName: "Yashi")
+        } else if review != nil { Text("回看") }
+        else if finished { Text("终局", tableName: "Yashi") }
+        else { Text("实时观战") }
+    }
+    #endif
 
     private var board: some View {
         FittedBoard(aspect: position.boardAspect) {
@@ -176,8 +256,12 @@ struct BoardSpectator: View {
                 Spacer()
                 Text(position.title.name).font(.headline)
                 Spacer()
+                #if os(visionOS)
+                Button("完成") { showRoster = false }.accessibilityIdentifier("watch-dismiss")
+                #else
                 if tabletop { TabletopPicker(placement: $placement) }
                 else { Image(systemName: "eye").frame(width: 44) }
+                #endif
             }
             ScrollView {
                 VStack(spacing: 12) {
@@ -195,7 +279,11 @@ struct BoardSpectator: View {
                                 if finished {
                                     snapshot.roundResult.font(.headline)
                                 } else if session.status == .joined || session.status == .hosting {
+                                    #if os(visionOS)
+                                    watchState.font(.headline)
+                                    #else
                                     Text(review == nil ? "实时观战" : "回看").font(.headline)
+                                    #endif
                                 }
                                 ForEach(0..<(snapshot.game?.membersBySeat.count ?? 0), id: \.self) { seat in
                                     HStack {

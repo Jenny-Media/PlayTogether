@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if !os(visionOS)
 struct BoardLoupeToggle: View {
     @AppStorage("board.loupe") private var enabled = true
 
@@ -8,12 +9,16 @@ struct BoardLoupeToggle: View {
             .accessibilityIdentifier("board-loupe")
     }
 }
+#endif
 
 /// High-priority piece drags defer a button's pressed state until release.
 /// Observe contact simultaneously. Only the existing button and drag gestures
 /// can change the game. GestureState also clears on system cancellation.
 extension View {
     @ViewBuilder func boardContact(at center: CGPoint, enabled: Bool, contact: GestureState<CGPoint?>) -> some View {
+        #if os(visionOS)
+        self
+        #else
         if enabled {
             simultaneousGesture(
                 LongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity)
@@ -22,6 +27,7 @@ extension View {
         } else {
             self
         }
+        #endif
     }
 }
 
@@ -63,6 +69,10 @@ struct BoardWithLoupe<Board: View>: View {
     let valid: Bool
     @ViewBuilder var draw: (BoardDrawingLayer) -> Board
 
+    #if os(visionOS)
+    // Keep the board's own landing marks, without a second copy above the hand.
+    var body: some View { draw(.aiming) }
+    #else
     @AppStorage("board.loupe") private var enabled = true
     @Environment(\.scenePhase) private var phase
     @State private var visible = false
@@ -116,4 +126,5 @@ struct BoardWithLoupe<Board: View>: View {
             .overlay { shape.strokeBorder(.white, lineWidth: 3) }
             .shadow(color: .black.opacity(0.25), radius: 6, y: 4)
     }
+    #endif
 }

@@ -17,11 +17,12 @@ UI = ("Packages/PlayTogetherUI/",)
 MAHJONG_INPUTS = ("App/", "Sources/", "Tests/", "PurchaseTests/", "UITests/",
                   "FuzhouMahjong.xcodeproj/")
 CURRENT = {
-    MAHJONG: MAHJONG_INPUTS + SHARED,
+    MAHJONG: MAHJONG_INPUTS + SHARED + UI,
     BOARD: ("Apps/BoardGames/", "Games/Board/", "Packages/BoardKit/") + SHARED + UI,
     CARD: ("Apps/CardGames/", "Games/Card/", "Packages/CardKit/") + SHARED + UI,
 }
-IGNORED = ("website/", "Sites/BoardGames/", "docs/", "Docs/", "AppStore/", "Artwork/", "TestFlight/", "QA/")
+IGNORED = ("website/", "Sites/BoardGames/", "Sites/CardGames/",
+           "docs/", "Docs/", "AppStore/", "Artwork/", "TestFlight/", "QA/")
 
 # Mirror the Files and Folders rules on both Board Games workflows. Product
 # impact is broader than these rules, e.g. a new package resource may need CI.
@@ -159,7 +160,8 @@ def self_test():
                   "ci_scripts/ci_pre_xcodebuild.sh", "scripts/build.sh",
                   "PlayTogether.xcworkspace/contents.xcworkspacedata"], all_apps),
                 (["Packages/PlayTogetherUI/Package.swift",
-                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/NearbyLobby.swift"], [BOARD, CARD]),
+                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/LiveTableDisplay.swift",
+                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/NearbyLobby.swift"], all_apps),
             ]
             for paths, apps in rows:
                 for path in paths:
@@ -202,6 +204,13 @@ def self_test():
             self.check_routes(site, [])
             self.check_routes(site + ["Apps/BoardGames/App/BoardHome.swift"], [BOARD])
             self.check_routes(site + ["App/ContentView.swift"], [MAHJONG])
+
+        def test_card_site_is_independent(self):
+            site = ["Sites/CardGames/build.mjs", "Sites/CardGames/copy/es-rules.json",
+                    "Sites/CardGames/assets/en.webp", "Sites/CardGames/vercel.json"]
+            self.check_routes(site, [])
+            self.check_routes(site + ["Apps/CardGames/Resources/Localizable.xcstrings"], [CARD])
+            self.check_routes(site + ["Apps/BoardGames/App/BoardHome.swift"], [BOARD])
 
         def test_board_file_conditions(self):
             for path in ("Resources/PrivacyInfo.xcprivacy", "Resources/Localizable.xcstrings",

@@ -61,6 +61,9 @@ export function verify(origin, paths, email) {
       }
       if (section==='support/') {
         assert.equal(html.match(/<details><summary>/g)?.length, 9)
+        const nearby = html.split('id="nearby">')[1].split('</ol>')[0]
+        assert.match(nearby, /Apple Vision Pro.*iPhone.*iPad/)
+        assert.match(nearby.split('</li>')[1], /iPhone.*iPad.*(QR|扫码)/)
         for (const label of roomLabels[lang]) assert(html.includes(label), path+' missing '+label)
       }
       if (section==='privacy/') assert(html.includes(lang.startsWith('zh') ? '五子棋' : 'Gomoku'), path)

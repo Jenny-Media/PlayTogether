@@ -35,6 +35,9 @@ struct GomokuBoard: View {
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                     if layer != .lens {
+                        #if os(visionOS)
+                        YashiRelief(pieces: YashiPositions.gomoku(game, grid: grid))
+                        #endif
                         ForEach(0 ..< GomokuGame.size, id: \.self) { row in
                             ForEach(0 ..< GomokuGame.size, id: \.self) { column in
                                 intersection(GomokuPoint(row: row, column: column), grid: grid)
@@ -68,7 +71,11 @@ struct GomokuBoard: View {
                 .frame(width: target.width, height: target.height)
                 .contentShape(Rectangle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle())
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!canPlace)
         .accessibilityIdentifier("point-\(point.row)-\(point.column)")
         .accessibilityLabel(Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列"))
@@ -108,6 +115,9 @@ struct GomokuBoard: View {
                     Stone(stone: stone, diameter: step * 0.90)
                         .position(grid.center(point.boardPoint))
                         .transition(.opacity)
+                        #if os(visionOS)
+                        .opacity(layer == .lens ? 1 : 0)
+                        #endif
                 }
             }
             if let start = game.winningLine.first, let end = game.winningLine.last {
@@ -116,7 +126,13 @@ struct GomokuBoard: View {
                     path.addLine(to: grid.center(end.boardPoint))
                 }
                 line.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: step * 0.20, lineCap: .round))
+                    #if os(visionOS)
+                    .offset(z: layer == .lens ? 0 : step * 0.39)
+                    #endif
                 line.stroke(lacquer, style: StrokeStyle(lineWidth: step * 0.12, lineCap: .round))
+                    #if os(visionOS)
+                    .offset(z: layer == .lens ? 0 : step * 0.395)
+                    #endif
             }
             if let last = game.lastMove {
                 Circle()
@@ -125,6 +141,9 @@ struct GomokuBoard: View {
                     .frame(width: step * 0.28, height: step * 0.28)
                     .position(grid.center(last.boardPoint))
                     .id(last)
+                    #if os(visionOS)
+                    .offset(z: layer == .lens ? 0 : step * 0.39)
+                    #endif
             }
             if enabled, drag == nil, let contact, let turn = game.turn {
                 Stone(stone: turn, diameter: step).opacity(0.6).position(contact)
@@ -166,16 +185,21 @@ struct WoodSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: grid.step * 0.65, style: .continuous)
-        edge.fill(LinearGradient(colors: [
+        #if os(visionOS)
+        let wood = YashiGrain(radius: grid.step * 0.35)
+        #else
+        let wood = edge.fill(LinearGradient(colors: [
             Color(red: 0.99, green: 0.85, blue: 0.60),
             Color(red: 0.94, green: 0.74, blue: 0.46),
             Color(red: 0.88, green: 0.64, blue: 0.34)
         ], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .overlay {
+        #endif
+        return wood.overlay {
             Canvas { context, size in
                 let side = size.width
                 let step = grid.step
                 let ink = Color(red: 0.28, green: 0.15, blue: 0.06)
+                #if !os(visionOS)
                 // Fixed curves keep the grain in place as the board redraws.
                 for i in 0 ..< 90 {
                     let n = CGFloat(i)
@@ -192,6 +216,7 @@ struct WoodSurface: View {
                     context.stroke(grain, with: .color(tint), lineWidth: step * 0.046)
                 }
 
+                #endif
                 let low = grid.inset
                 let high = side - low
                 var lines = Path()
@@ -221,6 +246,7 @@ struct WoodSurface: View {
             }
             .clipShape(edge)
         }
+        #if !os(visionOS)
         .overlay {
             edge.strokeBorder(
                 LinearGradient(colors: [.white.opacity(0.58), .brown.opacity(0.5)],
@@ -229,6 +255,7 @@ struct WoodSurface: View {
             )
         }
         .shadow(color: .brown.opacity(0.22), radius: grid.step * 0.32, y: grid.step * 0.16)
+        #endif
     }
 }
 

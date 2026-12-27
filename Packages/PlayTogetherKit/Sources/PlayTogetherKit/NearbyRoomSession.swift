@@ -381,11 +381,12 @@ public final class NearbyRoomSession<Game: RoomGame> {
     }
 
     func listenerChanged(_ state: NearbyListener.State) {
-        guard isHost, !backgrounded, hosting?.closePending != true else { return }
+        // The listener accepts new connections. Existing peers and the host can
+        // keep playing without it. Only a successful save retry can lift a suspension.
+        guard status == .hosting, !backgrounded, hosting?.closePending == false else { return }
         switch state {
-        case .ready, .advertised: listening = true; status = .hosting; error = nil
-        case .waiting: listening = false; error = .unavailable
-        case .failed: listening = false; status = .failed; error = .unavailable
+        case .ready, .advertised: listening = true; error = nil
+        case .waiting, .failed: listening = false; error = .unavailable
         }
     }
 
@@ -393,9 +394,9 @@ public final class NearbyRoomSession<Game: RoomGame> {
         do {
             if let hostRoom, error == .checkpointFailed { try saveHost(hostRoom) }
             hosting?.closePending = false
-            try restartListener()
             status = .hosting
             error = nil
+            try restartListener()
         } catch NearbyRoomError.checkpointFailed {
             return
         } catch {
@@ -882,6 +883,22 @@ public final class NearbyRoomSession<Game: RoomGame> {
         browse()
     }
 
+    #if os(visionOS)
+    /// Return to the shelf without sending .closed or deleting the checkpoint.
+    /// A failed save leaves ownership with this session so it can be retried.
+    public func saveAndSuspendHost() throws {
+        guard let hostRecovery, isHost, hosting?.closePending == false, status == .hosting,
+              error != .checkpointFailed else { throw NearbyRoomError.unavailable }
+        suspendHost()
+        guard let hostRoom else { throw NearbyRoomError.unavailable }
+        try saveHost(hostRoom)
+        hostRecovery.release(self, gameID: gameID)
+        hosting = nil
+        self.hostRoom = nil
+        endGuest(.idle, reason: nil)
+    }
+    #endif
+
     public func background() {
         backgrounded = true
         stopSearch()
@@ -913,7 +930,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
         backgrounded = false
         // Returning to the app is not consent to reopen a room the host tried to close.
         guard hosting?.closePending != true else { return }
-        if isHost, wasBackgrounded || status == .failed {
+        if isHost, wasBackgrounded || canRetry {
             resumeHost()
         } else if status == .browsing {
             search()

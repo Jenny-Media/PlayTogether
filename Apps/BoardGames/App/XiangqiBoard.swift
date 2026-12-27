@@ -68,6 +68,11 @@ struct XiangqiBoard: View {
                         .position(x: grid.frame.midX, y: grid.frame.midY)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
+                    #if os(visionOS)
+                    if layer != .lens {
+                        YashiRelief(pieces: YashiPositions.xiangqi(game, grid: grid, selected: origin, preview: pendingMove))
+                    }
+                    #endif
                     ForEach(0 ..< 90, id: \.self) { index in
                         let point = XiangqiPoint(row: index / 9, column: index % 9)
                         let piece = game.piece(at: point)
@@ -86,6 +91,9 @@ struct XiangqiBoard: View {
                     if drag == nil, let pendingMove, let piece = game.piece(at: pendingMove.from) {
                         XiangqiToken(piece: piece, diameter: grid.step)
                             .opacity(0.72)
+                            #if os(visionOS)
+                            .offset(z: layer == .lens ? 0 : grid.step * 0.34)
+                            #endif
                             .position(grid.center(BoardPoint(row: pendingMove.to.row, column: pendingMove.to.column)))
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
@@ -129,6 +137,10 @@ struct XiangqiBoard: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
             .position(grid.center(position))
+            #if os(visionOS)
+            .environment(\.yashiInscriptionOnly, layer != .lens)
+            .offset(z: layer == .lens ? 0 : step * (cell.selected ? 0.33 : 0.22))
+            #endif
         if layer != .lens {
             Button {
                 guard enabled, drag == nil else { return }
@@ -136,7 +148,11 @@ struct XiangqiBoard: View {
             } label: {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
+            #if os(visionOS)
+            .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.piece == nil ? .move : .capture))
+            #else
             .buttonStyle(.plain)
+            #endif
             .disabled(!enabled)
             .accessibilityIdentifier("xq-point-\(point.row)-\(point.column)")
             .accessibilityLabel(Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列"))
@@ -261,14 +277,22 @@ private extension XiangqiPiece {
     }
 }
 
-private struct XiangqiToken: View {
+struct XiangqiToken: View {
+    #if os(visionOS)
+    @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
+    #endif
     let piece: XiangqiPiece
     let diameter: CGFloat
 
     var body: some View {
         let red = piece.side == .red
         let ivory = Color(red: 1.0, green: 0.94, blue: 0.78)
+        #if os(visionOS)
+        let black = inscriptionOnly ? Color(red: 0.12, green: 0.06, blue: 0.03) : ivory
+        let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : black
+        #else
         let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : ivory
+        #endif
         let colors: [Color] = red
             ? [.white, ivory, Color(red: 0.89, green: 0.72, blue: 0.47)]
             : [Color(white: 0.32), Color(white: 0.13), Color(white: 0.04)]
@@ -276,6 +300,9 @@ private struct XiangqiToken: View {
             .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.29, y: 0.22),
                                  startRadius: 0, endRadius: diameter * 0.82))
             .overlay { Circle().strokeBorder(.black.opacity(0.36), lineWidth: diameter * 0.025) }
+            #if os(visionOS)
+            .opacity(inscriptionOnly ? 0 : 1)
+            #endif
             .overlay {
                 Circle().inset(by: diameter * 0.075).stroke(ink.opacity(0.82), lineWidth: diameter * 0.032)
                 Text(verbatim: piece.glyph)
@@ -290,18 +317,26 @@ private struct XiangqiToken: View {
 
 /// The unoccupied board has half-turn symmetry. Only the pieces and input
 /// targets rotate, keeping the river lettering upright from either seat.
-private struct XiangqiSurface: View {
+struct XiangqiSurface: View {
     let step: CGFloat
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: step * 0.42, style: .continuous)
         let honey = Color(red: 0.97, green: 0.79, blue: 0.51)
         let oak = Color(red: 0.85, green: 0.60, blue: 0.33)
-        edge.fill(LinearGradient(colors: [honey, honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #if !os(visionOS)
+        let wood = edge.fill(LinearGradient(colors: [honey, honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #else
+        let wood = Group {
+            YashiGrain(radius: step * 0.42)
+        }
+        #endif
+        return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
                     let ink = Color(red: 0.29, green: 0.16, blue: 0.065)
+                    #if !os(visionOS)
                     for i in 0 ..< 72 {
                         let y = size.height * (CGFloat(i) + 0.5) / 72
                         let bow = sin(CGFloat(i) * 0.28) * step * 0.45
@@ -313,6 +348,7 @@ private struct XiangqiSurface: View {
                         let tint = i.isMultiple(of: 3) ? ink.opacity(0.06) : Color.white.opacity(0.11)
                         context.stroke(grain, with: .color(tint), lineWidth: step * 0.035)
                     }
+                    #endif
                     for (offset, title) in [(-2, "楚  河"), (2, "漢  界")] {
                         let label = Text(verbatim: title)
                             .font(.system(size: step * 0.52, weight: .medium, design: .serif))

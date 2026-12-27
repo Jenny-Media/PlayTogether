@@ -491,6 +491,51 @@ final class NearbyRoomSessionTests: XCTestCase {
     }
 
     @MainActor
+    func testListenerFailureKeepsTheLiveHostAndAcceptedChannelThroughRetry() async throws {
+        let host = session(), guest = session()
+        defer { guest.leave(); host.leave() }
+        let room = try GameRoom(game: Relay(seatCount: 2), hostName: "Host")
+        try host.host(room, name: "Relay", advertise: false)
+        try await waitUntil([host]) { host.localAdvertisement != nil }
+        let original = try XCTUnwrap(host.localAdvertisement)
+        try guest.join(original, name: "Guest", token: UUID())
+        try await waitUntil([host, guest]) { guest.status == .joined }
+        try host.start()
+        try await waitUntil([host, guest]) { guest.snapshot?.phase == .playing }
+        let channel = try XCTUnwrap(guest.guest)
+        let peer = try XCTUnwrap(host.peers.values.first)
+
+        host.listener.cancel()
+        host.listenerChanged(.failed)
+        XCTAssertTrue(host.canRetry)
+        XCTAssertNil(host.localAdvertisement)
+        XCTAssertEqual(host.error, .unavailable)
+        XCTAssertEqual(host.status, .hosting)
+        try host.submit(0)
+        try await waitUntil([host, guest]) { guest.snapshot?.canAct == true }
+
+        let makeListener = host.listener.makeListener
+        host.listener.makeListener = { _ in throw NearbyRoomError.unavailable }
+        host.retryConnection()
+        XCTAssertEqual(host.status, .hosting)
+        XCTAssertTrue(host.canRetry)
+        XCTAssertEqual(host.snapshot?.phase, .playing)
+        try guest.submit(1)
+        try await waitUntil([host, guest]) { host.snapshot?.phase == .finished && !guest.pendingAction }
+        XCTAssertEqual(host.snapshot?.game?.plays, [0, 1])
+
+        host.listener.makeListener = makeListener
+        host.foreground()
+        try await waitUntil([host, guest]) { host.localAdvertisement != nil }
+        XCTAssertEqual(host.localAdvertisement?.id, original.id)
+        XCTAssertEqual(host.localAdvertisement?.publicKey, original.publicKey)
+        XCTAssertFalse(host.canRetry)
+        XCTAssertNil(host.error)
+        XCTAssertTrue(guest.guest === channel)
+        XCTAssertTrue(host.peers[peer.id] === peer)
+    }
+
+    @MainActor
     func testReceiptDeadlineReconcilesAcceptedMoveWithoutReplayingIt() async throws {
         let host = session()
         let player = NearbyRoomSession<Relay>(service: service, gameID: "relay", receiptTimeout: .milliseconds(200))

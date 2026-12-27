@@ -43,8 +43,10 @@ then rank. The app lists additional legal shapes in each game’s rules.
   with two jokers. Bid once per seat in increasing order, with 3 ending
   bidding. All passes rotate the first bidder and redeal. The high bidder
   takes the public kitty. Both farmers win if either goes out first. Allow
-  triple attachments, planes with single or pair wings, and four with two
-  singles or two pairs. The two singles may be a pair or both jokers.
+  triple attachments and runs of two or more consecutive triples. Play
+  the triples alone or add one single or one pair per triple. The wings
+  cannot include both jokers. A four can carry two singles or two pairs.
+  Under standard rules the two singles with a four may be a pair or both jokers.
   Both jokers played alone beat any bomb. Bombs, rockets
   and a spring double the bid. A spring means the farmers made no plays or
   the landlord played only once before losing. The landlord settles with
@@ -52,8 +54,9 @@ then rank. The app lists additional legal shapes in each game’s rules.
 - [Run Fast](https://www.jj.cn/news/320/20111115101400019865.shtml)
   uses the 48-card deck with only the spade 2 and no spade ace. Here the
   opening play includes 3♠. A legal reply is compulsory. Against a player
-  with one card left, play the highest single if playing a single. Two
-  consecutive pairs suffice. Triples can stand alone or carry two cards.
+  with one card left, any single must be your highest, whether leading or replying. Two
+  consecutive pairs suffice. A triple or a run of consecutive triples (a plane)
+  can stand alone or carry two extra cards per triple, as in 333444 + 5678.
   On the final play, a triple or run of triples may carry just one extra
   card per triple. Four can carry three. Each card left costs one point except a lone
   card costs nothing and a full hand costs double.
