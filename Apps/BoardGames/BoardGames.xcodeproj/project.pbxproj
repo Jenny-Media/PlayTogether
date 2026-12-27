@@ -7,113 +7,235 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0153A658EEF2205EA8E93541 /* StarCore in Frameworks */ = {isa = PBXBuildFile; productRef = 054970E69DE2DC58072659C0 /* StarCore */; };
 		020AB527C8BC7B648D63DD66 /* BoardReservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 168E39ADD9FEE9483F5F1460 /* BoardReservationTests.swift */; };
+		0393F2AA13CB59E0B4B18FD7 /* Vision.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 76C892C04260F836C3149C7D /* Vision.xcassets */; };
 		03D1C69B18E41A398ADC3F5C /* GoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 096CE00F45D7811146E9EDEB /* GoCore */; };
+		046E6AD2570FF098CB043B95 /* YashiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A43FB6F3483EECCE564A2DC3 /* YashiTests.swift */; };
+		04C542DF0F19189FAFE6D79A /* ChessStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF30D79AD21E4DAAF38E25F /* ChessStatus.swift */; };
+		09F09C8F1F7FCBC98F2CA706 /* UnifiedRoundActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B446E9FBF722FE0DECE202D /* UnifiedRoundActions.swift */; };
 		0E9FED03EC2F9A7556AF3099 /* GomokuMatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E9CECBDB979F876F7AD63A /* GomokuMatchTests.swift */; };
+		0F508270B8B51E8196664FBD /* GroupSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F6562D9FB56FA3C925D3E2D /* GroupSetupTests.swift */; };
 		1025B2CE53A692B3D52B6FAC /* StarMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3A5140684ED3B1D4ACEDEA /* StarMatch.swift */; };
 		107C2F7831DEFF7F2E2D7F21 /* JunqiRailBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7720C4CD6759042D4213BE7D /* JunqiRailBoard.swift */; };
+		1109472497F29D1E4738B0B2 /* GoBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB6AD485A158374EA71582D /* GoBoard.swift */; };
+		117C04E98215AF73F0359746 /* NearbyJunqiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE7599039FBF0063B480AC5 /* NearbyJunqiTests.swift */; };
 		11C649B1EFE6F494A2008AB9 /* BoardTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9D8DB4249BBD7461276202 /* BoardTable.swift */; };
+		11E1344F8291FE0F6FC87AF1 /* JuniperGo.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BCC2CE6687E2CE2234733D0D /* JuniperGo.usdz */; };
+		EF3B16AD444B8291E67CD054 /* MapleFive.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 191198DC7D1D4484D5016356 /* MapleFive.usdz */; };
+		649CC91990E553A555FAF1D1 /* Vermilion.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 15B2FC54F165C87126F5CA28 /* Vermilion.usdz */; };
+		63512040E846B83176596D93 /* AgateStars.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 30DC157376CBF460AB2F89EE /* AgateStars.usdz */; };
+		6B007686F508A75497FD26D6 /* FieldBox.usdz in Resources */ = {isa = PBXBuildFile; fileRef = C9D6C2F247A96F0B64C0F4D5 /* FieldBox.usdz */; };
+		6EB4BEC6259D8B2449A8B005 /* BoardAtelier.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 1E6EF0246EEC0B5EC6F85916 /* BoardAtelier.usdz */; };
 		1249BDE25EE7A421E09C15CC /* BoardRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D8279B6D1C3659CBBABBD0 /* BoardRoundTests.swift */; };
 		17F43C9754CB0647CEF1E5A7 /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 59BE1AE15B97520F493F9541 /* JunqiCore */; };
 		1AA2B29C53DE9EC1BACB9974 /* UnifiedRound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7A2B993F0FD6524A36D852 /* UnifiedRound.swift */; };
+		1BDD662BD3EB713E41D3396E /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9B6EE72DD18001663A10F9B7 /* ChessCore */; };
+		1CC96C207C061C9FA0939DED /* HomeGameSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19F4AE0F02DD4130FA3A5D7 /* HomeGameSetup.swift */; };
+		1DB9271F0A81BFCDC87B1B6F /* BoardPractice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EC45CD396013B054FBB75B /* BoardPractice.swift */; };
+		1E13C055B4A4E1B57FC33064 /* YashiPositions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 506E6A210199A1690BD6C06F /* YashiPositions.swift */; };
 		20E904A7299E69D2CFA108E9 /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 76DFFCD582C6C4234F728440 /* PlayTogetherAccess */; };
+		213311E644F320E9063DEE1F /* StarCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9EEBE1DE1EA94AB5654A70B3 /* StarCore */; };
+		242ABC581569634A537F3B38 /* YashiFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F39AA34FFE156C9B8E05581C /* YashiFlowTests.swift */; };
 		244E25E7D86B027B4392EDD9 /* StarCore in Frameworks */ = {isa = PBXBuildFile; productRef = E227F6B862A0851924495E68 /* StarCore */; };
 		24D64B51AE42C112E6540E22 /* GroupSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F6562D9FB56FA3C925D3E2D /* GroupSetupTests.swift */; };
+		25DA7DDE4F3A90F6684815FF /* Stillwater.png in Resources */ = {isa = PBXBuildFile; fileRef = 196FF3A044083F49D5D66D5B /* Stillwater.png */; };
 		26ABFD75045454C7609B7CD2 /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = B65A0B5CE04066F648EBFB9F /* BoardKit */; };
 		279110538DF445352C390560 /* HomeGameSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19F4AE0F02DD4130FA3A5D7 /* HomeGameSetup.swift */; };
+		2B9EC2925E04C612E5D50EEB /* BoardInviteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB46202E1488A47E6145A595 /* BoardInviteTests.swift */; };
+		2BF786ED23E24F21188C8867 /* BoardInvite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A075041DBDB00EBF8D2DBEB /* BoardInvite.swift */; };
+		2BF9EA5F658B7A87DCFA380A /* YashiJoinery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04282CBDBDAB714B18B1FEF7 /* YashiJoinery.swift */; };
 		2CBF5B10698E49CDD4C25BC7 /* StarFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 867E63067014FDB04C28E54F /* StarFlowTests.swift */; };
 		2D1CA4AF025E2C9C7C8EB326 /* ChessArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9705992C4F20E1598715300 /* ChessArtwork.swift */; };
+		2D643693E1AB737EA0171DC0 /* YashiCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A223835E04088F6ABB1F2E /* YashiCapture.swift */; };
+		2E7FD888281B915260C921CC /* XiangqiStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7602E9741944E9FE71854D8 /* XiangqiStatus.swift */; };
+		2F924894DA39E49A95F11A55 /* BoardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9460E6DF78F4BA99DC6F836 /* BoardPolicy.swift */; };
 		310F6ADD5AF69D68D8DEA6F9 /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9EF06BD5AF38DF649E2D1C5A /* ChessCore */; };
 		31358E86D53B2EA4151DA42E /* UnifiedRoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3681D5F80B3D15DAE4D9B1 /* UnifiedRoomTests.swift */; };
+		3169387732FC3C41BDC5312A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F3C811508939A155A93F263A /* InfoPlist.xcstrings */; };
 		31883A86B706FC63EE966C74 /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0CEC969BE7AD9E4607F5E083 /* PlayTogetherKit */; };
+		32111DC988BA2F2ED9F5D569 /* HomeIllustration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5445A7686F0958E5C05DC29C /* HomeIllustration.swift */; };
 		321631E0A32DA585D7783F03 /* BoardMoveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51220B7E5B7431A4A986BED0 /* BoardMoveControls.swift */; };
 		325B9471457F15D006792B7E /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = C3849A2475C2A5F705B35A51 /* XiangqiCore */; };
 		329F6D34279E638809475FAA /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 58DFEFF0AE6E1C59155FDCD9 /* JunqiCore */; };
+		3920CBA72EDF0A5B9074F7CE /* BoardNicknameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D2111FD038DCFD98BC0344 /* BoardNicknameTests.swift */; };
 		3A4700A0C08B9FD89ED51775 /* XiangqiBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D447DBC3418ADF3D236961 /* XiangqiBoard.swift */; };
 		3AFBD35CABEAB0AD2A32519C /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2BF27D1DB1D1943BD65EF949 /* XiangqiCore */; };
+		3B9746F06B2CC864CB035395 /* ChessBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF55C31D68A0BCBB74E5616 /* ChessBoard.swift */; };
 		3C694AD00AD60ECC9B00214C /* XiangqiMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770EEBC0EAC64B0D681534E6 /* XiangqiMatch.swift */; };
 		40B035173BE0E1A0E8A47F11 /* PlayTogetherUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5D2C8445376B0597B5CB03A6 /* PlayTogetherUI */; };
 		40B2A77837759E8BBE3A6983 /* GoFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CE4E238726A8C2AB5E5AE25 /* GoFlowTests.swift */; };
 		41603AAF30C426D9E98BFB98 /* GomokuReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF12825A712C6375DCE4CC9 /* GomokuReplay.swift */; };
+		42BB9818C03C3660B5F6D671 /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0816F6C4E8E35AC4FA2C2678 /* PlayTogetherKit */; };
 		42F1EF3E0F5F06A79C631B73 /* LineupSeats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76AC130A3DC96DE4D37D7D89 /* LineupSeats.swift */; };
 		435E2FEFA8D40D34D420F90D /* GomokuCore in Frameworks */ = {isa = PBXBuildFile; productRef = AEB608E302F166C346ACE377 /* GomokuCore */; };
 		43F1F7B51885C333541627FB /* BoardGames.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 3145087AC1F3A5D7161072D0 /* BoardGames.storekit */; };
+		442FF420B23EE898AC16A6C9 /* LineupDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3EF871B63D2AAC223A3AEC /* LineupDraft.swift */; };
+		4550349425B0DAD70C465B1C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86AA33346F113545F991FF74 /* PrivacyInfo.xcprivacy */; };
 		45C366CD99B86013C658A493 /* BoardHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72F11DF2FA49A9EB4D0573A /* BoardHome.swift */; };
 		47142922F403735CB3517DE8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86AA33346F113545F991FF74 /* PrivacyInfo.xcprivacy */; };
+		48EE337F1AC0AF0661277F8A /* YashiCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A6A93A504B1260C8639CCA /* YashiCase.swift */; };
 		4922B9D35D97D5B161E5A036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0360A2E6D34AB6CEFC30A65E /* Assets.xcassets */; };
 		492B1D87D853D392B59C55E1 /* BoardNickname.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419ABEE179BDD9D9050B2BBC /* BoardNickname.swift */; };
 		4AAC4CF4066C870F7102EBA8 /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = DAC74B26806187EDF1C0533A /* BoardKit */; };
 		4BCF04241C9AAF8A375618C6 /* BoardNicknameButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D405D209FFA721F9AB9B48 /* BoardNicknameButton.swift */; };
+		4BF1A4F5DCA85A66912F465A /* YashiStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DA4D7494D989BD2E8A1380D /* YashiStoreTests.swift */; };
+		4C3B5B4B97DB84608636C936 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E1484E39EC01A89A6CDF926F /* Localizable.xcstrings */; };
+		4C5716698FA109DC9B2A567A /* XiangqiMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770EEBC0EAC64B0D681534E6 /* XiangqiMatch.swift */; };
+		4D738F082BE9D60139CD5EF1 /* BoardPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D2C6067725D453E655243E /* BoardPanes.swift */; };
+		4D7F3BDE4D88FC4A5B3A4E8D /* BoardHostRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F582FCCD85D21CD040EF668 /* BoardHostRestore.swift */; };
 		4E1536BF322011C00C55060C /* JunqiSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65EACA7D5283095BC14C0E01 /* JunqiSurface.swift */; };
+		4EB9CAF76404C488EEFDD52F /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = B7CBE01E81845F8203309AF1 /* BoardKit */; };
+		4EBD2942C52EE985CD51C1BC /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B7E33B1780DFBAD9EA86984 /* PlayTogetherKit */; };
+		4FA010DEEE4B42A4E9BC813A /* LineupEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBF837CE43F4C141ECC092A /* LineupEditor.swift */; };
 		504C1FB98B21EA05C6BB9807 /* BoardRound.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAFF4C88D924F99467605FA /* BoardRound.swift */; };
+		510670BC51EFEC799894B0DA /* GomokuBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E510789D5AD32AB6D62085 /* GomokuBoard.swift */; };
 		52C335DFCEDC1177787EF12D /* GomokuFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46B729C6EE8FDC2DB21A5FB6 /* GomokuFlowTests.swift */; };
+		5672A32D01645DC410E7C3FF /* YashiPrecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB03166CC1223463DB974748 /* YashiPrecision.swift */; };
+		56F250E1BF158F5F553E21E2 /* ChessArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9705992C4F20E1598715300 /* ChessArtwork.swift */; };
 		5838CCDE46180CB94705952C /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F3C811508939A155A93F263A /* InfoPlist.xcstrings */; };
 		587D102B4194E18146302DD8 /* BoardPractice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EC45CD396013B054FBB75B /* BoardPractice.swift */; };
+		5A26DD29BE3A28283BC275AC /* YashiStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1224339FA70272294A9DC48D /* YashiStudio.swift */; };
 		5A881E93FA83E1D2F14D04A0 /* BoardPurchaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BB610BD80DE9BCF34E6FEB /* BoardPurchaseView.swift */; };
+		5C54784FAF8D1DCBBD1BD1D0 /* CaseIcons.png in Resources */ = {isa = PBXBuildFile; fileRef = F7A483A0F46ADD552102E81E /* CaseIcons.png */; };
 		5D3A41DB4F99CB574667F5CA /* BoardLobby.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3C9FF1A5A853D641C9201D /* BoardLobby.swift */; };
 		5DB8838AFCF2CB76CDB7A3E3 /* ChessFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB4C37DC377BA0122F57299 /* ChessFlowTests.swift */; };
+		60EF1E134F3B87E68ABA9E6C /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E6C0823FFDC8E57E63708EE /* XiangqiCore */; };
+		620818EAEB8856AAAB92EB1A /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5432F91EFAA0222E78C1D29 /* JunqiCore */; };
+		62A960F52565EAF2C7906216 /* GroupSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64FFFAB3E5167807EECDA6F /* GroupSetup.swift */; };
 		6550BAAEC673BAF85D61DDFC /* NearbyChessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0862C7DEC6B575D1CF74D849 /* NearbyChessTests.swift */; };
 		65CC8F458334C7B2A9C2F7C9 /* NearbyGoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2502B6171189C82E9E7974D7 /* NearbyGoTests.swift */; };
 		65DDD481F7D978790BF379C2 /* GomokuCore in Frameworks */ = {isa = PBXBuildFile; productRef = EEB324E29F344124B9BDEAA6 /* GomokuCore */; };
+		681A0A7EFE8C9A5AEBE01EE6 /* YashiPieces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DBCC6BC39246799A0ABE424 /* YashiPieces.swift */; };
 		6895C6E0542FBA69B486C421 /* StarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D234DC8777ADD0DCCC46066C /* StarStatus.swift */; };
+		68973ABF715FA3DFEA45008E /* HomePracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7DF967E79B6894C6C6AEC9 /* HomePracticeTests.swift */; };
+		6976C117BADD2990D70E462A /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0AF55AF714EF1E52189F1735 /* ChessCore */; };
+		69D7AE1E8565F9522C6B5E9E /* PlayTogetherUI in Frameworks */ = {isa = PBXBuildFile; productRef = EEA72D04A350F90D752498AE /* PlayTogetherUI */; };
+		6A77CEB5297CFB4084A0F966 /* UnifiedRoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3681D5F80B3D15DAE4D9B1 /* UnifiedRoomTests.swift */; };
 		6B202BEBDBB63537BB270D5E /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 5DA8AF614223DA024C636ED7 /* PlayTogetherAccess */; };
+		6C2C38C6E09EA636B934F281 /* YashiPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C94714EFE66F09EE7A45D31 /* YashiPreview.swift */; };
 		6CDB9DB458F3975B8C235FA4 /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = B44FAA026D29B0D3F21D4866 /* XiangqiCore */; };
+		6DD788FCAEE3A23A77095931 /* LineupDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193DAD3FB3A0486682772EC1 /* LineupDraftTests.swift */; };
+		6EEA32A616FD207A6D355EA4 /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = E31299E6219D3D829FD99997 /* BoardKit */; };
 		6F9B958D3B524DCF3F36E28A /* BoardNicknameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D2111FD038DCFD98BC0344 /* BoardNicknameTests.swift */; };
 		6F9B97C0768C34326CE56C1E /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0A18D19C15B21DF037BD8C2 /* PlayTogetherKit */; };
+		71F1349677863C9462CE4FBB /* BoardReservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80FE10E91AEE9EA830778702 /* BoardReservation.swift */; };
 		729533B3AD7E448686D37277 /* BoardLoupe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18192A8FFBCF2F63F2068942 /* BoardLoupe.swift */; };
 		76BCBFCE295FE82138FC0142 /* GomokuMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F344875511B0DDA11240CA /* GomokuMatch.swift */; };
+		79F6F443CA09885BD597CB96 /* JunqiSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65EACA7D5283095BC14C0E01 /* JunqiSurface.swift */; };
 		7A19C89D50D666DB6839BDE2 /* XiangqiStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7602E9741944E9FE71854D8 /* XiangqiStatus.swift */; };
+		7B5C4DAD3FDDA6D68264E175 /* BoardPracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2480662D630CAC39CD81694A /* BoardPracticeTests.swift */; };
+		7C8032E2C5405189980466E3 /* GomokuCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3A18BADEEC1A7173480C22A7 /* GomokuCore */; };
+		7D1485758DDB3E5D021D13A3 /* BoardNicknameButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D405D209FFA721F9AB9B48 /* BoardNicknameButton.swift */; };
+		7D9794E8ED3EED647EC1190C /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1963877BF760DF1939A3B0E /* JunqiCore */; };
 		7DECBC8412C6EBE9B1B12B87 /* GoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 002DB40B8D7812283567A58C /* GoCore */; };
+		7E241582F698510F525330AC /* GoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 475DFA2EC32CE32AD6B31C0F /* GoCore */; };
+		7E6C5152214891F66AE21996 /* YashiTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2544199D7645854F1F687AC9 /* YashiTable.swift */; };
+		7FC4EDB973796FFE2B73386E /* JunqiTableContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B593D651D28B2E0E31C3F2 /* JunqiTableContent.swift */; };
 		8064E6F4FD96D57B0F8273B5 /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3B501C3ECC2C62B512B3BD0B /* ChessCore */; };
 		81F16FFF12B6B38542F9BBFB /* ChessSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7EC26952FB29C1B05A790D /* ChessSelectionTests.swift */; };
 		89806FCD611A82CE39ABE4E0 /* StarCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6139270491896C2DD36C9E7E /* StarCore */; };
+		8A5AC3E7266277F784F331DB /* NearbyGomokuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F45C28698DD4AD55E7ADF9 /* NearbyGomokuTests.swift */; };
 		8A85CF56A65C05CE0CC65E3C /* JunqiChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20D6416FE0F75D6EBFFA66 /* JunqiChoice.swift */; };
+		8B681BF9399E5C42A93344B9 /* BoardReservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 168E39ADD9FEE9483F5F1460 /* BoardReservationTests.swift */; };
+		8B6D1ACCD0A4615FD53F6181 /* StarBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3F679E75A60503843A2E91 /* StarBoardView.swift */; };
+		8BD5E4161194779D58930281 /* BoardMoveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51220B7E5B7431A4A986BED0 /* BoardMoveControls.swift */; };
 		8C8CF16E68B17F3F45013816 /* GoBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB6AD485A158374EA71582D /* GoBoard.swift */; };
+		8F4667C123FD6F3DA76EE9FB /* YashiCraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2B19A5C6887BF6176BE5B6 /* YashiCraft.swift */; };
 		910D332952C1CAA020A296B8 /* BoardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9460E6DF78F4BA99DC6F836 /* BoardPolicy.swift */; };
 		91A31202EBE59553067CBA18 /* NearbyStarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8397B583216580C2138CE83F /* NearbyStarTests.swift */; };
 		91F4922C05EC77B00032CEEF /* NearbyJunqiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE7599039FBF0063B480AC5 /* NearbyJunqiTests.swift */; };
 		92CCC4EAF8950F6C0232B925 /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4F524EAC55C2FB01C6ED3933 /* BoardKit */; };
+		96F1E5BD82DDABD13F09D628 /* GoCore in Frameworks */ = {isa = PBXBuildFile; productRef = AD714DB63DF9679134B921C3 /* GoCore */; };
 		9A51BA05E1EFA5A6B1E3B1D8 /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = B9FEC0FFDA491D7C1693292C /* ChessCore */; };
+		9B3A464D323D80198319E7D5 /* UnifiedRound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7A2B993F0FD6524A36D852 /* UnifiedRound.swift */; };
+		9E4A8235948F731E3AA499C8 /* XiangqiReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B246E3AF4119E3BCE16488 /* XiangqiReplay.swift */; };
 		9F28F32E965191D48890AC82 /* NearbyGomokuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F45C28698DD4AD55E7ADF9 /* NearbyGomokuTests.swift */; };
+		9FB30DB6E874C012290869B3 /* BoardRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D8279B6D1C3659CBBABBD0 /* BoardRoundTests.swift */; };
 		9FC3077F8E26C18F4DD32971 /* BoardInviteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB46202E1488A47E6145A595 /* BoardInviteTests.swift */; };
+		9FF37C71E40900821E23B58C /* BoardLoupe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18192A8FFBCF2F63F2068942 /* BoardLoupe.swift */; };
 		A09CC5AFD7306270D1E5B72D /* ChessStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF30D79AD21E4DAAF38E25F /* ChessStatus.swift */; };
 		A2C0876FCEDA842EB63B3A29 /* LineupEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBF837CE43F4C141ECC092A /* LineupEditor.swift */; };
 		A40D254D945045232FB6C11F /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = B1690E027CD4E608AD7CA340 /* JunqiCore */; };
+		A5099E0237B032F8224F25B2 /* BoardRound.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAFF4C88D924F99467605FA /* BoardRound.swift */; };
 		A83592C9D7BB279DA0929C4E /* BoardPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D2C6067725D453E655243E /* BoardPanes.swift */; };
 		A91AC16651106BC6D16E5196 /* BoardGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97BB71E25B6A46B6C9A0457A /* BoardGroup.swift */; };
+		AAE19C802AF8C72031418BDD /* BoardPurchaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BB610BD80DE9BCF34E6FEB /* BoardPurchaseView.swift */; };
+		AB73BC2847D3AB50225F0588 /* NearbyBoardRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B683D6FE91704857DCE3C802 /* NearbyBoardRoundTests.swift */; };
 		ABB0851A3B159B94F96DBE81 /* GroupControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A6F4FDD7F972208E7D483D /* GroupControls.swift */; };
 		AE03A3CD2773635CBC9354FE /* BoardGamesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C591A33437475051BA26B45A /* BoardGamesApp.swift */; };
 		AE5C2019451F58252CAC80DA /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 43E7CF24F1395A960D017A53 /* PlayTogetherAccess */; };
+		AE8EE0FF791A31CF8F177A16 /* Walnut.png in Resources */ = {isa = PBXBuildFile; fileRef = 20AE9341FD2BF6AB2D4A6860 /* Walnut.png */; };
+		B15615BBABD163B1D192EEAA /* GomokuMatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E9CECBDB979F876F7AD63A /* GomokuMatchTests.swift */; };
+		B3F28989EDB5E01D7995E9D9 /* BoardTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9D8DB4249BBD7461276202 /* BoardTable.swift */; };
+		B41A3B5636997F110225F92A /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 38CFB9F21A28357DDC600C2B /* PlayTogetherAccess */; };
 		B806A612BA59C934039F0D10 /* HomePracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7DF967E79B6894C6C6AEC9 /* HomePracticeTests.swift */; };
 		B9CBC4028A969157915FF510 /* GomokuBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E510789D5AD32AB6D62085 /* GomokuBoard.swift */; };
+		BB1CEFBCB9DACE50C1113814 /* RegentChess.usdz in Resources */ = {isa = PBXBuildFile; fileRef = 848189CF8F683C69C22F3769 /* RegentChess.usdz */; };
+		BBA2FA51024FD3EB1E26D9B3 /* GroupControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A6F4FDD7F972208E7D483D /* GroupControls.swift */; };
+		BD1500A65DDB20F914243F1D /* StarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D234DC8777ADD0DCCC46066C /* StarStatus.swift */; };
 		BD6D632A7EBD89D8A90CCFA1 /* UnifiedRoomHall.swift in Sources */ = {isa = PBXBuildFile; fileRef = F95D2E32D7357DC6E1994B1A /* UnifiedRoomHall.swift */; };
 		BD75AC16784430075DEE423A /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0910B131C6D0CE3760910EEF /* PlayTogetherKit */; };
+		BE08068C50F7612D464B4230 /* GomokuMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F344875511B0DDA11240CA /* GomokuMatch.swift */; };
 		BE68D25FA9E8CE56A554174D /* BoardInvitePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23E9BA903D7DFD158311A6B /* BoardInvitePreview.swift */; };
 		C081530C8B2DD8B6F8467FC6 /* GoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8C138475418A156529417F9D /* GoCore */; };
 		C084339E74FF15E3748D0C3E /* XiangqiReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B246E3AF4119E3BCE16488 /* XiangqiReplay.swift */; };
+		C22083D06996ABB9A4E538C7 /* UnifiedRoomHall.swift in Sources */ = {isa = PBXBuildFile; fileRef = F95D2E32D7357DC6E1994B1A /* UnifiedRoomHall.swift */; };
 		C57018D1CC515FC4FBFFAF85 /* XiangqiFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C88F4482DBC2E762B37F5D /* XiangqiFlowTests.swift */; };
+		C68AF7EDE0D9364FBED75A7F /* BoardInvitePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23E9BA903D7DFD158311A6B /* BoardInvitePreview.swift */; };
+		C6BBC79D5BD462E5431A358D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0360A2E6D34AB6CEFC30A65E /* Assets.xcassets */; };
+		C75D74C915FD517A42F30323 /* GomokuCore in Frameworks */ = {isa = PBXBuildFile; productRef = 479BDDEB04EF6E67E4715133 /* GomokuCore */; };
 		C9A980B0A626CBF27B1C87E0 /* ChessBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF55C31D68A0BCBB74E5616 /* ChessBoard.swift */; };
 		CB17AB5735AA7E5B3DC0AC3D /* HomeIllustration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5445A7686F0958E5C05DC29C /* HomeIllustration.swift */; };
+		CB5D4CF28EA81E85A095F52D /* Kaya.png in Resources */ = {isa = PBXBuildFile; fileRef = 36DD3A18FB5435DA7AA65D4D /* Kaya.png */; };
 		CFF148F17727F2E6BB3DAB9B /* BoardHostRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F582FCCD85D21CD040EF668 /* BoardHostRestore.swift */; };
 		D133A6EC8A72B5F62C5606F0 /* LineupDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193DAD3FB3A0486682772EC1 /* LineupDraftTests.swift */; };
 		D1539996E8E780E9BC1CFF96 /* BoardPurchaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07FF4D1200340A2FAC8CD096 /* BoardPurchaseTests.swift */; };
 		D18DB6ABBD3273391B74F35B /* BoardReservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80FE10E91AEE9EA830778702 /* BoardReservation.swift */; };
+		D4490741DFEAC12EA707495E /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 86A065C31FC98559C013DEF2 /* PlayTogetherAccess */; };
 		D51D3DE685E24B23A8E78EF3 /* BoardInvite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A075041DBDB00EBF8D2DBEB /* BoardInvite.swift */; };
+		DA37F4AC9384C95AF8024B0C /* BoardGamesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C591A33437475051BA26B45A /* BoardGamesApp.swift */; };
+		DB2FA8B27CDF9D3C281A4EC8 /* BoardSpectator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5972795655661B5BB0246E /* BoardSpectator.swift */; };
+		DF0A202E9EC86B7E24832B21 /* JunqiChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB20D6416FE0F75D6EBFFA66 /* JunqiChoice.swift */; };
+		DFE67C0E5D3784D191CE2D12 /* BoardNickname.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419ABEE179BDD9D9050B2BBC /* BoardNickname.swift */; };
+		E162F657320DB5878A9DCF8B /* BoardHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72F11DF2FA49A9EB4D0573A /* BoardHome.swift */; };
+		E2A9D231D0B0E0443318297D /* YashiStudy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A34D24E4CEA90A6C3F597EB /* YashiStudy.swift */; };
 		E39885FD35CBF513D4887D8B /* GroupSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64FFFAB3E5167807EECDA6F /* GroupSetup.swift */; };
+		E4F6ED54708BBD3EF35CFFA3 /* BoardLobby.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3C9FF1A5A853D641C9201D /* BoardLobby.swift */; };
+		E599EC7F3241A058F62D3FC8 /* LineupSeats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76AC130A3DC96DE4D37D7D89 /* LineupSeats.swift */; };
 		E5A98B06E5C662F097E6916E /* JunqiFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2B10987EF754A2CA0D04EB /* JunqiFlowTests.swift */; };
+		E65A413F8BFB372AEB678452 /* NearbyChessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0862C7DEC6B575D1CF74D849 /* NearbyChessTests.swift */; };
+		E8FC746E97C34C768289C92B /* GomokuReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF12825A712C6375DCE4CC9 /* GomokuReplay.swift */; };
 		E90D9FC52C941F7B8C9B8368 /* StarBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3F679E75A60503843A2E91 /* StarBoardView.swift */; };
 		EC0215BB786A5CD289AA63D3 /* StarCore in Frameworks */ = {isa = PBXBuildFile; productRef = C2B6EA8F385EBFCBA97BBB44 /* StarCore */; };
+		EE2736A2332D6D9F6F81DFAD /* ChessSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7EC26952FB29C1B05A790D /* ChessSelectionTests.swift */; };
 		EFF9B02EB433DCD1F24E5AFE /* UnifiedRoundActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B446E9FBF722FE0DECE202D /* UnifiedRoundActions.swift */; };
 		F10F791EC1B4B9C2F7C0EA13 /* GomokuCore in Frameworks */ = {isa = PBXBuildFile; productRef = FF188ED167FD1CF44A0EA95C /* GomokuCore */; };
 		F18399FD40DA7E2A442A39F8 /* LineupDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3EF871B63D2AAC223A3AEC /* LineupDraft.swift */; };
+		F46CCC9148FBEB3B48941783 /* NearbyStarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8397B583216580C2138CE83F /* NearbyStarTests.swift */; };
 		F526BB433D424FDE22CDE2F8 /* BoardSpectator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5972795655661B5BB0246E /* BoardSpectator.swift */; };
 		F640C3D7F2AAFF82364DE1DF /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E1484E39EC01A89A6CDF926F /* Localizable.xcstrings */; };
 		F6828EF9096B798D575974E7 /* BoardPracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2480662D630CAC39CD81694A /* BoardPracticeTests.swift */; };
+		F6E2314EFEF5644BDD0634C4 /* JunqiRailBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7720C4CD6759042D4213BE7D /* JunqiRailBoard.swift */; };
+		F7A0CC9682F863717E0E7EB2 /* Yashi.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 76D8B5B5C84AC181D9B154B1 /* Yashi.xcstrings */; };
+		F802AA39B6534CC0F46171BE /* NearbyGoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2502B6171189C82E9E7974D7 /* NearbyGoTests.swift */; };
+		F8A280D774E4C115A601756F /* XiangqiBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D447DBC3418ADF3D236961 /* XiangqiBoard.swift */; };
+		FA68656F2FF2465C0923F74F /* StarMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3A5140684ED3B1D4ACEDEA /* StarMatch.swift */; };
 		FBDEBCF0A47028662D111B04 /* NearbyBoardRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B683D6FE91704857DCE3C802 /* NearbyBoardRoundTests.swift */; };
+		FD221621346F7FFA6DC2E1AF /* BoardGames.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 3145087AC1F3A5D7161072D0 /* BoardGames.storekit */; };
+		FDA9C9D77E6B9C4C3AFC158A /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4397676ABE1704E1CD94F9B3 /* XiangqiCore */; };
+		FDEF853293C996BE0AFDEC6E /* BoardGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97BB71E25B6A46B6C9A0457A /* BoardGroup.swift */; };
 		FFDA9BCFE06E5E0528E51F3B /* JunqiTableContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B593D651D28B2E0E31C3F2 /* JunqiTableContent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		2F65753CBB04A0370DBAC30F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B44FC1A32308BE4209A35AE5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F3088545C6D2CA95D2A3E0CC;
+			remoteInfo = BoardGamesVision;
+		};
 		4A5527FBCF40773A42B2ACBB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B44FC1A32308BE4209A35AE5 /* Project object */;
@@ -135,31 +257,46 @@
 			remoteGlobalIDString = FE6C43F7C5B97B0F6344C38F;
 			remoteInfo = BoardGames;
 		};
+		F218600F37E0E9444F583BBE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B44FC1A32308BE4209A35AE5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F3088545C6D2CA95D2A3E0CC;
+			remoteInfo = BoardGamesVision;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		02D2CBB0FC4BEC5EEA953053 /* PlayTogetherUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PlayTogetherUI; path = ../../Packages/PlayTogetherUI; sourceTree = SOURCE_ROOT; };
 		0360A2E6D34AB6CEFC30A65E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		04282CBDBDAB714B18B1FEF7 /* YashiJoinery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiJoinery.swift; sourceTree = "<group>"; };
 		04E9CECBDB979F876F7AD63A /* GomokuMatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuMatchTests.swift; sourceTree = "<group>"; };
 		07FF4D1200340A2FAC8CD096 /* BoardPurchaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPurchaseTests.swift; sourceTree = "<group>"; };
 		0862C7DEC6B575D1CF74D849 /* NearbyChessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyChessTests.swift; sourceTree = "<group>"; };
 		0C7DF967E79B6894C6C6AEC9 /* HomePracticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePracticeTests.swift; sourceTree = "<group>"; };
 		0D5972795655661B5BB0246E /* BoardSpectator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardSpectator.swift; sourceTree = "<group>"; };
+		0DA4D7494D989BD2E8A1380D /* YashiStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiStoreTests.swift; sourceTree = "<group>"; };
 		0F2F817D5AC4CFB64D5AB198 /* BoardGames.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BoardGames.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0FF30D79AD21E4DAAF38E25F /* ChessStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessStatus.swift; sourceTree = "<group>"; };
+		1224339FA70272294A9DC48D /* YashiStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiStudio.swift; sourceTree = "<group>"; };
 		168E39ADD9FEE9483F5F1460 /* BoardReservationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardReservationTests.swift; sourceTree = "<group>"; };
 		16B593D651D28B2E0E31C3F2 /* JunqiTableContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiTableContent.swift; sourceTree = "<group>"; };
 		16F25467DD595818114393B0 /* BoardKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BoardKit; path = ../../Packages/BoardKit; sourceTree = SOURCE_ROOT; };
 		18192A8FFBCF2F63F2068942 /* BoardLoupe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardLoupe.swift; sourceTree = "<group>"; };
 		193DAD3FB3A0486682772EC1 /* LineupDraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineupDraftTests.swift; sourceTree = "<group>"; };
+		196FF3A044083F49D5D66D5B /* Stillwater.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Stillwater.png; sourceTree = "<group>"; };
+		1DC38179C7FBC62D07AE9E40 /* BoardGamesVisionUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardGamesVisionUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F582FCCD85D21CD040EF668 /* BoardHostRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardHostRestore.swift; sourceTree = "<group>"; };
+		20AE9341FD2BF6AB2D4A6860 /* Walnut.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Walnut.png; sourceTree = "<group>"; };
 		22D2C6067725D453E655243E /* BoardPanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPanes.swift; sourceTree = "<group>"; };
 		2480662D630CAC39CD81694A /* BoardPracticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPracticeTests.swift; sourceTree = "<group>"; };
 		2502B6171189C82E9E7974D7 /* NearbyGoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyGoTests.swift; sourceTree = "<group>"; };
 		2508899F3B3338F0893FDBB1 /* Xiangqi */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Xiangqi; path = ../../Games/Board/Xiangqi; sourceTree = SOURCE_ROOT; };
+		2544199D7645854F1F687AC9 /* YashiTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiTable.swift; sourceTree = "<group>"; };
 		2A7A2B993F0FD6524A36D852 /* UnifiedRound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedRound.swift; sourceTree = "<group>"; };
 		3145087AC1F3A5D7161072D0 /* BoardGames.storekit */ = {isa = PBXFileReference; path = BoardGames.storekit; sourceTree = "<group>"; };
 		34AF1908C3068686546983F2 /* Gomoku */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Gomoku; path = ../../Games/Board/Gomoku; sourceTree = SOURCE_ROOT; };
+		36DD3A18FB5435DA7AA65D4D /* Kaya.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Kaya.png; sourceTree = "<group>"; };
 		37E510789D5AD32AB6D62085 /* GomokuBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuBoard.swift; sourceTree = "<group>"; };
 		3A3A5140684ED3B1D4ACEDEA /* StarMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarMatch.swift; sourceTree = "<group>"; };
 		3DF12825A712C6375DCE4CC9 /* GomokuReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuReplay.swift; sourceTree = "<group>"; };
@@ -170,24 +307,32 @@
 		46D447DBC3418ADF3D236961 /* XiangqiBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiBoard.swift; sourceTree = "<group>"; };
 		4B446E9FBF722FE0DECE202D /* UnifiedRoundActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedRoundActions.swift; sourceTree = "<group>"; };
 		4FB4C37DC377BA0122F57299 /* ChessFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessFlowTests.swift; sourceTree = "<group>"; };
+		506E6A210199A1690BD6C06F /* YashiPositions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiPositions.swift; sourceTree = "<group>"; };
 		51220B7E5B7431A4A986BED0 /* BoardMoveControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardMoveControls.swift; sourceTree = "<group>"; };
 		5445A7686F0958E5C05DC29C /* HomeIllustration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeIllustration.swift; sourceTree = "<group>"; };
 		5E3F679E75A60503843A2E91 /* StarBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarBoardView.swift; sourceTree = "<group>"; };
 		63D8279B6D1C3659CBBABBD0 /* BoardRoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardRoundTests.swift; sourceTree = "<group>"; };
 		65EACA7D5283095BC14C0E01 /* JunqiSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiSurface.swift; sourceTree = "<group>"; };
 		67B44351B86110AA99D8148E /* PlayTogetherAccess */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PlayTogetherAccess; path = ../../Packages/PlayTogetherAccess; sourceTree = SOURCE_ROOT; };
+		6A34D24E4CEA90A6C3F597EB /* YashiStudy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiStudy.swift; sourceTree = "<group>"; };
 		6C3EF871B63D2AAC223A3AEC /* LineupDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineupDraft.swift; sourceTree = "<group>"; };
+		6C94714EFE66F09EE7A45D31 /* YashiPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiPreview.swift; sourceTree = "<group>"; };
 		6CE4E238726A8C2AB5E5AE25 /* GoFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoFlowTests.swift; sourceTree = "<group>"; };
+		6E900E7E7E53B4F15A999835 /* BoardGamesVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BoardGamesVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F3C9FF1A5A853D641C9201D /* BoardLobby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardLobby.swift; sourceTree = "<group>"; };
 		70BB610BD80DE9BCF34E6FEB /* BoardPurchaseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPurchaseView.swift; sourceTree = "<group>"; };
 		76AC130A3DC96DE4D37D7D89 /* LineupSeats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineupSeats.swift; sourceTree = "<group>"; };
+		76C892C04260F836C3149C7D /* Vision.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Vision.xcassets; sourceTree = "<group>"; };
+		76D8B5B5C84AC181D9B154B1 /* Yashi.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Yashi.xcstrings; sourceTree = "<group>"; };
 		770EEBC0EAC64B0D681534E6 /* XiangqiMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiMatch.swift; sourceTree = "<group>"; };
 		7720C4CD6759042D4213BE7D /* JunqiRailBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiRailBoard.swift; sourceTree = "<group>"; };
+		7C2B19A5C6887BF6176BE5B6 /* YashiCraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiCraft.swift; sourceTree = "<group>"; };
 		7CE7599039FBF0063B480AC5 /* NearbyJunqiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyJunqiTests.swift; sourceTree = "<group>"; };
 		7D3681D5F80B3D15DAE4D9B1 /* UnifiedRoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedRoomTests.swift; sourceTree = "<group>"; };
 		80FE10E91AEE9EA830778702 /* BoardReservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardReservation.swift; sourceTree = "<group>"; };
 		82F45C28698DD4AD55E7ADF9 /* NearbyGomokuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyGomokuTests.swift; sourceTree = "<group>"; };
 		8397B583216580C2138CE83F /* NearbyStarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyStarTests.swift; sourceTree = "<group>"; };
+		848189CF8F683C69C22F3769 /* RegentChess.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = RegentChess.usdz; sourceTree = "<group>"; };
 		867E63067014FDB04C28E54F /* StarFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarFlowTests.swift; sourceTree = "<group>"; };
 		86AA33346F113545F991FF74 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		86F344875511B0DDA11240CA /* GomokuMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuMatch.swift; sourceTree = "<group>"; };
@@ -196,8 +341,10 @@
 		8F6562D9FB56FA3C925D3E2D /* GroupSetupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupSetupTests.swift; sourceTree = "<group>"; };
 		90E2CDEA5552A58B10392EAA /* BoardPurchasesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardPurchasesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		97BB71E25B6A46B6C9A0457A /* BoardGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGroup.swift; sourceTree = "<group>"; };
+		9DBCC6BC39246799A0ABE424 /* YashiPieces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiPieces.swift; sourceTree = "<group>"; };
 		9E9D8DB4249BBD7461276202 /* BoardTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardTable.swift; sourceTree = "<group>"; };
 		A23E9BA903D7DFD158311A6B /* BoardInvitePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardInvitePreview.swift; sourceTree = "<group>"; };
+		A43FB6F3483EECCE564A2DC3 /* YashiTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiTests.swift; sourceTree = "<group>"; };
 		A4B246E3AF4119E3BCE16488 /* XiangqiReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiReplay.swift; sourceTree = "<group>"; };
 		A5C88F4482DBC2E762B37F5D /* XiangqiFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiFlowTests.swift; sourceTree = "<group>"; };
 		A72F11DF2FA49A9EB4D0573A /* BoardHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardHome.swift; sourceTree = "<group>"; };
@@ -209,6 +356,12 @@
 		BA2B10987EF754A2CA0D04EB /* JunqiFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiFlowTests.swift; sourceTree = "<group>"; };
 		BAAFF4C88D924F99467605FA /* BoardRound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardRound.swift; sourceTree = "<group>"; };
 		BB46202E1488A47E6145A595 /* BoardInviteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardInviteTests.swift; sourceTree = "<group>"; };
+		BCC2CE6687E2CE2234733D0D /* JuniperGo.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = JuniperGo.usdz; sourceTree = "<group>"; };
+		191198DC7D1D4484D5016356 /* MapleFive.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = MapleFive.usdz; sourceTree = "<group>"; };
+		15B2FC54F165C87126F5CA28 /* Vermilion.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = Vermilion.usdz; sourceTree = "<group>"; };
+		30DC157376CBF460AB2F89EE /* AgateStars.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = AgateStars.usdz; sourceTree = "<group>"; };
+		C9D6C2F247A96F0B64C0F4D5 /* FieldBox.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = FieldBox.usdz; sourceTree = "<group>"; };
+		1E6EF0246EEC0B5EC6F85916 /* BoardAtelier.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = BoardAtelier.usdz; sourceTree = "<group>"; };
 		BEABD4867B594B119025AAC0 /* BoardGamesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardGamesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C003879DF0C37D39CEFC103F /* PlayTogetherKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PlayTogetherKit; path = ../../Packages/PlayTogetherKit; sourceTree = SOURCE_ROOT; };
 		C591A33437475051BA26B45A /* BoardGamesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGamesApp.swift; sourceTree = "<group>"; };
@@ -218,19 +371,41 @@
 		D234DC8777ADD0DCCC46066C /* StarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarStatus.swift; sourceTree = "<group>"; };
 		D3D2111FD038DCFD98BC0344 /* BoardNicknameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardNicknameTests.swift; sourceTree = "<group>"; };
 		D5D405D209FFA721F9AB9B48 /* BoardNicknameButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardNicknameButton.swift; sourceTree = "<group>"; };
+		D8A223835E04088F6ABB1F2E /* YashiCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiCapture.swift; sourceTree = "<group>"; };
+		DB03166CC1223463DB974748 /* YashiPrecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiPrecision.swift; sourceTree = "<group>"; };
+		E07104126B776CCAABEC9344 /* BoardGamesVisionTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardGamesVisionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1484E39EC01A89A6CDF926F /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		E1F741F200776BF094B0CF4D /* Go */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Go; path = ../../Games/Board/Go; sourceTree = SOURCE_ROOT; };
 		E9705992C4F20E1598715300 /* ChessArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessArtwork.swift; sourceTree = "<group>"; };
+		F39AA34FFE156C9B8E05581C /* YashiFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiFlowTests.swift; sourceTree = "<group>"; };
 		F3C811508939A155A93F263A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		F64FFFAB3E5167807EECDA6F /* GroupSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupSetup.swift; sourceTree = "<group>"; };
 		F7602E9741944E9FE71854D8 /* XiangqiStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiStatus.swift; sourceTree = "<group>"; };
+		F7A483A0F46ADD552102E81E /* CaseIcons.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = CaseIcons.png; sourceTree = "<group>"; };
 		F95D2E32D7357DC6E1994B1A /* UnifiedRoomHall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedRoomHall.swift; sourceTree = "<group>"; };
+		F9A6A93A504B1260C8639CCA /* YashiCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiCase.swift; sourceTree = "<group>"; };
 		FA7EC26952FB29C1B05A790D /* ChessSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessSelectionTests.swift; sourceTree = "<group>"; };
 		FB20D6416FE0F75D6EBFFA66 /* JunqiChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiChoice.swift; sourceTree = "<group>"; };
 		FF79D0DAD1CFBC02483E38E3 /* BoardGamesUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardGamesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0584C5BE6D9C4BE5DDCBE050 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EB9CAF76404C488EEFDD52F /* BoardKit in Frameworks */,
+				D4490741DFEAC12EA707495E /* PlayTogetherAccess in Frameworks */,
+				4EBD2942C52EE985CD51C1BC /* PlayTogetherKit in Frameworks */,
+				C75D74C915FD517A42F30323 /* GomokuCore in Frameworks */,
+				FDA9C9D77E6B9C4C3AFC158A /* XiangqiCore in Frameworks */,
+				213311E644F320E9063DEE1F /* StarCore in Frameworks */,
+				7D9794E8ED3EED647EC1190C /* JunqiCore in Frameworks */,
+				1BDD662BD3EB713E41D3396E /* ChessCore in Frameworks */,
+				7E241582F698510F525330AC /* GoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7B51ADF48D0B4A7C5547D533 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -244,6 +419,23 @@
 				17F43C9754CB0647CEF1E5A7 /* JunqiCore in Frameworks */,
 				8064E6F4FD96D57B0F8273B5 /* ChessCore in Frameworks */,
 				03D1C69B18E41A398ADC3F5C /* GoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		99F1652ADDF41327C25737AD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6EEA32A616FD207A6D355EA4 /* BoardKit in Frameworks */,
+				69D7AE1E8565F9522C6B5E9E /* PlayTogetherUI in Frameworks */,
+				B41A3B5636997F110225F92A /* PlayTogetherAccess in Frameworks */,
+				42BB9818C03C3660B5F6D671 /* PlayTogetherKit in Frameworks */,
+				7C8032E2C5405189980466E3 /* GomokuCore in Frameworks */,
+				60EF1E134F3B87E68ABA9E6C /* XiangqiCore in Frameworks */,
+				0153A658EEF2205EA8E93541 /* StarCore in Frameworks */,
+				620818EAEB8856AAAB92EB1A /* JunqiCore in Frameworks */,
+				6976C117BADD2990D70E462A /* ChessCore in Frameworks */,
+				96F1E5BD82DDABD13F09D628 /* GoCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -283,6 +475,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		003322F67DDF44644491B7BD /* VisionUITests */ = {
+			isa = PBXGroup;
+			children = (
+				F39AA34FFE156C9B8E05581C /* YashiFlowTests.swift */,
+			);
+			path = VisionUITests;
+			sourceTree = "<group>";
+		};
 		0596C6CCCF20FCAB77713AAC /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -337,6 +537,37 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		0B525BCE53987A5EA77EF361 /* Vision */ = {
+			isa = PBXGroup;
+			children = (
+				F7A483A0F46ADD552102E81E /* CaseIcons.png */,
+				BCC2CE6687E2CE2234733D0D /* JuniperGo.usdz */,
+				191198DC7D1D4484D5016356 /* MapleFive.usdz */,
+				15B2FC54F165C87126F5CA28 /* Vermilion.usdz */,
+				30DC157376CBF460AB2F89EE /* AgateStars.usdz */,
+				C9D6C2F247A96F0B64C0F4D5 /* FieldBox.usdz */,
+				1E6EF0246EEC0B5EC6F85916 /* BoardAtelier.usdz */,
+				36DD3A18FB5435DA7AA65D4D /* Kaya.png */,
+				848189CF8F683C69C22F3769 /* RegentChess.usdz */,
+				196FF3A044083F49D5D66D5B /* Stillwater.png */,
+				76C892C04260F836C3149C7D /* Vision.xcassets */,
+				20AE9341FD2BF6AB2D4A6860 /* Walnut.png */,
+				76D8B5B5C84AC181D9B154B1 /* Yashi.xcstrings */,
+				D8A223835E04088F6ABB1F2E /* YashiCapture.swift */,
+				F9A6A93A504B1260C8639CCA /* YashiCase.swift */,
+				7C2B19A5C6887BF6176BE5B6 /* YashiCraft.swift */,
+				04282CBDBDAB714B18B1FEF7 /* YashiJoinery.swift */,
+				9DBCC6BC39246799A0ABE424 /* YashiPieces.swift */,
+				506E6A210199A1690BD6C06F /* YashiPositions.swift */,
+				DB03166CC1223463DB974748 /* YashiPrecision.swift */,
+				6C94714EFE66F09EE7A45D31 /* YashiPreview.swift */,
+				1224339FA70272294A9DC48D /* YashiStudio.swift */,
+				6A34D24E4CEA90A6C3F597EB /* YashiStudy.swift */,
+				2544199D7645854F1F687AC9 /* YashiTable.swift */,
+			);
+			path = Vision;
+			sourceTree = "<group>";
+		};
 		0DB5983D6840EAD82ADE20C4 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
@@ -360,6 +591,9 @@
 				0F2F817D5AC4CFB64D5AB198 /* BoardGames.app */,
 				BEABD4867B594B119025AAC0 /* BoardGamesTests.xctest */,
 				FF79D0DAD1CFBC02483E38E3 /* BoardGamesUITests.xctest */,
+				6E900E7E7E53B4F15A999835 /* BoardGamesVision.app */,
+				E07104126B776CCAABEC9344 /* BoardGamesVisionTests.xctest */,
+				1DC38179C7FBC62D07AE9E40 /* BoardGamesVisionUITests.xctest */,
 				90E2CDEA5552A58B10392EAA /* BoardPurchasesTests.xctest */,
 			);
 			name = Products;
@@ -372,6 +606,15 @@
 				07FF4D1200340A2FAC8CD096 /* BoardPurchaseTests.swift */,
 			);
 			path = PurchaseTests;
+			sourceTree = "<group>";
+		};
+		8910B34EF424A38ED658E38C /* VisionTests */ = {
+			isa = PBXGroup;
+			children = (
+				0DA4D7494D989BD2E8A1380D /* YashiStoreTests.swift */,
+				A43FB6F3483EECCE564A2DC3 /* YashiTests.swift */,
+			);
+			path = VisionTests;
 			sourceTree = "<group>";
 		};
 		8A40B96EFE828B0A5E835F6C /* Tests */ = {
@@ -431,6 +674,9 @@
 				CE0A313421C585AA5F4CEBE7 /* Resources */,
 				8A40B96EFE828B0A5E835F6C /* Tests */,
 				DE3F82F5354B8C0F495465F7 /* UITests */,
+				0B525BCE53987A5EA77EF361 /* Vision */,
+				8910B34EF424A38ED658E38C /* VisionTests */,
+				003322F67DDF44644491B7BD /* VisionUITests */,
 				1BB1045D808BBF4CA3C90A0E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -513,6 +759,82 @@
 			productReference = FF79D0DAD1CFBC02483E38E3 /* BoardGamesUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		365ECD96EA02B354645B9CD4 /* BoardGamesVisionTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6002E8DCD41859327108F290 /* Build configuration list for PBXNativeTarget "BoardGamesVisionTests" */;
+			buildPhases = (
+				33B1887F6BC4233F5C0BDF7C /* Sources */,
+				1DE84E03DE82ED8BDB4E17C7 /* Resources */,
+				0584C5BE6D9C4BE5DDCBE050 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				75355294F0DB45BD66BD2AE1 /* PBXTargetDependency */,
+			);
+			name = BoardGamesVisionTests;
+			packageProductDependencies = (
+				B7CBE01E81845F8203309AF1 /* BoardKit */,
+				86A065C31FC98559C013DEF2 /* PlayTogetherAccess */,
+				4B7E33B1780DFBAD9EA86984 /* PlayTogetherKit */,
+				479BDDEB04EF6E67E4715133 /* GomokuCore */,
+				4397676ABE1704E1CD94F9B3 /* XiangqiCore */,
+				9EEBE1DE1EA94AB5654A70B3 /* StarCore */,
+				C1963877BF760DF1939A3B0E /* JunqiCore */,
+				9B6EE72DD18001663A10F9B7 /* ChessCore */,
+				475DFA2EC32CE32AD6B31C0F /* GoCore */,
+			);
+			productName = BoardGamesVisionTests;
+			productReference = E07104126B776CCAABEC9344 /* BoardGamesVisionTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BBF631D9CBFAD634F9A57E50 /* BoardGamesVisionUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C7E423A968B01BF6B5323AB2 /* Build configuration list for PBXNativeTarget "BoardGamesVisionUITests" */;
+			buildPhases = (
+				7D0A2E7022E6821E7AE1B659 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				75633215AF2700D0B6B9F936 /* PBXTargetDependency */,
+			);
+			name = BoardGamesVisionUITests;
+			packageProductDependencies = (
+			);
+			productName = BoardGamesVisionUITests;
+			productReference = 1DC38179C7FBC62D07AE9E40 /* BoardGamesVisionUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		F3088545C6D2CA95D2A3E0CC /* BoardGamesVision */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 184DCC5A2750F328EC395B01 /* Build configuration list for PBXNativeTarget "BoardGamesVision" */;
+			buildPhases = (
+				3F073A10B6DF6DB1E2B62C14 /* Sources */,
+				9487844CB947087974F9E2D8 /* Resources */,
+				99F1652ADDF41327C25737AD /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BoardGamesVision;
+			packageProductDependencies = (
+				E31299E6219D3D829FD99997 /* BoardKit */,
+				EEA72D04A350F90D752498AE /* PlayTogetherUI */,
+				38CFB9F21A28357DDC600C2B /* PlayTogetherAccess */,
+				0816F6C4E8E35AC4FA2C2678 /* PlayTogetherKit */,
+				3A18BADEEC1A7173480C22A7 /* GomokuCore */,
+				2E6C0823FFDC8E57E63708EE /* XiangqiCore */,
+				054970E69DE2DC58072659C0 /* StarCore */,
+				B5432F91EFAA0222E78C1D29 /* JunqiCore */,
+				0AF55AF714EF1E52189F1735 /* ChessCore */,
+				AD714DB63DF9679134B921C3 /* GoCore */,
+			);
+			productName = BoardGamesVision;
+			productReference = 6E900E7E7E53B4F15A999835 /* BoardGamesVision.app */;
+			productType = "com.apple.product-type.application";
+		};
 		FE6C43F7C5B97B0F6344C38F /* BoardGames */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C977BF05F1C0E7983536F065 /* Build configuration list for PBXNativeTarget "BoardGames" */;
@@ -561,6 +883,16 @@
 						DevelopmentTeam = 5736QK4NZX;
 						TestTargetID = FE6C43F7C5B97B0F6344C38F;
 					};
+					365ECD96EA02B354645B9CD4 = {
+						DevelopmentTeam = 5736QK4NZX;
+					};
+					BBF631D9CBFAD634F9A57E50 = {
+						DevelopmentTeam = 5736QK4NZX;
+						TestTargetID = F3088545C6D2CA95D2A3E0CC;
+					};
+					F3088545C6D2CA95D2A3E0CC = {
+						DevelopmentTeam = 5736QK4NZX;
+					};
 					FE6C43F7C5B97B0F6344C38F = {
 						DevelopmentTeam = 5736QK4NZX;
 					};
@@ -599,6 +931,9 @@
 				09B2322782A54CBFBE26DA6B /* BoardGamesTests */,
 				174FDD80D00964D667B699EC /* BoardPurchasesTests */,
 				1A965FBA27410F832B1CE5B9 /* BoardGamesUITests */,
+				F3088545C6D2CA95D2A3E0CC /* BoardGamesVision */,
+				365ECD96EA02B354645B9CD4 /* BoardGamesVisionTests */,
+				BBF631D9CBFAD634F9A57E50 /* BoardGamesVisionUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -612,6 +947,38 @@
 				5838CCDE46180CB94705952C /* InfoPlist.xcstrings in Resources */,
 				F640C3D7F2AAFF82364DE1DF /* Localizable.xcstrings in Resources */,
 				47142922F403735CB3517DE8 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1DE84E03DE82ED8BDB4E17C7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD221621346F7FFA6DC2E1AF /* BoardGames.storekit in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9487844CB947087974F9E2D8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6BBC79D5BD462E5431A358D /* Assets.xcassets in Resources */,
+				5C54784FAF8D1DCBBD1BD1D0 /* CaseIcons.png in Resources */,
+				3169387732FC3C41BDC5312A /* InfoPlist.xcstrings in Resources */,
+				11E1344F8291FE0F6FC87AF1 /* JuniperGo.usdz in Resources */,
+				EF3B16AD444B8291E67CD054 /* MapleFive.usdz in Resources */,
+				649CC91990E553A555FAF1D1 /* Vermilion.usdz in Resources */,
+				63512040E846B83176596D93 /* AgateStars.usdz in Resources */,
+				6B007686F508A75497FD26D6 /* FieldBox.usdz in Resources */,
+				6EB4BEC6259D8B2449A8B005 /* BoardAtelier.usdz in Resources */,
+				CB5D4CF28EA81E85A095F52D /* Kaya.png in Resources */,
+				4C3B5B4B97DB84608636C936 /* Localizable.xcstrings in Resources */,
+				4550349425B0DAD70C465B1C /* PrivacyInfo.xcprivacy in Resources */,
+				BB1CEFBCB9DACE50C1113814 /* RegentChess.usdz in Resources */,
+				25DA7DDE4F3A90F6684815FF /* Stillwater.png in Resources */,
+				0393F2AA13CB59E0B4B18FD7 /* Vision.xcassets in Resources */,
+				AE8EE0FF791A31CF8F177A16 /* Walnut.png in Resources */,
+				F7A0CC9682F863717E0E7EB2 /* Yashi.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -680,11 +1047,110 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		33B1887F6BC4233F5C0BDF7C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2B9EC2925E04C612E5D50EEB /* BoardInviteTests.swift in Sources */,
+				3920CBA72EDF0A5B9074F7CE /* BoardNicknameTests.swift in Sources */,
+				7B5C4DAD3FDDA6D68264E175 /* BoardPracticeTests.swift in Sources */,
+				8B681BF9399E5C42A93344B9 /* BoardReservationTests.swift in Sources */,
+				9FB30DB6E874C012290869B3 /* BoardRoundTests.swift in Sources */,
+				EE2736A2332D6D9F6F81DFAD /* ChessSelectionTests.swift in Sources */,
+				B15615BBABD163B1D192EEAA /* GomokuMatchTests.swift in Sources */,
+				0F508270B8B51E8196664FBD /* GroupSetupTests.swift in Sources */,
+				68973ABF715FA3DFEA45008E /* HomePracticeTests.swift in Sources */,
+				6DD788FCAEE3A23A77095931 /* LineupDraftTests.swift in Sources */,
+				AB73BC2847D3AB50225F0588 /* NearbyBoardRoundTests.swift in Sources */,
+				E65A413F8BFB372AEB678452 /* NearbyChessTests.swift in Sources */,
+				F802AA39B6534CC0F46171BE /* NearbyGoTests.swift in Sources */,
+				8A5AC3E7266277F784F331DB /* NearbyGomokuTests.swift in Sources */,
+				117C04E98215AF73F0359746 /* NearbyJunqiTests.swift in Sources */,
+				F46CCC9148FBEB3B48941783 /* NearbyStarTests.swift in Sources */,
+				6A77CEB5297CFB4084A0F966 /* UnifiedRoomTests.swift in Sources */,
+				4BF1A4F5DCA85A66912F465A /* YashiStoreTests.swift in Sources */,
+				046E6AD2570FF098CB043B95 /* YashiTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F073A10B6DF6DB1E2B62C14 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA37F4AC9384C95AF8024B0C /* BoardGamesApp.swift in Sources */,
+				FDEF853293C996BE0AFDEC6E /* BoardGroup.swift in Sources */,
+				E162F657320DB5878A9DCF8B /* BoardHome.swift in Sources */,
+				4D7F3BDE4D88FC4A5B3A4E8D /* BoardHostRestore.swift in Sources */,
+				2BF786ED23E24F21188C8867 /* BoardInvite.swift in Sources */,
+				C68AF7EDE0D9364FBED75A7F /* BoardInvitePreview.swift in Sources */,
+				E4F6ED54708BBD3EF35CFFA3 /* BoardLobby.swift in Sources */,
+				9FF37C71E40900821E23B58C /* BoardLoupe.swift in Sources */,
+				8BD5E4161194779D58930281 /* BoardMoveControls.swift in Sources */,
+				DFE67C0E5D3784D191CE2D12 /* BoardNickname.swift in Sources */,
+				7D1485758DDB3E5D021D13A3 /* BoardNicknameButton.swift in Sources */,
+				4D738F082BE9D60139CD5EF1 /* BoardPanes.swift in Sources */,
+				2F924894DA39E49A95F11A55 /* BoardPolicy.swift in Sources */,
+				1DB9271F0A81BFCDC87B1B6F /* BoardPractice.swift in Sources */,
+				AAE19C802AF8C72031418BDD /* BoardPurchaseView.swift in Sources */,
+				71F1349677863C9462CE4FBB /* BoardReservation.swift in Sources */,
+				A5099E0237B032F8224F25B2 /* BoardRound.swift in Sources */,
+				DB2FA8B27CDF9D3C281A4EC8 /* BoardSpectator.swift in Sources */,
+				B3F28989EDB5E01D7995E9D9 /* BoardTable.swift in Sources */,
+				56F250E1BF158F5F553E21E2 /* ChessArtwork.swift in Sources */,
+				3B9746F06B2CC864CB035395 /* ChessBoard.swift in Sources */,
+				04C542DF0F19189FAFE6D79A /* ChessStatus.swift in Sources */,
+				1109472497F29D1E4738B0B2 /* GoBoard.swift in Sources */,
+				510670BC51EFEC799894B0DA /* GomokuBoard.swift in Sources */,
+				BE08068C50F7612D464B4230 /* GomokuMatch.swift in Sources */,
+				E8FC746E97C34C768289C92B /* GomokuReplay.swift in Sources */,
+				BBA2FA51024FD3EB1E26D9B3 /* GroupControls.swift in Sources */,
+				62A960F52565EAF2C7906216 /* GroupSetup.swift in Sources */,
+				1CC96C207C061C9FA0939DED /* HomeGameSetup.swift in Sources */,
+				32111DC988BA2F2ED9F5D569 /* HomeIllustration.swift in Sources */,
+				DF0A202E9EC86B7E24832B21 /* JunqiChoice.swift in Sources */,
+				F6E2314EFEF5644BDD0634C4 /* JunqiRailBoard.swift in Sources */,
+				79F6F443CA09885BD597CB96 /* JunqiSurface.swift in Sources */,
+				7FC4EDB973796FFE2B73386E /* JunqiTableContent.swift in Sources */,
+				442FF420B23EE898AC16A6C9 /* LineupDraft.swift in Sources */,
+				4FA010DEEE4B42A4E9BC813A /* LineupEditor.swift in Sources */,
+				E599EC7F3241A058F62D3FC8 /* LineupSeats.swift in Sources */,
+				8B6D1ACCD0A4615FD53F6181 /* StarBoardView.swift in Sources */,
+				FA68656F2FF2465C0923F74F /* StarMatch.swift in Sources */,
+				BD1500A65DDB20F914243F1D /* StarStatus.swift in Sources */,
+				C22083D06996ABB9A4E538C7 /* UnifiedRoomHall.swift in Sources */,
+				9B3A464D323D80198319E7D5 /* UnifiedRound.swift in Sources */,
+				09F09C8F1F7FCBC98F2CA706 /* UnifiedRoundActions.swift in Sources */,
+				F8A280D774E4C115A601756F /* XiangqiBoard.swift in Sources */,
+				4C5716698FA109DC9B2A567A /* XiangqiMatch.swift in Sources */,
+				9E4A8235948F731E3AA499C8 /* XiangqiReplay.swift in Sources */,
+				2E7FD888281B915260C921CC /* XiangqiStatus.swift in Sources */,
+				2D643693E1AB737EA0171DC0 /* YashiCapture.swift in Sources */,
+				48EE337F1AC0AF0661277F8A /* YashiCase.swift in Sources */,
+				8F4667C123FD6F3DA76EE9FB /* YashiCraft.swift in Sources */,
+				2BF9EA5F658B7A87DCFA380A /* YashiJoinery.swift in Sources */,
+				681A0A7EFE8C9A5AEBE01EE6 /* YashiPieces.swift in Sources */,
+				1E13C055B4A4E1B57FC33064 /* YashiPositions.swift in Sources */,
+				5672A32D01645DC410E7C3FF /* YashiPrecision.swift in Sources */,
+				6C2C38C6E09EA636B934F281 /* YashiPreview.swift in Sources */,
+				5A26DD29BE3A28283BC275AC /* YashiStudio.swift in Sources */,
+				E2A9D231D0B0E0443318297D /* YashiStudy.swift in Sources */,
+				7E6C5152214891F66AE21996 /* YashiTable.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4BCA15C337B61375871C48CE /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				D1539996E8E780E9BC1CFF96 /* BoardPurchaseTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D0A2E7022E6821E7AE1B659 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				242ABC581569634A537F3B38 /* YashiFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -737,6 +1203,16 @@
 			isa = PBXTargetDependency;
 			target = FE6C43F7C5B97B0F6344C38F /* BoardGames */;
 			targetProxy = 8771152E292CAD8E44FD4678 /* PBXContainerItemProxy */;
+		};
+		75355294F0DB45BD66BD2AE1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F3088545C6D2CA95D2A3E0CC /* BoardGamesVision */;
+			targetProxy = F218600F37E0E9444F583BBE /* PBXContainerItemProxy */;
+		};
+		75633215AF2700D0B6B9F936 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F3088545C6D2CA95D2A3E0CC /* BoardGamesVision */;
+			targetProxy = 2F65753CBB04A0370DBAC30F /* PBXContainerItemProxy */;
 		};
 		DE1D9BBA2BB3B28DB841E383 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -820,13 +1296,33 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		487E59EE4FB84E1F6DFD8470 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = YashiIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = VisionInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGames$(VALIDATION_BUNDLE_SUFFIX)";
+				PRODUCT_MODULE_NAME = BoardGames;
+				SDKROOT = xros;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
 		};
 		7425DDDB138198292D8EF7B3 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -864,6 +1360,40 @@
 			};
 			name = Release;
 		};
+		864A47221F07F9A77DD14DF5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGamesVision.UITests$(VALIDATION_BUNDLE_SUFFIX)";
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_TARGET_NAME = BoardGamesVision;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		90956C58364989C34B6AD35A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGamesVision.Tests$(VALIDATION_BUNDLE_SUFFIX)";
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BoardGamesVision.app/BoardGamesVision";
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
 		A1062A6E52E7EBD5D7D66A6C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -900,6 +1430,27 @@
 			};
 			name = Debug;
 		};
+		A83606869BF9645F2FB2B681 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = YashiIcon;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = VisionInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGames$(VALIDATION_BUNDLE_SUFFIX)";
+				PRODUCT_MODULE_NAME = BoardGames;
+				SDKROOT = xros;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
 		B58941BC4F936EC54AC37B2C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -915,6 +1466,23 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BoardGames.app/BoardGames";
 			};
 			name = Debug;
+		};
+		DC142A23F2E79CF8616BBD3B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGamesVision.Tests$(VALIDATION_BUNDLE_SUFFIX)";
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BoardGamesVision.app/BoardGamesVision";
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
 		};
 		E2B8E6F8714A68F76E4944FA /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -999,7 +1567,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
@@ -1007,14 +1574,49 @@
 			};
 			name = Release;
 		};
+		F06DFCAA79A0ECFE18E61711 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "media.jenny.BoardGamesVision.UITests$(VALIDATION_BUNDLE_SUFFIX)";
+				SDKROOT = xros;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_TARGET_NAME = BoardGamesVision;
+				XROS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		184DCC5A2750F328EC395B01 /* Build configuration list for PBXNativeTarget "BoardGamesVision" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A83606869BF9645F2FB2B681 /* Debug */,
+				487E59EE4FB84E1F6DFD8470 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		4D73F50A5BBE1B7A735BB302 /* Build configuration list for PBXNativeTarget "BoardPurchasesTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B58941BC4F936EC54AC37B2C /* Debug */,
 				01589A2F87D8BE1A0624FAFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6002E8DCD41859327108F290 /* Build configuration list for PBXNativeTarget "BoardGamesVisionTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				90956C58364989C34B6AD35A /* Debug */,
+				DC142A23F2E79CF8616BBD3B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -1033,6 +1635,15 @@
 			buildConfigurations = (
 				E2B8E6F8714A68F76E4944FA /* Debug */,
 				7691B85AEE3F4557292A689A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C7E423A968B01BF6B5323AB2 /* Build configuration list for PBXNativeTarget "BoardGamesVisionUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F06DFCAA79A0ECFE18E61711 /* Debug */,
+				864A47221F07F9A77DD14DF5 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -1105,6 +1716,14 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = GoCore;
 		};
+		054970E69DE2DC58072659C0 /* StarCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StarCore;
+		};
+		0816F6C4E8E35AC4FA2C2678 /* PlayTogetherKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PlayTogetherKit;
+		};
 		0910B131C6D0CE3760910EEF /* PlayTogetherKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PlayTogetherKit;
@@ -1112,6 +1731,10 @@
 		096CE00F45D7811146E9EDEB /* GoCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GoCore;
+		};
+		0AF55AF714EF1E52189F1735 /* ChessCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ChessCore;
 		};
 		0CEC969BE7AD9E4607F5E083 /* PlayTogetherKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1121,13 +1744,41 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = XiangqiCore;
 		};
+		2E6C0823FFDC8E57E63708EE /* XiangqiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = XiangqiCore;
+		};
+		38CFB9F21A28357DDC600C2B /* PlayTogetherAccess */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PlayTogetherAccess;
+		};
+		3A18BADEEC1A7173480C22A7 /* GomokuCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GomokuCore;
+		};
 		3B501C3ECC2C62B512B3BD0B /* ChessCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChessCore;
 		};
+		4397676ABE1704E1CD94F9B3 /* XiangqiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = XiangqiCore;
+		};
 		43E7CF24F1395A960D017A53 /* PlayTogetherAccess */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PlayTogetherAccess;
+		};
+		475DFA2EC32CE32AD6B31C0F /* GoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GoCore;
+		};
+		479BDDEB04EF6E67E4715133 /* GomokuCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GomokuCore;
+		};
+		4B7E33B1780DFBAD9EA86984 /* PlayTogetherKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PlayTogetherKit;
 		};
 		4F524EAC55C2FB01C6ED3933 /* BoardKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1157,13 +1808,29 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PlayTogetherAccess;
 		};
+		86A065C31FC98559C013DEF2 /* PlayTogetherAccess */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PlayTogetherAccess;
+		};
 		8C138475418A156529417F9D /* GoCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GoCore;
 		};
+		9B6EE72DD18001663A10F9B7 /* ChessCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ChessCore;
+		};
+		9EEBE1DE1EA94AB5654A70B3 /* StarCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StarCore;
+		};
 		9EF06BD5AF38DF649E2D1C5A /* ChessCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChessCore;
+		};
+		AD714DB63DF9679134B921C3 /* GoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GoCore;
 		};
 		AEB608E302F166C346ACE377 /* GomokuCore */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1177,7 +1844,15 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = XiangqiCore;
 		};
+		B5432F91EFAA0222E78C1D29 /* JunqiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JunqiCore;
+		};
 		B65A0B5CE04066F648EBFB9F /* BoardKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BoardKit;
+		};
+		B7CBE01E81845F8203309AF1 /* BoardKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BoardKit;
 		};
@@ -1188,6 +1863,10 @@
 		C0A18D19C15B21DF037BD8C2 /* PlayTogetherKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PlayTogetherKit;
+		};
+		C1963877BF760DF1939A3B0E /* JunqiCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JunqiCore;
 		};
 		C2B6EA8F385EBFCBA97BBB44 /* StarCore */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1204,6 +1883,14 @@
 		E227F6B862A0851924495E68 /* StarCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StarCore;
+		};
+		E31299E6219D3D829FD99997 /* BoardKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BoardKit;
+		};
+		EEA72D04A350F90D752498AE /* PlayTogetherUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PlayTogetherUI;
 		};
 		EEB324E29F344124B9BDEAA6 /* GomokuCore */ = {
 			isa = XCSwiftPackageProductDependency;

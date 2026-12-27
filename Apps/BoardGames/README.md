@@ -15,6 +15,7 @@ root after changing targets or adding files. Keep Mahjong at its existing path.
 | Scheme | Purpose |
 | --- | --- |
 | `BoardGames` | Regular app and `BoardGames` plan for app and UI tests |
+| `BoardGamesVision` | Native visionOS app, local StoreKit catalog, shared app tests and spatial tests |
 | `BoardGamesCI` | App tests plus all rules engines, BoardKit, room and purchase policy suites |
 | `BoardGamesPurchases` | Debug only local StoreKit catalog and `BoardPurchases` plan |
 
@@ -25,6 +26,85 @@ system routing in QA uses the scheme registered by that build. Bonjour uses
 `_boards._tcp`. Each app owns its purchase products, license cache and saves.
 Prices in the local fixture are for automated testing.
 
+## 雅室 on Apple Vision Pro
+
+Open the **BoardGamesVision** scheme with a visionOS 26 or newer destination.
+The headset, iPhone and iPad can be in the same room. Each device renders its
+own position. Only moves and existing room messages travel between players.
+
+- **一盒一棋** opens with the Go case. Select any of the six games on the
+  bottom strip to exchange the case. Choose **Computer Practice** directly
+  on Home to configure a game against the computer. Opening the case or
+  selecting the highlighted game again opens the same practice options.
+  Create and Join stay separate below the case. Same-device
+  play remains available on iPhone and iPad. Reduce Motion skips the exchange animation.
+- **Create Room** uses the selected game. **Join Room** opens the browser
+  directly. Joining from setup puts matching games first. Invite friends by
+  sharing a link or reading out the four-character code. On the headset, use
+  nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
+- The window starts in passthrough. Open **Study** to play in the lakeside
+  pavilion. Leaving the study keeps the game and room active. **Inspect Board**
+  lets you tilt, resize and rotate the board without placing a piece. Use
+  the buttons for presets or drag the sliders for smaller adjustments.
+  **Done** keeps the chosen view for play and scoring, including a move
+  awaiting confirmation. Reset restores the starting angle. Chess has a
+  lower tilt limit to keep the pawns visible. Spectators start with a
+  three-quarter view and can adjust it while watching live or rewinding.
+  Each person controls their own view for the current game.
+- Select a piece to see its legal destinations. Looking at a destination
+  brightens its marker. Pinch to move or drag to the marked point. The headset
+  keeps drag feedback on the board without the automatic touch magnifier.
+- In 13×13 or 19×19 Go and Gomoku, the magnifying glass lets you select one
+  of nine regions. Tap an enlarged intersection to return to the full board.
+  The usual instant and confirmation modes still apply. During Go scoring
+  the same control enlarges occupied points for marking and unmarking dead
+  groups. It cannot place new stones during scoring.
+- The host can change the game, swap first player and select a lineup between
+  rounds. Friends can request a seat or watch. A spectator sees the public
+  position and can rewind independently. Use the five timeline marks for
+  jumps in a long game, the arrows for individual turns, and **Back to Live**
+  to catch up. Army deployment remains private.
+- **Save and Leave** pauses a hosted room. Resume it on Home to let friends
+  reconnect. **End Room** removes its checkpoint.
+
+The spatial target builds the same app sources and rule packages plus the
+Vision directory. RealityKit receives only projected piece locations and
+appearance. Ranks and move legality remain in the existing per-viewer logic.
+The immersive space contains no game state. The app window owns the room.
+
+For validation, run the BoardGamesVision scheme on a reserved Vision Pro
+simulator with a separate validation bundle suffix. Its UI tests use an
+isolated host entitlement and disable advertising. The three-person tests
+run genuine host, guest and viewer sessions on loopback. They exercise the
+local transport without a public listener. Run the existing iPhone,
+Duo and iPad tests separately, one destination at a time. On physical hardware
+also check gaze precision at the board edges, direct and indirect gestures,
+window resizing, returning from immersion, StoreKit, and mixed-device network
+recovery in both hosting directions.
+
+### Spatial assets
+
+Kaya.png and Walnut.png supply wood grain. Stillwater.png supplies the
+distant panorama and image-based light. All three are original generated
+textures. CaseIcons.png supplies the small illustrated selector icons. All
+four resources belong to the spatial target only. The six hinged display cases and
+the reusable game models are authored in [Blender](Artwork/Casework/README.md).
+Home keeps a level desk and displays the selected case at an incline.
+During play, the board pivots on a central stand independently of the level desk and bowls. RealityKit
+also draws the bowls and nearby study geometry.
+SwiftUI draws the markings, actions, projected move feedback and hit targets.
+The window carries a compact walnut stand. In the study a single visible
+match extends the stand into a desk using the window’s transform. The local
+stand returns on exit, when the transform is unavailable or when multiple
+game windows are open. The desk follows the window, with no physical table
+detection or camera access.
+
+Grid and free-form drags use the same visionOS projection in BoardKit.
+The local depth change recovers the component lost along the slope of
+a tilted board. Both preview and release use the corrected point. Verify
+long diagonal drags after a quarter turn, with both small and large boards.
+On a headset, check direct lift-off as well as indirect pinch gestures.
+
 ## Play
 
 On first launch, choose 简体中文, 繁體中文, English or Español. The globe on
@@ -34,6 +114,13 @@ rules, available modes and setup options. Switching games in setup keeps
 the mode. At a local result, rematch or choose a new game. Shared-screen
 Junqi always uses 翻棋. The gear opens feedback, purchase, support and
 privacy settings.
+
+On iPhone, iPad and Vision Pro, an active table keeps the display awake
+while playing or watching a live round, including the other player's turn.
+A host managing a live round from the room screen stays awake even when
+two guests are playing and the host has not opened Watch.
+Normal auto-lock resumes when the last active table closes, pauses, loses
+its connection, finishes or leaves the foreground.
 
 Tap your nickname to edit it, refresh suggestions or page through family
 titles. Only Save changes your name. New names can use up to 12 characters

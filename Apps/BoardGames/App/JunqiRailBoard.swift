@@ -1,3 +1,6 @@
+#if os(visionOS)
+import BoardKit
+#endif
 import JunqiCore
 import PlayTogetherUI
 import SwiftUI
@@ -11,6 +14,9 @@ struct JunqiRailBoard: View {
     var drop: ((Int, Int) -> Void)? = nil
     let tap: (Int) -> Void
     @Namespace private var boardSpace
+    #if os(visionOS)
+    @Environment(\.boardDragPlane) private var dragPlane
+    #endif
     @State private var press: JunqiPress?
     @State private var ready = false
     @GestureState private var drag: JunqiDrag? = nil
@@ -24,6 +30,9 @@ struct JunqiRailBoard: View {
             let target = drag.flatMap { grid.hitTest($0.location) }
             ZStack {
                 JunqiSurface(grid: grid).accessibilityHidden(true)
+                #if os(visionOS)
+                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid), outline: board.columns == 5 ? nil : .cross)
+                #endif
                 ForEach(board.points, id: \.self) { point in
                     let cell = JunqiCell(point: point, state: position, drag: drag, target: target,
                                          queued: point == queuedPoint)
@@ -34,16 +43,22 @@ struct JunqiRailBoard: View {
                         .accessibilityHidden(true)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: position.pick)
                         .position(grid.center(point))
+                        #if os(visionOS)
+                        .environment(\.yashiInscriptionOnly, !lifting && queuedPoint != point)
+                        .offset(z: grid.height * 0.21)
+                        #endif
                     if cell.visible {
                         button(for: cell, grid: grid)
                             .id(grid.rotation).id(grid.width).id(grid.height)
                     }
                 }
+                #if !os(visionOS)
                 if let drag, position.canDrag(drag.origin), let piece = position.pieces[drag.origin] {
                     JunqiTile(piece: piece, grid: grid)
                         .position(x: drag.location.x, y: drag.location.y - grid.height)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
+                #endif
             }
             .onChange(of: proxy.size) { press = nil }
             .onChange(of: position.canFlip) { press = nil }
@@ -71,7 +86,12 @@ struct JunqiRailBoard: View {
         } label: {
             Color.clear.frame(width: grid.width, height: grid.height).contentShape(Rectangle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle(destination: !cell.legal || cell.selected ? .none
+                                    : position.deploying ? .exchange : cell.piece == nil ? .move : .capture))
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!cell.enabled)
         .accessibilityIdentifier("jq-point-\(point)")
         .accessibilityLabel(grid.board.coordinate(at: point, rotation: grid.rotation).label)
@@ -97,6 +117,9 @@ struct JunqiRailBoard: View {
 
     private func dragPiece(_ origin: Int, grid: JunqiGrid, drop: @escaping (Int, Int) -> Void) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named(boardSpace))
+            #if os(visionOS)
+            .map { [dragPlane] in dragPlane.sample($0) }
+            #endif
             .updating($drag) { value, state, _ in
                 if state == nil {
                     state = JunqiDrag(origin: origin, targets: position.destinations(from: origin),
@@ -113,6 +136,61 @@ struct JunqiRailBoard: View {
 
 /// A fixed hit area tracks one touch independently of the animated back.
 /// Use the event timestamps so a slow redraw cannot lengthen a short tap.
+#if os(visionOS)
+private struct RevealTarget: View {
+    let point: Int
+    @Binding var press: JunqiPress?
+    let reveal: () -> Void
+    @Environment(\.boardDragPlane) private var plane
+    @GestureState private var tracking = false
+    @State private var started = false
+
+    var body: some View {
+        // UIKit may deliver the correct tile but a touch coordinate outside
+        // its rotated bounds. Track the hold in the tile's own SwiftUI plane.
+        GeometryReader { proxy in
+            let bounds = CGRect(origin: .zero, size: proxy.size)
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    // A stationary drag keeps its first sample timestamp at
+                    // release. Let the system time the hold independently.
+                    LongPressGesture(minimumDuration: JunqiPress.duration, maximumDistance: .infinity)
+                        .simultaneously(with: DragGesture(minimumDistance: 0))
+                        .updating($tracking) { _, state, _ in state = true }
+                        .onChanged { gesture in
+                            guard let value = gesture.second else { return }
+                            if !started {
+                                started = true
+                                guard press == nil else { return }
+                                press = JunqiPress(point: point, start: value.time.timeIntervalSinceReferenceDate)
+                            }
+                            if !bounds.contains(plane.sample(value).location) { clearPress() }
+                        }
+                        .onEnded { gesture in
+                            defer {
+                                started = false
+                                clearPress()
+                            }
+                            guard gesture.first == true, let value = gesture.second,
+                                  press?.target == point, bounds.contains(plane.sample(value).location) else { return }
+                            reveal()
+                        }
+                )
+        }
+        .onChange(of: tracking) {
+            if !tracking && started {
+                started = false
+                clearPress()
+            }
+        }
+    }
+
+    private func clearPress() {
+        if press?.target == point { press = nil }
+    }
+}
+#else
 private struct RevealTarget: UIViewRepresentable {
     let point: Int
     @Binding var press: JunqiPress?
@@ -160,6 +238,7 @@ private struct RevealTarget: UIViewRepresentable {
         override func cancelTracking(with event: UIEvent?) { cancel?() }
     }
 }
+#endif
 
 struct JunqiPress {
     static let duration: TimeInterval = 0.35
@@ -290,7 +369,11 @@ private struct TileTilt: ViewModifier {
     let angle: Double
 
     func body(content: Content) -> some View {
+        #if os(visionOS)
+        content.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0))
+        #else
         content.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        #endif
     }
 }
 
@@ -340,6 +423,9 @@ private extension JunqiRank {
 }
 
 private struct JunqiTile: View {
+    #if os(visionOS)
+    @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
+    #endif
     let piece: JunqiPiece
     let grid: JunqiGrid
 
@@ -353,6 +439,9 @@ private struct JunqiTile: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
         rim.fill(color)
             .overlay { rim.fill(bevel) }
+            #if os(visionOS)
+            .opacity(inscriptionOnly ? 0 : 1)
+            #endif
             .overlay { rim.strokeBorder(.black.opacity(0.44), lineWidth: unit * 0.034) }
             .overlay { rim.inset(by: unit * 0.06).stroke(gold.opacity(0.64), lineWidth: unit * 0.022) }
             .overlay {

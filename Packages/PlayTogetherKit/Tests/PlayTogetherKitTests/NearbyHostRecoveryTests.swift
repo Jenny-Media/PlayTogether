@@ -281,6 +281,11 @@ final class NearbyHostRecoveryTests: XCTestCase {
         try await waitUntil { host.error == .checkpointFailed && player.status == .reconnecting }
         XCTAssertTrue(host.canRetry)
         XCTAssertNil(host.localAdvertisement)
+        // Late discovery callbacks must never clear a failed save or reopen the room.
+        host.listenerChanged(.failed)
+        host.listenerChanged(.ready)
+        XCTAssertEqual(host.status, .failed)
+        XCTAssertEqual(host.error, .checkpointFailed)
         XCTAssertTrue(player.pendingAction)
         XCTAssertNil(player.snapshot?.lastReceipt)
         XCTAssertEqual(host.hostRoom?.game.choices, [:])

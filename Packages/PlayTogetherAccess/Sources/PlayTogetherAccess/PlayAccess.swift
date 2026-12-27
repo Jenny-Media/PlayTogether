@@ -309,7 +309,22 @@ public final class PlayAccess<Policy: AccessPolicy> {
         productID == trialID || productID == lifetimeID
     }
 
+    #if os(visionOS)
+    /// Use the scene-bound StoreKit action from the presenting window.
+    public func purchase(
+        _ productID: String, presenting: @MainActor (Product) async throws -> Product.PurchaseResult
+    ) async {
+        await performPurchase(productID, presenting: presenting)
+    }
+    #else
     public func purchase(_ productID: String) async {
+        await performPurchase(productID) { try await $0.purchase() }
+    }
+    #endif
+
+    private func performPurchase(
+        _ productID: String, presenting: @MainActor (Product) async throws -> Product.PurchaseResult
+    ) async {
         guard !busy, !loadingProducts, Self.owns(productID) else { return }
         busy = true
         message = nil
@@ -329,7 +344,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
             message = .lifetimePriceRequired
             return
         }
-        do { await complete(try await product.purchase(), productID: productID) }
+        do { await complete(try await presenting(product), productID: productID) }
         catch where hasVerifiedPurchase(productID) { return }
         catch StoreKitError.userCancelled { await complete(.userCancelled, productID: productID) }
         catch Product.PurchaseError.purchaseNotAllowed {

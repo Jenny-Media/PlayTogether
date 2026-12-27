@@ -92,6 +92,14 @@ extension CardAccess {
     }
 }
 
+extension CardPosition {
+    @MainActor
+    func isLive(in room: CardSession?) -> Bool {
+        guard let room else { return seat != nil }
+        return LiveTableDisplay.liveRoom(room.snapshot?.phase, room.status)
+    }
+}
+
 private enum Mode { case home, nearby, practice, recovery }
 
 struct CardGamesRoot: View {
@@ -153,6 +161,7 @@ struct CardGamesRoot: View {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if let position {
                 table(position)
+                    .modifier(LiveTableDisplay(playing: position.isLive(in: online ? session : nil)))
             } else if mode == .recovery {
                 NavigationStack {
                     List {

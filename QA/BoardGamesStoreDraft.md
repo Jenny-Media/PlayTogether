@@ -21,7 +21,7 @@ Use the home page in the same language as the marketing URL. Include all four de
 
 **Keywords** — gomoku,go,xiangqi,junqi,chinese,checkers,chess,strategy,local,multiplayer,offline,family,practice
 
-**Description** — Choose Gomoku, Go, Xiangqi, Junqi, Chinese Checkers or Chess. Pass one device around or play on separate screens over the same Wi-Fi network. Join with a QR code or a four-character invitation code.
+**Description** — Choose Gomoku, Go, Xiangqi, Junqi, Chinese Checkers or Chess. Pass one device around or play on separate screens. For nearby play, allow Local Network access on each device. Keep Wi-Fi turned on throughout the game. Whether you’re connected to a Wi-Fi network or not, you can play together. Join with a QR code or a four-character invitation code.
 
 From Home, create a room and invite friends while you pick a game. After a game, the host can start a rematch, change players or switch games without rebuilding the room. Guests can ask to play next, take a break or suggest a game. Chinese Checkers supports 2, 3, 4 or 6 players. In Junqi, share a screen for Flip or use separate devices for hidden ranks.
 
@@ -41,7 +41,7 @@ Pass and Play, joining and rejoining are free. Start up to five free computer ga
 
 **关键词** — 五子棋,围棋,中国象棋,军棋,跳棋,国际象棋,双人,联机,局域网,人机,复盘,策略
 
-**描述** — 六种棋，一桌人。选五子棋、围棋、中国象棋、军棋、跳棋或国际象棋。两人轮流用同一台设备，或连接同一个 Wi-Fi，各用自己的屏幕。扫码或输入四位邀请码就能加入房间。
+**描述** — 六种棋，一桌人。选五子棋、围棋、中国象棋、军棋、跳棋或国际象棋。两人可以在同一台设备上轮流下棋。想各用各的屏幕，请在每台设备上允许同桌棋院访问本地网络。对弈时，每台设备都要保持 Wi-Fi 开启。无论有没有连接 Wi-Fi 网络，都可以一起玩。扫码或输入四位邀请码就能加入房间。
 
 在首页创建房间，边等朋友边选棋。一局结束，房主可以再来一局、更换棋手或更换游戏。棋友可以申请上场、暂时休息或建议下一局玩什么。跳棋支持 2、3、4 或 6 人。军棋翻棋可以同屏玩，暗棋对战则各用一台设备。
 
@@ -61,7 +61,7 @@ Pass and Play, joining and rejoining are free. Start up to five free computer ga
 
 **關鍵字** — 五子棋,圍棋,中國象棋,軍棋,跳棋,國際象棋,西洋棋,雙人,連線,區域網路,人機,復盤
 
-**描述** — 六種棋，一桌人。選擇五子棋、圍棋、中國象棋、軍棋、跳棋或國際象棋。兩人輪流使用同一台裝置，或連上同一個 Wi-Fi，各用自己的螢幕。掃描 QR Code 或輸入四碼邀請碼就能加入房間。
+**描述** — 六種棋，一桌人。選擇五子棋、圍棋、中國象棋、軍棋、跳棋或國際象棋。兩人可以在同一台裝置上輪流下棋。想各用各的螢幕，請在每台裝置上允許同桌棋院存取區域網路。對弈時，每台裝置都要保持 Wi-Fi 開啟。無論有沒有連上 Wi-Fi 網路，都可以一起玩。掃描 QR Code 或輸入四碼邀請碼就能加入房間。
 
 在首頁建立房間，邊等朋友邊選棋。一局結束，房主可以再來一局、更換棋手或更換遊戲。棋友可以申請上場、暫時休息或建議下一局玩什麼。跳棋支援 2、3、4 或 6 人。軍棋翻棋可共用螢幕，暗棋對戰則各用一台裝置。
 
@@ -81,7 +81,7 @@ Pass and Play, joining and rejoining are free. Start up to five free computer ga
 
 **Palabras clave** — ajedrez,damas,chinas,gomoku,go,xiangqi,junqi,estrategia,multijugador,local,turnos,familia,tablero
 
-**Descripción** — Elige entre Gomoku, Go, ajedrez chino, Junqi, damas chinas y ajedrez. Comparte una pantalla por turnos o juega en varios dispositivos conectados a la misma red wifi. Para unirte, escanea el código QR o introduce el código de invitación de cuatro caracteres.
+**Descripción** — Elige entre Gomoku, Go, ajedrez chino, Junqi, damas chinas y ajedrez. Comparte una pantalla por turnos o juega con amigos cercanos en dispositivos separados. En cada dispositivo, permite el acceso a la red local. Mantén el wifi activado durante toda la partida. Pueden jugar juntos aunque los dispositivos no estén conectados a una red wifi. Para unirte, escanea el código QR o introduce el código de invitación de cuatro caracteres.
 
 Crea una sala desde el inicio e invita a tus amigos mientras eliges un juego. Al terminar, quien creó la sala puede iniciar la revancha, cambiar de jugadores o elegir otro juego sin salir de la sala. Los demás pueden pedir turno, descansar o sugerir un juego. Las damas chinas admiten 2, 3, 4 o 6 jugadores. En Junqi, comparte la pantalla para voltear fichas o usa dispositivos distintos para ocultar los rangos.
 
@@ -101,7 +101,7 @@ Compartir pantalla, unirte a una sala y volver a entrar es gratis. Puedes empeza
 
 **Palabras clave** — ajedrez,damas,chinas,gomoku,go,xiangqi,junqi,estrategia,multijugador,local,turnos,familia,tablero
 
-**Descripción** — Elige entre Gomoku, Go, ajedrez chino, Junqi, damas chinas y ajedrez. Comparte una pantalla por turnos o juega en varios dispositivos conectados a la misma red wifi. Para unirte, escanea el código QR o introduce el código de invitación de cuatro caracteres.
+**Descripción** — Elige entre Gomoku, Go, ajedrez chino, Junqi, damas chinas y ajedrez. Comparte una pantalla por turnos o juega con amigos cercanos en dispositivos separados. En cada dispositivo, permite el acceso a la red local. Mantén el wifi activado durante toda la partida. Podéis jugar juntos aunque los dispositivos no estén conectados a una red wifi. Para unirte, escanea el código QR o introduce el código de invitación de cuatro caracteres.
 
 Crea una sala desde el inicio e invita a tus amigos mientras eliges un juego. Al terminar, quien creó la sala puede iniciar la revancha, cambiar de jugadores o elegir otro juego sin salir de la sala. Los demás pueden pedir turno, descansar o sugerir un juego. Las damas chinas admiten 2, 3, 4 o 6 jugadores. En Junqi, comparte la pantalla para voltear fichas o usa dispositivos distintos para ocultar los rangos.
 
@@ -113,7 +113,7 @@ Compartir pantalla, unirte a una sala y volver a entrar es gratis. Puedes empeza
 
 ## App Review notes · 1.0.0
 
-No game account or sign-in is required. Choose English on first launch. The app uses a local Wi-Fi network for nearby rooms. A single device is enough to test all six games.
+No game account or sign-in is required. Choose English on first launch. Nearby rooms use Wi-Fi and work even when the devices haven’t joined a network. A single device is enough to test all six games.
 
 1. Choose Gomoku, Pass and Play, then Start Game. Tap or drag to place a stone. Alternate turns until one side gets five in a row. To preview a move, enable Confirm Move in Settings (gear) on the home screen.
 
@@ -121,7 +121,7 @@ No game account or sign-in is required. Choose English on first launch. The app 
 
 3. On the home screen open Settings (gear) > Full access. An eligible sandbox account can start the free 14-day trial. It does not renew or charge automatically. Lifetime Unlock is a one-time purchase. Both enable hosting and unlimited practice. Restore Purchases is on the same screen. Internet access is needed for StoreKit.
 
-4. Connect two devices to the same Wi-Fi network and allow Local Network access. On the unlocked host, tap Create Room on Home. Use Change Game to select Gomoku if needed. On the guest, tap Join Room on Home. Select the room, enter its four-character code or scan its QR code. Only scanning requires the camera. The host taps Start Game. Alternatively, choose a game first and use Play Nearby > Create Room or Join Room. Joining does not require a purchase or game selection.
+4. Place two devices near each other, keep Wi-Fi turned on and allow Local Network access on both. On the unlocked host, tap Create Room on Home. Use Change Game to select Gomoku if needed. On the guest, tap Join Room on Home. Select the room, enter its four-character code or scan its QR code. Only scanning requires the camera. The host taps Start Game. Alternatively, choose a game first and use Play Nearby > Create Room or Join Room. Joining does not require a purchase or game selection.
 
 5. With a third device, join during play, tap Watch Game, step back and return to live play. Waiting members cannot move pieces. In hidden Junqi, verify private ranks stay concealed. After a result the host can choose Play Again, Change Players or Change Game. If interrupted, the host can resume the saved room from Home before guests reconnect.
 
