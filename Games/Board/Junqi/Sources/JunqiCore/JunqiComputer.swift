@@ -26,7 +26,7 @@ extension JunqiView {
         // reconstruct hidden ranks from the host's deployment or deck.
         var threats: [Int: [JunqiRank]] = [:]
         var flagAttackers = Set<Int>()
-        if difficulty == .hard {
+        if difficulty == .hard || (difficulty == .medium && variant == .flip) {
             for start in geometry.points {
                 guard let owner = pieces[start]?.owner, seat % 2 != owner % 2,
                       let rank = pieces[start]?.rank else { continue }
@@ -35,6 +35,8 @@ extension JunqiView {
                     if pieces[target]?.rank == .flag { flagAttackers.insert(start) }
                 }
             }
+        }
+        if difficulty == .hard {
             // A covered piece next to our flag may be able to take it.
             let ownFlags = geometry.points.filter {
                 pieces[$0]?.rank == .flag && pieces[$0]?.owner.map { $0 % 2 == seat % 2 } == true
@@ -48,7 +50,7 @@ extension JunqiView {
         var score = Int.min
         if let point = revealPoint(for: seat, difficulty: difficulty, distance: distance) {
             best = .flip(point)
-            score = difficulty == .medium ? 20 : 60
+            score = difficulty == .medium ? 50 : 60
         }
         for start in geometry.points where pieces[start]?.owner == seat {
             guard let rank = pieces[start]?.rank else { continue }
@@ -59,7 +61,19 @@ extension JunqiView {
                 let progress = before - after
                 if difficulty == .easy {
                     // Easy likes nearby captures and advances when no attack is available.
-                    let value = opponent?.rank == .flag ? 1000 : opponent == nil ? progress : 70 - abs(progress)
+                    let value: Int
+                    if opponent?.rank == .flag {
+                        value = 1000
+                    } else if let opponent {
+                        // In Open both armies are visible. Prefer surviving a
+                        // battle over an exchange or a known losing attack.
+                        let safe = variant != .open || opponent.rank.map {
+                            JunqiBattle.resolve(rank, against: $0) == .attackerWins
+                        } == true
+                        value = (safe ? 70 : 0) - abs(progress)
+                    } else {
+                        value = progress
+                    }
                     if value > score {
                         best = .move(from: start, to: target)
                         score = value
@@ -82,19 +96,40 @@ extension JunqiView {
                 } else if geometry.headquarters.contains(target) {
                     value -= 40
                 }
+                let threatened = threats[start]?.contains {
+                    JunqiBattle.resolve($0, against: rank) == .attackerWins
+                } == true
+                if difficulty == .medium && variant == .flip && threatened { value += 50 }
+                if difficulty == .medium && variant == .hidden {
+                    // Build a safe approach to a possible flag without seeing the ranks.
+                    if after == 1 { value += 25 }
+                    if geometry.camps.contains(target) { value += 8 }
+                }
                 if difficulty == .hard {
                     if flagAttackers.contains(target), opponent != nil, value > 0 { value += 300 }
+                    if variant == .hidden, let owner = opponent?.owner {
+                        // Only the rear two rows can contain mines. Keep engineers
+                        // and bombs for those rows and remove threats in our own rear.
+                        let specialist = rank == .engineer || rank == .bomb
+                        if opponent?.rank == nil {
+                            if geometry.home(for: owner).prefix(10).contains(target) {
+                                if !specialist && !geometry.headquarters.contains(target) { value -= 40 }
+                            } else if specialist {
+                                value -= 30
+                            }
+                        }
+                        if geometry.home(for: seat).prefix(10).contains(target) { value += 80 }
+                    }
                     if after == 1 { value += 80 }
-                    if progress > 0 { value += 3 * rank.strength }
+                    // In a hidden duel, a high rank can still run into a mine.
+                    if progress > 0 && variant != .hidden { value += 3 * rank.strength }
                     // Reward safe stops lightly to discourage shuttling between camps.
                     if geometry.camps.contains(target) { value += 5 }
-                    if threats[start]?.contains(where: {
-                        JunqiBattle.resolve($0, against: rank) == .attackerWins
-                    }) == true { value += 42 }
+                    if threatened { value += 42 }
                     if battle == .attackerWins, let enemy = opponent?.rank {
                         value += enemy.strength * 10 - rank.strength * 3
                         if canRecapture(from: start, to: target, rank: rank, seat: seat) {
-                            value -= 16 * rank.strength
+                            value -= (variant == .open ? 36 : 16) * rank.strength
                         }
                     } else if threats[target]?.contains(where: {
                         JunqiBattle.resolve($0, against: rank) == .attackerWins
@@ -127,7 +162,7 @@ extension JunqiView {
             }
         }
         func risk(_ point: Int) -> Int {
-            100 * exposure[point, default: 0] + (difficulty == .hard ? distance(point) : 0)
+            100 * exposure[point, default: 0] + distance(point)
         }
         return options.min { risk($0) < risk($1) }
     }
@@ -142,6 +177,10 @@ extension JunqiView {
         if hard { value += 2 * progress - distance }
         if headquarters { value += hard ? 290 : 90 }
         if rank == .bomb { value += 20 }
+        // Preserve specialists for the mine rows on the four-arm board.
+        if hard && seatCount == 4 && distance > 3 && (rank == .engineer || rank == .bomb) {
+            value -= 30
+        }
         if distance <= 3 {
             if rank == .engineer { value += hard ? 45 : 28 }
             if hard && seatCount == 4 {

@@ -152,6 +152,13 @@ final class ChessResultsTests: XCTestCase {
         XCTAssertEqual(game.whiteSeat, 1)
     }
 
+    func testHardTakesAnExposedPawnBeforeBringingOutTheQueen() {
+        var game = ChessGame()
+        game.play("d2d3 e7e5 e2e3 b7b5 c2c4 d7d6")
+        // Qf3 threatens the rook on a8, but ...c6 blocks the diagonal and defends b5.
+        XCTAssertEqual(game.computerMove(difficulty: .hard), move("c4b5"))
+    }
+
     func testComputerLooksAheadToAvoidLosingTheQueen() {
         let game = ChessGame(start: position("r6k/p7/8/8/8/8/8/Q5K1 w - -"))
         let trap = move("a1a7")

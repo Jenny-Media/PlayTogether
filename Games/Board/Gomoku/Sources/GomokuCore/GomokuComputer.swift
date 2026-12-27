@@ -19,7 +19,8 @@ extension GomokuGame {
                 if attack.wins {
                     priority = 4
                 } else if difficulty == .easy {
-                    priority = 0
+                    // Notice an uninterrupted four. Broken threats need a closer look.
+                    priority = defense.straightFour ? 3 : 0
                 } else if defense.wins {
                     priority = 3
                 } else if attack.nextWins.count > 1 {
@@ -31,7 +32,7 @@ extension GomokuGame {
                 }
                 let dx = column - center
                 let dy = row - center
-                var weight = attack.score + (difficulty == .easy ? defense.score / 8 : defense.score)
+                var weight = attack.score + (difficulty == .easy ? defense.score / 2 : defense.score)
                 if difficulty == .hard {
                     weight += attack.pressure + defense.pressure
                 }
@@ -97,6 +98,7 @@ extension GomokuGame {
 
     private struct Threats {
         var wins = false
+        var straightFour = false
         // Two different winning replies cannot both be blocked in one turn.
         var nextWins: Set<GomokuPoint> = []
         var score = 0
@@ -150,6 +152,7 @@ extension GomokuGame {
                 priorAttack = friendly == 2 && enemy == 0 && emptyStart
                 priorDefense = enemy == 2 && friendly == 0 && emptyStart
                 if enemy == 0 { attack.record(stones: friendly, gap: gap) }
+                if enemy == 4 && (start == -4 || start == 0) { defense.straightFour = true }
                 if friendly == 0 { defense.record(stones: enemy, gap: gap) }
             }
             if openAttack { attack.openThrees += 1 }

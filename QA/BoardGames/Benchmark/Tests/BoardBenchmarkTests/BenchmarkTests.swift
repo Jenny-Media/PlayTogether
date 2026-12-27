@@ -11,6 +11,28 @@ final class BenchmarkTests: XCTestCase {
         }
     }
 
+    func testGoColorCheckIsTwoSidedAndUsesPairedDifferences() throws {
+        let options = try Options(["--games", "go9,star2", "--max-go-gap", "15"])
+        for args in [["--max-go-gap", "-1"], ["--max-go-gap", "101"],
+                     ["--games", "star2", "--max-go-gap", "0"], ["--max-go-gap", "10", "--pairs", "1"]] {
+            XCTAssertThrowsError(try Options(args))
+        }
+        for first in [true, false] {
+            let pairs = (1...40).map {
+                Pair(seed: $0, higherFirst: first ? .win : .loss, higherSecond: first ? .loss : .win)
+            }
+            let stats = Stats(game: .go9, matchup: .hard, pairs: pairs, times: [:])
+            XCTAssertEqual(stats.seatDifference, first ? 1 : -1)
+            XCTAssertEqual(stats.seatDifferenceLower95, stats.seatDifference)
+            XCTAssertEqual(stats.seatDifferenceUpper95, stats.seatDifference)
+            XCTAssertFalse(options.accepts(stats))
+            XCTAssertTrue(options.accepts(Stats(game: .star2, matchup: .hard, pairs: pairs, times: [:])))
+            var boundary = Array(pairs.prefix(6))
+            boundary += (7...40).map { Pair(seed: $0, higherFirst: .win, higherSecond: .win) }
+            XCTAssertTrue(options.accepts(Stats(game: .go9, matchup: .hard, pairs: boundary, times: [:])))
+        }
+    }
+
     func testScoreAndIntervalResampleWholePairs() {
         let pairs = (1...16).map { Pair(seed: $0, higherFirst: .win, higherSecond: .loss) }
         let stats = Stats(game: .chess, matchup: .hard, pairs: pairs, times: [.hard: [500_000, 1_000_000]])
@@ -48,12 +70,14 @@ final class BenchmarkTests: XCTestCase {
     }
 
     func testLargeGoEndgameFinishesFromBothSeats() throws {
-        // This opening once triggered more than 2,000 decisions as the bots
-        // repeatedly invaded enclosed space in the late game.
-        let options = try Options(["--skip", "1", "--pairs", "1", "--match", "medium"])
-        let stats = try XCTUnwrap(Mode.go19.run(options).first)
-        XCTAssertEqual(stats.pairs.first?.seed, 2)
-        XCTAssertEqual(stats.wins + stats.losses, 2)
+        // These openings led to prolonged invasions during calibration.
+        // Skip counts distinct layouts, so later seeds can have a lower index.
+        for (skip, seed) in [(1, 2), (12, 13), (16, 17), (1586, 1623)] {
+            let options = try Options(["--skip", String(skip), "--pairs", "1", "--match", "medium"])
+            let stats = try XCTUnwrap(Mode.go19.run(options).first)
+            XCTAssertEqual(stats.pairs.first?.seed, seed)
+            XCTAssertEqual(stats.wins + stats.losses, 2)
+        }
     }
 
     func testMissingOrRejectedMoveFailsTheTournament() throws {

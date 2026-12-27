@@ -16,6 +16,16 @@ final class GoGameTests: XCTestCase {
         try JSONDecoder().decode(GoGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testBlackContestsWhiteSpaceOnTheSmallBoard() throws {
+        let game = try position([46, 52, 16, 19])
+        for difficulty in [BoardDifficulty.medium, .hard] {
+            // Contest the open third line beside White instead of extending at 47.
+            XCTAssertEqual(game.computerMove(difficulty: difficulty), .place(20))
+        }
+        XCTAssertEqual(game.score.white, 2 + GoScore.komi)
+        XCTAssertEqual(GoScore.komi, 7.5)
+    }
+
     func testEasyAvoidsAnUnnecessarySelfAtari() throws {
         // The tempting central contact at 40 leaves only one liberty.
         let game = try position([0, 31, 8, 39, 80, 41])

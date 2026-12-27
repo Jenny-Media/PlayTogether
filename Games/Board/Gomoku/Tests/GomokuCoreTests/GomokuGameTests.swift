@@ -216,6 +216,14 @@ final class GomokuGameTests: XCTestCase {
         XCTAssertEqual(game.winner, .black)
     }
 
+    func testEasyBlocksAStraightFourBeforeExtendingItsOwnLine() {
+        let game = replay([
+            point(0, 0), point(7, 4), point(0, 1), point(7, 5),
+            point(0, 2), point(7, 6), point(0, 3),
+        ])
+        XCTAssertEqual(game.computerMove(difficulty: .easy), point(0, 4))
+    }
+
     func testComputerBlocksABrokenDiagonalAndCreatesAnOpenFour() {
         let defense = replay([
             point(0, 14), point(5, 1), point(1, 13), point(5, 3),

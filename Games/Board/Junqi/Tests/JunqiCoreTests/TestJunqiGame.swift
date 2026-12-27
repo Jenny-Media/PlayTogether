@@ -40,6 +40,14 @@ final class JunqiGameTests: XCTestCase {
         return game
     }
 
+    func testEasyPrefersSurvivingAnOpenBattle() {
+        let target = JunqiMove.move(from: 30, to: 25)
+        let winning = duel(.open, target: .platoon)
+        let exchange = duel(.open, target: .commander)
+        XCTAssertEqual(winning.computerMove(difficulty: .easy), target)
+        XCTAssertNotEqual(exchange.computerMove(difficulty: .easy), target)
+    }
+
     func testSaferFlipsAvoidExposingAPieceNextToAnEnemyCommander() throws {
         let board = JunqiBoard(variant: .flip)
         let points = board.home(for: 0) + board.home(for: 1)

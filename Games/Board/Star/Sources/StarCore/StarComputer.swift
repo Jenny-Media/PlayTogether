@@ -29,25 +29,29 @@ extension StarGame {
             let centerGain = abs(start.q * 2 + start.r) - abs(finish.q * 2 + finish.r)
             let approach = distance(from) - distance(to)
             let reversal = moves.suffix(seatCount * 2).contains { $0.path.first == to && $0.path.last == from }
+            // With only two players there are fewer bridges through the
+            // middle. Keep the back marbles close to the central lanes.
             if difficulty == .easy {
-                return entered * 200 + advance * 32 + approach * 48 + start.r * 5
-                    + centerGain * 2 - (reversal ? 200 : 0)
+                let formation = seatCount == 2 ? start.r * 7 + centerGain * 4 : start.r * 5 + centerGain * 2
+                return entered * 200 + advance * 32 + approach * 48 + formation - (reversal ? 200 : 0)
             }
             if difficulty == .hard {
                 // Clear the back of the formation and fill the far end of the goal
                 // before occupying its entrance. Avoid retreating out of camp.
                 let depth = max(0, -finish.r - 4) - max(0, -start.r - 4)
-                return advance * 64 + approach * 16 + start.r * 24 + centerGain * 14
+                let formation = seatCount >= 4 ? start.r * 32 + centerGain * 18 : start.r * 24 + centerGain * 14
+                return advance * 64 + approach * 16 + formation
                     + entered * 80 + depth * 32 - (reversal ? 300 : 0)
             }
-            return entered * 240 + approach * 80 + advance * 32 + start.r * 5
-                + centerGain * 2 - (reversal ? 200 : 0)
+            let formation = seatCount == 2 ? start.r * 15 + centerGain * 10 : start.r * 5 + centerGain * 2
+            return entered * 240 + approach * 80 + advance * 32 + formation - (reversal ? 200 : 0)
         }
 
         func consider(_ path: [StarPoint]) {
             guard let from = path.first, let to = path.last else { return }
             let value = score(from, to)
-            if difficulty == .easy && path.count > 3 && value != Int.max { return }
+            let easyJumps = seatCount == 2 ? 3 : 2
+            if difficulty == .easy && path.count - 1 > easyJumps && value != Int.max { return }
             if value > bestScore {
                 best = StarMove(path: path)
                 bestScore = value

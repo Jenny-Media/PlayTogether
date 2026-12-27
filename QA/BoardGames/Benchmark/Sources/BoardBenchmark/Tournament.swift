@@ -11,6 +11,8 @@ enum Mode: String, CaseIterable, Codable {
     case chess, xiangqi, gomoku, go9, go13, go19, star2, star3, star4, star6
     case flip, hidden, open, teamHidden, teamOpen
 
+    var isGo: Bool { self == .go9 || self == .go13 || self == .go19 }
+
     static let standard: [Self] = [.chess, .xiangqi, .gomoku, .go9, .star2, .flip]
 
     func run(_ options: Options, log: FileHandle? = nil) throws -> [Stats] {

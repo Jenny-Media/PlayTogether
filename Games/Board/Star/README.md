@@ -68,9 +68,11 @@ game the result records which player resigned and awards no winner.
 
 The computer checks adjacent steps and searches reachable landings in
 order of fewest jumps. All levels take a winning move. Otherwise Easy
-uses at most two jumps, and Medium weighs progress toward open camp
-holes across full routes. Hard gives extra weight to central routes,
-moving trailing pieces and filling the far end of the goal camp first.
+uses at most three jumps in a duel and two in a multiplayer race.
+Medium weighs progress toward open camp holes across full routes.
+In duels, both levels keep trailing marbles closer to the middle.
+Hard prioritizes deep camp holes and gives extra weight to central routes
+and trailing pieces when four or six players share the board.
 Recent reversals carry a penalty. Equal choices follow a fixed traversal order.
 
 Saves contain the seat count, opening seat, routes and any off-board end

@@ -33,6 +33,7 @@ struct Stats: Codable {
     let wins, draws, losses, otherWins: Int
     let score, firstScore, secondScore: Double
     let lower95, upper95: Double
+    let seatDifference, seatDifferenceLower95, seatDifferenceUpper95: Double
     let higherP95ms, lowerP95ms: Double
     let decisions: Int
 
@@ -49,6 +50,12 @@ struct Stats: Codable {
         secondScore = pairs.map(\.higherSecond.points).reduce(0, +) / Double(pairs.count)
         score = (firstScore + secondScore) / 2
         (lower95, upper95) = Self.interval(pairs.map(\.score))
+        // Resample the within-opening difference as well as the mean.
+        // Positive differences favor the first seat (Black in Go).
+        seatDifference = firstScore - secondScore
+        (seatDifferenceLower95, seatDifferenceUpper95) = Self.interval(
+            pairs.map { $0.higherFirst.points - $0.higherSecond.points }
+        )
         decisions = times.values.reduce(0) { $0 + $1.count }
         higherP95ms = Self.p95(times[matchup.higher] ?? [])
         lowerP95ms = Self.p95(times[matchup.lower] ?? [])
@@ -75,9 +82,12 @@ struct Stats: Codable {
 
     var line: String {
         let record = "\(wins)/\(draws)/\(losses)" + (otherWins == 0 ? "" : " +\(otherWins) other")
+        let gap = game.isGo ? String(format: "  Black minus White %+.1f pp [%+.1f, %+.1f]",
+                                        100 * seatDifference, 100 * seatDifferenceLower95,
+                                        100 * seatDifferenceUpper95) : ""
         return "\(game.rawValue) \(matchup.higher.rawValue) vs \(matchup.lower.rawValue)  \(record)  "
             + String(format: "%.1f%% [%.1f, %.1f]  by seat %.1f/%.1f  p95 %.2f/%.2f ms",
                      100 * score, 100 * lower95, 100 * upper95, 100 * firstScore, 100 * secondScore,
-                     higherP95ms, lowerP95ms)
+                     higherP95ms, lowerP95ms) + gap
     }
 }

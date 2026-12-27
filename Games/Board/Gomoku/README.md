@@ -16,8 +16,8 @@ the black seat, the ordered placements and any resignation. Decoding replays
 the moves to reconstruct the board and reject illegal histories. Undo reverses
 one placement or resignation. The caller decides when to offer undo.
 
-All levels open in the center and take an immediate win. Easy focuses on
-its own lines. Medium also blocks immediate losses and looks for moves
+All levels open in the center and take an immediate win. Easy builds its
+own lines and blocks straight fours. Medium also blocks broken fours and looks for moves
 that create or prevent two winning replies. Hard looks for forcing fours
 up to four attacking moves deep, with a budget of 14 search positions.
 It compares replies to the eight leading candidates in quiet positions.

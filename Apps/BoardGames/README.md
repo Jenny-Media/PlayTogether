@@ -180,11 +180,11 @@ A change applies to the next computer decision and keeps the saved game.
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |
-| Gomoku | Build own lines | Block wins and forks | Search forcing fours and compare replies |
+| Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies |
 | Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures |
 | Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes |
 | Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines |
-| Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies |
+| Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check |
 | Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures |
 
 ## Go

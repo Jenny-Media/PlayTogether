@@ -98,9 +98,10 @@ seat. A spectator view uses `nil` and contains only public information.
 A waiting room can withhold the entire position. The host resolves
 battles and announces the result without sending private casualty ranks.
 Computer decisions use the acting seat's projection. Easy prefers nearby
-captures. Medium weighs visible battles, recent reversals and safer flips.
-Hard checks visible recaptures, guards the flag and sends engineers and
-bombs toward possible mines near enemy headquarters. Reconnecting players
+captures and avoids known losing battles in Open. Medium weighs visible
+battles, escapes from danger in Flip and uses camps to approach a possible
+flag in Hidden. Hard checks visible recaptures, guards the flag and
+reserves engineers and bombs for possible mines in the back two rows. Reconnecting players
 get the same projection as a continuously connected player.
 
 Move zero is the opening after deployment. The replay contains the

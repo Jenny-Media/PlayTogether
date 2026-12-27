@@ -53,6 +53,13 @@ extension ChessGame {
                 // Estimate the immediate recapture at the horizon.
                 score -= piece(at: move.to)?.kind.value ?? 0
             }
+            if depth == 1, level == .hard, outcome == .playing,
+               let captured, captured.kind != .queen, piece(at: move.to)?.kind == .queen,
+               legalMoves.contains(where: { $0.to == move.to }) {
+                // A queen raid at the search horizon may invite a recapture.
+                // Discount the risk by half a pawn without assuming the exchange is forced.
+                score -= ChessKind.pawn.value / 2
+            }
             undo()
             if score > best {
                 best = score

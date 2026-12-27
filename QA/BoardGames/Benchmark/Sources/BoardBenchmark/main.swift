@@ -8,10 +8,11 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 128] [--skip 0] [--match medium|hard] [--output NEW_FOLDER] [--check]
+                   [--pairs 128] [--skip 0] [--match medium|hard] [--output NEW_FOLDER] [--check] [--max-go-gap POINTS]
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
+    --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
     var games = Mode.standard
     var matchups = Matchup.allCases
@@ -19,6 +20,17 @@ struct Options {
     var skip = 0
     var output: URL?
     var check = false
+    var maxGoGap: Int?
+
+    func accepts(_ stats: Stats) -> Bool {
+        if check && stats.lower95 <= 0.5 { return false }
+        if stats.game.isGo, let maxGoGap {
+            // Compare half-points to keep an exact boundary inclusive.
+            let difference = stats.pairs.reduce(0.0) { $0 + ($1.higherFirst.points - $1.higherSecond.points) }
+            return abs(difference) * 100 <= Double(maxGoGap * stats.pairs.count)
+        }
+        return true
+    }
 
     init(_ arguments: [String]) throws {
         var args = arguments.makeIterator()
@@ -41,12 +53,16 @@ struct Options {
             case "--skip":
                 guard let n = Int(value), (0...5000).contains(n) else { throw Failure("Invalid skip count") }
                 skip = n
+            case "--max-go-gap":
+                guard let gap = Int(value), (0...100).contains(gap) else { throw Failure("Invalid Go gap") }
+                maxGoGap = gap
             case "--output":
                 output = URL(fileURLWithPath: value, isDirectory: true)
             default: throw Failure("Unknown option \(flag)")
             }
         }
-        if check && pairs < 32 { throw Failure("Use at least 32 pairs with --check") }
+        if maxGoGap != nil && !games.contains(where: { $0.isGo }) { throw Failure("Select a Go mode") }
+        if (check || maxGoGap != nil) && pairs < 32 { throw Failure("Use at least 32 pairs for checks") }
     }
 }
 
@@ -72,13 +88,13 @@ func run(_ options: Options) throws -> Bool {
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(scores).write(to: output.appendingPathComponent("scores.json"), options: .atomic)
     }
-    return !options.check || scores.allSatisfy { $0.lower95 > 0.5 }
+    return scores.allSatisfy(options.accepts)
 }
 
 do {
     let args = Array(CommandLine.arguments.dropFirst())
     if args == ["--help"] { print(Options.help); exit(0) }
-    if try !run(Options(args)) { print("Progression check failed."); exit(1) }
+    if try !run(Options(args)) { print("Benchmark check failed."); exit(1) }
 } catch {
     FileHandle.standardError.write(Data("BoardBenchmark: \(error)\n\(Options.help)\n".utf8))
     exit(2)

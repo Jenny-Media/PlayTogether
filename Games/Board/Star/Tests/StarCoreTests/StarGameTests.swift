@@ -173,7 +173,7 @@ final class StarGameTests: XCTestCase {
                     let move = try XCTUnwrap(game.computerMove(difficulty: level))
                     XCTAssertEqual(move, game.computerMove(difficulty: level))
                     XCTAssertTrue(game.isLegal(move))
-                    if level == .easy { XCTAssertLessThanOrEqual(move.path.count, 3) }
+                    if level == .easy { XCTAssertLessThanOrEqual(move.path.count - 1, count == 2 ? 3 : 2) }
                 }
                 let move = try XCTUnwrap(game.computerMove())
                 XCTAssertTrue(game.play(move, by: seat))

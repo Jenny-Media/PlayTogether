@@ -18,8 +18,15 @@ three sizes. A rematch swaps the seats and preserves the size.
 Easy favors captures and avoids unnecessary self-atari. Medium also
 saves endangered chains and threatens adjacent groups. Hard applies
 pressure to groups with two liberties and checks immediate recaptures.
-Once the action count reaches the number of intersections, the opponent
-skips moves inside enclosed territory unless they capture. It passes after
+To account for White's komi, Black contests space earlier on 9×9.
+On larger boards Black adjusts the priority of connections and contact.
+On 19×19, Medium restores its usual connection priority after 241 actions.
+Legal moves and scoring rules are identical at every level.
+
+To avoid long cycles of failed invasions, after one action per intersection
+the opponent only captures or extends into neutral space with support and
+at least two liberties. After twice as many actions it only captures or
+passes. Players can still make any legal move. The computer passes after
 a human pass and accepts the human's scoring proposal. Play out uncertain
 groups before scoring. The opponent cannot adjudicate life and death.
 
