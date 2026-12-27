@@ -116,6 +116,8 @@ struct Tournament {
     }
 }
 
+let benchmarkDecisionLimit = 2_000
+
 /// The same app rules, move cap and save validation apply to every opponent.
 func playGame<Game: Codable & Equatable, Side, Move>(
     _ initial: Game, context: String, turn: (Game) -> Side?,
@@ -125,7 +127,7 @@ func playGame<Game: Codable & Equatable, Side, Move>(
     var state = initial
     var count = 0
     while let side = turn(state) {
-        guard count < 2000 else { throw Failure("Decision limit reached in \(context)") }
+        guard count < benchmarkDecisionLimit else { throw Failure("Decision limit reached in \(context)") }
         guard let choice = try choose(state, side), play(&state, choice, side) else {
             throw Failure("Illegal or missing decision \(count + 1) in \(context)")
         }

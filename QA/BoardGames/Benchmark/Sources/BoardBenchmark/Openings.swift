@@ -142,18 +142,25 @@ extension Generator {
 
 extension Mode {
     func openings<Game>(pairs: Int, skip: Int, opening: (inout Generator) throws -> Opening<Game>) throws -> [(Int, Game)] {
+        var starts: [(Int, Game)] = []
+        try forEachOpening(count: skip + pairs, opening: opening) { index, seed, game in
+            if index >= skip { starts.append((seed, game)) }
+        }
+        return starts
+    }
+
+    /// The runner and offline verifier must count the same distinct layouts.
+    func forEachOpening<Game>(count: Int, opening: (inout Generator) throws -> Opening<Game>,
+                              visit: (Int, Int, Game) -> Void) throws {
         var seen = Set<Data>()
         var seed = 0
-        var starts: [(Int, Game)] = []
         // Skip *distinct positions*, not seeds. A different move order can reach the same board.
-        while starts.count < pairs {
+        while seen.count < count {
             seed += 1
             guard seed <= 50_000 else { throw Failure("Insufficient distinct openings for \(rawValue)") }
             var rng = Generator(seed: UInt64(seed))
             let start = try opening(&rng)
-            guard seen.insert(start.key).inserted, seen.count > skip else { continue }
-            starts.append((seed, start.position))
+            if seen.insert(start.key).inserted { visit(seen.count - 1, seed, start.position) }
         }
-        return starts
     }
 }

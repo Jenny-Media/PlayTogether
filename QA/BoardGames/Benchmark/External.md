@@ -6,6 +6,8 @@ Use this optional macOS command to compare Easy, Medium, Hard, Expert and Ultima
 
 Build from the repository root with Swift 6. The package and tests require no engines. The examples assume trusted executables and weights installed separately on a private Mac. Set the shell variables to the corresponding local paths. Use a fresh output directory for each run.
 
+These examples reuse the [original opening sets](ExternalResults.md). For new validation, [reserve unused openings for each mode](README.md#choosing-openings) and change the offsets below.
+
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
 bench=QA/BoardGames/Benchmark/.build/release/BoardBenchmark
@@ -73,5 +75,6 @@ The runner checks the following SHA-256 values before launching with an external
 * Every level plays each distinct opening twice with seats exchanged. All outcomes and scores are from the Swift player's perspective. Wins count one, draws half and losses zero. First seat means White in Chess, Red in Xiangqi and Black in Go or Gomoku.
 * The app's game libraries decide legality and the result, including repetition. Each game must survive a save round trip. Invalid moves, missing evaluation confirmations, timeouts and abnormal exits fail the run. A partial replay file without `scores.json` is incomplete.
 * `scores.json` identifies the opponent, hashes, requested budget, sample, seat scores, W/D/L, 95% paired bootstrap interval and p95 decision times. External timing includes protocol traffic and move conversion. It is a host measurement.
-* `replays.jsonl` contains one synthetic game per line with its seed, level, native seat, initial and final saves and result. The offline `external report` command checks pair order, opening history, results and aggregate scores. It also reports the mean signed Go point margin including komi. Negative means Swift finished behind.
+* `replays.jsonl` contains one synthetic game per line with its seed, level, native seat, initial and final saves and result. Both `external report` and `external check-go` regenerate the declared distinct openings and check both seats, game configuration, move history, results and aggregate scores. Use the same opening generator as the original run.
+* Each game must continue for 1–2,000 decisions after the opening. Resignations and agreed draws are invalid. Go allows only placements and passes followed by two score approvals after consecutive passes. Marking and resuming are outside this benchmark. The CSV includes the mean signed Go margin including komi. Negative means Swift finished behind.
 * The interval resamples complete openings. If every game is lost, the bootstrap collapses to zero. That describes the sample only. Compare levels against the same named profile and keep the adjacent-level checks independent. These scores do not establish a human Elo or Go rank.

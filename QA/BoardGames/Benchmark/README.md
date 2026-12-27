@@ -12,7 +12,7 @@ swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --gam
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --check
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --match expert --pairs 128 --check --check-target
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games go9,star2 --match hard --pairs 32
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games all --match ultimate --skip 11776 --pairs 32 --check --check-target --output /tmp/board-holdout
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games all --match ultimate --skip 11776 --pairs 32 --check --check-target --output /tmp/board-repeat
 ```
 
 The default run uses 128 distinct starts per game and plays 6,144 games across 24 matchups. Use the two-pair command for a quick smoke test. See [four-level calibration](AllExpert.md) and the [six-player Chinese Checkers update](StarSix.md) for measurements and limitations. Earlier runs cover [Chess and Xiangqi Expert](Expert.md), [color and difficulty calibration](Calibration.md) and the [original baseline](Results.md).
@@ -28,9 +28,18 @@ do
 done
 ```
 
+## Choosing openings
+
+The commands above are repeatable checks. For a matched comparison, use the same compiler, opening generator, modes, skip and pair count for the baseline and candidate. Both builds play the same openings.
+
+For a fresh validation, reserve an unused range **for each mode** before tuning. Record the mode, generator revision, `--skip`, `--pairs` and purpose. Check earlier reports and local runs, including development trials and external matches. A run uses the zero-based offsets from `skip` through `skip + pairs - 1`. With the same generator, an interval overlaps a previous run if they share even one offset. If the generator changed, compare the actual layouts.
+
+For example, [the first external comparison](ExternalResults.md) already used 14,336–14,463 in Chess, Xiangqi and Gomoku and 14,336–14,367 on each Go size. Higher offsets also appear in [Go Expert](GoExpert.md), [Ultimate](Ultimate.md), [Go Ultimate](GoUltimate.md) and the [defense follow-up](Defense.md). Reusing these ranges is useful for regression checks. Label the results as repeats.
+
+`--skip` counts distinct layouts. Different move orders reaching the same board count once. The generator stops with an error if 50,000 seeds do not yield enough distinct positions. Beginner runs with `--from-start` vary learner seeds on the normal starting board.
+
 ## Comparing changes
 
-* Capture a baseline and candidate with the same compiler, opening generator, games, skip and pair count. Keep development and acceptance positions separate. `--skip` counts unique layouts from the start of the same deterministic sequence. Opening move orders that produce the same layout are counted once. Seeds identify starts within each mode. For future acceptance runs use `--skip 14336` or higher after the six-player follow-up. The generator stops with an error if it cannot find enough distinct layouts within 50,000 seeds.
 * Both bots play both sides from the identical state, including the Junqi deal. Deployed games use seeded legal deployments. Team partners share a difficulty and a result. In races with more than two seats, seat zero swaps levels with a rotating challenger. Other seats stay at Medium. Other winners are reported separately and split the points.
 * Read W/D/L from the higher level's perspective. A win earns one point, a draw half and a loss zero. The seat scores split the higher level's results by who went first. The interval resamples whole opening pairs 5,000 times. Small samples or identical pair scores can produce misleadingly narrow intervals. These synthetic positions measure relative strength. Human difficulty needs separate playtests. Go bots accept the board score without marking dead stones.
 * `--check` requires at least 32 distinct pairs and exits 1 if any selected matchup's lower 95% bootstrap bound is at or below 50%. Exit 2 indicates a run error, including a missing or rejected move, 2,000-decision safety cap, or failed save round trip. Inspect both seat scores and the gap as well. A very high score can signal too steep a step for players.

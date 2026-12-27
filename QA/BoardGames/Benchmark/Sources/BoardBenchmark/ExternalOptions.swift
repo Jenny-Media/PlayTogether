@@ -16,6 +16,9 @@ enum ReferenceEngine: String, Codable {
 }
 
 struct ExternalOptions {
+    static let pairRange = 1...5000
+    static let skipRange = 0...45_000
+
     static let help = """
     BoardBenchmark external --engine ENGINE --binary PATH --game GAME
                             [--level all|easy|medium|hard|expert|ultimate] [--pairs 32] [--skip 0] [--output NEW_FOLDER]
@@ -63,8 +66,8 @@ struct ExternalOptions {
         if level == "all" { levels = BoardDifficulty.allCases }
         else if let selected = BoardDifficulty(rawValue: level) { levels = [selected] }
         else { throw Failure("Invalid level") }
-        pairs = try number("pairs", 32, 1...5000)
-        skip = try number("skip", 0, 0...45_000)
+        pairs = try number("pairs", 32, Self.pairRange)
+        skip = try number("skip", 0, Self.skipRange)
         budget = try reference == .katago ? number("visits", 4, 1...100_000) : number("nodes", 1000, 1...10_000_000)
         if reference == .fairy || reference == .stockfish {
             guard let value = Double(take("skill") ?? "20"), (0...20).contains(value),

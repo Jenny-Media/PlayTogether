@@ -11,52 +11,89 @@ extension ExternalReport {
         guard !directories.isEmpty else { throw Failure("Supply at least one run folder") }
         var rows = ["game,engine,binarySHA256,networkSHA256,nodes,visits,skill,skip,pairs,level,wins,draws,losses,"
                     + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms,nnRandomize"]
-        for directory in directories {
-            let (report, log) = try load(directory)
-            rows += try report.checkedRows(log)
-        }
+        rows += try verify(directories.map(load))
         return rows.joined(separator: "\n")
     }
 
-    private static func load(_ directory: String) throws -> (Self, Data) {
+    private static func load(_ directory: String) throws -> (Self, URL) {
         let root = URL(fileURLWithPath: directory, isDirectory: true)
         let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
         let report = try JSONDecoder().decode(Self.self, from: data)
-        let log = try Data(contentsOf: root.appendingPathComponent("replays.jsonl"), options: .mappedIfSafe)
-        return (report, log)
+        guard report.engine.supports(report.game), ExternalOptions.pairRange.contains(report.pairs),
+              ExternalOptions.skipRange.contains(report.skip), !report.scores.isEmpty,
+              Set(report.scores.map(\.level)).count == report.scores.count else { throw Failure("Invalid report") }
+        return (report, root.appendingPathComponent("replays.jsonl"))
     }
 
-    private func checkedRows(_ log: Data, collect: ([Pair]) -> Void = { _ in }) throws -> [String] {
-        guard engine.supports(game), (1...5000).contains(pairs), !scores.isEmpty,
-              Set(scores.map(\.level)).count == scores.count else { throw Failure("Invalid report") }
+    /// Generate the distinct opening sequence once per mode, even for many small batches.
+    /// Keep only the seeds, then reconstruct each requested position for both seats.
+    private static func verify(_ runs: [(Self, URL)], collect: ([Pair]) -> Void = { _ in }) throws -> [String] {
+        var limits: [Mode: Int] = [:]
+        for (report, _) in runs {
+            limits[report.game] = max(limits[report.game, default: 0], report.skip + report.pairs)
+        }
+        var sequences: [Mode: [Int]] = [:]
+        for (game, count) in limits {
+            var seeds: [Int] = []
+            func generate<Game>(_ opening: (inout Generator) throws -> Opening<Game>) throws {
+                try game.forEachOpening(count: count, opening: opening) { _, seed, _ in seeds.append(seed) }
+            }
+            switch game {
+            case .chess: try generate { try $0.chess() }
+            case .xiangqi: try generate { try $0.xiangqi() }
+            case .gomoku: try generate { try $0.gomoku() }
+            case .go9, .go13, .go19: try generate { try $0.go(game.goSize) }
+            default: throw Failure("Unsupported external game")
+            }
+            sequences[game] = seeds
+        }
+        return try runs.flatMap { report, url in
+            guard let seeds = sequences[report.game] else { throw Failure("Missing opening sequence") }
+            let range = report.skip..<(report.skip + report.pairs)
+            let log = try Data(contentsOf: url, options: .mappedIfSafe)
+            return try report.checkedRows(log, seeds: seeds[range], collect: collect)
+        }
+    }
+
+    private func checkedRows(_ log: Data, seeds: ArraySlice<Int>, collect: ([Pair]) -> Void) throws -> [String] {
         var lines = log.split(separator: 10).makeIterator()
-        var seeds: [Int] = []
         func check<Game: Codable & Equatable, Side: Equatable, Move: Equatable>(
             _ score: ExternalScore, opening: (inout Generator) throws -> Opening<Game>,
             moves: (Game) -> [Move], turn: (Game) -> Side?, winner: (Game) -> Side?, first: Side,
+            validEnd: (Game) -> Bool,
             margin: ((Game) -> Double)? = nil
         ) throws -> Double? {
             let decoder = JSONDecoder()
             var results: [Pair] = []
             var total = 0.0
-            for index in 0..<pairs {
+            for index in seeds.indices {
+                let seed = seeds[index]
+                var generator = Generator(seed: UInt64(seed))
+                let initial = try opening(&generator).position
+                let prefix = moves(initial)
                 func read(_ seat: Int) throws -> Result {
                     guard let line = lines.next() else { throw Failure("Incomplete replay log") }
                     let replay = try decoder.decode(ExternalReplay<Game>.self, from: line)
-                    if seeds.count == index && seat == 0 && replay.seed > (seeds.last ?? 0) { seeds.append(replay.seed) }
-                    guard seeds.indices.contains(index), seeds[index] == replay.seed, replay.game == game,
+                    guard replay.seed == seed, replay.initial == initial else {
+                        throw Failure("Wrong opening for \(game.rawValue) at offset \(index), expected seed \(seed)")
+                    }
+                    guard replay.game == game,
                           replay.level == score.level, replay.nativeSeat == seat else { throw Failure("Mismatched pair") }
-                    var generator = Generator(seed: UInt64(replay.seed))
+                    // Game decoders already replay every legal move. Also require a
+                    // continuation and ending the external runner could have produced.
                     let end = replay.final
-                    guard try opening(&generator).position == replay.initial, turn(end) == nil,
-                          moves(end).starts(with: moves(replay.initial)) else { throw Failure("Mismatched game history") }
+                    let history = moves(end)
+                    guard turn(end) == nil, (1...benchmarkDecisionLimit).contains(history.count - prefix.count),
+                          history.starts(with: prefix), validEnd(end) else {
+                        throw Failure("Invalid \(game.rawValue) game history for seed \(seed), native seat \(seat)")
+                    }
                     let outcome: Result = winner(end).map { ($0 == first) == (seat == 0) ? .win : .loss } ?? .draw
                     guard outcome == replay.result else { throw Failure("Mismatched replay outcome") }
                     if let margin { total += seat == 0 ? margin(end) : -margin(end) }
                     return outcome
                 }
                 let a = try read(0), b = try read(1)
-                results.append(Pair(seed: seeds[index], higherFirst: a, higherSecond: b))
+                results.append(Pair(seed: seed, higherFirst: a, higherSecond: b))
             }
             let verified = ExternalScore(level: score.level, pairs: results, native: [], engine: [])
             guard score.wins == verified.wins, score.losses == verified.losses, score.draws == verified.draws,
@@ -73,14 +110,33 @@ extension ExternalReport {
             var margin: Double?
             switch game {
             case .chess:
-                _ = try check(score, opening: { try $0.chess() }, moves: \.moves, turn: \.turn, winner: \.winner, first: .white)
+                _ = try check(score, opening: { try $0.chess() }, moves: \.moves, turn: \.turn,
+                              winner: \.winner, first: .white, validEnd: {
+                    $0.whiteSeat == 0 && $0.finish != .resignation && $0.finish != .agreedDraw
+                })
             case .xiangqi:
-                _ = try check(score, opening: { try $0.xiangqi() }, moves: \.moves, turn: \.turn, winner: \.winner, first: .red)
+                _ = try check(score, opening: { try $0.xiangqi() }, moves: \.moves, turn: \.turn,
+                              winner: \.winner, first: .red, validEnd: {
+                    $0.redSeat == 0 && $0.finish != .resignation && $0.finish != .agreedDraw
+                })
             case .gomoku:
-                _ = try check(score, opening: { try $0.gomoku() }, moves: \.moves, turn: \.turn, winner: \.winner, first: .black)
+                _ = try check(score, opening: { try $0.gomoku() }, moves: \.moves, turn: \.turn,
+                              winner: \.winner, first: .black, validEnd: {
+                    if case .resigned = $0.outcome { return false }
+                    return $0.blackSeat == 0
+                })
             case .go9, .go13, .go19:
                 margin = try check(score, opening: { try $0.go(game.goSize) }, moves: \.moves, turn: \.turn,
-                                   winner: \.winner, first: .black) { state in
+                                   winner: \.winner, first: .black, validEnd: { end in
+                    guard end.size == game.goSize, end.blackSeat == 0, end.resigned == nil,
+                          end.moves.suffix(4).elementsEqual([.pass, .pass, .accept, .accept]) else { return false }
+                    return end.moves.dropLast(4).allSatisfy {
+                        switch $0 {
+                        case .place, .pass: true
+                        case .mark, .resume, .accept: false
+                        }
+                    }
+                }) { state in
                     let score = state.score
                     return Double(score.black) - score.white
                 }
@@ -103,22 +159,23 @@ extension ExternalReport {
 extension ExternalReport {
     static func checkGo(_ directories: [String]) throws -> (summary: String, passed: Bool) {
         let parts = try directories.map(load).sorted { $0.0.skip < $1.0.skip }
-        guard let first = parts.first?.0, first.game.isGo, (0...45_000).contains(first.skip)
+        guard let first = parts.first?.0, first.game.isGo
         else { throw Failure("Supply runs for one Go size") }
-        var results: [Pair] = []
-        for (report, log) in parts {
+        var count = 0
+        for (report, _) in parts {
             guard report.game == first.game, report.engine == .katago,
                   report.name == "KataGo 1.19.0+g170-b6c96-s175M",
                   report.networkSHA256 == ExternalOptions.goNetworkHash,
                   report.binarySHA256 == first.binarySHA256, report.nnRandomize == false,
-                  report.threads == 1, report.visits == 2, report.scores.map(\.level) == [.ultimate],
-                  report.skip == first.skip + results.count
+                  report.threads == 1, report.visits == 2, report.nodes == nil, report.skill == nil,
+                  report.scores.map(\.level) == [.ultimate],
+                  report.skip == first.skip + count
             else { throw Failure("Expected consecutive Ultimate runs against the same two-visit KataGo") }
-            _ = try report.checkedRows(log) { results += $0 }
+            count += report.pairs
         }
-        guard (32...5000).contains(results.count) else { throw Failure("Expected 32–5000 opening pairs") }
-        let starts = try first.game.openings(pairs: results.count, skip: first.skip) { try $0.go(first.game.goSize) }
-        guard starts.map(\.0) == results.map(\.seed) else { throw Failure("Wrong opening range") }
+        guard (32...5000).contains(count) else { throw Failure("Expected 32–5000 opening pairs") }
+        var results: [Pair] = []
+        _ = try verify(parts) { results += $0 }
         let target: Int
         switch first.game.goSize {
         case .nine: target = 75

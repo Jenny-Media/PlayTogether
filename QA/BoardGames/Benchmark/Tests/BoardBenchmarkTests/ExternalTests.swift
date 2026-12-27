@@ -48,39 +48,46 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try options("fairy", "chess", ["--network", "net\nquit"]))
     }
 
-    func testGoTargetsCheckCompletePairsAndReferenceSettings() throws {
-        // Both players pass in these fixtures. White wins by komi. Switch
-        // the score for the tracked player by changing only the native seat.
-        func save(_ game: Mode, skip: Int, total: Int, visits: Int = 2) throws -> String {
-            let folder = directory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            var log = Data()
-            let encoder = JSONEncoder()
-            let starts = try game.openings(pairs: total, skip: skip) { try $0.go(game.goSize) }
-            var pairs = [Pair]()
-            for (seed, start) in starts {
-                var end = start
-                for move in [GoMove.pass, .pass, .accept, .accept] {
-                    XCTAssertTrue(end.play(move, by: try XCTUnwrap(end.turn)))
-                }
-                XCTAssertEqual(end.winner, .white)
-                for seat in 0...1 {
-                    let row = ExternalReplay(game: game, seed: seed, level: .ultimate, nativeSeat: seat,
-                                             result: seat == 0 ? .loss : .win, initial: start, final: end)
-                    log.append(try encoder.encode(row))
-                    log.append(10)
-                }
-                pairs.append(Pair(seed: seed, higherFirst: .loss, higherSecond: .win))
+    // White wins by komi in both seats. Invalid controls keep the same outcomes
+    // so the aggregate score checks alone cannot detect the mismatch.
+    private func save(_ game: Mode, skip: Int, total: Int, visits: Int = 2,
+                      final: ((GoGame) throws -> GoGame)? = nil) throws -> String {
+        let folder = directory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        var log = Data()
+        let encoder = JSONEncoder()
+        let starts = try game.openings(pairs: total, skip: skip) { try $0.go(game.goSize) }
+        var pairs = [Pair]()
+        for (seed, start) in starts {
+            let end = try final?(start) ?? finish(start)
+            XCTAssertEqual(end.winner, .white)
+            for seat in 0...1 {
+                let row = ExternalReplay(game: game, seed: seed, level: .ultimate, nativeSeat: seat,
+                                         result: seat == 0 ? .loss : .win, initial: start, final: end)
+                log.append(try encoder.encode(row))
+                log.append(10)
             }
-            let score = ExternalScore(level: .ultimate, pairs: pairs, native: [], engine: [])
-            let report = ExternalReport(game: game, engine: .katago, name: "KataGo 1.19.0+g170-b6c96-s175M",
-                                        binarySHA256: "fixture", networkSHA256: ExternalOptions.goNetworkHash,
-                                        threads: 1, pairs: total, skip: skip, nodes: nil, visits: visits,
-                                        skill: nil, nnRandomize: false, scores: [score])
-            try encoder.encode(report).write(to: folder.appendingPathComponent("scores.json"))
-            try log.write(to: folder.appendingPathComponent("replays.jsonl"))
-            return folder.path
+            pairs.append(Pair(seed: seed, higherFirst: .loss, higherSecond: .win))
         }
+        let score = ExternalScore(level: .ultimate, pairs: pairs, native: [], engine: [])
+        let report = ExternalReport(game: game, engine: .katago, name: "KataGo 1.19.0+g170-b6c96-s175M",
+                                    binarySHA256: "fixture", networkSHA256: ExternalOptions.goNetworkHash,
+                                    threads: 1, pairs: total, skip: skip, nodes: nil, visits: visits,
+                                    skill: nil, nnRandomize: false, scores: [score])
+        try encoder.encode(report).write(to: folder.appendingPathComponent("scores.json"))
+        try log.write(to: folder.appendingPathComponent("replays.jsonl"))
+        return folder.path
+    }
+
+    private func finish(_ start: GoGame, extra: [GoMove] = []) throws -> GoGame {
+        var game = start
+        for move in extra + [.pass, .pass, .accept, .accept] {
+            XCTAssertTrue(game.play(move, by: try XCTUnwrap(game.turn)))
+        }
+        return game
+    }
+
+    func testGoTargetsCheckCompletePairsAndReferenceSettings() throws {
         let a = try save(.go9, skip: 0, total: 16)
         let b = try save(.go9, skip: 16, total: 16)
         let result = try ExternalReport.checkGo([b, a])
@@ -91,6 +98,108 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 17, total: 16)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 16, total: 16, visits: 4)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go13, skip: 16, total: 16)]))
+    }
+
+    func testReportsVerifyDeclaredRangeEvenWhenAllScoresMatch() throws {
+        let a = try save(.go9, skip: 3, total: 16)
+        let b = try save(.go9, skip: 19, total: 16)
+        let other = try save(.go9, skip: 20, total: 16)
+        XCTAssertEqual(try ExternalReport.csv([b, a, b]).split(separator: "\n").count, 4)
+        let log = "replays.jsonl"
+        try Data(contentsOf: URL(fileURLWithPath: other).appendingPathComponent(log))
+            .write(to: URL(fileURLWithPath: b).appendingPathComponent(log))
+        XCTAssertThrowsError(try ExternalReport.csv([b]))
+        XCTAssertThrowsError(try ExternalReport.checkGo([b, a]))
+    }
+
+    func testReportsRejectUnsupportedGoHistoriesWithValidScores() throws {
+        let rest = try save(.go9, skip: 1, total: 31)
+        func reject(line: UInt = #line, _ final: @escaping (GoGame) throws -> GoGame) throws {
+            let first = try save(.go9, skip: 0, total: 1, final: final)
+            XCTAssertThrowsError(try ExternalReport.csv([first]), line: line)
+            XCTAssertThrowsError(try ExternalReport.checkGo([first, rest]), line: line)
+        }
+        try reject { start in
+            var end = start
+            XCTAssertTrue(end.resign(.black))
+            return end
+        }
+        try reject { start in
+            var end = start
+            XCTAssertTrue(end.play(.pass, by: .black))
+            XCTAssertTrue(end.resign(.black))
+            return end
+        }
+        try reject { start in
+            try self.finish(GoGame(size: .thirteen), extra: start.moves)
+        }
+        try reject { start in
+            let data = try JSONEncoder().encode(self.finish(start))
+            var save = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            save["blackSeat"] = 1
+            return try JSONDecoder().decode(GoGame.self, from: JSONSerialization.data(withJSONObject: save))
+        }
+        try reject { try self.finish($0, extra: [.pass, .pass, .resume]) }
+        try reject { start in
+            var end = start
+            let point = try XCTUnwrap(start.stones.firstIndex(of: .black))
+            for move in [GoMove.pass, .pass, .mark(point), .mark(point), .accept, .accept] {
+                XCTAssertTrue(end.play(move, by: try XCTUnwrap(end.turn)))
+            }
+            return end
+        }
+    }
+
+    func testReportsRejectResignationsAndAgreedDrawsAfterLegalMoves() throws {
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        let encoder = JSONEncoder()
+        func reject<Game: Codable>(_ mode: Mode, _ start: Game, _ end: Game, draw: Bool = false,
+                                   line: UInt = #line) throws {
+            let pair = Pair(seed: 1, higherFirst: draw ? .draw : .loss, higherSecond: draw ? .draw : .win)
+            let score = ExternalScore(level: .hard, pairs: [pair], native: [], engine: [])
+            let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
+                                        binarySHA256: "fixture", networkSHA256: nil, threads: 1, pairs: 1, skip: 0,
+                                        nodes: 100, visits: nil, skill: nil, nnRandomize: nil, scores: [score])
+            try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"))
+            var log = Data()
+            for seat in 0...1 {
+                let row = ExternalReplay(game: mode, seed: 1, level: .hard, nativeSeat: seat,
+                                         result: seat == 0 ? pair.higherFirst : pair.higherSecond,
+                                         initial: start, final: end)
+                log.append(try encoder.encode(row))
+                log.append(10)
+            }
+            try log.write(to: output.appendingPathComponent("replays.jsonl"))
+            XCTAssertThrowsError(try ExternalReport.csv([output.path]), line: line) { error in
+                XCTAssertTrue(String(describing: error).contains("game history"), line: line)
+            }
+        }
+        var generator = Generator(seed: 1)
+        let chess = try generator.chess().position
+        var c = chess
+        XCTAssertTrue(c.play(try XCTUnwrap(c.legalMoves.first), by: .white))
+        var cDraw = c
+        XCTAssertTrue(cDraw.agreeDraw())
+        try reject(.chess, chess, cDraw, draw: true)
+        XCTAssertTrue(c.resign(.white))
+        try reject(.chess, chess, c)
+
+        generator = Generator(seed: 1)
+        let xiangqi = try generator.xiangqi().position
+        var x = xiangqi
+        XCTAssertTrue(x.play(try XCTUnwrap(x.legalMoves.first), by: .red))
+        var xDraw = x
+        XCTAssertTrue(xDraw.agreeDraw())
+        try reject(.xiangqi, xiangqi, xDraw, draw: true)
+        XCTAssertTrue(x.resign(.red))
+        try reject(.xiangqi, xiangqi, x)
+
+        generator = Generator(seed: 1)
+        let gomoku = try generator.gomoku().position
+        var g = gomoku
+        XCTAssertTrue(g.place(.init(row: 0, column: 0), by: .black))
+        XCTAssertTrue(g.resign(.black))
+        try reject(.gomoku, gomoku, g)
     }
 
     func testUnapprovedWeightsFailBeforeLaunch() throws {
