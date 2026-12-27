@@ -91,6 +91,8 @@ public struct Table: Equatable, Codable, Sendable {
     public var lead: Play?
     // An ambiguous reply must keep the shape it used to beat the last play.
     public internal(set) var leadCombination: Combination?
+    // Guan Dan promotes the winners before the final play is displayed.
+    public internal(set) var leadLevel: Int?
     public var last: Play?
     public var passed = [Int]()
     public var bottom = [Int]()
@@ -180,7 +182,10 @@ public struct PlayerView: Codable, Equatable, Sendable {
             return .bid(target > (t.bids.max() ?? 0) ? target : 0)
         case .climb:
             if let leader = t.lead?.seat, t.variant == .landlord, t.landlord != seat, t.landlord != leader,
-               t.counts[leader] <= 2 { return .pass }
+               t.counts[leader] <= 2 {
+                // Yield to a teammate only if we cannot finish the hand ourselves.
+                return t.legalClimb(hand, in: hand) ? .play(hand) : .pass
+            }
             return t.suggestion(hand).map(CardAction.play) ?? .pass
         case .trump:
             let counts = (0..<4).map { suit in hand.filter { $0.suit == suit }.count }
@@ -281,7 +286,14 @@ public struct Deal: Equatable, Codable, Sendable {
 
     public func view(for seat: Int) -> PlayerView {
         let visible = hands.indices.contains(seat) && (table.variant != .goldenFlower || table.seen.contains(seat) || table.finished)
-        return PlayerView(table: table, seat: seat, hand: visible ? table.sorted(hands[seat]) : [])
+        var shown = table
+        if table.variant == .tractor && table.finished {
+            // Settlement has already advanced the series. Show the defenders and
+            // levels that went with this hand's trump, kitty and trick points.
+            shown.dealer = start.dealer
+            shown.levels = start.levels
+        }
+        return PlayerView(table: shown, seat: seat, hand: visible ? shown.sorted(hands[seat]) : [])
     }
 
     public mutating func apply(_ move: CardAction, by seat: Int) throws {
@@ -356,9 +368,13 @@ public struct Deal: Equatable, Codable, Sendable {
     public func nextRound() throws -> Deal {
         guard table.finished else { throw CardError.invalidPlay }
         if resetSeries { return try Deal(table.variant, seats: hands.count, rules: table.rules) }
-        let advances = [.tractor, .guandan].contains(table.variant)
-        let dealer = advances ? table.dealer : (table.dealer + 1) % hands.count
         let previous = table.order.count == hands.count ? table.order : []
+        // Save the opener with the new deal so old hands still replay from their original seat.
+        let dealer = switch table.variant {
+        case .tractor, .guandan: table.dealer
+        case .shangyou: previous.last ?? table.dealer
+        default: (table.dealer + 1) % hands.count
+        }
         return try Deal(start: Start(variant: table.variant, deck: start.deck.shuffled(),
                                      scores: table.scores, number: table.number + 1, levels: table.levels,
                                      dealer: dealer, previous: previous, customRules: start.customRules))

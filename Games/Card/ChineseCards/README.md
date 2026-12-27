@@ -73,8 +73,9 @@ then rank. The app lists additional legal shapes in each game’s rules.
   paying side cancel tribute.
 - [Zheng Shangyou](https://www.pagat.com/climbing/shangyou.html) uses
   individual rankings and a joker deck. Extra cards go to the first seats.
-  Scores descend from player count minus one in steps of two. Last and
-  first exchange high and low cards automatically before the next hand.
+  Both jokers together beat any four of a kind. Scores descend from player
+  count minus one in steps of two. Last and first exchange high and low
+  cards automatically. Last place leads the next hand even with No Tribute.
 - [Five Ten King](https://www.80166.com/guide/rule/wsk.html) uses a
   two-deck fixed-partner variant here. Mixed 5-10-K beats a regular play.
   A suited set wins over mixed, ordered ♦ ♣ ♥ ♠. Four of a kind or more
@@ -97,7 +98,11 @@ then rank. The app lists additional legal shapes in each game’s rules.
   and six for a sweep. No royalties or special declarations.
 - [Tractor](https://www.pagat.com/kt5/tractor.html) uses two full joker
   decks, opposite partners and level 2 to start. The dealer selects trump
-  and buries eight. Lead a single, pair or consecutive pairs of the same
+  and buries eight. The chosen suit, every card at the dealer team's level
+  and all jokers form one trump suit. The big joker beats the small joker,
+  followed by the chosen suit's level card, the other level cards (tied)
+  and the remaining trumps. Ordinary ranks run from ace down to two,
+  skipping the level. Lead a single, pair or consecutive pairs of the same
   suit. Follow suit, then match the full run of pairs if possible or play
   as many pairs as possible. Only a complete trump shape can cut.
   Fives score 5 and tens and kings score 10. Challengers winning the last
@@ -109,7 +114,8 @@ then rank. The app lists additional legal shapes in each game’s rules.
   private cards, a one-point ante and a base of 1–5. Looking doubles
   the price. Comparing doubles it again and eliminates the weaker hand
   or the challenger on a tie. Trips beat straight flush, flush, straight,
-  pair and high card in descending order. A-2-3 is low. There is no
+  pair and high card in descending order. A-2-3 is the lowest straight
+  and, when suited, the lowest straight flush. There is no
   special 2-3-5. After six paid or folded turns per starting seat in
   total, compare all survivors, breaking an exact tie by seat order.
   Only in-game points are used.

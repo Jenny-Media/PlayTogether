@@ -224,6 +224,20 @@ extension Table {
                 }
             }
         }
+        // Prefer natural replies. Before spending a bomb or passing, try completing
+        // a pair or triple with one or both heart level cards.
+        if variant == .guandan, let lead, opening?.shape == .set, (2...3).contains(lead.cards.count),
+           priority?.0 != 0 {
+            let wilds = hand.filter { $0.hearts && $0.rank == levelRank }
+            if !wilds.isEmpty {
+                for rank in keys where rank < 16 {
+                    let naturals = groups[rank]!.filter { !wilds.contains($0) }
+                    let needed = lead.cards.count - naturals.count
+                    guard !naturals.isEmpty, needed > 0, needed <= wilds.count else { continue }
+                    offer(naturals + wilds.prefix(needed))
+                }
+            }
+        }
         offer(hand.filter { $0.rank > 15 })
         if variant == .redTen { offer(hand.filter(\.redTen)) }
         if variant == .fiftyK {

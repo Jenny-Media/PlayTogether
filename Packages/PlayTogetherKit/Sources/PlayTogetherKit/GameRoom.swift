@@ -144,6 +144,9 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     private var teams: [Int?]
     private var started = false
     private var resultSeats: [RoomSeat]?
+    // Only the host keeps this history. An older fixed-table guest sends the
+    // same request for an automatic retry and for a deliberate new join.
+    private var releasedTokens: Set<UUID>?
     private var connections: [Int: UUID] = [:]
     private var accepted: Set<UUID> = []
     private var receipts: [Int: RoomReceipt] = [:]
@@ -153,7 +156,7 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     // Connections are process-local. Restoring a host save reserves every guest seat offline.
     private enum CodingKeys: CodingKey {
         case id, allowsComputers, game, revision, occupants, teams, started
-        case accepted, receipts, submitted, turnRevision, resultSeats, unified, ruleReview
+        case accepted, receipts, submitted, turnRevision, resultSeats, unified, ruleReview, releasedTokens
     }
 
     public init(id: UUID = UUID(), game: Game, hostName: String, teams: [Int?]? = nil,
@@ -217,6 +220,9 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
             case .guest(_, let token) where !tokens.insert(token).inserted: return false
             default: break
             }
+        }
+        if let releasedTokens {
+            guard unified == nil, game.lobbyRulesID != nil, releasedTokens.isDisjoint(with: tokens) else { return false }
         }
         return receipts.allSatisfy { seat, receipt in
             occupants.indices.contains(seat) && accepted.contains(receipt.id)
@@ -309,29 +315,51 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         revision += 1
     }
 
-    /// Change an unstarted fixed-seat table without dropping a guest or their reservation.
+    /// A waiting rematch is also a lobby. Every completed hand has an accepted
+    /// move, and those IDs survive rematches, seat releases and host restores.
+    public var canConfigureFixedLobby: Bool {
+        unified == nil && !started && accepted.isEmpty
+    }
+
+    /// Change the initial fixed-seat table without dropping guests or their reservations.
     mutating func configureFixedLobby(_ next: Game, expectedRevision: Int, computers: [String]) throws {
         let humans = next.seatCount - computers.count
-        guard unified == nil, !started, revision == expectedRevision, humans >= 2,
+        let members = occupants.indices.filter { index in
+            switch occupants[index] {
+            case .host, .guest: true
+            case .open, .computer: false
+            }
+        }
+        guard canConfigureFixedLobby, revision == expectedRevision, humans >= 2,
               teams.allSatisfy({ $0 == nil }), computers.isEmpty || allowsComputers || game.canEnableLobbyComputers,
-              next.turn != .finished, Self.validTurn(next, seats: next.seatCount),
-              seats.dropFirst(humans).allSatisfy({ $0.status == .open || $0.status == .computer })
+              next.turn != .finished, Self.validTurn(next, seats: next.seatCount), members.count <= humans
         else { throw RoomError.notReady }
+        // Keep seat numbers unless a guest would fall outside the new human seats.
+        // In that case close gaps in order, moving all per-seat state together.
+        let compact = members.contains { $0 >= humans }
         var updated = [Occupant](repeating: .open, count: humans)
-        for index in occupants.indices.prefix(humans) {
-            if case .computer = occupants[index] { continue }
-            updated[index] = occupants[index]
+        var newConnections = [Int: UUID]()
+        var newReceipts = [Int: RoomReceipt]()
+        var pending = Set<Int>()
+        let changed = game.lobbyRulesID != next.lobbyRulesID
+        for (offset, old) in members.enumerated() {
+            let seat = compact ? offset : old
+            updated[seat] = occupants[old]
+            newConnections[seat] = connections[old]
+            newReceipts[seat] = receipts[old]
+            if old != 0 && (changed || ruleReview?.seats.contains(old) == true) {
+                pending.insert(seat)
+            }
         }
         if game.canEnableLobbyComputers { allowsComputers = true }
         occupants = updated + computers.map(Occupant.computer)
         teams = Array(repeating: nil, count: next.seatCount)
-        receipts = receipts.filter { $0.key < humans }
-        if game.lobbyRulesID != next.lobbyRulesID {
-            let guests = Set(updated.indices.filter { index in
-                if case .guest = updated[index] { return true }
-                return false
-            })
-            ruleReview = guests.isEmpty ? nil : LobbyRuleReview(id: UUID(), seats: guests)
+        connections = newConnections
+        receipts = newReceipts
+        if changed {
+            ruleReview = pending.isEmpty ? nil : LobbyRuleReview(id: UUID(), seats: pending)
+        } else {
+            ruleReview?.seats = pending
         }
         game = next
         seatingChanged()
@@ -416,6 +444,16 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         seatingChanged()
     }
 
+    var needsLobbyProtection: Bool { ruleReview != nil || releasedTokens != nil }
+
+    func wasReleased(_ token: UUID) -> Bool { releasedTokens?.contains(token) == true }
+
+    private mutating func recordRelease(at seat: Int) {
+        guard unified == nil, game.lobbyRulesID != nil, case .guest(_, let token) = occupants[seat] else { return }
+        if releasedTokens == nil { releasedTokens = [] }
+        releasedTokens?.insert(token)
+    }
+
     func reservation(for token: UUID) -> Int? {
         occupants.firstIndex { occupant in
             if case .guest(_, let saved) = occupant { return saved == token }
@@ -446,7 +484,7 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
               unified == nil || phase == .lobby || phase == .finished else {
             throw RoomError.unavailableSeat
         }
-        try release(seat)
+        try release(seat, byHost: true)
     }
 
     private mutating func changingOccupant(at seat: Int) throws {
@@ -454,12 +492,13 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         else { try game.changeLobbyOccupant(at: seat) }
     }
 
-    private mutating func release(_ seat: Int) throws {
+    private mutating func release(_ seat: Int, byHost: Bool = false) throws {
         // Checkpoints from earlier builds may predate the frozen result roster.
         if phase == .finished, resultSeats == nil { resultSeats = seats }
         if unified == nil || (started && phase != .finished && game.requiresPlayer(at: seat)) {
             try changingOccupant(at: seat)
         }
+        if byHost { recordRelease(at: seat) }
         unified?.members[seat] = nil
         unified?.preferences[seat] = nil
         connections[seat] = nil
@@ -476,7 +515,10 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
             throw RoomError.alreadyConnected
         }
         try changingOccupant(at: seat)
+        recordRelease(at: seat)
         clearReview(at: seat)
+        releasedTokens?.remove(token)
+        if releasedTokens?.isEmpty == true { releasedTokens = nil }
         occupants[seat] = .guest(name, token)
         connections[seat] = connection
         receipts[seat] = nil
@@ -487,6 +529,7 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         guard allowsComputers else { throw RoomError.computersDisabled }
         try checkReplacement(at: seat)
         try changingOccupant(at: seat)
+        recordRelease(at: seat)
         clearReview(at: seat)
         occupants[seat] = .computer(name)
         receipts[seat] = nil

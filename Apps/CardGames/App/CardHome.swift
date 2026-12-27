@@ -59,6 +59,7 @@ struct CardHome: View {
                     .ignoresSafeArea()
             }
         }
+        .preferredColorScheme(.dark)
     }
 
     private var chooser: some View {
@@ -278,8 +279,19 @@ struct CardRules: View {
                         Text("轻点手牌选择或取消。拖动一张牌或已选牌组到桌上即可出牌，也可以选好后点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
                     }
                 } else {
-                    Section("玩法") { Text(game.details) }
-                    if let variant = game.variant, ![.tractor, .goldenFlower, .thirteen].contains(variant) {
+                    Section("玩法") { Text(game.details).accessibilityIdentifier("card-details") }
+                    if game.variant == .tractor {
+                        Section("主牌") {
+                            Text("首局打 2，以后打庄家队的级别。主牌包括庄家选的花色、所有花色的级牌和大小王。")
+                                .accessibilityIdentifier("tractor-trump")
+                            Text("大王最大，其次是小王、主花色级牌、其他花色级牌（同大），再到其余主牌。普通牌从 A 到 2 递减，跳过级牌。")
+                        }
+                        Section("跟牌") {
+                            Text("跟足首家张数。主牌算一门。必须先跟同门，不够时全跟，再用其他牌补足。缺门时，可用同牌型的主牌毙牌。")
+                            Text("领对子时，有同门对子必须跟。领拖拉机时，有同门等长拖拉机必须跟，否则尽量多跟同门对子。")
+                                .accessibilityIdentifier("tractor-follow")
+                        }
+                    } else if let variant = game.variant, ![.goldenFlower, .thirteen].contains(variant) {
                         Section("跟牌") {
                             Text("按相同牌型和张数压过上家，或用更大的炸弹。其他人都不出时可重新领出。")
                             if variant == .guandan {

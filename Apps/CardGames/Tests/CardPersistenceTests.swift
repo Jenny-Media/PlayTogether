@@ -132,7 +132,7 @@ final class CardPersistenceTests: XCTestCase {
         var room = try CardMatch.room(host: "A", humanCount: 2, computerName: "CPU")
         let token = UUID(), guest = UUID()
         try room.join(name: "A", token: token, connection: guest)
-        let labels = room.seats.map { CardNickname.label(for: $0, among: room.seats) }
+        let labels = CardNickname.labels(for: room.seats)
         XCTAssertEqual(Set(labels).count, 4)
         try room.start()
         while let seat = room.game.board?.turn {
@@ -147,7 +147,7 @@ final class CardPersistenceTests: XCTestCase {
         let data = try JSONEncoder().encode(left)
         left = try JSONDecoder().decode(GameRoom<CardMatch>.self, from: data)
         let result = try XCTUnwrap(left.hostSnapshot.resultSeats)
-        XCTAssertEqual(result.map { CardNickname.label(for: $0, among: result) }, labels)
+        XCTAssertEqual(CardNickname.labels(for: result), labels)
         XCTAssertEqual(left.game.board?.winner, room.game.board?.winner)
         XCTAssertEqual(left.game.board?.scores, room.game.board?.scores)
         XCTAssertEqual(left.hostSnapshot.seats[1].status, .open)

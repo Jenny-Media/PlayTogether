@@ -35,6 +35,7 @@ extension Deal {
         } else {
             let play = Play(seat: seat, cards: cards)
             table.leadCombination = declared ?? table.resolve(cards, goingOut: hands[seat].isEmpty)
+            if table.variant == .guandan { table.leadLevel = table.level }
             table.lead = play
             table.last = play
             table.passed = []
@@ -57,6 +58,7 @@ extension Deal {
             }
             table.lead = nil
             table.leadCombination = nil
+            table.leadLevel = nil
             table.passed = []
             let partner = (leader + 2) % hands.count
             if !hands[leader].isEmpty { table.turn = leader }

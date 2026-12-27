@@ -374,8 +374,8 @@
     },
     "单、对、三、三带一或一对、顺子、连对、飞机带单或对、四带二单或二对。炸弹、王炸、春天翻倍。地主输赢双份。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, runs, planes with wings and quads with two singles or pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, series, aviones con alas y póquer con dos cartas o parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, planes with singles or pairs, and quads with two singles or two pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas, aviones con cartas sueltas o parejas y póquer con dos cartas o dos parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble." } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶一或一對、順子、連對、飛機帶單或對、四帶二單或二對。炸彈、王炸、春天翻倍。地主輸贏雙份。" } }
       }
     },
@@ -400,18 +400,46 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點手牌依次排入，點已排的牌可撤回。頭道只比高牌、對子、三條。逐家逐道比較，勝一道得 1 分。" } }
       }
     },
-    "可领单、对或同花连续对子。跟同门，优先跟拖拉机和对子，缺门可主杀。5 计 5 分，10 和 K 各 10 分。": {
+    "可领单张、对子或同一门的连对（拖拉机）。5 计 5 分，10 和 K 各计 10 分。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Lead one card, a pair or consecutive pairs of one suit. Follow suit and match consecutive pairs or pairs if possible. Trump when void. Fives score 5, tens and kings 10." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Sal con carta, pareja o parejas consecutivas del mismo palo. Sigue el palo y las parejas consecutivas o parejas si puedes. Sin ese palo puedes fallar. Los cincos valen 5, los dieces y reyes 10." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可領單、對或同花連續對子。跟同門，優先跟拖拉機和對子，缺門可主殺。5 計 5 分，10 和 K 各 10 分。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Lead a single, a pair or consecutive pairs of one suit (a tractor). Fives score 5 points. Tens and kings score 10 each." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sal con una carta, una pareja o parejas consecutivas del mismo palo (un tractor). Cada 5 vale 5 puntos. Cada 10 y cada K valen 10." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可領單張、對子或同一門的連對（拖拉機）。5 計 5 分，10 和 K 各計 10 分。" } }
       }
     },
-    "单、对、三、三带对、顺子、连对、连三和炸弹。名次每差一位相差 2 分，所有人的得分之和为零。": {
+    "首局打 2，以后打庄家队的级别。主牌包括庄家选的花色、所有花色的级牌和大小王。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Places are two points apart. Scores sum to zero." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, full, escaleras, parejas o tríos seguidos y bombas. Dos puntos separan cada puesto. La suma es cero." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶對、順子、連對、連三和炸彈。名次每差一位相差 2 分，所有人的得分之和為零。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Start at level 2. Each hand uses the dealer’s team level. The chosen suit, all cards of that level in every suit and both jokers count as trump." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se empieza en el nivel 2. En cada mano rige el nivel del equipo que reparte. Son triunfos el palo elegido, las cartas de ese nivel de todos los palos y ambos comodines." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "首局打 2，以後打莊家隊的級別。主牌包括莊家選的花色、所有花色的級牌和大小王。" } }
+      }
+    },
+    "大王最大，其次是小王、主花色级牌、其他花色级牌（同大），再到其余主牌。普通牌从 A 到 2 递减，跳过级牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The big joker beats the small joker, followed by the level card in the chosen suit, then the other level cards (tied). The remaining trumps and each side suit rank from A down to 2, skipping the level." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El comodín grande supera al pequeño. Les siguen la carta de nivel del palo elegido y las cartas de nivel de los demás palos (empatadas). Las demás cartas de cada palo van del as al 2, sin el nivel." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "大王最大，其次是小王、主花色級牌、其他花色級牌（同大），再到其餘主牌。普通牌從 A 到 2 遞減，跳過級牌。" } }
+      }
+    },
+    "跟足首家张数。主牌算一门。必须先跟同门，不够时全跟，再用其他牌补足。缺门时，可用同牌型的主牌毙牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play as many cards as the leader. All trumps form one suit. Follow the led suit. If you’re short, play all you have in that suit and fill with other cards. If you have none, you can win with trumps of the same shape." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega tantas cartas como quien salió. Los triunfos forman un solo palo. Sigue el palo de salida. Si te faltan cartas de ese palo, juega todas las que tengas y completa con otras. Si no tienes ninguna, puedes cortar con triunfos de la misma combinación." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟足首家張數。主牌算一門。必須先跟同門，不夠時全跟，再用其他牌補足。缺門時，可用同牌型的主牌斃牌。" } }
+      }
+    },
+    "领对子时，有同门对子必须跟。领拖拉机时，有同门等长拖拉机必须跟，否则尽量多跟同门对子。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Against a pair, you must play a pair in the led suit if you can. Against a tractor, match its full length in that suit if possible. Otherwise play as many pairs in that suit as you can." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si sale una pareja, debes jugar otra del mismo palo si puedes. Si sale un tractor, debes igualar su longitud en ese palo si puedes. Si no, juega tantas parejas de ese palo como puedas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "領對子時，有同門對子必須跟。領拖拉機時，有同門等長拖拉機必須跟，否則盡量多跟同門對子。" } }
+      }
+    },
+    "单、对、三、三带对、顺子、连对、连三和炸弹。大小王一起出是最大的炸弹，能压任何四张炸弹。名次每差一位相差 2 分，所有人的得分之和为零。下一局由末游先出。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Both jokers together form the highest bomb and beat any four of a kind. Places are two points apart. Scores sum to zero. Last place leads the next hand." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, full, escaleras, parejas o tríos seguidos y bombas. Los dos comodines juntos forman la bomba más alta y superan a cualquier póquer. Dos puntos separan cada puesto. La suma es cero. Quien quede en último lugar abre la siguiente mano." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶對、順子、連對、連三和炸彈。大小王一起出是最大的炸彈，能壓任何四張炸彈。名次每差一位相差 2 分，所有人的得分之和為零。下一局由末游先出。" } }
       }
     },
     "单、对、三、三带对、顺子、连对、连三。炸弹从小到大为杂色五十K、同花五十K、四张及以上、四王。": {
@@ -428,11 +456,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、順子、連對、連三、四張炸彈。紅十單張最大，雙紅十壓炸彈。每人按對方人數計輸贏。" } }
       }
     },
-    "每人起始出 1 分，跟分上限 5。看牌后翻倍，比牌再翻倍，平牌挑战方负。豹子、同花顺、同花、顺子、对子、高牌依次递减。": {
+    "每人起始出 1 分，跟分上限 5。看牌后翻倍，比牌再翻倍，平牌挑战方负。豹子、同花顺、同花、顺子、对子、高牌依次递减。A-2-3 是最小的顺子，同花色时是最小的同花顺。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Start at one point each, base capped at five. Looking doubles the cost, comparing doubles it again. Challenger loses ties. Trips beat straight flush, flush, straight, pair and high card in that order." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cada uno aporta un punto, base máxima de cinco. Mirar duplica el coste y comparar vuelve a duplicarlo. En empate pierde quien reta. De mayor a menor, trío, escalera de color, color, escalera, pareja y carta alta." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人起始出 1 分，跟分上限 5。看牌後翻倍，比牌再翻倍，平牌挑戰方負。豹子、同花順、同花、順子、對子、高牌依次遞減。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Start at one point each, base capped at five. Looking doubles the cost, comparing doubles it again. Challenger loses ties. Trips beat straight flush, flush, straight, pair and high card in that order. A-2-3 is the lowest straight and, when suited, the lowest straight flush." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cada uno aporta un punto, base máxima de cinco. Mirar duplica el coste y comparar vuelve a duplicarlo. En empate pierde quien reta. De mayor a menor, trío, escalera de color, color, escalera, pareja y carta alta. A-2-3 es la escalera más baja y, si las tres cartas son del mismo palo, la escalera de color más baja." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人起始出 1 分，跟分上限 5。看牌後翻倍，比牌再翻倍，平牌挑戰方負。豹子、同花順、同花、順子、對子、高牌依次遞減。A-2-3 是最小的順子，同花色時是最小的同花順。" } }
       }
     },
     "接替申请 %lld": {
@@ -2101,10 +2129,17 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "等待確認規則 · %@" } }
       }
     },
+    "确认并加入": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm and join" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Confirmar y unirme" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "確認並加入" } }
+      }
+    },
     "请重新查看房间设置后再加入。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Review the latest room settings before joining again." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Comprueba los ajustes actuales de la sala antes de volver a unirte." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Review the room settings again before joining." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Vuelve a revisar los ajustes de la sala antes de unirte." } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "請重新查看房間設定後再加入。" } }
       }
     },

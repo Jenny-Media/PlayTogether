@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Network
 @testable import PlayTogetherKit
@@ -11,6 +12,7 @@ private struct SealedChoices: RoomGame {
     }
 
     let seatCount: Int
+    var lobbyRulesID: String?
     var choices: [Int: String] = [:]
     var turn: RoomTurn { choices.count == seatCount ? .finished : .simultaneous(Set(0..<seatCount)) }
     func view(for seat: Int) -> View {
@@ -83,6 +85,41 @@ final class NearbyHostRecoveryTests: XCTestCase {
         }
         try host.start()
         try await waitUntil { guests.allSatisfy { $0.0.snapshot?.phase == .playing } }
+    }
+
+    @MainActor
+    func testFixedCheckpointProtectsPendingReviewAndReleasedSeatFromOlderHosts() throws {
+        let storage = TestHostStorage()
+        let recovery = NearbyHostRecovery(storage: storage, rulesVersion: "1")
+        let service = NearbyService(type: "_choices._tcp", inviteScheme: "choices")
+        let key = Curve25519.KeyAgreement.PrivateKey()
+        let standard = SealedChoices(seatCount: 2, lobbyRulesID: "standard")
+        var room = try GameRoom(game: standard, hostName: "Host")
+        let connection = UUID(), token = UUID()
+        try room.join(name: "Guest", token: token, connection: connection)
+
+        func checkpoint(_ format: Int) throws -> GameRoom<SealedChoices> {
+            try recovery.save(room, name: "Host", key: key, service: service, gameID: "choices", version: "1", creating: false)
+            let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(storage.bytes)) as? [String: Any])
+            XCTAssertEqual((saved["header"] as? [String: Any])?["format"] as? Int, format)
+            return try XCTUnwrap(recovery.load(SealedChoices.self, service: service, gameID: "choices")?.room)
+        }
+
+        _ = try checkpoint(1)
+        try room.configureFixedLobby(SealedChoices(seatCount: 2, lobbyRulesID: "custom"),
+                                     expectedRevision: room.revision, computers: [])
+        try room.confirmLobbyRules(XCTUnwrap(room.ruleReview?.id), from: connection)
+        try room.configureFixedLobby(standard, expectedRevision: room.revision, computers: [])
+        var restored = try checkpoint(3)
+        try restored.join(name: "Guest", token: token, connection: connection)
+        XCTAssertThrowsError(try restored.start())
+        try room.confirmLobbyRules(XCTUnwrap(room.ruleReview?.id), from: connection)
+        _ = try checkpoint(1)
+        room.disconnect(connection)
+        try room.openSeat(at: 1)
+        XCTAssertTrue(try checkpoint(3).wasReleased(token))
+        try room.join(name: "Guest", token: token, connection: UUID())
+        XCTAssertFalse(try checkpoint(1).wasReleased(token))
     }
 
     @MainActor

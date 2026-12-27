@@ -22,7 +22,9 @@ count under the name. **Create Room** opens a waiting room for that game.
 Share the QR, link or four-character code. In **Game and players**, select a
 different game or reserve fewer human seats to fill the rest with computers.
 The host and at least one guest must play. Changes keep the room code and
-cannot remove a guest. Open **Custom rules** in the same editor for
+cannot remove a guest. When shrinking the room would displace a guest,
+the remaining players move up in order and keep their reservations and
+pending confirmations. Open **Custom rules** in the same editor for
 one switch per title or two independent switches for Run Fast. A new room
 always uses standard rules. **Reset to standard** clears just the rule
 changes. Switching games also resets the rule choices.
@@ -37,11 +39,23 @@ Changing only the number of players leaves confirmations intact.
 **Join Room** opens the free nearby browser directly. Enter a nickname,
 scan the QR, enter the code or choose a nearby table. Check the advertised
 game, seat counts and each custom setting before joining. **Rules and scoring**
-opens the complete active rules from the preview, lobby or table. A stale
-join returns to the latest preview. A guest can reconnect automatically
-while their seat is reserved. Releasing the seat requires a fresh preview
-and an explicit Join. A deal, saved hand and rematch all keep their
-original rules. Start a new room to change a running series.
+opens the complete active rules from the preview, lobby or table. If the host
+changes the setup during preview, Join shows the updated settings for
+confirmation. Another change closes that confirmation. A stale join returns
+to the latest preview if a seat is available. If the room is full or the
+remaining seats are reserved for others, the guest sees the rejection.
+
+A guest can reconnect automatically while their seat is reserved. After
+release, a current guest must preview the table and tap Join again. Older
+Big Two guests cannot distinguish a new Join from a retry, so the host
+must approve their seat request. A change to the advertised setup cancels
+that request. When names overlap, use the seat numbers to identify players.
+
+A host save with pending rule confirmations or released seats requires
+a current build to restore it. A deal, saved hand and rematch all keep their
+original rules. **Game and players** is available only before the first
+hand, even if a rematch returns to the lobby to wait for a guest.
+Start a new room to change a running series.
 
 Replacing a player in a waiting rematch starts a fresh series under the
 same rules, including a new deal without prior tribute or levels. Once

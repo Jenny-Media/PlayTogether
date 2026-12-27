@@ -13,6 +13,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
     private let roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)?
     private let previewBeforeJoining: Bool
     private let inviteFirst: Bool
+    private let seatLabels: [String]
     private let waitingLabel: LocalizedStringKey?
     private let host: (@MainActor () throws -> Void)?
     private let authorizeStart: @MainActor () -> Bool
@@ -34,6 +35,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)? = nil,
                 previewBeforeJoining: Bool = false,
                 inviteFirst: Bool = false,
+                seatLabels: [String] = [],
                 waitingLabel: LocalizedStringKey? = nil,
                 host: (@MainActor () throws -> Void)?,
                 authorizeStart: @escaping @MainActor () -> Bool,
@@ -48,6 +50,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         self.roomDetails = roomDetails
         self.previewBeforeJoining = previewBeforeJoining
         self.inviteFirst = inviteFirst
+        self.seatLabels = seatLabels
         self.waitingLabel = waitingLabel
         self.host = host
         self.authorizeStart = authorizeStart
@@ -236,7 +239,8 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         }
         do {
             try join(room)
-            invitation = nil
+            // A preview may need a final settings check before the app starts connecting.
+            if session.status != .browsing { invitation = nil }
             message = nil
         } catch { message = .joinFailed }
     }
@@ -245,7 +249,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         Section(labels(.players)) {
             ForEach(snapshot.seats) { seat in
                 HStack {
-                    if let name = seat.name { Text(verbatim: name) } else { Text(labels(.emptySeat)) }
+                    if let name = seat.name {
+                        Text(verbatim: seatLabels.indices.contains(seat.id) ? seatLabels[seat.id] : name)
+                    } else { Text(labels(.emptySeat)) }
                     Spacer()
                     if let waitingLabel, snapshot.waitingSeats?.contains(seat.id) == true {
                         Text(waitingLabel).font(.caption).foregroundStyle(.secondary)
@@ -254,7 +260,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                     if seat.id == snapshot.viewer { Text(labels(.you)).foregroundStyle(.secondary) }
                 }
                 .accessibilityElement(children: .combine)
-                if session.isHost && seat.status == .disconnected {
+                if session.isHost && (seat.status == .disconnected ||
+                    (seat.status == .open && !session.replacementRequests.isEmpty &&
+                     seat.id == snapshot.seats.first(where: { $0.status == .open })?.id)) {
                     NearbySeatControls(session: session, seatID: seat.id, labels: labels)
                 }
             }

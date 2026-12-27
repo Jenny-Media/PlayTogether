@@ -143,13 +143,7 @@ struct CardGamesRoot: View {
     private var names: [String] {
         if online, let snapshot = session.snapshot {
             let roster = snapshot.resultSeats ?? snapshot.seats
-            return roster.map { seat in
-                if seat.id == snapshot.viewer { return GameLanguage.text("你") }
-                if seat.status == .computer, let count = snapshot.game?.humanCount {
-                    return GameLanguage.text("电脑 \(seat.id - count + 1)")
-                }
-                return CardNickname.label(for: seat, among: roster)
-            }
+            return CardNickname.labels(for: roster, viewer: snapshot.viewer, humanCount: snapshot.game?.humanCount)
         }
         return [GameLanguage.text("你")] + (1..<(local?.seatCount ?? 4)).map { GameLanguage.text("电脑 \($0)") }
     }
@@ -200,6 +194,15 @@ struct CardGamesRoot: View {
         .sheet(item: $rulesGame, onDismiss: presentInvitation) { setup in
             CardRules(setup: setup, practice: mode == .home && !access.practice(for: setup.game).resuming)
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: showRules) {
+            // Closing the rules lets the UI test trigger each edit without timers.
+            if !showRules, refreshPreview, session.status == .browsing, let testHost {
+                changeLoopbackRules()
+                _ = session.discoverLoopback(testHost)
+            }
+        }
+        #endif
         .onChange(of: session.snapshot?.lobbyTitle) {
             if online { rulesGame = nil }
         }
@@ -263,7 +266,7 @@ struct CardGamesRoot: View {
         .onChange(of: session.status) {
             if online && !session.isHost && session.status != .joined { pending = nil }
             #if DEBUG && targetEnvironment(simulator)
-            if session.status == .joined { changeLoopbackRules() }
+            if session.status == .joined && !refreshPreview { changeLoopbackRules() }
             #endif
         }
         .onChange(of: access.busy) { if !access.busy { presentInvitation() } }
@@ -281,7 +284,7 @@ struct CardGamesRoot: View {
 
     private func table(_ position: CardPosition) -> some View {
         return VStack(spacing: 6) {
-            HStack {
+            let bar = HStack {
                 Button {
                     pending = nil
                     if online && position.seat != nil { confirmLeave = true }
@@ -303,6 +306,10 @@ struct CardGamesRoot: View {
                 }
                 .accessibilityIdentifier("card-rules")
                 .disabled(pending != nil)
+            }
+            ViewThatFits(in: .horizontal) {
+                bar
+                bar.labelStyle(.iconOnly)
             }
             .frame(minHeight: 44).padding(.horizontal)
             if online {
@@ -471,10 +478,12 @@ struct CardGamesRoot: View {
     #if DEBUG && targetEnvironment(simulator)
     // Drive the real guest UI and transport without advertising a test table on the LAN.
     @State private var testHost: CardSession?
+    private var refreshPreview: Bool { ProcessInfo.processInfo.arguments.contains("--ui-test-refresh-preview") }
     private func previewLoopbackRoom() async throws {
         let host = CardSession.forCards()
-        var setup = CardTitle(.runFast).standardRoom
-        setup.rules = .fullWingsCountLast
+        let tractor = ProcessInfo.processInfo.arguments.contains("--ui-test-tractor")
+        var setup = CardTitle(tractor ? .tractor : .runFast).standardRoom
+        setup.rules = tractor ? .flatBottom : (refreshPreview ? .fullWings : .fullWingsCountLast)
         let room = try CardMatch.room(host: "Lin", setup: setup, computerName: "CPU")
         try host.host(room, name: "Lin", advertise: false)
         testHost = host
@@ -486,9 +495,9 @@ struct CardGamesRoot: View {
     }
 
     private func changeLoopbackRules() {
-        guard let testHost, let room = testHost.hostRoom, room.game.setup.rules == .fullWingsCountLast else { return }
+        guard let testHost, let room = testHost.hostRoom, room.game.setup.game.variant == .runFast else { return }
         var setup = room.game.setup
-        setup.rules = .countLast
+        setup.rules = setup.rules == .countLast ? .fullWings : .countLast
         try? testHost.configureFixedLobby(CardMatch(setup: setup), expected: room, computers: [])
     }
     #endif

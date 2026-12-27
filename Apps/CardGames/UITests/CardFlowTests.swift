@@ -253,6 +253,27 @@ final class CardFlowTests: XCTestCase {
         capture("cards-resume")
     }
 
+    func testLocalizedLandlordAttachmentsAndReturnHome() {
+        for (language, attachments) in [("en", "triples with a single or a pair"),
+                                        ("es", "tríos con una carta o una pareja")] {
+            let app = launch(language)
+            app.buttons["card-choose"].tap()
+            app.buttons["game-landlord"].tap()
+            app.buttons["card-practice"].tap()
+            XCTAssertTrue(app.buttons["bid-3"].waitForExistence(timeout: 6))
+            app.buttons["card-rules"].tap()
+            let details = app.staticTexts["card-details"]
+            XCTAssertTrue(details.waitForExistence(timeout: 5))
+            XCTAssertTrue(details.label.contains(attachments))
+            capture("landlord-rules-\(language)")
+            app.buttons["card-close-rules"].tap()
+            app.buttons["card-leave"].tap()
+            XCTAssertTrue(app.buttons["card-practice"].waitForExistence(timeout: 5))
+            capture("home-after-landlord-\(language)")
+            app.terminate()
+        }
+    }
+
     func testTenTitlesAndLandlordPractice() {
         let app = launch()
         app.buttons["card-choose"].tap()
@@ -319,7 +340,7 @@ final class CardFlowTests: XCTestCase {
 
     func testRevealAndScoringRules() {
         let app = launch()
-        for (title, detail) in [("goldenFlower", "全部亮牌"), ("thirteen", "公开每人的三道牌"),
+        for (title, detail) in [("goldenFlower", "全部亮牌"), ("shangyou", "能压任何四张炸弹"), ("thirteen", "公开每人的三道牌"),
                                 ("tractor", "40–79"), ("fiftyK", "每张 5 计 5 分")] {
             app.buttons["card-choose"].tap()
             let game = app.buttons["game-" + title]
@@ -329,12 +350,39 @@ final class CardFlowTests: XCTestCase {
             app.buttons["card-rules"].tap()
             let close = app.buttons["card-close-rules"]
             XCTAssertTrue(close.waitForExistence(timeout: 4))
-            let scoring = app.staticTexts["card-scoring"]
+            if title == "goldenFlower" {
+                XCTAssertTrue(app.staticTexts["card-details"].label.contains("A-2-3 是最小的顺子，同花色时是最小的同花顺"))
+            }
+            let scoring = app.staticTexts[title == "shangyou" ? "card-details" : "card-scoring"]
             for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
             XCTAssertTrue(scoring.label.contains(detail), scoring.label)
             capture("scoring-" + title)
             close.tap()
         }
+    }
+
+    func testGoldenFlowerNamesAtAccessibilitySize() {
+        let app = launch("en", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        app.buttons["card-choose"].tap()
+        let game = app.buttons["game-goldenFlower"]
+        XCTAssertTrue(app.buttons["game-landlord"].waitForExistence(timeout: 5))
+        for _ in 0..<6 where !game.exists || !game.isHittable { app.swipeUp() }
+        game.tap()
+        let practice = app.buttons["card-practice"]
+        for _ in 0..<4 where !practice.exists || !practice.isHittable { app.swipeUp() }
+        practice.tap()
+        XCTAssertTrue(app.buttons["flower-peek"].waitForExistence(timeout: 5))
+        let badges = app.descendants(matching: .any)
+        for seat in 1...3 {
+            let badge = badges["family-seat-\(seat)"]
+            XCTAssertTrue(badge.exists)
+            XCTAssertTrue(badge.label.contains("Computer \(seat)"), badge.label)
+        }
+        capture("flower-large-names")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(app.buttons["flower-peek"].waitForExistence(timeout: 5))
+        capture("flower-large-names-wide")
     }
 
     func testOtherTablesAndPrivateActions() throws {
@@ -516,6 +564,80 @@ final class CardFlowTests: XCTestCase {
         for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
         XCTAssertTrue(scoring.label.contains("Each card left costs 1 point"))
         capture("guest-scoring-en")
+        #else
+        throw XCTSkip("Loopback UI tests use the Debug simulator build")
+        #endif
+    }
+
+    func testTractorRulesBeforeJoining() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        for (language, trump, follow) in [("zh-Hans", "所有花色的级牌和大小王", "同门等长拖拉机"),
+                                         ("zh-Hant", "所有花色的級牌和大小王", "同門等長拖拉機"),
+                                         ("en", "every suit and both jokers", "match its full length"),
+                                         ("es", "todos los palos y ambos comodines", "igualar su longitud")] {
+            let app = launch(language, arguments: ["--ui-test-host", "--ui-test-invite", "--ui-test-tractor"], hostRun: UUID())
+            app.buttons["card-nearby"].tap()
+            let room = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nearby-room-'")).firstMatch
+            XCTAssertTrue(room.waitForExistence(timeout: 8))
+            room.tap()
+            let join = app.buttons["nearby-join-preview"]
+            XCTAssertTrue(join.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["change-v1-double"].exists)
+            app.buttons["card-lobby-rules"].tap()
+            let close = app.buttons["card-close-rules"]
+            XCTAssertTrue(close.waitForExistence(timeout: 4))
+            for (id, text) in [("tractor-trump", trump), ("tractor-follow", follow)] {
+                let rule = app.staticTexts[id]
+                for _ in 0..<3 where !rule.isHittable { app.swipeUp() }
+                XCTAssertTrue(rule.label.contains(text), rule.label)
+                capture("\(id)-\(language)")
+            }
+            close.tap()
+            XCTAssertTrue(join.waitForExistence(timeout: 4))
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Loopback UI tests use the Debug simulator build")
+        #endif
+    }
+
+    func testRepeatedRoomEditsRequireConfirmationBeforeJoining() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch("en", arguments: ["--ui-test-host", "--ui-test-invite", "--ui-test-refresh-preview"],
+                         hostRun: UUID())
+        app.buttons["card-nearby"].tap()
+        let room = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nearby-room-'")).firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 8))
+        room.tap()
+        let join = app.buttons["nearby-join-preview"]
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["change-v1-full"].exists)
+        // Both edits keep the listing "Custom". The second restores the first preset.
+        for id in ["change-v1-last", "change-v1-full"] {
+            app.buttons["card-lobby-rules"].tap()
+            let close = app.buttons["card-close-rules"]
+            XCTAssertTrue(close.waitForExistence(timeout: 4))
+            close.tap()
+            XCTAssertTrue(app.staticTexts[id].waitForExistence(timeout: 4))
+        }
+        for _ in 0..<3 where !join.isHittable { app.swipeUp() }
+        join.tap()
+        let confirm = app.buttons["card-confirm-join"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["change-v1-full"].exists)
+        XCTAssertTrue(app.staticTexts["standard-v1-last"].exists)
+        capture("guest-updated-settings")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(join.waitForExistence(timeout: 4))
+        join.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(join.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Waiting for the host to start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["change-v1-full"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["card-confirm-rules"].exists)
+        capture("guest-joined-after-review")
         #else
         throw XCTSkip("Loopback UI tests use the Debug simulator build")
         #endif

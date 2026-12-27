@@ -9,6 +9,19 @@ extension NearbyService.Advertisement {
     }
 }
 
+// Discovery may refresh the endpoint or seat availability without changing the rules.
+private struct CardPreview: Equatable, Identifiable {
+    let id: UUID
+    let hostKey: Data
+    let setup: TableSetup
+
+    init(_ room: NearbyService.Advertisement) {
+        id = room.id
+        hostKey = room.publicKey
+        setup = room.cardSetup
+    }
+}
+
 struct CardLobby: View {
     let session: CardSession
     @Binding var invitation: UUID?
@@ -18,22 +31,31 @@ struct CardLobby: View {
     let rules: (TableSetup) -> Void
     @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
     @State private var joining: TableSetup?
+    @State private var previewed: CardPreview?
     @State private var refreshed: UUID?
+    @State private var review: CardPreview?
+    @State private var joinFailed = false
     @State private var edit: TableSetup?
     @State private var confirm = false
 
+    private var offered: NearbyService.Advertisement? {
+        session.rooms.first(where: { $0.id == invitation })
+    }
+
     private var active: TableSetup? {
         if let id = session.snapshot?.lobbyTitle { return TableSetup(advertisement: id) }
-        if let room = session.rooms.first(where: { $0.id == invitation }) { return room.cardSetup }
-        return session.status == .browsing ? nil : joining
+        if let offered { return offered.cardSetup }
+        return session.status == .connecting || session.status == .awaitingApproval ? joining : nil
     }
 
     var body: some View {
+        let labels = CardNickname.labels(for: session.snapshot?.seats ?? [], humanCount: active?.people)
         NavigationStack {
             NearbyLobby(session: session, nickname: $nickname, invitation: $invitation,
                         labels: cardLobbyLabel, inviteURL: { URL(string: CardInvite.url(for: $0)) },
                         parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.listing },
-                        previewBeforeJoining: true, inviteFirst: true, host: nil, authorizeStart: authorize, join: join) {
+                        previewBeforeJoining: true, inviteFirst: true, seatLabels: labels,
+                        host: nil, authorizeStart: authorize, join: join) {
                 if let active {
                     Section {
                         if let invitation, refreshed == invitation {
@@ -50,20 +72,21 @@ struct CardLobby: View {
                                     .accessibilityIdentifier("card-confirm-rules")
                             } else {
                                 CardRuleChanges(setup: active)
-                                let names = snapshot.seats.filter { review.seats.contains($0.id) }
-                                    .compactMap(\.name).formatted(.list(type: .and))
+                                let names = zip(snapshot.seats, labels).compactMap { seat, label in
+                                    review.seats.contains(seat.id) ? label : nil
+                                }.formatted(.list(type: .and))
                                 Text("等待确认规则 · \(names)").foregroundStyle(.secondary)
                             }
                         } else {
                             CardRuleChanges(setup: active)
                         }
-                        if session.isHost {
+                        if session.hostRoom?.canConfigureFixedLobby == true {
                             Button("更换玩法与人数") { edit = active }
                                 .accessibilityIdentifier("card-edit-room")
                         }
                         Button("查看玩法与计分") { rules(active) }.accessibilityIdentifier("card-lobby-rules")
                     }
-                } else if invitation == nil {
+                } else if invitation == nil && session.status == .browsing {
                     Section {
                         Text("加入和重新连接免费。部分玩法会在结算时亮牌。").font(.footnote)
                         Button("查看玩法与计分") { rules(preferred.standardRoom) }.accessibilityIdentifier("card-lobby-rules")
@@ -90,8 +113,40 @@ struct CardLobby: View {
             invitation = id
             session.browse()
         }
-        .onChange(of: active?.advertisement) { previous, current in
-            if previous != nil, current != nil, session.status == .browsing { refreshed = invitation }
+        .onChange(of: offered.map(CardPreview.init), initial: true) { _, current in
+            // Never replace the settings under the confirmation button. A second
+            // edit needs another review, even if it restores the original preset.
+            review = nil
+            guard let current else { return }
+            if previewed?.id == current.id && previewed != current { refreshed = current.id }
+            previewed = current
+        }
+        .onChange(of: invitation) {
+            if invitation == nil { previewed = nil; refreshed = nil }
+        }
+        .sheet(item: $review) { preview in
+            NavigationStack {
+                List {
+                    Section {
+                        Text("请重新查看房间设置后再加入。")
+                        Text(preview.setup.summary).font(.headline)
+                        Text(preview.setup.overview)
+                        CardRuleChanges(setup: preview.setup, includeDefaults: true)
+                    }
+                    Section {
+                        Button("确认并加入") {
+                            do { try connect(preview) }
+                            catch { joinFailed = true }
+                        }
+                        .accessibilityIdentifier("card-confirm-join")
+                        if joinFailed { Text(cardLobbyLabel(.joinFailed)).foregroundStyle(.red) }
+                    }
+                }
+                .navigationTitle("加入房间").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("取消") { review = nil } }
+                }
+            }
         }
         .sheet(item: $edit) { setup in
             CardRoomEditor(session: session, setup: setup)
@@ -99,10 +154,24 @@ struct CardLobby: View {
     }
 
     private func join(_ room: NearbyService.Advertisement) throws {
+        guard let offered else { throw NearbyRoomError.unavailable }
+        let latest = CardPreview(offered)
+        guard previewed == latest, CardPreview(room) == latest, refreshed != room.id else {
+            joinFailed = false
+            review = latest
+            return
+        }
+        try connect(latest)
+    }
+
+    private func connect(_ preview: CardPreview) throws {
+        guard session.status == .browsing, let room = offered, room.admission != .full,
+              CardPreview(room) == preview else { throw NearbyRoomError.unavailable }
         let token = try CardReservation.token(for: room)
         try session.join(room, name: CardNickname.clean(nickname), token: token)
         joining = room.cardSetup
-        refreshed = nil
+        review = nil
+        invitation = nil
     }
 }
 

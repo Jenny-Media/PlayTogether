@@ -3,10 +3,20 @@ import PlayTogetherKit
 import PlayTogetherUI
 
 enum CardNickname {
-    static func label(for seat: RoomSeat, among seats: [RoomSeat]) -> String {
-        guard let name = seat.name, !name.isEmpty else { return GameLanguage.text("玩家 \(seat.id + 1)") }
-        guard seats.contains(where: { $0.id != seat.id && $0.name == name }) else { return name }
-        return "\(seat.id + 1) · \(name)"
+    /// Localize first. A translated computer name or "You" can match a nickname
+    /// even when all of the names stored by the host are distinct.
+    static func labels(for seats: [RoomSeat], viewer: Int? = nil, humanCount: Int? = nil) -> [String] {
+        let names = seats.map { seat in
+            if seat.id == viewer { return GameLanguage.text("你") }
+            if seat.status == .computer, let humanCount {
+                return GameLanguage.text("电脑 \(seat.id - humanCount + 1)")
+            }
+            guard let name = seat.name, !name.isEmpty else { return GameLanguage.text("玩家 \(seat.id + 1)") }
+            return name
+        }
+        guard Set(names).count < names.count else { return names }
+        // Number the whole roster so another nickname cannot impersonate a numbered entry.
+        return zip(seats, names).map { seat, name in "\(seat.id + 1) · \(name)" }
     }
 
     static func clean(_ raw: String) -> String {

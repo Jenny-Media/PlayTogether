@@ -26,6 +26,41 @@ final class RuleTests: XCTestCase {
         XCTAssertNotNil(t.combination([2,15,28,41,4,17,5,18], goingOut: false))
     }
 
+    func testFarmerFinishesBeforeYieldingToTeammate() throws {
+        for rules in Variant.landlord.rulesets {
+            var deal = try Deal(.landlord, seats: 3, seed: 651, rules: rules)
+            for _ in 0..<44 {
+                let seat = deal.table.turn
+                try deal.apply(XCTUnwrap(deal.view(for: seat).suggestion()), by: seat)
+            }
+            let view = deal.view(for: 0)
+            XCTAssertEqual(view.hand, [11])
+            XCTAssertEqual(view.table.lead?.seat, 2)
+            XCTAssertEqual(view.table.landlord, 1)
+            XCTAssertEqual(view.suggestion(), .play([11]))
+            try deal.apply(.play([11]), by: 0)
+            XCTAssertEqual(deal.table.scores, [2, -4, 2])
+            XCTAssertEqual(PlayerView(table: view.table, seat: 0, hand: [11, 12]).suggestion(), .pass)
+        }
+    }
+
+    func testGuanDanHintsCompleteSetsWithWilds() throws {
+        for rules in Variant.guandan.rulesets {
+            var table = try Deal(.guandan, seats: 4, rules: rules).table
+            table.turn = 2
+            table.lead = Play(seat: 1, cards: [5, 59])
+            for (hand, expected) in [([41, 87, 48, 38, 27], [87, 27]), ([2, 105, 81], [105, 81])] {
+                let player = PlayerView(table: table, seat: 2, hand: hand)
+                XCTAssertEqual(player.suggestion(), .play(expected))
+                XCTAssertTrue(player.accepts(.play(expected)))
+            }
+            XCTAssertEqual(table.suggestion([87, 33, 27, 48]), [87, 33])
+            XCTAssertNil(table.suggestion([2, 52, 27])) // A wild cannot match a joker.
+            table.lead = Play(seat: 1, cards: [5, 59, 18])
+            XCTAssertEqual(table.suggestion([2, 105, 27, 81]), [105, 27, 81])
+        }
+    }
+
     func testAllPassDealsAgainWithoutScoring() throws {
         var deal = try Deal(.landlord, seats: 3, seed: 4)
         let first = deal.hands
@@ -67,6 +102,68 @@ final class RuleTests: XCTestCase {
         let six = try XCTUnwrap(t.combination([2,15,28,41,56,69], goingOut: false))
         XCTAssertTrue(six.beats(straightFlush, sameLength: false))
         XCTAssertNotNil(t.combination([0,1,2,3,4], goingOut: false))
+    }
+
+    func testGuanDanLastLevelCardKeepsItsRankAfterPromotion() throws {
+        var game = try Deal(.guandan, seats: 4, seed: 5, rules: .higherTribute)
+        while !game.table.finished {
+            let seat = game.table.turn
+            try game.apply(XCTUnwrap(game.view(for: seat).suggestion()), by: seat)
+        }
+        let restored = try JSONDecoder().decode(Deal.self, from: JSONEncoder().encode(game))
+        let view = try JSONDecoder().decode(PlayerView.self, from: JSONEncoder().encode(restored.view(for: 0)))
+        XCTAssertEqual(view.table.lead?.cards, [1]) // 2♦
+        XCTAssertEqual(view.table.leadCombination?.power, 16)
+        XCTAssertEqual(view.table.leadLevel, 2)
+        XCTAssertEqual(view.table.level, 4)
+        let next = try restored.nextRound()
+        XCTAssertEqual(next.table.level, 4)
+        XCTAssertNil(next.table.leadLevel)
+    }
+
+    func testTractorResultShowsTheCompletedHandAndRematchAdvances() throws {
+        for rules in Variant.tractor.rulesets {
+            for seed in [UInt64(3), 4] {
+                var game = try Deal(.tractor, seats: 4, seed: seed, rules: rules)
+                let opening = game.table
+                while !game.table.finished {
+                    let seat = game.table.turn
+                    try game.apply(XCTUnwrap(game.view(for: seat).suggestion()), by: seat)
+                }
+                let restored = try JSONDecoder().decode(Deal.self, from: JSONEncoder().encode(game))
+                let next = try restored.nextRound()
+                XCTAssertNotEqual(next.table.dealer, opening.dealer)
+                XCTAssertEqual(next.table.dealer, game.table.dealer)
+                XCTAssertEqual(next.table.levels, game.table.levels)
+                if seed == 4 { XCTAssertNotEqual(next.table.levels, opening.levels) }
+                for seat in 0..<4 {
+                    let result = restored.view(for: seat).table
+                    XCTAssertEqual(result.dealer, opening.dealer)
+                    XCTAssertEqual(result.levels, opening.levels)
+                    XCTAssertEqual(result.trump, game.table.trump)
+                    XCTAssertEqual(result.captured, game.table.captured)
+                    XCTAssertEqual(result.scores, next.table.scores)
+                }
+            }
+        }
+    }
+
+    func testTractorLevelCardsAndJokersFollowTrumpInsteadOfPrintedSuit() throws {
+        for rules in Variant.tractor.rulesets {
+            var game = try Deal(.tractor, seats: 4, seed: 1, rules: rules)
+            try game.apply(.chooseTrump(3), by: 0)
+            try game.apply(XCTUnwrap(game.view(for: 0).suggestion()), by: 0)
+            try game.apply(.play([4]), by: 0) // 5♦
+            let follower = game.view(for: 1)
+            XCTAssertTrue(follower.hand.contains(1))
+            XCTAssertFalse(follower.accepts(.play([1]))) // 2♦ is trump
+            XCTAssertTrue(follower.accepts(.play([58]))) // second 5♦
+            let table = game.table
+            let trump = [39, 1, 40, 52, 53] // A♠, 2♦, 2♠, small and big jokers
+            XCTAssertTrue(trump.allSatisfy { table.family($0) == 4 })
+            XCTAssertEqual(trump.map(table.weight), [13, 14, 15, 16, 17])
+            XCTAssertEqual(table.weight(1), table.weight(14))
+        }
     }
 
     func testTractorEnforcesPairsSuitAndPrivateKitty() throws {
@@ -312,6 +409,32 @@ final class RuleTests: XCTestCase {
             game.climb([2], by: 0)
             XCTAssertEqual(game.table.changes, last ? [3, -1, -2] : [2, 0, -2])
         }
+    }
+
+    func testShangyouLastPlaceLeadsWithOrWithoutTribute() throws {
+        for rules in Variant.shangyou.rulesets {
+            var game = try Deal(.shangyou, seats: 4, seed: 0, rules: rules)
+            XCTAssertEqual(game.table.turn, 0)
+            while !game.table.finished {
+                let seat = game.table.turn
+                try game.apply(XCTUnwrap(game.view(for: seat).suggestion()), by: seat)
+            }
+            XCTAssertEqual(game.table.order, [0, 1, 2, 3])
+            var next = try game.nextRound()
+            XCTAssertEqual(next.table.turn, 3)
+            XCTAssertEqual(next.table.tribute.isEmpty, rules == .noTribute)
+            try next.apply(XCTUnwrap(next.view(for: 3).suggestion()), by: 3)
+            XCTAssertEqual(try JSONDecoder().decode(Deal.self, from: JSONEncoder().encode(next)), next)
+        }
+    }
+
+    func testShangyouJokersAndGoldenFlowerLowAce() throws {
+        let table = try Deal(.shangyou, seats: 4).table
+        let jokers = try XCTUnwrap(table.combination([52, 53], goingOut: false))
+        let twos = try XCTUnwrap(table.combination([1, 14, 27, 40], goingOut: false))
+        XCTAssertTrue(jokers.beats(twos, sameLength: false))
+        XCTAssertEqual(Poker.rank([0, 14, 28], flower: true), [2, 3])
+        XCTAssertEqual(Poker.rank([0, 1, 2], flower: true), [4, 3])
     }
 
     func testTributeOrderResistanceAndOptOut() throws {

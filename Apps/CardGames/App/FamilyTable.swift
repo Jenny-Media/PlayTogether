@@ -68,6 +68,7 @@ struct FamilyTable: View {
     @State private var choosingPlay = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var widthClass
+    @ScaledMetric(relativeTo: .subheadline) private var seatWidth: CGFloat = 92
     private var t: ChineseCards.Table { player.table }
     private var active: Bool { ready && player.canAct }
     private var arranging: Bool { t.stage == .arrange }
@@ -104,10 +105,11 @@ struct FamilyTable: View {
 
     private func layout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
+        let tableShare = t.variant == .goldenFlower ? 0.48 : 0.40
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
             shared
-                .frame(maxHeight: wide || t.finished ? .infinity : max(148, size.height * 0.40))
+                .frame(maxHeight: wide || t.finished ? .infinity : max(148, size.height * tableShare))
             if !t.finished { personal }
         }
     }
@@ -120,7 +122,8 @@ struct FamilyTable: View {
                 Text(t.finished ? GameLanguage.text("本局结束") : GameLanguage.text("轮到 \(name(t.turn))"))
                     .font(.headline).foregroundStyle(gold)
                     .accessibilityIdentifier("family-turn")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 180))], spacing: 8) {
+                let seats = GridItem(.adaptive(minimum: max(96, seatWidth), maximum: max(180, seatWidth * 1.5)))
+                LazyVGrid(columns: [seats], spacing: 8) {
                     ForEach(t.counts.indices, id: \.self) { seat in
                         seatBadge(seat)
                     }
@@ -148,7 +151,8 @@ struct FamilyTable: View {
                 if [.guandan, .tractor, .fiftyK].contains(t.variant) {
                     Text(verbatim: seat.isMultiple(of: 2) ? "A" : "B").foregroundStyle(gold)
                 }
-                Text(verbatim: name(seat)).lineLimit(1)
+                Text(verbatim: name(seat)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }.font(.subheadline.bold())
             if t.finished && t.changes.indices.contains(seat) && t.scores.indices.contains(seat) {
                 Text(verbatim: String(format: "%+d  ·  Σ %d", t.changes[seat], t.scores[seat]))
@@ -173,6 +177,7 @@ struct FamilyTable: View {
         .background(.black.opacity(0.19), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(activeSeat ? gold : .clear, lineWidth: 2))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("family-seat-\(seat)")
     }
 
     @ViewBuilder private var publicPlays: some View {
@@ -203,8 +208,10 @@ struct FamilyTable: View {
             Text(verbatim: GameLanguage.text("总分池") + "  \(t.pool)   ·   ×\(t.stake)")
         }
         if let play = t.lead ?? t.last {
-            if t.variant == .guandan, let combination = t.leadCombination {
-                Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: t.level))
+            // Older hosts only supply a reliable level while the hand is in progress.
+            if t.variant == .guandan, let combination = t.leadCombination,
+               let level = t.leadLevel ?? (t.finished ? nil : t.level) {
+                Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: level))
                     .font(.headline).foregroundStyle(gold)
                     .accessibilityIdentifier("family-lead-shape")
             }

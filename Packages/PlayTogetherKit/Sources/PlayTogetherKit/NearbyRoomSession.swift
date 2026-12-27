@@ -57,7 +57,8 @@ private enum HostReply<View: Codable & Sendable>: Codable {
     case update(RoomSnapshot<View>)
     case rejectedMove(RoomSnapshot<View>)
     case awaitingApproval(number: Int?)
-    case rejectedJoin, busy, closed
+    // An omitted field from an older host is a terminal rejection.
+    case rejectedJoin(offerPreview: Bool?), busy, closed
 }
 
 @MainActor
@@ -143,7 +144,14 @@ public final class NearbyRoomSession<Game: RoomGame> {
         let games: Set<String>
     }
     private var capabilities: [UUID: Capabilities] = [:]
-    private var waiting: [UUID: (name: String, token: UUID, number: Int)] = [:]
+    private struct WaitingGuest {
+        let name: String
+        let token: UUID
+        let number: Int
+        let game: String
+        let admission: RoomAdmission
+    }
+    private var waiting: [UUID: WaitingGuest] = [:]
     private var approvalNumber: Int?
     @ObservationIgnored private var lastRequestNumber = 0
 
@@ -338,9 +346,10 @@ public final class NearbyRoomSession<Game: RoomGame> {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    /// Supply a real local-only listener to a UI test instead of starting Bonjour.
+    /// Supply or refresh a local-only listener for a UI test without starting Bonjour.
     @_spi(Testing) public func discoverLoopback(_ host: NearbyRoomSession<Game>) -> Bool {
-        guard status == .idle, let advertisement = host.localAdvertisement else { return false }
+        guard status == .idle || (status == .browsing && browser == nil),
+              let advertisement = host.localAdvertisement else { return false }
         status = .browsing
         discovered([advertisement])
         return !rooms.isEmpty
@@ -421,6 +430,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
             peer.send(Reply.reservation(room.reservation(for: token).map { room.seats[$0] }))
             peer.finishSending()
         case .join(let game, let name, let token, let features, let supportedGames, let membership, let reservationOnly, let returningToTable):
+            guard let admission = hostRoom?.admission else { peer.close(); return }
             let current = hosting?.record["game"]
             do {
                 let games = supportedGameIDs.intersection((supportedGames ?? []).union([game]))
@@ -445,6 +455,11 @@ public final class NearbyRoomSession<Game: RoomGame> {
                             throw NearbyRoomError.joinRejected
                         }
                     }
+                    if room.wasReleased(token), features?.contains(Self.ruleReviewFeature) != true {
+                        // A legacy retry can carry a rediscovered title. Require the
+                        // host to approve it even when the lobby has a free seat.
+                        throw RoomError.unavailableSeat
+                    }
                     let seat = try room.join(name: name, token: token, connection: peer.id)
                     guard game == current || previous[seat].status == .disconnected,
                           room.ruleReview?.seats.contains(seat) != true || features?.contains(Self.ruleReviewFeature) == true else {
@@ -455,16 +470,25 @@ public final class NearbyRoomSession<Game: RoomGame> {
                 publish()
             } catch NearbyRoomError.checkpointFailed {
                 return
-            } catch RoomError.unavailableSeat where hostRoom?.admission == .replacement && game == current {
+            } catch RoomError.unavailableSeat where game == current &&
+                (admission == .replacement ||
+                 (admission == .open && hostRoom?.wasReleased(token) == true)) {
                 // Give people with the same nickname a shared reference for this
                 // request. Never display the reservation token or reuse it as a label.
                 lastRequestNumber += 1
-                waiting[peer.id] = (name, token, lastRequestNumber)
+                waiting[peer.id] = WaitingGuest(name: name, token: token, number: lastRequestNumber,
+                                                game: game, admission: admission)
                 peer.accepted()
                 peer.send(Reply.awaitingApproval(number: lastRequestNumber))
             } catch {
+                // Rediscover only when reviewing the table can lead to a new
+                // seat. A full or returning-only room must keep the rejection visible.
+                let offerPreview = features?.contains(Self.ruleReviewFeature) == true &&
+                    (game != current || returningToTable == true) &&
+                    (admission == .open || admission == .replacement)
                 disconnected(peer)
-                peer.send((error as? RoomError) == .alreadyConnected ? Reply.busy : Reply.rejectedJoin)
+                peer.send((error as? RoomError) == .alreadyConnected ? Reply.busy :
+                            Reply.rejectedJoin(offerPreview: offerPreview ? true : nil))
                 peer.finishSending()
             }
         case .confirmRules(let id):
@@ -515,8 +539,9 @@ public final class NearbyRoomSession<Game: RoomGame> {
             }
         }
         snapshot = room.hostSnapshot
-        if room.admission != .replacement {
-            for id in waiting.keys { rejectReplacement(id) }
+        // A request belongs to the advertised setup that prompted it.
+        for (id, request) in waiting where request.admission != room.admission || request.game != hosting?.record["game"] {
+            rejectReplacement(id)
         }
         for peer in peers.values {
             // A synchronous send failure can disconnect a peer and publish a newer revision.
@@ -624,8 +649,10 @@ public final class NearbyRoomSession<Game: RoomGame> {
 
     public func admitReplacement(_ id: UUID, at seat: Int) throws {
         guard let request = waiting[id], peers[id] != nil, let room = hostRoom,
-              room.phase == .paused, room.seats.indices.contains(seat), room.seats[seat].status == .open,
-              room.game.requiresPlayer(at: seat) else {
+              request.game == hosting?.record["game"], request.admission == room.admission,
+              room.seats.indices.contains(seat), room.seats[seat].status == .open,
+              (room.phase == .paused && room.game.requiresPlayer(at: seat)) ||
+              (room.phase == .lobby && room.wasReleased(request.token)) else {
             throw RoomError.unavailableSeat
         }
         try commitHost { try $0.replace(at: seat, name: request.name, token: request.token, connection: id) }
@@ -636,7 +663,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
     public func rejectReplacement(_ id: UUID) {
         guard waiting[id] != nil, let peer = peers[id] else { return }
         disconnected(peer)
-        peer.send(Reply.rejectedJoin)
+        peer.send(Reply.rejectedJoin(offerPreview: nil))
         peer.finishSending()
     }
 
@@ -725,16 +752,17 @@ public final class NearbyRoomSession<Game: RoomGame> {
         channel.opened = { [weak self] peer in
             guard let self, guest === peer else { peer.close(); return }
             let member = snapshot.flatMap { $0.unified?.members[$0.viewer] } ?? saved.expectedMembership
-            let retry = saved.sentJoin && room.record["phase"] != nil && member == nil
-            // An automatic return must never reclaim a released seat under new rules.
-            // Older Big Two hosts reject reservationOnly outside unified rooms, so
-            // send a separate optional field they can ignore.
-            let returningToTable = snapshot != nil && snapshot?.unified == nil
-                && features.contains(Self.ruleReviewFeature)
+            // The host may have assigned and then released the seat before
+            // the first snapshot arrived. Only an explicit Join may take a new seat.
+            let retry = saved.sentJoin && member == nil
+            let unified = room.record["phase"] != nil
+            // Older Big Two hosts reject reservationOnly outside unified rooms,
+            // so use the separate optional field they can ignore.
+            let returningToTable = retry && !unified && features.contains(Self.ruleReviewFeature)
             if peer.send(Request.join(game: game, name: saved.name, token: saved.token,
                                       features: features.isEmpty ? nil : features,
                                       supportedGames: supportedGameIDs.count > 1 ? supportedGameIDs : nil,
-                                      membership: member, reservationOnly: retry ? true : nil,
+                                      membership: member, reservationOnly: retry && unified ? true : nil,
                                       returningToTable: returningToTable ? true : nil)) {
                 reservation?.sentJoin = true
             }
@@ -769,7 +797,9 @@ public final class NearbyRoomSession<Game: RoomGame> {
         case .busy where status == .connecting || status == .reconnecting:
             // Even a fresh session can reclaim a saved seat before the host detects the old socket closing.
             peer.close()
-        case .busy, .rejectedJoin: endGuest(.failed, reason: .joinRejected)
+        case .busy: endGuest(.failed, reason: .joinRejected)
+        case .rejectedJoin(let offerPreview):
+            endGuest(.failed, reason: .joinRejected, offerPreview: offerPreview == true)
         case .rejectedMove(let view), .update(let view):
             guard view.roomID == reservation?.room.id, view.revision >= (snapshot?.revision ?? 0),
                   view.seats.indices.contains(view.viewer), view.viewer != 0 else { return }
@@ -893,11 +923,10 @@ public final class NearbyRoomSession<Game: RoomGame> {
         old?.close()
     }
 
-    private func endGuest(_ state: NearbyRoomStatus, reason: NearbyRoomError?) {
+    private func endGuest(_ state: NearbyRoomStatus, reason: NearbyRoomError?, offerPreview: Bool = false) {
         closeGuest()
         stopSearch()
-        // A host declining a replacement is final. Keep that message visible.
-        rejectedRoomID = reason == .joinRejected && status != .awaitingApproval ? reservation?.room.id : nil
+        rejectedRoomID = offerPreview ? reservation?.room.id : nil
         reservation = nil
         snapshot = nil
         pendingID = nil
