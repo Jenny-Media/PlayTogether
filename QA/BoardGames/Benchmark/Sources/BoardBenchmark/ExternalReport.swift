@@ -16,17 +16,21 @@ extension ExternalReport {
         return rows.joined(separator: "\n")
     }
 
+    private static func validSHA256(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
     private static func loadRuns(_ directories: [String], allowLegacy: Bool) throws -> [(Self, URL)] {
         let runs = try directories.map(load)
         for (report, _) in runs {
+            guard validSHA256(report.binarySHA256) else { throw Failure("Invalid engine binary SHA-256") }
             if report.nativeSHA256 == nil && report.replaySHA256 == nil {
                 guard allowLegacy && runs.count == 1 else {
                     throw Failure("Missing native and replay hashes. Inspect a single legacy run with --allow-legacy.")
                 }
                 continue
             }
-            guard let native = report.nativeSHA256, native.utf8.count == 64,
-                  native.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+            guard let native = report.nativeSHA256, validSHA256(native),
                   report.replaySHA256 != nil else { throw Failure("Incomplete or invalid run hashes") }
         }
         return runs

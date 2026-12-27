@@ -51,6 +51,7 @@ final class ExternalTests: XCTestCase {
     // White wins by komi in both seats. Invalid controls keep the same outcomes
     // so the aggregate score checks alone cannot detect the mismatch.
     private func save(_ game: Mode, skip: Int, total: Int, visits: Int = 2,
+                      binary: String = String(repeating: "c", count: 64),
                       native: String? = String(repeating: "a", count: 64),
                       final: ((GoGame) throws -> GoGame)? = nil) throws -> String {
         let folder = directory.appendingPathComponent(UUID().uuidString)
@@ -72,7 +73,7 @@ final class ExternalTests: XCTestCase {
         }
         let score = ExternalScore(level: .ultimate, pairs: pairs, native: [], engine: [])
         let report = ExternalReport(game: game, engine: .katago, name: "KataGo 1.19.0+g170-b6c96-s175M",
-                                    binarySHA256: "fixture", networkSHA256: ExternalOptions.goNetworkHash,
+                                    binarySHA256: binary, networkSHA256: ExternalOptions.goNetworkHash,
                                     threads: 1, pairs: total, skip: skip, nodes: nil, visits: visits,
                                     skill: nil, nnRandomize: false, scores: [score],
                                     nativeSHA256: native, replaySHA256: native == nil ? nil : ExternalOptions.checksum(log))
@@ -100,6 +101,18 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 17, total: 16)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 16, total: 16, visits: 4)]))
         XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go13, skip: 16, total: 16)]))
+    }
+
+    func testReportsRejectInvalidEngineIdentityEvenForMatchingBatchesAndLegacy() throws {
+        for hash in ["", String(repeating: "0", count: 63), String(repeating: "0", count: 65),
+                     String(repeating: "z", count: 64), String(repeating: "A", count: 64)] {
+            let runs = try [0, 16].map { try save(.go9, skip: $0, total: 16, binary: hash) }
+            XCTAssertThrowsError(try ExternalReport.csv(runs))
+            XCTAssertThrowsError(try ExternalReport.checkGo(runs))
+        }
+        let legacy = try save(.go9, skip: 0, total: 32, binary: "", native: nil)
+        XCTAssertThrowsError(try ExternalReport.checkGo([legacy], allowLegacy: true))
+        XCTAssertThrowsError(try ExternalReport.csv([legacy], allowLegacy: true))
     }
 
     func testGoEvidenceRequiresMatchingBuildAndReplayBytes() throws {
@@ -210,7 +223,8 @@ final class ExternalTests: XCTestCase {
                 log.append(10)
             }
             let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
-                                        binarySHA256: "fixture", networkSHA256: nil, threads: 1, pairs: 1, skip: 0,
+                                        binarySHA256: String(repeating: "d", count: 64), networkSHA256: nil,
+                                        threads: 1, pairs: 1, skip: 0,
                                         nodes: 100, visits: nil, skill: nil, nnRandomize: nil, scores: [score],
                                         nativeSHA256: String(repeating: "a", count: 64),
                                         replaySHA256: ExternalOptions.checksum(log))
