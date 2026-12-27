@@ -35,6 +35,37 @@ public struct BoardSelection<Point: Equatable & Sendable>: Equatable, Sendable {
 
 #if canImport(SwiftUI)
 import SwiftUI
+#if os(visionOS)
+/// Convert a drag parallel to the window into the local plane of a tilted
+/// board. A SwiftUI drag already reports local XY, but omitting the change
+/// in local Z shortens movement along the slope by a factor of cos²(pitch).
+/// A finger traveling on the surface has zero local Z change.
+public struct BoardDragPlane: Sendable {
+    private let slope: CGVector
+
+    public init(pitch: Double = 0, bearing: Double = 0) {
+        let gradient = tan(pitch * .pi / 180)
+        let angle = bearing * .pi / 180
+        slope = CGVector(dx: sin(angle) * gradient, dy: cos(angle) * gradient)
+    }
+
+    public func project(_ point: CGPoint, depthChange: Double) -> CGPoint {
+        CGPoint(x: point.x - depthChange * slope.dx, y: point.y - depthChange * slope.dy)
+    }
+
+    public struct Sample {
+        public let location: CGPoint
+    }
+
+    public func sample(_ drag: DragGesture.Value) -> Sample {
+        Sample(location: project(drag.location, depthChange: drag.translation3D.z))
+    }
+}
+
+public extension EnvironmentValues {
+    @Entry var boardDragPlane = BoardDragPlane()
+}
+#endif
 
 /// Coordinates are local to the fitted grid, independent of seat and scroll offset.
 public struct BoardDrag: Equatable {
@@ -73,6 +104,9 @@ private struct DragSource: ViewModifier {
     let drop: (BoardPoint) -> Void
     @State private var started = false
     @GestureState private var moving = false
+    #if os(visionOS)
+    @Environment(\.boardDragPlane) private var plane
+    #endif
 
     func body(content: Content) -> some View {
         // A drag wins over the button's tap, even when the finger returns to
@@ -109,7 +143,12 @@ private struct DragSource: ViewModifier {
 
     private func sample(_ value: DragGesture.Value) -> BoardDrag {
         let area = grid.hitTarget(source)
+        #if os(visionOS)
+        let point = plane.sample(value).location
+        let location = CGPoint(x: area.minX + point.x, y: area.minY + point.y)
+        #else
         let location = CGPoint(x: area.minX + value.location.x, y: area.minY + value.location.y)
+        #endif
         return BoardDrag(source: source, location: location, target: grid.hitTest(location))
     }
 }

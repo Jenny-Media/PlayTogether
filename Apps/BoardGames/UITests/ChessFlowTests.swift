@@ -38,6 +38,55 @@ final class ChessFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["陪练难度"].waitForExistence(timeout: 4))
     }
 
+    private func openPromotion() -> XCUIApplication {
+        let app = open()
+        app.startBoardGame("local")
+        XCTAssertTrue(app.buttons["chess-point-6-0"].waitForExistence(timeout: 6))
+        // 1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8
+        for (from, to) in [("6-0", "4-0"), ("1-7", "3-7"), ("4-0", "3-0"), ("3-7", "4-7"),
+                           ("3-0", "2-0"), ("4-7", "5-7"), ("2-0", "1-1"), ("5-7", "6-6"),
+                           ("1-1", "0-0")] {
+            play(app, from, to)
+        }
+        XCTAssertTrue(app.buttons["chess-promote-queen"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        return app
+    }
+
+    func testCancelPromotionThenConfirmKnight() {
+        let app = openPromotion()
+        app.buttons["chess-promotion-cancel"].tap()
+        let pawn = app.buttons["chess-point-1-1"]
+        XCTAssertTrue(pawn.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(pawn.isSelected)
+        app.buttons["move-mode"].tap()
+        app.buttons["move-mode-confirm"].tap()
+        play(app, "1-1", "0-0")
+        let knight = app.buttons["chess-promote-knight"]
+        XCTAssertTrue(knight.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        knight.tap()
+        let confirm = app.buttons["confirm-move"]
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["chess-point-1-4"].isEnabled)
+        confirm.tap()
+        XCTAssertTrue(app.buttons["chess-point-1-4"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue((app.buttons["chess-point-0-0"].value as? String)?.contains("白方马") == true)
+    }
+
+    func testPromotionPickerStaysOpenUntilThePieceIsChosen() {
+        let app = openPromotion()
+        let queen = app.buttons["chess-promote-queen"]
+        capture("promotion-picker")
+        // On Duo this switches from the book layout to the tabletop layout.
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(queen.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        capture("promotion-after-turning")
+        queen.tap()
+        XCTAssertTrue(app.buttons["chess-point-1-4"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue((app.buttons["chess-point-0-0"].value as? String)?.contains("白方后") == true)
+        capture("promotion-complete")
+    }
+
     func testSpecialMovePreviews() {
         let app = open()
         app.startBoardGame("local")

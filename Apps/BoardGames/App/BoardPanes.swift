@@ -36,7 +36,7 @@ struct BoardPanes<Flat: View, First: View, Second: View>: View {
     @ViewBuilder let second: (BoardFold) -> Second
 
     var body: some View {
-        #if canImport(SwiftUI, _version: 8.0.85)
+        #if !os(visionOS) && canImport(SwiftUI, _version: 8.0.85)
         if #available(iOS 27.1, *) {
             GeometryReader { geometry in
                 if let fold = geometry.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
@@ -130,8 +130,34 @@ struct FittedBoard<Content: View>: View {
 struct BoardLists<Main: View, Details: View>: View {
     @ViewBuilder let main: () -> Main
     @ViewBuilder let details: () -> Details
+    #if os(visionOS)
+    @Environment(\.yashiLobby) private var lobby
+    #endif
 
     var body: some View {
+        #if os(visionOS)
+        GeometryReader { proxy in
+            if proxy.size.width < 850 || proxy.size.height < 480 {
+                List { main(); details() }
+            } else if let lobby {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        YashiPreview(setup: lobby)
+                            .frame(height: min(435, proxy.size.height * 0.60))
+                        List { main() }
+                    }
+                    Divider().padding(.vertical, 20)
+                    List { details() }.frame(width: proxy.size.width * 0.50)
+                }
+            } else {
+                HStack {
+                    List { main() }
+                    Divider()
+                    List { details() }
+                }
+            }
+        }
+        #else
         BoardPanes {
             List {
                 main()
@@ -142,6 +168,7 @@ struct BoardLists<Main: View, Details: View>: View {
         } second: { _ in
             List { details() }
         }
+        #endif
     }
 }
 

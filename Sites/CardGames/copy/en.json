@@ -43,7 +43,7 @@
     "Ten games.",
     "One table."
   ],
-  "intro": "Play Dou Dizhu, Run Fast and eight more card games with friends on the same Wi‑Fi. Short a player? Fill open seats with computer players or practice solo.",
+  "intro": "Play Dou Dizhu, Run Fast and eight more card games with friends nearby. Short a player? Fill open seats with computer players or practice solo.",
   "featured": "Explore the games",
   "start": "How to play",
   "platform": "Coming to iPhone and iPad",
@@ -71,7 +71,8 @@
   "limited": "Start two new practice hands each day across all games. Resume saved hands, join nearby games and reconnect for free.",
   "paid": "Full access",
   "unlimited": "Host nearby rooms and practice without limits. Eligible players can try it for 14 days with no automatic charge, or unlock it permanently with one purchase. See the app for local pricing.",
-  "online": "Play on the same Wi‑Fi without internet. Connect to the internet to start a trial, buy or restore.",
+  "wifi": ["Keep Wi-Fi turned on throughout the game.", "Whether you’re connected to a Wi-Fi network or not, you can play together."],
+  "online": "You can play without internet. Go online to start a trial, buy or restore.",
   "rules": "Rules at the table",
   "variant": "Custom rules",
   "normal": "Standard",
@@ -82,7 +83,7 @@
   "faq": [
     [
       "Why can’t I find a room?",
-      "Connect both devices to the same Wi‑Fi and allow Local Network access for Card Games in Settings. Keep the room open on the host device. Some guest networks block connections between devices. Try another shared network."
+      "Keep the devices close together and leave the room open on the host device. In Settings, allow Local Network access for Card Games on each device."
     ],
     [
       "Can I join without the camera?",

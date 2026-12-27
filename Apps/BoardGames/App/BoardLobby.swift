@@ -165,6 +165,9 @@ struct BoardLobby: View {
                         if session.isHost { endLegacy = true } else { exit() }
                     }.accessibilityIdentifier("nearby-leave")
                 }
+                #if os(visionOS)
+                ToolbarItem(placement: .topBarTrailing) { YashiEnvironmentButton() }
+                #endif
             }
         }
         .alert("结束房间？", isPresented: $endLegacy) {
@@ -254,10 +257,12 @@ struct BoardLobby: View {
                     .accessibilityLabel("我的昵称")
                     .accessibilityValue(Text(verbatim: BoardNickname.clean(nickname)))
                     .accessibilityIdentifier("board-nickname")
+                    #if !os(visionOS)
                     Button { scanning = true } label: {
                         Label("扫描邀请二维码", systemImage: "qrcode.viewfinder")
                     }
                     .accessibilityIdentifier("nearby-scan")
+                    #endif
                     BoardInviteEntry(code: $code, editing: $editingCode, find: findCode) {
                         guard code != filterCode else { return }
                         filterCode = nil
@@ -316,6 +321,7 @@ struct BoardLobby: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { Link("打开设置", destination: url) }
             }
         }
+        #if !os(visionOS)
         .sheet(isPresented: $scanning) {
             InvitationScanner(labels: boardLobbyLabel) { address in
                 guard let id = BoardInvite.id(from: address) else { return false }
@@ -323,6 +329,7 @@ struct BoardLobby: View {
                 return true
             }
         }
+        #endif
     }
 
     private func rows(_ rooms: [NearbyService.Advertisement]) -> some View {

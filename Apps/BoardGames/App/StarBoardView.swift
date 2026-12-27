@@ -44,6 +44,9 @@ struct StarBoardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @Namespace private var boardSpace
+    #if os(visionOS)
+    @Environment(\.boardDragPlane) private var dragPlane
+    #endif
     @GestureState private var drag: Drag? = nil
 
     private struct Drag {
@@ -69,6 +72,12 @@ struct StarBoardView: View {
                     StarSurface(grid: grid, orientation: orientation, game: game, showsCampNumbers: showsCampNumbers)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
+                    #if os(visionOS)
+                    if layer != .lens {
+                        YashiRelief(pieces: YashiPositions.star(game, grid: grid, path: preview), outline: .star)
+                        YashiMarbleMarks(game: game, grid: grid, origin: origin)
+                    }
+                    #endif
                     trace(grid, points: preview.isEmpty ? last : preview, previous: preview.isEmpty)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -77,7 +86,7 @@ struct StarBoardView: View {
                         let cell = StarCell(point: point, owner: game.piece(at: point),
                                             active: allowsInput ? game.turn : nil,
                                             steps: move.map { $0.path.count - 1 }, path: preview, last: last)
-                        cell.artwork(step: grid.step)
+                        cell.artwork(step: grid.step, layer: layer)
                             .opacity(drag?.origin == point ? 0.35 : 1)
                             .animation(reduceMotion || drag != nil ? nil : .easeOut(duration: 0.12), value: preview)
                             .position(grid.center(point))
@@ -122,7 +131,11 @@ struct StarBoardView: View {
         } label: {
             Color.clear.frame(width: grid.step, height: grid.step).contentShape(Circle())
         }
+        #if os(visionOS)
+        .buttonStyle(YashiPointStyle(circular: true, destination: move == nil ? .none : .move))
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!cell.enabled)
         .accessibilityIdentifier("star-point-\(point.q)-\(point.r)")
         .accessibilityLabel(cell.label(orientation: orientation))
@@ -141,6 +154,9 @@ struct StarBoardView: View {
 
     private func dragPiece(_ point: StarPoint, grid: StarBoard) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named(boardSpace))
+            #if os(visionOS)
+            .map { [dragPlane] in dragPlane.sample($0) }
+            #endif
             .updating($drag) { value, state, _ in
                 if state == nil {
                     state = Drag(origin: point, routes: StarRoutes(from: point, in: game), location: value.location)
@@ -201,7 +217,13 @@ struct StarRouteControls: View {
                         .font(.subheadline.bold())
                 }
                 .accessibilityElement(children: .combine)
-                instruction.font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                instruction.font(.callout)
+                    #if os(visionOS)
+                    .foregroundStyle(.white.opacity(0.91))
+                    #else
+                    .foregroundStyle(.secondary)
+                    #endif
+                    .multilineTextAlignment(.center)
                     .accessibilityIdentifier("star-instruction")
             }
         }
@@ -213,7 +235,7 @@ private enum StarInk {
     static let previous = Color(red: 0.18, green: 0.15, blue: 0.43)
 }
 
-private struct StarMark {
+struct StarMark {
     let color: Color
     let icon: String
     let label: LocalizedStringKey
@@ -298,7 +320,7 @@ private struct StarCell {
         return point == last.last ? Text("\(name)，最后一手") : name
     }
 
-    func artwork(step: CGFloat) -> some View {
+    func artwork(step: CGFloat, layer: BoardDrawingLayer = .normal) -> some View {
         ZStack {
             if let steps, steps > 1 || preview {
                 Circle().fill(StarInk.focus)
@@ -314,6 +336,9 @@ private struct StarCell {
             } else if let seat = owner {
                 StarMark.forSeat(seat).marble(step * 0.77)
                     .opacity(first && path.count > 1 ? 0.45 : 1)
+                    #if os(visionOS)
+                    .opacity(layer == .lens ? 1 : 0)
+                    #endif
             } else if let landing {
                 Circle().fill(StarInk.focus)
                     .overlay {
@@ -336,11 +361,14 @@ private struct StarCell {
 
 /// The six numbered camps stay fixed to the board. Their markers and piece
 /// symbols stay upright. A tinted camp carries the color of its incoming marbles.
-private struct StarSurface: View {
+struct StarSurface: View {
     let grid: StarBoard
     let orientation: Int
     let game: StarGame
     let showsCampNumbers: Bool
+    #if os(visionOS)
+    @Environment(\.yashiBearing) private var bearing
+    #endif
 
     var body: some View {
         let step = grid.step
@@ -351,10 +379,18 @@ private struct StarSurface: View {
         let goals = (0 ..< 6).map { camp in
             (0 ..< game.seatCount).first { game.targetCamp(for: $0) == camp }
         }
-        return edge.fill(LinearGradient(colors: [honey, birch], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #if !os(visionOS)
+        let wood = edge.fill(LinearGradient(colors: [honey, birch], startPoint: .topLeading, endPoint: .bottomTrailing))
+        #else
+        let wood = Group {
+            YashiCarving(outline: .star)
+        }
+        #endif
+        return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
+                    #if !os(visionOS)
                     for i in 0 ..< 80 {
                         let y = size.height * (CGFloat(i) + 0.5) / 80
                         let bow = cos(CGFloat(i) * 0.32) * step * 0.32
@@ -366,6 +402,7 @@ private struct StarSurface: View {
                         let tint = i.isMultiple(of: 3) ? ink.opacity(0.055) : .white.opacity(0.13)
                         context.stroke(line, with: .color(tint), lineWidth: step * 0.044)
                     }
+                    #endif
 
                     for camp in 0 ..< 6 {
                         let color = goals[camp].map { StarMark.forSeat($0).color } ?? ink
@@ -379,12 +416,23 @@ private struct StarSurface: View {
                         let radius = step * 0.47
                         let seal = Path(ellipseIn: CGRect(origin: center, size: .zero)
                             .insetBy(dx: -radius, dy: -radius))
+                        #if os(visionOS)
+                        context.fill(seal, with: .color(goals[camp] == nil ? Color(white: 0.16) : color))
+                        #else
                         context.fill(seal, with: .color(color.opacity(goals[camp] == nil ? 0.64 : 1)))
+                        #endif
                         context.stroke(seal, with: .color(honey), lineWidth: step * 0.042)
                         let label = Text(verbatim: String(camp + 1))
                             .font(.system(size: step * 0.57, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
+                        #if os(visionOS)
+                        var number = context
+                        number.translateBy(x: center.x, y: center.y)
+                        number.rotate(by: .degrees(-bearing))
+                        number.draw(label, at: .zero)
+                        #else
                         context.draw(label, at: center)
+                        #endif
                     }
 
                     context.stroke(connections, with: .color(ink.opacity(0.43)), lineWidth: step * 0.037)
@@ -400,12 +448,16 @@ private struct StarSurface: View {
                             endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
                     }
                 }
+                #if !os(visionOS)
                 .clipShape(edge)
+                #endif
             }
+            #if !os(visionOS)
             .overlay {
                 edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.74), .brown.opacity(0.56)],
                                                  startPoint: .top, endPoint: .bottom), lineWidth: step * 0.10)
             }
+            #endif
             .shadow(color: .brown.opacity(0.20), radius: step * 0.26, y: step * 0.16)
     }
 
@@ -436,8 +488,14 @@ private struct StarSurface: View {
     /// Place each seal in the open wood just beside its camp's second row.
     private func marker(_ camp: Int, size: CGSize) -> CGPoint {
         let angle = CGFloat(camp + orientation % 6) * .pi / 3
+        #if os(visionOS)
+        // Leave clearance for the raised marbles at the rear of a tilted board.
+        let x = 2.86 * cos(angle) - 5.35 * sin(angle)
+        let y = 2.86 * sin(angle) + 5.35 * cos(angle)
+        #else
         let x = 2.2 * cos(angle) - 5.35 * sin(angle)
         let y = 2.2 * sin(angle) + 5.35 * cos(angle)
+        #endif
         return CGPoint(x: size.width / 2 + x * grid.step, y: size.height / 2 + y * grid.step)
     }
 }

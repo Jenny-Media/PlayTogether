@@ -45,17 +45,23 @@ function guide(c){
   <div class="rules">${g.switches.map(([name,custom,standard])=>`<h3>${esc(name)}</h3>
   <p><b>${c.normal}</b> ${esc(standard)}</p><p><b>${c.variant}</b> ${esc(custom)}</p>`).join('')}</div></article>`).join('')}`
 }
+function wifiNote(c,formatted=false){
+  const [keepOn,together]=c.wifi
+  const gap=c.lang.startsWith('zh')?'':' '
+  return formatted?esc(keepOn)+gap+'<strong>'+esc(together)+'</strong>':c.wifi.join(gap)
+}
 function inner(c,page,title,intro){
   let content=page==='rules'?guide(c):page==='support'?
     `${c.faq.map(([q,a])=>`<details class="question"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}<h2>${c.contact}</h2><p>${c.emailHelp}</p>${mail}`:
     `<small>${c.date}</small>${c.privacy.map(([h,p])=>`<h2>${h}</h2><p>${esc(p)}</p>`).join('')}${mail}`
   return `<div class="felt pageTop"><div class="wrap"><p class="eyebrow">${suit(pages.indexOf(page))} ${c.name}</p>
-    <h1>${title}</h1><p>${intro}</p></div></div>
+    <h1>${title}</h1>
+    ${page==='support'?'<p>'+wifiNote(c,true)+'</p><p>'+esc(c.online)+'</p>':'<p>'+intro+'</p>'}</div></div>
     <div class="wrap prose ${page}">${content}</div>`
 }
 function html(c,page){
   const title=['',c.rules,c.support,c.policy][pages.indexOf(page)]
-  const intro=[c.intro,c.how,c.online,c.privacyIntro][pages.indexOf(page)]
+  const intro=[c.intro,c.how,wifiNote(c),c.privacyIntro][pages.indexOf(page)]
   const docTitle=c.name+' · '+(title||c.title.join(' '))
   const path=p=>route(c.lang,p)
   const navlink=(p,label)=>`<a href="${path(p)}"${page===p?' aria-current="page"':''}>${label}</a>`

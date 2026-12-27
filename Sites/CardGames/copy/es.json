@@ -43,7 +43,7 @@
     "Diez juegos.",
     "Una mesa."
   ],
-  "intro": "Juega a Dou Dizhu, Corre rápido y ocho juegos más con tus amigos en la misma red wifi. La computadora puede ocupar los asientos libres o jugar contigo cuando quieras practicar.",
+  "intro": "Juega a Dou Dizhu, Corre rápido y ocho juegos más con amigos que estén cerca. La computadora puede ocupar los asientos libres o jugar contigo cuando quieras practicar.",
   "featured": "Ver los juegos",
   "start": "Cómo jugar",
   "platform": "Próximamente en iPhone y iPad",
@@ -71,7 +71,8 @@
   "limited": "Empieza dos manos de práctica al día entre todos los juegos. Reanudar una mano, entrar en salas cercanas y volver a conectarte es gratis.",
   "paid": "Versión completa",
   "unlimited": "Crea salas y practica sin límites. Si cumples los requisitos, puedes probar la versión completa durante 14 días sin cobro automático o desbloquearla para siempre con un solo pago. Consulta el precio local en la app.",
-  "online": "Puedes jugar en la misma red wifi sin internet. Necesitas internet para iniciar la prueba, comprar o restaurar compras.",
+  "wifi": ["Mantén el wifi activado durante toda la partida.", "Pueden jugar juntos aunque los dispositivos no estén conectados a una red wifi."],
+  "online": "Puedes jugar sin internet. Necesitas internet para iniciar la prueba, comprar o restaurar compras.",
   "rules": "Reglas y puntuación",
   "variant": "Reglas personalizadas",
   "normal": "Reglas estándar",
@@ -82,7 +83,7 @@
   "faq": [
     [
       "¿Por qué no aparece la sala?",
-      "Conecta ambos dispositivos a la misma red wifi y permite el acceso a la red local en Ajustes. El anfitrión debe mantener abierta la sala. Algunas redes para invitados aíslan los dispositivos. Prueba con otra red compartida."
+      "Acerquen los dispositivos y pidan al anfitrión que mantenga la sala abierta. En los ajustes de cada dispositivo, permitan que Juegos de cartas acceda a la red local."
     ],
     [
       "¿Puedo entrar sin usar la cámara?",

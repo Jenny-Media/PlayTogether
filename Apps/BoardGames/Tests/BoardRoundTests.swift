@@ -4,10 +4,102 @@ import GomokuCore
 import JunqiCore
 import PlayTogetherAccess
 import PlayTogetherKit
-import PlayTogetherUI
+@testable import PlayTogetherUI
+import SwiftUI
 import XCTest
 import XiangqiCore
 @testable import BoardGames
+
+@MainActor
+final class BoardIdleTimerTests: XCTestCase {
+    func testOnlyConnectedLiveRoomsKeepTheScreenAwake() {
+        for status in [NearbyRoomStatus.hosting, .joined] {
+            XCTAssertTrue(LiveTableDisplay.liveRoom(.playing, status))
+            for phase in [RoomPhase?.none, .lobby, .paused, .finished] {
+                XCTAssertFalse(LiveTableDisplay.liveRoom(phase, status))
+            }
+        }
+        for status in [NearbyRoomStatus.reconnecting, .failed, .closed, .connecting, .idle, .browsing, .awaitingApproval] {
+            XCTAssertFalse(LiveTableDisplay.liveRoom(.playing, status))
+        }
+    }
+
+    func testMultipleTablesAndPriorIdleSetting() {
+        let app = UIApplication.shared
+        let original = app.isIdleTimerDisabled
+        let a = UUID(), b = UUID()
+        defer {
+            TableIdleTimer.set(a, awake: false)
+            TableIdleTimer.set(b, awake: false)
+            app.isIdleTimerDisabled = original
+        }
+        for prior in [false, true] {
+            app.isIdleTimerDisabled = prior
+            TableIdleTimer.set(a, awake: true)
+            TableIdleTimer.set(a, awake: true)
+            TableIdleTimer.set(b, awake: true)
+            XCTAssertTrue(app.isIdleTimerDisabled)
+            TableIdleTimer.set(a, awake: false)
+            TableIdleTimer.set(a, awake: false)
+            XCTAssertTrue(app.isIdleTimerDisabled)
+            TableIdleTimer.set(b, awake: false)
+            XCTAssertEqual(app.isIdleTimerDisabled, prior)
+        }
+    }
+
+    func testVisibleTableReleasesOnBackgroundFinishAndExit() async throws {
+        let app = UIApplication.shared
+        let original = app.isIdleTimerDisabled
+        let scene = try XCTUnwrap(app.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: AnyView(EmptyView()))
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            app.isIdleTimerDisabled = original
+        }
+        app.isIdleTimerDisabled = false
+        window.rootViewController = host
+        window.isHidden = false
+
+        let session = GroupSession.forGroups()
+        let access = BoardAccess(keychainService: nil)
+        let round = BoardTitle.gomoku.newRound()
+        var result = round
+        try result.apply(.gomoku(.resign), by: 0)
+        #if os(visionOS)
+        let study = YashiStudy()
+        #endif
+
+        func show(_ phase: ScenePhase, playing: Bool = true) async throws {
+            let table = BoardTable(title: .gomoku, mode: .computer, nearby: session, access: access,
+                                   initialRound: playing ? round : result, purchase: {}, exit: {})
+                .id(playing)
+                .environment(\.scenePhase, phase)
+                #if os(visionOS)
+                .environment(study)
+                #endif
+            host.rootView = AnyView(table)
+            try await check(playing && phase == .active)
+        }
+        func check(_ expected: Bool) async throws {
+            for _ in 0..<100 {
+                if app.isIdleTimerDisabled == expected { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertEqual(app.isIdleTimerDisabled, expected)
+        }
+        try await show(.active)
+        try await show(.inactive)
+        try await show(.active)
+        try await show(.background)
+        try await show(.active)
+        try await show(.active, playing: false)
+        try await show(.active)
+        host.rootView = AnyView(EmptyView())
+        try await check(false)
+    }
+}
 
 final class BoardRoundTests: XCTestCase {
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {

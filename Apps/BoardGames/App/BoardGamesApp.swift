@@ -10,12 +10,48 @@ import JunqiCore
 struct BoardGamesApp: App {
     @State private var access = BoardAccess.forApp()
 
+    #if os(visionOS)
+    @State private var study = YashiStudy()
+    #endif
+
     var body: some Scene {
         WindowGroup {
             GameLanguageHost(.board) { invitation in
+                #if os(visionOS) && DEBUG && targetEnvironment(simulator)
+                if BoardAccess.isolatedHostFixture, let frame = ProcessInfo.processInfo.environment["YASHI_SCENE"] {
+                    YashiCapture(frame: frame, access: access)
+                } else {
+                    BoardGamesRoot(access: access, initialURL: invitation)
+                }
+                #else
                 BoardGamesRoot(access: access, initialURL: invitation)
+                #endif
             }
+            #if os(visionOS)
+            .modifier(YashiWindowLifecycle())
+            .environment(study)
+            .frame(minWidth: 960, minHeight: 660)
+            #endif
         }
+        #if os(visionOS)
+        .windowStyle(.plain)
+        .defaultSize(width: 1300, height: 1000)
+        .windowResizability(.contentMinSize)
+        #endif
+        #if os(visionOS)
+
+        ImmersiveSpace(id: YashiStudy.spaceID) {
+            YashiInterior().environment(study)
+        }
+        .immersionStyle(selection: .constant(.full), in: .full)
+        #if DEBUG && targetEnvironment(simulator)
+        // Isolate passthrough captures without closing another app's windows.
+        ImmersiveSpace(id: "yashi-review-room") {
+            Color.clear.modifier(YashiSpaceLifecycle(passthrough: true)).environment(study)
+        }
+        .immersionStyle(selection: .constant(.mixed), in: .mixed)
+        #endif
+        #endif
     }
 }
 
@@ -70,7 +106,22 @@ struct BoardGamesRoot: View {
     }()
     @AppStorage("board.lastHostedTitle" + BoardGamesRoot.hostTestSuffix)
     private var lastHostedTitle = BoardTitle.gomoku
+    #if os(visionOS)
+    @State private var selected: BoardTitle = .go
+
+    #if DEBUG && targetEnvironment(simulator)
+    init(access: BoardAccess, initialURL: URL? = nil, preview: BoardTitle? = nil) {
+        self.access = access
+        self.initialURL = initialURL
+        if let preview, BoardAccess.isolatedHostFixture {
+            _selected = State(initialValue: preview)
+            _setup = State(initialValue: ProcessInfo.processInfo.arguments.contains("--show-setup"))
+        }
+    }
+    #endif
+    #else
     @State private var selected: BoardTitle = .gomoku
+    #endif
     @State private var nearby = GroupSession.forGroups(
         recovery: .keychain(
             service: (Bundle.main.bundleIdentifier ?? BoardPolicy.productNamespace) + ".host" + BoardGamesRoot.hostTestSuffix,
@@ -90,7 +141,9 @@ struct BoardGamesRoot: View {
 
     var body: some View {
         ZStack {
+            #if !os(visionOS)
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            #endif
             switch mode {
             case .none:
                 BoardHome(title: $selected, players: $players, variant: $variant, goSize: $goSize,
@@ -111,12 +164,23 @@ struct BoardGamesRoot: View {
                 } else {
                     BoardLobby(session: nearby, invitation: $invitation, request: joinRequest,
                                authorizeHost: authorizeHosting, exit: goHome)
+                        #if os(visionOS)
+                        .frame(maxWidth: 1080, maxHeight: 620)
+                        .glassBackgroundEffect(in: .rect(cornerRadius: 44))
+                        .tint(.mint)
+                        #endif
                 }
             case .local, .computer:
                 if let mode { table(mode).id(localID) }
             }
         }
+        #if os(visionOS)
+        .environment(\.yashiCovered, roomRequest != nil || showPurchase || pending != nil || hostError != nil)
+        .glassBackgroundEffect(in: .rect(cornerRadius: 46), displayMode: showingLobby ? .always : .never)
+        .tint(Color(red: 0.1, green: 0.44, blue: 0.33))
+        #else
         .tint(scheme == .dark ? .mint : .jade)
+        #endif
         .task(id: botJob) { await runComputer() }
         // Keep the sheet and its scroll position above both the table and the waiting hall.
         .sheet(item: $history) { $0.replay }
@@ -255,7 +319,13 @@ struct BoardGamesRoot: View {
     }
 
     private var defaultHostedRound: BoardRound {
+        #if os(visionOS)
+        let rules = HomeRules(selected, players: players, variant: variant, goSize: goSize,
+                              mode: setup ? preferredMode : .nearby)
+        return GroupSetup(selected, players: rules.players, variant: rules.variant, goSize: rules.goSize).round
+        #else
         GroupSetup(lastHostedTitle, players: players, variant: variant, goSize: goSize).round
+        #endif
     }
 
     private func discardRoom(_ preview: BoardHostSave) {
@@ -272,6 +342,21 @@ struct BoardGamesRoot: View {
         }
     }
 
+    #if os(visionOS)
+    private var showingLobby: Bool {
+        guard mode == .nearby, let snapshot = nearby.snapshot else { return false }
+        return snapshot.unified == nil && snapshot.game != nil && snapshot.game?.position == nil
+    }
+    #endif
+
+    static var advertiseRoom: Bool {
+        #if DEBUG && os(visionOS) && targetEnvironment(simulator)
+        !BoardAccess.isolatedHostFixture
+        #else
+        true
+        #endif
+    }
+
     private func resumeRoom(_ preview: BoardHostSave) {
         if preview.issue != nil {
             hostSave.refresh(nearby)
@@ -284,7 +369,7 @@ struct BoardGamesRoot: View {
         }
         guard hostSave.canResume(authorizeHost: authorizeHosting) else { return }
         do {
-            try nearby.restoreHost()
+            try nearby.restoreHost(advertise: Self.advertiseRoom)
             mode = .nearby
         } catch {
             hostSave.failed(error)
@@ -308,9 +393,9 @@ struct BoardGamesRoot: View {
         do {
             let room = try GameRoom<BoardGroup>.gathering(round, host: name)
             if replacing {
-                try nearby.replaceSavedHost(room, name: name)
+                try nearby.replaceSavedHost(room, name: name, advertise: Self.advertiseRoom)
             } else {
-                try nearby.host(room, name: name)
+                try nearby.host(room, name: name, advertise: Self.advertiseRoom)
             }
             roomRequest = nil
             mode = .nearby
@@ -428,4 +513,9 @@ extension BoardTitle {
     }
 }
 
-#Preview { BoardGamesRoot(access: BoardAccess(keychainService: nil)) }
+#Preview {
+    BoardGamesRoot(access: BoardAccess(keychainService: nil))
+        #if os(visionOS)
+        .environment(YashiStudy())
+        #endif
+}

@@ -17,7 +17,7 @@ UI = ("Packages/PlayTogetherUI/",)
 MAHJONG_INPUTS = ("App/", "Sources/", "Tests/", "PurchaseTests/", "UITests/",
                   "FuzhouMahjong.xcodeproj/")
 CURRENT = {
-    MAHJONG: MAHJONG_INPUTS + SHARED,
+    MAHJONG: MAHJONG_INPUTS + SHARED + UI,
     BOARD: ("Apps/BoardGames/", "Games/Board/", "Packages/BoardKit/") + SHARED + UI,
     CARD: ("Apps/CardGames/", "Games/Card/", "Packages/CardKit/") + SHARED + UI,
 }
@@ -160,7 +160,8 @@ def self_test():
                   "ci_scripts/ci_pre_xcodebuild.sh", "scripts/build.sh",
                   "PlayTogether.xcworkspace/contents.xcworkspacedata"], all_apps),
                 (["Packages/PlayTogetherUI/Package.swift",
-                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/NearbyLobby.swift"], [BOARD, CARD]),
+                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/LiveTableDisplay.swift",
+                  "Packages/PlayTogetherUI/Sources/PlayTogetherUI/NearbyLobby.swift"], all_apps),
             ]
             for paths, apps in rows:
                 for path in paths:

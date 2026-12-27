@@ -37,6 +37,9 @@ public struct PlayerNicknameButton: View {
         .accessibilityValue(label)
         .accessibilityHint("更改附近联机时使用的昵称")
         .accessibilityIdentifier(identifier)
+        #if os(visionOS)
+        .preference(key: GameEditorPresentedKey.self, value: editing)
+        #endif
         .sheet(isPresented: $editing) {
             PlayerNicknameEditor(nickname: $nickname, language: GameLanguage(rawValue: locale.identifier) ?? .current,
                                  identifier: identifier)
@@ -98,7 +101,9 @@ public struct PlayerNicknameEditor: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            #if !os(visionOS)
             .scrollDismissesKeyboard(.interactively)
+            #endif
             .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("更改昵称")
             .navigationBarTitleDisplayMode(.inline)
