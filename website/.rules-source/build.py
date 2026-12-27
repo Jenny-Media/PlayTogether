@@ -216,6 +216,7 @@ def guide(slug, profile, locale):
 <html lang="{locale}">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{local['name']} | {copy['rules']}</title>
   <meta name="description" content="{local['summary']}">
@@ -224,6 +225,7 @@ def guide(slug, profile, locale):
 {alternate_links(slug)}
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <script async src="/analytics.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">{copy['skip']}</a>
