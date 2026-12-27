@@ -175,6 +175,34 @@ final class BoardPurchaseTests: XCTestCase {
         XCTAssertFalse(reopened.authorizeHosting())
     }
 
+    func testTrialSurvivesImmediateRefreshRestoreAndRelaunchUntilRefund() async throws {
+        let access = open()
+        await access.start()
+        await access.purchase(BoardAccess.trialID)
+        let start = try XCTUnwrap(access.license.trialStart)
+        let end = start.addingTimeInterval(14 * 86_400)
+        now = start.addingTimeInterval(1)
+        XCTAssertTrue(access.authorizeHosting())
+        await access.refreshEntitlements()
+        XCTAssertEqual(access.tier, .trial(ends: end))
+        XCTAssertTrue(open().authorizeHosting())
+        await access.restore()
+        XCTAssertEqual(access.message, .trialRestored)
+        XCTAssertEqual(open().trialEnd, end)
+
+        let trial = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == BoardAccess.trialID })
+        try session.refundTransaction(identifier: trial.identifier)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while access.tier != .free && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(access.message, .revoked)
+        await access.restore()
+        XCTAssertFalse(access.authorizeHosting())
+        XCTAssertFalse(open().authorizeHosting())
+        XCTAssertEqual(access.trialEligibility, .used)
+    }
+
     func testRestoredTrialExpiresAtOriginalDeadlineEvenWhenOffline() async throws {
         let trial = try await session.buyProduct(identifier: BoardAccess.trialID)
         let end = trial.originalPurchaseDate.addingTimeInterval(14 * 86_400)
@@ -215,6 +243,9 @@ final class BoardPurchaseTests: XCTestCase {
         // test purchase can finish before StoreKit publishes the entitlement to this app.
         await access.purchase(BoardAccess.lifetimeID)
         XCTAssertEqual(access.tier, .lifetime)
+        await access.refreshEntitlements()
+        XCTAssertTrue(access.authorizeHosting())
+        XCTAssertTrue(open().authorizeHosting())
         XCTAssertTrue(access.beginPractice(key: "gomoku", save: Data([3])))
         XCTAssertTrue(open().authorizeHosting())
 

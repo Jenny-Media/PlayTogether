@@ -1,5 +1,5 @@
 import BigTwoCore
-import PlayTogetherAccess
+@testable import PlayTogetherAccess
 import PlayTogetherKit
 import Security
 import StoreKit
@@ -109,6 +109,72 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(reopened.archive.saves["big-two"], Data([2]))
     }
 
+    func testMissingTrialEntitlementAndFailedVerification() async throws {
+        try await checkMissingEntitlement(CardAccess.trialID)
+    }
+
+    func testMissingLifetimeEntitlementAndFailedVerification() async throws {
+        try await checkMissingEntitlement(CardAccess.lifetimeID)
+    }
+
+    private func checkMissingEntitlement(_ productID: String) async throws {
+        let purchase = try await session.buyProduct(identifier: productID)
+        now = purchase.originalPurchaseDate.addingTimeInterval(1)
+        let access = open()
+        let expected: AccessTier = productID == CardAccess.lifetimeID
+            ? .lifetime : .trial(ends: purchase.originalPurchaseDate.addingTimeInterval(14 * 86_400))
+
+        // Force an empty current list even when the simulator publishes purchases immediately.
+        await access.refreshEntitlements(readCurrent: { [:] })
+        XCTAssertEqual(access.tier, expected)
+        XCTAssertEqual(open().tier, expected)
+
+        // A verification failure must block the fallback, even with a valid latest purchase.
+        await access.refreshEntitlements(readCurrent: {
+            [productID: .unverified(purchase, .invalidSignature)]
+        })
+        if productID == CardAccess.trialID { XCTAssertEqual(access.trialEligibility, .unverified) }
+        XCTAssertFalse(access.authorizeHosting())
+        XCTAssertFalse(open().authorizeHosting())
+
+        // A different account with no transactions must not inherit the cached purchase.
+        await access.refreshEntitlements(readCurrent: { [:] })
+        XCTAssertEqual(access.tier, expected)
+        session.clearTransactions()
+        await access.refreshEntitlements(readCurrent: { [:] })
+        XCTAssertEqual(access.trialEligibility, .eligible)
+        XCTAssertFalse(access.authorizeHosting())
+        XCTAssertFalse(open().authorizeHosting())
+    }
+
+    func testTrialSurvivesImmediateRefreshRestoreAndRelaunchUntilRefund() async throws {
+        let access = open()
+        await access.start()
+        await access.purchase(CardAccess.trialID)
+        let start = try XCTUnwrap(access.license.trialStart)
+        let end = start.addingTimeInterval(14 * 86_400)
+        now = start.addingTimeInterval(1)
+        XCTAssertTrue(access.authorizeHosting())
+        await access.refreshEntitlements()
+        XCTAssertEqual(access.tier, .trial(ends: end))
+        XCTAssertTrue(open().authorizeHosting())
+        await access.restore()
+        XCTAssertEqual(access.message, .trialRestored)
+        XCTAssertEqual(open().trialEnd, end)
+
+        let trial = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == CardAccess.trialID })
+        try session.refundTransaction(identifier: trial.identifier)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while access.tier != .free && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(access.message, .revoked)
+        await access.restore()
+        XCTAssertFalse(access.authorizeHosting())
+        XCTAssertFalse(open().authorizeHosting())
+        XCTAssertEqual(access.trialEligibility, .used)
+    }
+
     func testRestoredTrialExpiresAtOriginalDeadlineEvenWhenOffline() async throws {
         let trial = try await session.buyProduct(identifier: CardAccess.trialID)
         let end = trial.originalPurchaseDate.addingTimeInterval(14 * 86_400)
@@ -148,6 +214,9 @@ final class CardPurchaseTests: XCTestCase {
         // test purchase can finish before StoreKit publishes the entitlement to this app.
         await access.purchase(CardAccess.lifetimeID)
         XCTAssertEqual(access.tier, .lifetime)
+        await access.refreshEntitlements()
+        XCTAssertTrue(access.authorizeHosting())
+        XCTAssertTrue(open().authorizeHosting())
         XCTAssertTrue(access.beginPractice(key: "big-two", save: Data([3])))
         XCTAssertTrue(open().authorizeHosting())
 
