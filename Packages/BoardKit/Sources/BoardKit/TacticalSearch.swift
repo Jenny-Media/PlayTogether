@@ -41,23 +41,57 @@ public struct TacticalSearch<Board: TacticalBoard> {
         // hot device. Check terminal moves before extending any line.
         let legal = board.moves(capturesOnly: false)
         var choice: Board.Move?
+        var candidates = [(move: Board.Move, score: Int)]()
         for move in legal {
             guard remaining > 0, !budget.shouldStop else { break }
             remaining -= 1
             board.make(move)
             let result = board.result
+            if result == nil || result == 0 {
+                candidates.append((move, result == 0 ? 0 : -board.evaluation))
+            }
             board.unmake()
             if result == -1 { return Task.isCancelled ? nil : move }
             if choice == nil && result != 1 { choice = move }
         }
+        // Verify a fallback before an expensive extension can consume the
+        // budget. Try the most promising static positions first.
+        for candidate in candidates.sorted(by: { $0.score > $1.score }) {
+            guard remaining > 0, !budget.shouldStop else { break }
+            if survivesReply(candidate.move) {
+                choice = candidate.move
+                break
+            }
+        }
         for depth in 1...10 {
             guard !budget.shouldStop else { break }
             guard let value = search(depth: depth, ply: 0, alpha: -mate, beta: mate) else { break }
-            choice = preferred[position] ?? choice
+            // At depth one a quiet mating reply can be outside the capture
+            // search. Deeper completed iterations already cover every reply.
+            if let move = preferred[position], depth > 1 || move == choice || survivesReply(move) {
+                choice = move
+            }
             if abs(value) >= mate - 32 { break }
         }
         if Task.isCancelled { return nil }
         return choice ?? legal.first
+    }
+
+    private mutating func survivesReply(_ move: Board.Move) -> Bool {
+        guard remaining > 0, !budget.shouldStop else { return false }
+        remaining -= 1
+        board.make(move)
+        defer { board.unmake() }
+        if let result = board.result { return result != 1 }
+        for reply in board.moves(capturesOnly: false) {
+            guard remaining > 0, !budget.shouldStop else { return false }
+            remaining -= 1
+            board.make(reply)
+            let lost = board.result == -1
+            board.unmake()
+            if lost { return false }
+        }
+        return true
     }
 
     private mutating func search(depth: Int, ply: Int, alpha: Int, beta: Int) -> Int? {

@@ -86,6 +86,15 @@ extension JunqiView {
                 }
             }
         }
+        // Duel headquarters have only direct roads. A sole attacker must
+        // be removed, and a trade also stops it. Use only the ranks still
+        // possible from this player's public history.
+        var flagThreat: (point: Int, ranks: [JunqiRank])?
+        if expert, variant == .hidden || variant == .open,
+           intruders.count == 1, let point = intruders.first {
+            let ranks = pieces[point]?.rank.map { [$0] } ?? possibleRanks()[point]
+            if !ranks.isEmpty && ranks.allSatisfy(\.mobile) { flagThreat = (point, ranks) }
+        }
         // In Team Open we can avoid blocking the visible partner's advance.
         var partnerMoves = Set<Int>()
         if expert && variant == .teamOpen {
@@ -97,6 +106,7 @@ extension JunqiView {
         }
         let exposedFlag = expert && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
         var best: JunqiMove?
+        var bestDefendsFlag = false
         var score = Int.min
         if let point = revealPoint(for: seat, difficulty: difficulty, distance: distance) {
             best = .flip(point)
@@ -240,8 +250,16 @@ extension JunqiView {
                 if reversedRecentMove(from: start, to: target) {
                     value -= advanced ? 20 : 10
                 }
-                if value > score {
+                // Certain flag captures return above, even when a defense
+                // was found first. Positional bonuses cannot outweigh it.
+                let defendsFlag = flagThreat.map { threat in
+                    target == threat.point && threat.ranks.allSatisfy {
+                        JunqiBattle.resolve(rank, against: $0) != .defenderWins
+                    }
+                } ?? false
+                if defendsFlag != bestDefendsFlag ? defendsFlag : value > score {
                     best = .move(from: start, to: target)
+                    bestDefendsFlag = defendsFlag
                     score = value
                 }
             }

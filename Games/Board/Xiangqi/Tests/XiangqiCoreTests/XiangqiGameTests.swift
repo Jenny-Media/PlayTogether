@@ -35,7 +35,7 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
-    func testUltimateKeepsMateWhenTheFirstSearchIterationExceedsTheThermalBudget() throws {
+    private func tacticalPosition(continuation: String) throws -> XiangqiGame {
         // Each move encodes source row, column, destination row, column.
         // Keep the entire history for check, chase and repetition decisions.
         let history = """
@@ -44,7 +44,7 @@ final class XiangqiGameTests: XCTestCase {
         9674 6062 8727 0004 2725 2230 9888 1517 7080 3242 9584 1777 8371 6272 8495 8187
         2535 1424 5848 7717 7152 4252 3538 0401 8887 0161 8081 3022 4847 2807 3837 2230
         8184 2002 9785 3444 5678 2414 6656 6160 8577 0224 7383 3022 3738 2243 8373 4454
-        9091 6066 3808 7262 9181 1727 8161 4355 6131 6263 8494 6360 9484 2717 3101 1727 4748
+        9091 6066 3808 7262 9181 1727 8161 4355 6131 6263 \(continuation)
         """
         var game = XiangqiGame()
         for token in history.split(whereSeparator: \.isWhitespace) {
@@ -52,7 +52,29 @@ final class XiangqiGameTests: XCTestCase {
             let side = try XCTUnwrap(game.turn)
             XCTAssertTrue(game.play(move(p[0], p[1], p[2], p[3]), by: side))
         }
-        game = try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+        return try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+    }
+
+    func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {
+        for continuation in ["3101", "3121", "3130"] {
+            let game = try tacticalPosition(continuation: continuation)
+            XCTAssertEqual(game.turn, .black)
+            for nodes in [5_000, 10_000, 20_000, 40_000] {
+                var defended = game
+                let choice = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+                XCTAssertTrue(defended.play(choice, by: .black))
+                XCTAssertNotEqual(defended.winner, .red)
+                for reply in defended.legalMoves {
+                    var next = defended
+                    XCTAssertTrue(next.play(reply, by: .red))
+                    XCTAssertNotEqual(next.winner, .red, "\(continuation), \(nodes) nodes, \(choice), \(reply)")
+                }
+            }
+        }
+    }
+
+    func testUltimateKeepsMateWhenTheFirstSearchIterationExceedsTheThermalBudget() throws {
+        let game = try tacticalPosition(continuation: "8494 6360 9484 2717 3101 1727 4748")
         XCTAssertEqual(game.moves.count, 97)
         var trap = game
         XCTAssertTrue(trap.play(try XCTUnwrap(game.legalMoves.first), by: .black))

@@ -538,6 +538,48 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testExpertTradesToStopAnImmediateFlagCaptureInBothDuels() throws {
+        let armies: [[JunqiRank]] = [
+            [.mine, .battalion, .mine, .flag, .regiment, .platoon, .company, .company, .mine,
+             .bomb, .engineer, .company, .brigade, .bomb, .division, .battalion, .brigade, .engineer,
+             .commander, .regiment, .engineer, .army, .platoon, .platoon, .division],
+            [.mine, .brigade, .mine, .flag, .division, .regiment, .mine, .engineer, .commander,
+             .bomb, .platoon, .bomb, .brigade, .company, .company, .company, .platoon, .regiment,
+             .engineer, .engineer, .battalion, .platoon, .division, .army, .battalion]
+        ]
+        let moves = [
+            (45,46), (7,11), (35,36), (20,21), (47,42), (22,23), (33,38), (9,13), (34,29), (12,17),
+            (29,24), (23,29), (24,23), (29,33), (32,33), (27,32), (37,32), (19,24), (23,24), (18,23),
+            (24,14), (13,18), (14,13), (18,19), (13,8), (19,24), (43,48), (24,29), (32,27), (29,34),
+            (27,26), (21,27), (26,25), (27,26), (25,15), (16,21), (15,10), (11,16), (10,11), (5,10),
+            (11,6), (26,32), (30,15), (32,37), (15,11), (0,5), (11,6), (5,6), (42,37), (6,7),
+            (40,45), (7,13), (45,35), (13,18), (35,40), (21,27), (40,45), (16,21), (45,35), (21,26),
+            (35,40), (26,35), (39,34), (27,32), (31,32), (10,30), (32,30), (35,32), (36,31), (18,19),
+            (31,6)
+        ]
+        for variant in [JunqiVariant.hidden, .open] {
+            var game = JunqiGame(variant: variant)
+            for (seat, army) in armies.enumerated() {
+                XCTAssertTrue(game.play(.deploy(army), by: seat))
+            }
+            for (from, to) in moves {
+                XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+            }
+            let view = try roundTrip(game.view(for: 1))
+            if variant == .hidden { XCTAssertNil(view.pieces[6]?.rank) }
+            XCTAssertEqual(Set(view.possibleRanks()[6]), [.engineer])
+            var blunder = game
+            XCTAssertTrue(blunder.play(.move(from: 19, to: variant == .open ? 44 : 24), by: 1))
+            XCTAssertTrue(blunder.play(.move(from: 6, to: 1), by: 0))
+            XCTAssertEqual(blunder.result, .win(0))
+
+            let defense = try XCTUnwrap(view.computerMove(difficulty: .expert))
+            XCTAssertEqual(defense, .move(from: 32, to: 6))
+            XCTAssertTrue(game.play(defense, by: 1))
+            XCTAssertNil(game.view(for: 1).pieces[6])
+        }
+    }
+
     func testPartnerFlagDeducedFromTheOtherHeadquartersIsDefended() throws {
         let armies: [[JunqiRank]] = [
             [.engineer, .division, .company, .flag, .battalion, .engineer, .mine, .mine, .platoon,
