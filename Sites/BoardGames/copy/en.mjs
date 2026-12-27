@@ -13,7 +13,7 @@ export default {
     ['Keep it for $4.99', 'A one-time purchase unlocks this app permanently. The US price is $4.99. Check the App Store for your local price. Go online to start the trial, buy or restore.']
   ],
   ruleTitle: 'How to play',
-  ruleIntro: 'Tap to choose a piece, then tap its destination. You can also drag it there. In Gomoku and Go, tap an empty intersection or drag and lift. In every game except Junqi, hold briefly for a 2× view of the target and nearby pieces. You can turn off Board magnifier in Settings on the home screen or in Move controls. Each game remembers its own practice level. Choose Easy, Medium or Hard before or during play.',
+  ruleIntro: 'Tap to choose a piece, then tap its destination. You can also drag it there. In Gomoku and Go, tap an empty intersection or drag and lift. On iPhone and iPad, hold or drag with a finger for a 2× view. Automatic shows it when points are close together. Choose Automatic, Always or Off under Board magnifier in Settings or Move controls. Junqi has no magnifier. Each game remembers its own practice level. Choose Easy, Medium or Hard before or during play.',
   boards: [
     ['Gomoku', 'Find five in a row', 'Black fills the gap to make five.',
       'Black goes first on a 15 × 15 board. Place one stone at a time on an empty intersection. Once placed, a stone stays put.',

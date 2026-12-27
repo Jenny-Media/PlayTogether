@@ -547,13 +547,6 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "全部存檔 %lld" } }
       }
     },
-    "军棋不使用落点放大镜。": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "The board magnifier is unavailable in Junqi." } },
-        "es": { "stringUnit": { "state": "translated", "value": "La lupa no está disponible en Junqi." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "軍棋不使用落點放大鏡。" } }
-      }
-    },
     "军棋需要房主上场。": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "The host must play in Junqi." } },
@@ -1294,6 +1287,27 @@
         "en": { "stringUnit": { "state": "translated", "value": "Black plays first. Stones with no liberties are captured. Suicide and repeated positions are illegal. After two consecutive passes, tap a group to mark it dead or tap again to undo. Each live stone and each empty point surrounded by one color counts as one point. Shared space scores zero. White’s total includes 7.5 extra points. Both players confirm the score or resume play to settle a dispute." } },
         "es": { "stringUnit": { "state": "translated", "value": "Empiezan las negras. Se capturan las piedras sin libertades. No se permite el suicidio ni repetir posiciones. Tras dos pases seguidos, toca un grupo para marcarlo como muerto o vuelve a tocarlo para desmarcarlo. Cada piedra viva y cada punto vacío rodeado por un solo color valen un punto. Los espacios compartidos no suman. Las blancas ya tienen 7,5 puntos extra. Ambos jugadores confirman el resultado o reanudan el juego si no están de acuerdo." } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "黑先，白貼 7.5 目。氣盡的棋子會被提走，禁止自殺和重複棋形。雙方連續停一手後開始計分。點選整塊死子，再點可取消。每顆活子和每個僅由己方圍住的空點各計 1 目，雙方共有的空點不計分。白棋已加 7.5 目。雙方確認後結束，有爭議可繼續對弈。" } }
+      }
+    },
+    "始终开启": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Always" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Siempre" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "一律開啟" } }
+      }
+    },
+    "不放大": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Off" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Desactivada" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "不放大" } }
+      }
+    },
+    "自动模式仅在棋格较小时放大指尖下的落点。军棋不使用落点放大镜。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Automatic magnifies the area under your finger when points are close together. Junqi has no magnifier." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El modo automático amplía la zona bajo el dedo cuando los puntos están muy juntos. Junqi no usa la lupa." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "自動模式只在棋格較小時放大指尖下的落點。軍棋不使用落點放大鏡。" } }
       }
     },
     "落点放大镜": {

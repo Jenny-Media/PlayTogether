@@ -151,10 +151,14 @@ modes, flipping the board, leaving the foreground or changing the active
 position clears it. A waiting member coming or going preserves it. The board has its own space so status, messages and controls
 cannot shift the grid.
 
-**Board magnifier** is on by default for Gomoku, Go, Xiangqi, Chinese Checkers
-and Chess. Hold for about 120 ms to see the target and its neighbors at 2×.
-The window adapts to the available space. Slide to aim and lift to use your
-selected move mode. Toggle it in Settings or in Move controls.
+**Board magnifier** defaults to **Automatic** on iPhone and iPad. Hold or
+drag with a finger for about 120 ms to see a 2× view when neighboring
+positions are less than 40 points apart. Resizing the board or changing
+the game can change the spacing. Choose **Always** or **Off** in Settings
+or Move controls to override the size rule. A saved On or Off choice
+carries over as Always or Off. Pencil, mouse and trackpad input never
+trigger the lens. Mac and Vision Pro omit this setting. Manual region
+zoom on Vision Pro is independent.
 
 Junqi uses the tile's own animation without a magnifier. In Instant mode,
 hold a covered piece for 350 ms and release on the same piece to reveal it.

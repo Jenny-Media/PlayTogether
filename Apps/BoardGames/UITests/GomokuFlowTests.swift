@@ -249,38 +249,38 @@ final class GomokuFlowTests: XCTestCase {
     }
 
     func testMagnifierPreferenceSurvivesRelaunchAndDoesNotChangeInstantMoves() throws {
-        let app = launch(setup: false)
-        app.tapBoardAction("board-settings")
-        let toggle = app.switches["board-loupe"]
-        func change() {
-            if !toggle.isHittable { app.swipeUp() }
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let app = launch(setup: false, persistentControls: true)
+        let picker = app.buttons["board-loupe"]
+        func openSettings(_ expected: String) {
+            app.tapBoardAction("board-settings")
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            if !picker.isHittable { app.swipeUp() }
+            XCTAssertEqual(picker.value as? String, expected)
         }
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        let initial = try XCTUnwrap(toggle.value as? String)
-        defer {
-            if toggle.exists && toggle.value as? String != initial { change() }
-        }
-        change()
+        openSettings("自动")
+        picker.tap()
+        app.buttons["始终开启"].tap()
+        XCTAssertEqual(picker.value as? String, "始终开启")
         app.terminate()
         app.launch()
-        app.tapBoardAction("board-settings")
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertNotEqual(toggle.value as? String, initial)
+        openSettings("始终开启")
         app.tapBoardAction("settings-close")
         app.openBoardSetup("gomoku")
         app.startBoardGame("local")
         let center = app.buttons["point-7-7"]
         XCTAssertTrue(center.waitForExistence(timeout: 5))
+        app.tapBoardAction("move-mode")
+        app.tapBoardAction("board-loupe")
+        app.buttons["不放大"].tap()
         center.press(forDuration: 0.6)
         XCTAssertFalse(center.isEnabled)
         XCTAssertFalse(app.buttons["confirm-move"].exists)
         app.terminate()
         app.launch()
-        app.tapBoardAction("board-settings")
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        change()
-        XCTAssertEqual(toggle.value as? String, initial)
+        openSettings("不放大")
+        picker.tap()
+        app.buttons["自动"].tap()
+        XCTAssertEqual(picker.value as? String, "自动")
     }
 
     func testMoveSoundPreferenceSurvivesRelaunch() throws {
@@ -953,7 +953,8 @@ final class GomokuFlowTests: XCTestCase {
         #endif
     }
 
-    private func launch(setup: Bool = true, standardText: Bool = false, host: Bool = false) -> XCUIApplication {
+    private func launch(setup: Bool = true, standardText: Bool = false, host: Bool = false,
+                        persistentControls: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
@@ -962,6 +963,7 @@ final class GomokuFlowTests: XCTestCase {
         if standardText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         }
+        if persistentControls { app.launchEnvironment["BOARD_MODE_TEST"] = UUID().uuidString }
         app.launchEnvironment["BOARD_HOST_TEST"] = UUID().uuidString
         app.launch()
         let gomoku = app.buttons["choose-gomoku"]
