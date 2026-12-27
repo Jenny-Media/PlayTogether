@@ -17,9 +17,18 @@ on the home screen to change the language independently of Board Games
 and the device. The [support and privacy links](../../Sites/CardGames/README.md)
 on Home follow your chosen game language.
 
-Tap the current game name to choose from ten games. Big Two is the
-initial choice. For games with a variable table size, choose the total seat
-count under the name. **Create Room** opens a waiting room for that game.
+Tap the game name to choose from ten games. Big Two is the initial choice.
+Star a game to pin it, then use **Reorder** to drag favorites into place.
+Home and the waiting room share the same favorites. The seat filter counts
+everyone at the table, including computer players. Choosing a game under a
+filter sets that table size. Home remembers the last game and seat count.
+
+Card Games suggests a nickname in your chosen language the first time you
+play. Tap your name on Home, in Settings or before joining to edit it,
+shuffle suggestions or choose a family nickname. Save to use the name the
+next time you host or join. The apps keep their nicknames separate.
+
+**Create Room** opens a waiting room for the selected game.
 Share the QR, link or four-character code. In **Game and players**, select a
 different game or reserve fewer human seats to fill the rest with computers.
 The host and at least one guest must play. Changes keep the room code and
@@ -37,7 +46,7 @@ all seated guests must be connected and able to confirm the change.
 The host must wait for each confirmation, including after a reconnect.
 Changing only the number of players leaves confirmations intact.
 
-**Join Room** opens the free nearby browser directly. Enter a nickname,
+**Join Room** opens the free nearby browser directly. Check your nickname,
 scan the QR, enter the code or choose a nearby table. Check the advertised
 game, seat counts and each custom setting before joining. **Rules and scoring**
 opens the complete active rules from the preview, lobby or table. If the host
@@ -128,7 +137,10 @@ across launches of one test.
 
 The local StoreKit catalog mirrors the 14-day trial and US $4.99 lifetime unlock.
 A free player can start two practice hands a day. Joining, reconnecting
-and resuming a hand do not require payment. Verify the real terms and
+and resuming a hand do not require payment. Home shows **Full access** for
+free players and **On trial** during a trial. The button disappears for
+lifetime owners. **Settings** always shows purchase status and **Restore
+Purchases**. Verify the real terms and
 pricing separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)
 for the offline group run and [routing checks](../../QA/CloudRouting.md)
 for Cloud evidence.

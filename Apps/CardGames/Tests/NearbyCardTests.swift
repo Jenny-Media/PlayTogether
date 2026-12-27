@@ -8,6 +8,61 @@ import XCTest
 @testable import CardGames
 
 final class NearbyCardTests: XCTestCase {
+    func testCardPickerOrderAndSeatFiltersCoverEveryGameExactlyOnce() {
+        let all = CardTitle.all
+        XCTAssertEqual(all.prefix(4).map(\.id), ["landlord", "runFast", "guandan", "big-two"])
+        XCTAssertEqual(all.count, Variant.allCases.count + 1)
+        XCTAssertEqual(Set(all), Set(Variant.allCases.map { CardTitle($0) } + [CardTitle()]))
+        let favorites = CardFavorites("runFast,goldenFlower,big-two")
+        for seats in 2...6 {
+            let lists = favorites.sections(seats: seats)
+            let visible = lists.favorites + lists.others
+            let supported = all.filter { $0.range.contains(seats) }
+            XCTAssertFalse(visible.isEmpty)
+            XCTAssertEqual(visible.count, supported.count)
+            XCTAssertEqual(Set(visible), Set(supported))
+            XCTAssertEqual(lists.others, supported.filter { !favorites.games.contains($0) })
+        }
+    }
+
+    func testFavoritesRoundTripAndFilteredMovePreserveHiddenPositions() {
+        var list = CardFavorites("unknown,landlord,big-two,runFast,landlord,,goldenFlower")
+        XCTAssertEqual(list.stored, "landlord,big-two,runFast,goldenFlower")
+        list.move(from: [2], to: 0, seats: 3)
+        XCTAssertEqual(list.stored, "goldenFlower,big-two,landlord,runFast")
+        list.toggle(CardTitle(.landlord))
+        XCTAssertEqual(list.sections(seats: nil).others.first, CardTitle(.landlord))
+        list.toggle(CardTitle(.landlord))
+        list.move(from: [0], to: 4, seats: nil)
+        XCTAssertEqual(list.stored, "big-two,runFast,landlord,goldenFlower")
+        XCTAssertEqual(CardFavorites(list.stored).games, list.games)
+    }
+
+    func testCardNicknameUsesChosenLanguageOnceAndKeepsExistingNames() throws {
+        let domain = "CardNicknameTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        defaults.set("棋友", forKey: "board.nickname")
+        defaults.set("麻将", forKey: "nearby.nickname")
+        for language in GameLanguage.allCases {
+            defaults.set(" \n", forKey: "card.nickname")
+            CardNickname.prepareStoredName(in: defaults, language: language)
+            let name = try XCTUnwrap(defaults.string(forKey: "card.nickname"))
+            let pool = PlayerNickname.Suggestions(language: language)
+            XCTAssertTrue((pool.names + pool.familyTitles).contains(name))
+            CardNickname.prepareStoredName(in: defaults, language: .spanish)
+            XCTAssertEqual(defaults.string(forKey: "card.nickname"), name)
+        }
+        let legacy = "123456789012345678"
+        defaults.set(legacy, forKey: "card.nickname")
+        CardNickname.prepareStoredName(in: defaults)
+        XCTAssertEqual(defaults.string(forKey: "card.nickname"), legacy)
+        XCTAssertEqual(CardNickname.clean(legacy), legacy)
+        XCTAssertNil(PlayerNickname.Draft(legacy, stored: "Alex").valueToSave)
+        XCTAssertEqual(defaults.string(forKey: "board.nickname"), "棋友")
+        XCTAssertEqual(defaults.string(forKey: "nearby.nickname"), "麻将")
+    }
+
     func testCardWebsiteUsesTheChosenGameLanguage() {
         let paths: [GameLanguage: String] = [.simplified: "", .traditional: "zh-hant/", .english: "en/", .spanish: "es/"]
         for language in GameLanguage.allCases {

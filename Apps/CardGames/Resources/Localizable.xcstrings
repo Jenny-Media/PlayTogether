@@ -1,6 +1,279 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "%lld–%lld 人": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld–%lld players" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld–%lld jugadores" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%lld–%lld 人" } }
+      }
+    },
+    "三张牌比大小，仅计分": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Compare three cards for points" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tres cartas, solo por puntos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三張牌比大小，僅計分" } }
+      }
+    },
+    "下一组家庭称呼": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Next Family Nicknames" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Siguiente grupo de apodos familiares" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "下一組家庭稱呼" } }
+      }
+    },
+    "两副牌，对家组队升级": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Two decks, climb as a team" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos barajas, sube en pareja" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "兩副牌，對家組隊升級" } }
+      }
+    },
+    "五十 K 炸弹，组队抢分": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Score in teams with 5-10-K bombs" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Bombas 5-10-K en pareja" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "五十 K 炸彈，組隊搶分" } }
+      }
+    },
+    "仅在下次创建或加入房间时使用。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This name will apply the next time you create or join a room." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Este apodo se usará la próxima vez que crees una sala o te unas a una." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "僅在下次建立或加入房間時使用。" } }
+      }
+    },
+    "体验中": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "On trial" } },
+        "es": { "stringUnit": { "state": "translated", "value": "En prueba" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "體驗中" } }
+      }
+    },
+    "保存": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Save" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guardar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "儲存" } }
+      }
+    },
+    "全部": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Todos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全部" } }
+      }
+    },
+    "全部玩法": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All games" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Todos los juegos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全部玩法" } }
+      }
+    },
+    "其他玩法": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Other games" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Otros juegos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "其他玩法" } }
+      }
+    },
+    "十三张分三道，比大小": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Split 13 cards into three hands" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reparte 13 cartas en tres manos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "十三張分三道，比大小" } }
+      }
+    },
+    "原昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Original" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Original" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "原暱稱" } }
+      }
+    },
+    "取消收藏「%@」": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Remove %@ from favorites" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quitar %@ de favoritos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "取消收藏「%@」" } }
+      }
+    },
+    "叫分抢地主，一对二": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bid to play one against two" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Puja para jugar uno contra dos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "叫分搶地主，一對二" } }
+      }
+    },
+    "可保留原昵称。新昵称最多 12 个字符。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You can keep your current nickname. New nicknames can have up to 12 characters." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Puedes conservar tu apodo actual. Los nuevos apodos pueden tener hasta 12 caracteres." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可保留原暱稱。新暱稱最多 12 個字元。" } }
+      }
+    },
+    "可选玩法": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Matching games" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juegos compatibles" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可選玩法" } }
+      }
+    },
+    "完成": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Done" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Listo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "完成" } }
+      }
+    },
+    "家庭称呼": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Family Nicknames" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Apodos familiares" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "家庭稱呼" } }
+      }
+    },
+    "我的收藏": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Favorites" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Favoritos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "我的收藏" } }
+      }
+    },
+    "我的昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "My Nickname" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mi apodo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "我的暱稱" } }
+      }
+    },
+    "按出完顺序排名，末游进贡": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last out pays tribute" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El último paga tributo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按出完順序排名，末遊進貢" } }
+      }
+    },
+    "按总座位数筛选，包含电脑牌友。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Count all seats, including computer players." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cuenta todos los sitios, incluidos los de la IA." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按總座位數篩選，包含電腦牌友。" } }
+      }
+    },
+    "换一批": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "New Suggestions" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ver otros apodos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "換一批" } }
+      }
+    },
+    "排序": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reorder" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ordenar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "排序" } }
+      }
+    },
+    "收藏「%@」": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Add %@ to favorites" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Añadir %@ a favoritos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "收藏「%@」" } }
+      }
+    },
+    "新昵称最多 12 个字符": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Use up to 12 characters for a new nickname." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El nuevo apodo puede tener hasta 12 caracteres." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "新暱稱最多 12 個字元" } }
+      }
+    },
+    "方块 3 先出，2 最大": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open with 3♦, twos rank high" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abre con 3♦, el 2 es la carta más alta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "方塊 3 先出，2 最大" } }
+      }
+    },
+    "昵称包含过多复杂字符，请减少表情符号": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This nickname is too large. Try fewer emoji or simpler characters." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El apodo ocupa demasiado espacio. Usa menos emojis o caracteres más sencillos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "暱稱包含過多複雜字元，請減少表情符號" } }
+      }
+    },
+    "更改昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Edit Nickname" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Editar apodo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "更改暱稱" } }
+      }
+    },
+    "更改附近联机时使用的昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Change the nickname other players see" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cambia el apodo que ven los demás jugadores" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "更改附近連線時使用的暱稱" } }
+      }
+    },
+    "红十暗中组队": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red tens form a secret team" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los dieces rojos forman equipo en secreto" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "紅十暗中組隊" } }
+      }
+    },
+    "能管必管，先出完获胜": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Beat the play if you can" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Supera la jugada si puedes" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "能管必管，先出完獲勝" } }
+      }
+    },
+    "设置": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Settings" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ajustes" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "設定" } }
+      }
+    },
+    "请填写昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Enter a nickname." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escribe un apodo." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請填寫暱稱" } }
+      }
+    },
+    "购买状态": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Purchase status" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Estado de la compra" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "購買狀態" } }
+      }
+    },
+    "输入昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Enter a nickname" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escribe un apodo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輸入暱稱" } }
+      }
+    },
+    "选主扣底，抢分换庄": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose trump and take tricks" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige triunfo y gana bazas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "選主扣底，搶分換莊" } }
+      }
+    },
+    "随机昵称": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suggested Nicknames" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Apodos sugeridos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "隨機暱稱" } }
+      }
+    },
     "帮助与支持": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Help & Support" } },

@@ -29,7 +29,7 @@ struct CardLobby: View {
     let authorize: @MainActor () -> Bool
     let exit: () -> Void
     let rules: (TableSetup) -> Void
-    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
+    @AppStorage(CardNickname.storageKey, store: CardTestRun.defaults) private var nickname = ""
     @State private var joining: TableSetup?
     @State private var previewed: CardPreview?
     @State private var refreshed: UUID?
@@ -54,7 +54,7 @@ struct CardLobby: View {
             NearbyLobby(session: session, nickname: $nickname, invitation: $invitation,
                         labels: cardLobbyLabel, inviteURL: { URL(string: CardInvite.url(for: $0)) },
                         parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.listing },
-                        previewBeforeJoining: true, inviteFirst: true, seatLabels: labels,
+                        nicknameEditorID: "card-nickname", previewBeforeJoining: true, inviteFirst: true, seatLabels: labels,
                         host: nil, authorizeStart: authorize, join: join) {
                 if let active {
                     Section {
@@ -178,6 +178,7 @@ struct CardLobby: View {
 private struct CardRoomEditor: View {
     let session: CardSession
     @State var setup: TableSetup
+    @State private var choosing = false
     @State private var failed = false
     @Environment(\.dismiss) private var dismiss
 
@@ -185,14 +186,22 @@ private struct CardRoomEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("玩法", selection: $setup.game) {
-                        ForEach(CardTitle.all) { title in Text(verbatim: title.name).tag(title) }
+                    Button { choosing = true } label: {
+                        LabeledContent("玩法") {
+                            Text(verbatim: setup.game.name)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                        }
                     }
                     .accessibilityIdentifier("room-game")
-                    .onChange(of: setup.game) {
-                        setup.rules = .standard
-                        setup.seats = setup.game.seats
-                        setup.people = setup.seats
+                    .sheet(isPresented: $choosing) {
+                        CardGamePicker(selected: setup.game, seats: setup.seats) { game, count in
+                            if game != setup.game {
+                                setup = TableSetup(game: game, seats: count, people: count)
+                            } else {
+                                setup.seats = count
+                                setup.people = min(setup.people, count)
+                            }
+                        }
                     }
                     Text(setup.overview).font(.subheadline)
                 }
