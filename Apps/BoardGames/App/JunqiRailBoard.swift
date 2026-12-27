@@ -44,6 +44,7 @@ struct JunqiRailBoard: View {
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: position.pick)
                         .position(grid.center(point))
                         #if os(visionOS)
+                        .environment(\.yashiInscriptionOnly, !lifting && queuedPoint != point)
                         .offset(z: grid.height * 0.21)
                         #endif
                     if cell.visible {
@@ -419,6 +420,9 @@ private extension JunqiRank {
 }
 
 private struct JunqiTile: View {
+    #if os(visionOS)
+    @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
+    #endif
     let piece: JunqiPiece
     let grid: JunqiGrid
 
@@ -432,6 +436,9 @@ private struct JunqiTile: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
         rim.fill(color)
             .overlay { rim.fill(bevel) }
+            #if os(visionOS)
+            .opacity(inscriptionOnly ? 0 : 1)
+            #endif
             .overlay { rim.strokeBorder(.black.opacity(0.44), lineWidth: unit * 0.034) }
             .overlay { rim.inset(by: unit * 0.06).stroke(gold.opacity(0.64), lineWidth: unit * 0.022) }
             .overlay {

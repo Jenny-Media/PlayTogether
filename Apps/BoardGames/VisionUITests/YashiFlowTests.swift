@@ -42,14 +42,19 @@ import XCTest
             XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
         }
         tap("choose-go", in: app)
-        tap("mode-local", in: app)
+        tap("mode-nearby", in: app)
+        tap("setup-cancel", in: app)
+        tap("board-practice", in: app)
+        XCTAssertTrue(app.buttons["mode-computer"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["mode-local"].exists)
+        XCTAssertTrue(app.buttons["mode-nearby"].exists)
         tap("choose-gomoku", in: app)
-        XCTAssertTrue(app.buttons["mode-local"].isSelected)
+        XCTAssertTrue(app.buttons["mode-computer"].isSelected)
         XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
         tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 10))
         tap("match-leave", in: app)
-        // An untouched local round returns directly without a discard prompt.
+        // An untouched practice round returns directly without a discard prompt.
         XCTAssertTrue(open.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["choose-gomoku"].isSelected)
     }
@@ -61,7 +66,7 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any)["junqi-variant"].wait(for: \.isHittable, toEqual: true, timeout: 6))
         XCTAssertTrue(app.buttons["setup-start"].isHittable)
         tap("choose-go", in: app)
-        tap("mode-local", in: app)
+        tap("mode-computer", in: app)
         tap("9×9", in: app)
         tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["go-point-8-8"].waitForExistence(timeout: 12))
@@ -71,12 +76,12 @@ import XCTest
     func testHomeGameAndFirstMove() {
         let app = launch()
         tap("choose-gomoku", in: app)
-        tap("yashi-open-case", in: app)
-        tap("mode-local", in: app)
+        tap("board-practice", in: app)
         tap("setup-start", in: app)
         for id in ["point-7-7", "point-3-4", "point-12-10"] {
             let point = app.buttons[id]
             XCTAssertTrue(point.waitForExistence(timeout: 10))
+            XCTAssertTrue(point.wait(for: \.isEnabled, toEqual: true, timeout: 5))
             point.tap()
             XCTAssertTrue(point.wait(for: \.isEnabled, toEqual: false, timeout: 3), id)
         }
@@ -104,7 +109,7 @@ import XCTest
                                ("go", "go-point-0-0")] {
             tap("choose-" + title, in: app)
             tap("yashi-open-case", in: app)
-            tap("mode-local", in: app)
+            XCTAssertFalse(app.buttons["mode-local"].exists)
             tap("setup-start", in: app)
             XCTAssertTrue(app.buttons[point].waitForExistence(timeout: 10), title)
             XCTAssertTrue(app.buttons[point].isHittable, title)
@@ -132,7 +137,7 @@ import XCTest
             }
             XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6), title)
             tap("match-leave", in: app)
-            tap("离开", in: app)
+            XCTAssertTrue(app.buttons["board-practice"].waitForExistence(timeout: 8))
         }
         tap("yashi-environment", in: app)
         XCTAssertTrue(environment.wait(for: \.label, toEqual: "雅室", timeout: 10))

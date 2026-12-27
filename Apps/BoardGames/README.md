@@ -33,9 +33,10 @@ The headset, iPhone and iPad can be in the same room. Each device renders its
 own position. Only moves and existing room messages travel between players.
 
 - **一盒一棋** opens with the Go case. Select any of the six games on the
-  bottom strip to exchange the case. Open the case or select the highlighted
-  game again for setup. The strip stays available while choosing a mode or
-  changing rules. Reduce Motion skips the animated exchange.
+  bottom strip to exchange the case. Choose **Computer Practice** directly
+  on Home to configure a game against the computer. Opening the case or
+  selecting the highlighted game again also offers nearby play. Same-device
+  play remains available on iPhone and iPad. Reduce Motion skips the exchange animation.
 - **Create Room** uses the selected game. **Join Room** opens the browser
   directly. Joining from setup puts matching games first. Invite friends by
   sharing a link or reading out the four-character code. On the headset, use
@@ -82,10 +83,11 @@ recovery in both hosting directions.
 Kaya.png and Walnut.png supply wood grain. Stillwater.png supplies the
 distant panorama and image-based light. All three are original generated
 textures. CaseIcons.png supplies the small illustrated selector icons. All
-four resources belong to the spatial target only. RealityKit builds the
-hinged case from meshes with decorative pieces independent of any saved
-or live game. It also draws the movable board and pieces, the two bowls
-and the near study geometry.
+four resources belong to the spatial target only. The six hinged display cases and
+the reusable game models are authored in [Blender](Artwork/Casework/README.md).
+Home keeps a level desk and displays the selected case at an incline.
+During play, the board pivots on a central stand independently of the level desk and bowls. RealityKit
+also draws the bowls and nearby study geometry.
 SwiftUI draws the markings, actions, projected move feedback and hit targets.
 The window carries a compact walnut stand. In the study a single visible
 match extends the stand into a desk using the window’s transform. The local

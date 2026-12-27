@@ -138,6 +138,7 @@ struct XiangqiBoard: View {
             .allowsHitTesting(false)
             .position(grid.center(position))
             #if os(visionOS)
+            .environment(\.yashiInscriptionOnly, layer != .lens)
             .offset(z: layer == .lens ? 0 : step * (cell.selected ? 0.33 : 0.22))
             #endif
         if layer != .lens {
@@ -277,13 +278,21 @@ private extension XiangqiPiece {
 }
 
 struct XiangqiToken: View {
+    #if os(visionOS)
+    @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
+    #endif
     let piece: XiangqiPiece
     let diameter: CGFloat
 
     var body: some View {
         let red = piece.side == .red
         let ivory = Color(red: 1.0, green: 0.94, blue: 0.78)
+        #if os(visionOS)
+        let black = inscriptionOnly ? Color(red: 0.12, green: 0.06, blue: 0.03) : ivory
+        let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : black
+        #else
         let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : ivory
+        #endif
         let colors: [Color] = red
             ? [.white, ivory, Color(red: 0.89, green: 0.72, blue: 0.47)]
             : [Color(white: 0.32), Color(white: 0.13), Color(white: 0.04)]
@@ -291,6 +300,9 @@ struct XiangqiToken: View {
             .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.29, y: 0.22),
                                  startRadius: 0, endRadius: diameter * 0.82))
             .overlay { Circle().strokeBorder(.black.opacity(0.36), lineWidth: diameter * 0.025) }
+            #if os(visionOS)
+            .opacity(inscriptionOnly ? 0 : 1)
+            #endif
             .overlay {
                 Circle().inset(by: diameter * 0.075).stroke(ink.opacity(0.82), lineWidth: diameter * 0.032)
                 Text(verbatim: piece.glyph)

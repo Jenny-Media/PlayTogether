@@ -177,7 +177,7 @@ struct YashiEnvironmentButton: View {
         }
         if source !== window {
             detach()
-            cup.position.x = mount.studio ? 1.56 : 1.029
+            cup.position.x = mount.studio ? 1.56 : 1.25
             source = window
             window.isEnabled = false
         }

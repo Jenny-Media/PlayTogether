@@ -178,14 +178,14 @@ import SwiftUI
 
     /// Fixed bowl clusters and dense ranks share one stone mesh per color.
     /// Fall back to individual models if instance data cannot be allocated.
-    static func pebbles(black: Bool, stones: [Transform]) -> Entity {
-        let model = pebble(black: black)
+    static func pebbles(black: Bool, stones: [Transform], authored: ModelEntity? = nil) -> Entity {
+        let model = authored ?? pebble(black: black)
         do {
             let data = try LowLevelInstanceData(instanceCount: stones.count)
             data.withMutableTransforms { matrices in
                 for i in stones.indices { matrices[i] = stones[i].matrix }
             }
-            model.components.set(try MeshInstancesComponent(mesh: stone, instances: data))
+            model.components.set(try MeshInstancesComponent(mesh: model.model?.mesh ?? stone, instances: data))
             return model
         } catch {
             let group = Entity()
@@ -378,5 +378,30 @@ struct YashiDesk: View {
                      unit: Float(metrics.convert(unit, to: .meters)))
         }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// A turned pedestal with a ball joint at the board pivot. The central
+/// mount clears the bottom of the board through every tilt and bearing.
+struct YashiStand: View {
+    let height: CGFloat
+    @Environment(\.physicalMetrics) private var metrics
+
+    var body: some View {
+        RealityView { content in
+            let timber = YashiCraft.finish(UIColor(red: 0.31, green: 0.15, blue: 0.075, alpha: 1), roughness: 0.45)
+            let brass = YashiCraft.finish(UIColor(red: 0.82, green: 0.58, blue: 0.27, alpha: 1),
+                                          roughness: 0.36, metal: true)
+            let post = YashiCraft.turned([(0,0), (0.43,0), (0.44,0.04), (0.40,0.085), (0.28,0.11),
+                                         (0.18,0.16), (0.13,0.28), (0.11,0.64), (0.086,0.82), (0,0.91)], sides: 36)
+            let stand = ModelEntity(mesh: post, materials: [timber])
+            let joint = ModelEntity(mesh: .generateSphere(radius: 0.105), materials: [brass])
+            joint.position.z = 0.91
+            stand.addChild(joint)
+            content.add(stand)
+        } update: { content in
+            content.entities.first?.scale = .init(repeating: Float(metrics.convert(height, to: .meters)))
+        }
+        .accessibilityHidden(true)
     }
 }

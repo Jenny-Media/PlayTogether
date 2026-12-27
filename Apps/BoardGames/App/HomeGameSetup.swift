@@ -290,7 +290,9 @@ struct HomeGameSetup: View {
         let row = textSize > .xLarge ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
         return row {
             modeButton(.computer, id: "computer")
+            #if !os(visionOS)
             modeButton(.local, id: "local")
+            #endif
             modeButton(.nearby, id: "nearby")
         }
         .padding(3)

@@ -19,6 +19,8 @@ struct YashiCapture: View {
     private var size: GoSize { frame == "dense" ? .nineteen : .thirteen }
     private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
 
+    private var practice: Bool { ProcessInfo.processInfo.arguments.contains("--practice-view") }
+
     private var round: BoardRound {
         if title == .go {
             var game = GoGame(size: size)
@@ -34,7 +36,7 @@ struct YashiCapture: View {
             }
             return game
         }
-        return title.newRound(players: 6)
+        return title.newRound(players: 6, computers: practice ? 5 : 0)
     }
 
     var body: some View {
@@ -57,7 +59,8 @@ struct YashiCapture: View {
                     BoardSpectator(session: guest, access: access, position: position) { closed = true }
                 } else { ProgressView() }
             } else {
-                BoardTable(title: title, mode: .local, players: 6, goSize: size, nearby: host, access: access,
+                BoardTable(title: title, mode: practice ? .computer : .local, players: title == .star ? 6 : 2,
+                           goSize: size, nearby: host, access: access,
                            initialRound: round, history: $history, purchase: {}, exit: { closed = true })
                 .sheet(item: $history) { $0.replay }
             }

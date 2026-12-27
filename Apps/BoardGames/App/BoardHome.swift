@@ -257,7 +257,10 @@ struct BoardHome: View {
                 }
             }
         } actions: {
-            YashiRoomActions(setup: setup, create: create, join: { join(.browse(setup ? title : nil)) })
+            YashiRoomActions(setup: setup, practice: {
+                mode = .computer
+                setup = true
+            }, create: create, join: { join(.browse(setup ? title : nil)) })
         }
         .onPreferenceChange(GameEditorPresentedKey.self) { editingProfile = $0 }
         .environment(\.yashiCovered, covered || editingProfile || panel != nil || pendingDiscard != nil || resumeFailed)

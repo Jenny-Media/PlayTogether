@@ -41,18 +41,118 @@ final class YashiTests: XCTestCase {
             await display.show(title, locale: Locale(identifier: "en"), animate: false)
             let box = try XCTUnwrap(display.current)
             XCTAssertEqual(box.game, title)
+            XCTAssertTrue(box.isAuthored, title.rawValue)
+            if box.isAuthored {
+                let open = box.hinge.visualBounds(relativeTo: box.base)
+                XCTAssertGreaterThan(open.max.z, 0.73, title.rawValue)
+                XCTAssertLessThan(open.max.z, 0.79, title.rawValue)
+                box.setOpen(false, animated: false)
+                let closed = box.hinge.visualBounds(relativeTo: box.base)
+                XCTAssertLessThan(closed.max.z, 0.31, title.rawValue)
+                XCTAssertLessThan(closed.min.y, -0.28, title.rawValue)
+            }
             XCTAssertFalse(box.contents.children.isEmpty)
             XCTAssertEqual(display.root.children.count, 1)
             box.setOpen(false, animated: false)
             let bounds = box.contents.visualBounds(relativeTo: box.base)
             XCTAssertLessThanOrEqual(bounds.max.x, 0.46, title.rawValue)
             XCTAssertGreaterThanOrEqual(bounds.min.x, -0.46, title.rawValue)
-            XCTAssertLessThanOrEqual(bounds.max.y, 0.225, title.rawValue)
-            XCTAssertGreaterThanOrEqual(bounds.min.y, -0.225, title.rawValue)
+            XCTAssertLessThanOrEqual(bounds.max.y, 0.225 + 1e-6, title.rawValue)
+            XCTAssertGreaterThanOrEqual(bounds.min.y, -0.225 - 1e-6, title.rawValue)
             XCTAssertLessThanOrEqual(bounds.max.z, 0.255, title.rawValue)
             XCTAssertGreaterThanOrEqual(bounds.min.z, 0.046, title.rawValue)
             if title != .gomoku { XCTAssertNotNil(YashiTokenIcon.icons[title]) }
         }
+    }
+
+    @MainActor
+    func testAuthoredCasesKeepTheirMapsAndIndependentHinges() async throws {
+        func mapped(_ entity: Entity) -> Bool {
+            if let model = entity.components[ModelComponent.self] {
+                return !model.materials.isEmpty && model.materials.allSatisfy {
+                    ($0 as? PhysicallyBasedMaterial)?.baseColor.texture != nil
+                }
+            }
+            return entity.children.contains { mapped($0) }
+        }
+
+        let left = YashiDisplay()
+        let right = YashiDisplay()
+        for game in BoardTitle.allCases {
+            await left.show(game, locale: Locale(identifier: "zh-Hans"), animate: false)
+            await right.show(game, locale: Locale(identifier: "en"), animate: false)
+            let first = try XCTUnwrap(left.current)
+            let second = try XCTUnwrap(right.current)
+            let parts = ["Case", "Lid", "Set"] + (game == .chess ? ["Upper"] : [])
+            for part in parts {
+                let mesh = try XCTUnwrap(first.base.findEntity(named: part))
+                XCTAssertTrue(mapped(mesh), part)
+                XCTAssertFalse(mesh === second.base.findEntity(named: part))
+            }
+            first.setOpen(false, animated: false)
+            XCTAssertEqual(first.hinge.orientation.angle, 0, accuracy: 0.001)
+            XCTAssertGreaterThan(abs(second.hinge.orientation.angle), 1.5)
+        }
+    }
+
+    @MainActor
+    func testStudioLightOnlyIlluminatesTheDisplayPieces() async throws {
+        func receivers(_ entity: Entity) -> [Entity] {
+            var result = entity.components[ImageBasedLightReceiverComponent.self] == nil ? [] : [entity]
+            for child in entity.children { result += receivers(child) }
+            return result
+        }
+        let display = YashiDisplay()
+        for title in BoardTitle.allCases {
+            await display.show(title, locale: Locale(identifier: "en"), animate: false)
+            let box = try XCTUnwrap(display.current)
+            let lit = receivers(box.base)
+            // RealityKit may wrap the imported mesh in a named transform.
+            let group = try XCTUnwrap(box.base.findEntity(named: title == .chess ? "Upper" : "Set"))
+            XCTAssertEqual(lit.count, 1)
+            let target = try XCTUnwrap(receivers(group).first, title.rawValue)
+            XCTAssertTrue(lit.first === target)
+            let model = try XCTUnwrap(target.components[ModelComponent.self])
+            let finish = switch title {
+            case .go, .gomoku: "Obsidian"
+            case .chess: "Blackwood"
+            case .xiangqi: "Pearwood"
+            case .star: "Agate0"
+            case .junqi: "Vermilion"
+            }
+            XCTAssertTrue(model.materials.contains {
+                ($0 as? PhysicallyBasedMaterial)?.name?.hasSuffix(finish) == true
+            })
+            let receiver = try XCTUnwrap(target.components[ImageBasedLightReceiverComponent.self])
+            let source = receiver.imageBasedLight
+            XCTAssertTrue(source.parent === box.base)
+            let light = try XCTUnwrap(source.components[ImageBasedLightComponent.self])
+            XCTAssertFalse(light.inheritsRotation)
+            XCTAssertEqual(light.intensityExponent, title == .chess ? 1.23 : 0.82, accuracy: 0.001)
+            let ambient = try XCTUnwrap(target.components[EnvironmentLightingConfigurationComponent.self])
+            XCTAssertEqual(ambient.environmentLightingWeight, 0.055, accuracy: 0.001)
+        }
+    }
+
+    @MainActor
+    func testCompleteChessSetMovesOnlyTheUpperTrayWithTheLid() async throws {
+        let display = YashiDisplay()
+        await display.show(.chess, locale: Locale(identifier: "zh-Hans"), animate: false)
+        let box = try XCTUnwrap(display.current)
+        let upper = try XCTUnwrap(box.hinge.findEntity(named: "Upper"))
+        let lower = try XCTUnwrap(box.contents.findEntity(named: "Set"))
+        let upperOpen = upper.visualBounds(relativeTo: box.base)
+        let lowerOpen = lower.visualBounds(relativeTo: box.base)
+        XCTAssertGreaterThan(upperOpen.min.z, lowerOpen.max.z)
+        XCTAssertGreaterThan(upperOpen.extents.x, 0.77)
+        XCTAssertGreaterThan(lowerOpen.extents.x, 0.77)
+        box.setOpen(false, animated: false)
+        let closed = upper.visualBounds(relativeTo: box.base)
+        XCTAssertLessThan(closed.max.z, 0.26)
+        XCTAssertGreaterThan(closed.min.z, lowerOpen.max.z)
+        XCTAssertEqual(lowerOpen.center, lower.visualBounds(relativeTo: box.base).center)
+        box.setOpen(true, animated: false)
+        XCTAssertEqual(upperOpen.center, upper.visualBounds(relativeTo: box.base).center)
     }
 
     @MainActor
@@ -126,12 +226,41 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testUndersideMeetsTableForEveryGame() {
+    func testBlenderLibraryCoversEveryBoardAndPiece() async throws {
+        let loaded = await YashiAtelier.shared.value
+        let kit = try XCTUnwrap(loaded)
+        XCTAssertNotNil(kit.light)
+        for outline: YashiOutline? in [nil, .star, .cross] {
+            let board = try XCTUnwrap(kit.board(outline))
+            let body = board.visualBounds(relativeTo: board)
+            XCTAssertLessThan(body.max.z, 0)
+            XCTAssertEqual(body.min.z, outline == nil ? -1.192 : -1.10, accuracy: 0.0001)
+        }
+        let grid = BoardGrid(rows: 8, columns: 8, style: .squares, size: size)
+        var kinds = Set(YashiPositions.chess(ChessGame(), grid: grid).map(\.kind))
+        kinds.formUnion([.disk, .tile(nil), .stone(black: true), .stone(black: false)])
+        for seat in 0..<6 { kinds.formUnion([.tile(seat), .marble(seat)]) }
+        var names = Set<String>()
+        for kind in kinds {
+            let piece = try XCTUnwrap(kit.piece(kind), "\(kind)")
+            names.insert(piece.name)
+            let bounds = piece.visualBounds(relativeTo: piece)
+            XCTAssertTrue((0.55...0.96).contains(bounds.extents.x), piece.name)
+            XCTAssertGreaterThan(bounds.extents.z, 0.17, piece.name)
+            XCTAssertTrue(piece.model?.materials.allSatisfy {
+                ($0 as? PhysicallyBasedMaterial)?.baseColor.texture != nil
+            } == true)
+        }
+        XCTAssertEqual(names.count, 28)
+    }
+
+    @MainActor
+    func testUndersideMeetsTableForEveryGame() async {
         let variants: [(BoardTitle, CGFloat, YashiOutline?)] = [
             (.go, 1, nil), (.gomoku, 1, nil), (.chess, 1, nil), (.xiangqi, 9.6 / 10.6, nil),
             (.star, 0.875, .star), (.junqi, 1, .cross), (.junqi, 0.76, nil)
         ]
-        let layer = YashiModelLayer()
+        let layer = await YashiModelLayer.atelierLayer()
         for (title, aspect, outline) in variants {
             let layout = YashiLayout(size, pose: .spectator, title: title, aspect: aspect, covered: false)
             let margin = title == .chess ? layout.span * 0.32 / 8.64 : 0
@@ -157,11 +286,14 @@ final class YashiTests: XCTestCase {
                     let dx = max(0, abs(x * cos(theta) + y * sin(theta)) - half)
                     let dy = max(0, abs(y * cos(theta) - x * sin(theta)) - half)
                     XCTAssertGreaterThan(hypot(dx, dy), r)
+                    XCTAssertGreaterThan(layout.controlDepth, layout.lift + layout.deskDepth / 2 + layout.deskCenter)
                     XCTAssertLessThan(x + r, layout.deskWidth * 0.5)
                     XCTAssertLessThan(y + r + abs(layout.deskCenter), layout.deskDepth * 0.5)
                     let radius = half * (abs(sin(theta)) + abs(cos(theta)))
-                    XCTAssertLessThan(radius + abs(layout.deskCenter), layout.deskDepth * 0.5)
+                    let footprint = radius * sin(pitch * .pi / 180)
+                    XCTAssertLessThan(footprint + abs(layout.deskCenter), layout.deskDepth * 0.5)
                     XCTAssertLessThan(radius * cos(pitch * .pi / 180), layout.extent * 0.397)
+                    XCTAssertLessThan(radius * cos(pitch * .pi / 180), layout.supportHeight)
                     XCTAssertLessThanOrEqual(layout.deskWidth, size.width)
                     var small = pose
                     small.zoom = 0.75
@@ -194,8 +326,8 @@ final class YashiTests: XCTestCase {
     private let size = CGSize(width: 600, height: 600)
 
     @MainActor
-    func testProjectionMatchesHitTargetsAndRemovesRewoundPieces() throws {
-        let layer = YashiModelLayer()
+    func testProjectionMatchesHitTargetsAndRemovesRewoundPieces() async throws {
+        let layer = await YashiModelLayer.atelierLayer()
         var gomoku = GomokuGame()
         XCTAssertTrue(gomoku.place(.init(row: 3, column: 4), by: .black))
         for flipped in [false, true] {
@@ -280,8 +412,8 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testBatchedStonesRoundTripAndReuse() throws {
-        let layer = YashiModelLayer()
+    func testBatchedStonesRoundTripAndReuse() async throws {
+        let layer = await YashiModelLayer.atelierLayer()
         let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
         let pieces = (0..<361).map { i in
             YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)
@@ -305,8 +437,8 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testDenseBoardUpdateCost() {
-        let layer = YashiModelLayer()
+    func testDenseBoardUpdateCost() async {
+        let layer = await YashiModelLayer.atelierLayer()
         let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
         let stones = (0..<361).map { i in
             YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)

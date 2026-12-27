@@ -462,6 +462,28 @@
           }
         }
       }
+    },
+    "加入朋友的附近棋局和断线重连均免费。": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入朋友的附近棋局和斷線重連均免費。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining friends nearby and reconnecting are free."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unirte a una partida cercana y volver a conectarte es gratis."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

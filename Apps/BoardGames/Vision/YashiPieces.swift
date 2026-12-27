@@ -214,6 +214,70 @@ struct YashiPiece: Equatable {
     }
 }
 
+/// Meshes have a common Z-up grid space. Each board owns its entities and light
+/// receivers. Only immutable meshes and materials are shared between windows.
+@MainActor struct YashiAtelier {
+    static let shared = Task<YashiAtelier?, Never> { @MainActor in
+        let light = YashiCase.studioLight
+        guard let url = Bundle.main.url(forResource: "BoardAtelier", withExtension: "usdz"),
+              let library = try? await Entity(contentsOf: url) else { return nil }
+        YashiCase.tuneFinish(library)
+        return YashiAtelier(library: library, light: await light.value)
+    }
+
+    private let library: Entity
+    let light: EnvironmentResource?
+
+    private func prototype(_ name: String) -> ModelEntity? {
+        // A USD Xform may wrap a Mesh. The authoring script exports the
+        // geometry in local coordinates, with every object transform reset.
+        func mesh(_ entity: Entity) -> ModelComponent? {
+            if let model = entity.components[ModelComponent.self] { return model }
+            for child in entity.children {
+                if let model = mesh(child) { return model }
+            }
+            return nil
+        }
+        guard let part = library.findEntity(named: name), let model = mesh(part) else { return nil }
+        let instance = ModelEntity()
+        instance.name = name
+        instance.model = model
+        return instance
+    }
+
+    func board(_ outline: YashiOutline?) -> ModelEntity? {
+        switch outline {
+        case .star: prototype("StarBoard")
+        case .cross: prototype("CrossBoard")
+        case nil: prototype("SquareBoard")
+        }
+    }
+
+    func piece(_ kind: YashiPiece.Kind) -> ModelEntity? {
+        switch kind {
+        case .stone(let black): return prototype(black ? "Slate" : "ShellStone")
+        case .disk: return prototype("PearDisk")
+        case .tile(let seat): return prototype(seat.map { "Block\($0)" } ?? "Concealed")
+        case .marble(let seat): return prototype("Marble\(seat)")
+        case .chess(let piece):
+            let letter = switch piece.kind {
+            case .king: "K"
+            case .queen: "Q"
+            case .knight: "N"
+            case .rook: "R"
+            case .bishop: "B"
+            case .pawn: "P"
+            }
+            return prototype((piece.side == .white ? "Light" : "Dark") + letter)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    // A magnifier, moving tile or drag proxy still needs its complete face.
+    @Entry var yashiInscriptionOnly = false
+}
+
 /// The glass window owns one set of real SwiftUI input targets. RealityKit
 /// contributes depth without creating a second set of gestures or AX elements.
 struct YashiRelief: View {
@@ -226,7 +290,8 @@ struct YashiRelief: View {
         GeometryReader { proxy in
             YashiContactShadows(pieces: pieces)
             RealityView { content in
-                content.add(YashiModelLayer())
+                let layer = await YashiModelLayer.atelierLayer()
+                content.add(layer)
                 content.add(YashiCraft.windowLight())
             } update: { content in
                 guard let layer = content.entities.first(where: { $0 is YashiModelLayer }) as? YashiModelLayer else { return }
@@ -245,8 +310,30 @@ struct YashiRelief: View {
 }
 
 @MainActor final class YashiModelLayer: Entity {
+    private var kit: YashiAtelier?
+
+    static func atelierLayer() async -> YashiModelLayer {
+        let layer = YashiModelLayer()
+        layer.kit = await YashiAtelier.shared.value
+        if let light = layer.kit?.light {
+            var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
+            studio.inheritsRotation = false
+            layer.components.set(studio)
+        }
+        return layer
+    }
+
+    private func studioPiece(_ kind: YashiPiece.Kind) -> ModelEntity? {
+        guard let model = kit?.piece(kind) else { return nil }
+        if kit?.light != nil {
+            model.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0.055))
+            model.components.set(ImageBasedLightReceiverComponent(imageBasedLight: self))
+        }
+        return model
+    }
+
     private var previous: [CGPointKey: (YashiPiece, Entity)] = [:]
-    private var slab = YashiModels.shared.base()
+    private var slab: Entity?
     private var cut: YashiOutline?
     private var dense: [Bool: Entity] = [:]
     private var lastSize: CGSize = .zero
@@ -260,23 +347,19 @@ struct YashiRelief: View {
         init(_ p: CGPoint) { x = p.x; y = p.y }
     }
 
-    required init() {
-        super.init()
-        addChild(slab)
-    }
-
     func display(_ pieces: [YashiPiece], in size: CGSize, margin: CGFloat, outline: YashiOutline? = nil) {
         guard lastSize != size || lastMargin != margin || lastPieces != pieces || cut != outline else { return }
         lastSize = size
         lastMargin = margin
         lastPieces = pieces
-        if cut != outline {
-            slab.removeFromParent()
-            slab = YashiModels.shared.base(outline: outline)
-            addChild(slab)
+        if slab == nil || cut != outline {
+            slab?.removeFromParent()
+            let board = kit?.board(outline) ?? YashiModels.shared.base(outline: outline)
+            slab = board
+            addChild(board)
             cut = outline
         }
-        slab.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
+        slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
                       Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
         for model in dense.values { model.removeFromParent() }
         dense.removeAll(keepingCapacity: true)
@@ -297,7 +380,7 @@ struct YashiRelief: View {
                 model = existing.1
             } else {
                 existing?.1.removeFromParent()
-                model = YashiModels.shared.model(for: item.kind)
+                model = studioPiece(item.kind) ?? YashiModels.shared.model(for: item.kind)
                 addChild(model)
             }
             model.position = item.position(in: size)
@@ -308,7 +391,8 @@ struct YashiRelief: View {
         }
         remaining.values.forEach { $0.1.removeFromParent() }
         for (black, transforms) in groups {
-            let model = YashiCraft.pebbles(black: black, stones: transforms)
+            let model = YashiCraft.pebbles(black: black, stones: transforms,
+                                           authored: studioPiece(.stone(black: black)))
             dense[black] = model
             addChild(model)
         }

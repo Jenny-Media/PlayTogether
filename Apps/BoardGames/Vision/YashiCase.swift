@@ -9,8 +9,9 @@ import SwiftUI
     let hinge = Entity()
     let contents = Entity()
     let game: BoardTitle
-    private let finish: PhysicallyBasedMaterial
-    private let velvet: PhysicallyBasedMaterial
+    private lazy var materials = Self.fallbackMaterials(for: game)
+    private var finish: PhysicallyBasedMaterial { materials.wood }
+    private var velvet: PhysicallyBasedMaterial { materials.felt }
     private static let brass = YashiCraft.finish(
         UIColor(red: 0.96, green: 0.679, blue: 0.29, alpha: 1), roughness: 0.32, metal: true)
     private static let shadow = YashiCraft.finish(UIColor(white: 0.063, alpha: 1), roughness: 0.98)
@@ -45,8 +46,74 @@ import SwiftUI
     private static let wall: Float = 0.14
     private static let axis = SIMD3<Float>(1, 0, 0)
 
-    init(_ game: BoardTitle, locale: Locale) {
-        self.game = game
+    struct Prototype {
+        let model: Entity
+        let lighting: EnvironmentResource?
+    }
+
+    private static var prototypes: [BoardTitle: Prototype] = [:]
+    // Share the HDR map across games and windows. A cancelled selection must
+    // not cancel loading for the next selection.
+    static let studioLight = Task<EnvironmentResource?, Never> {
+        let map = await Task.detached(priority: .userInitiated) { studioMap() }.value
+        guard let map else { return nil }
+        return try? await EnvironmentResource(equirectangular: map, withName: "SilkStudio")
+    }
+
+    private(set) var isAuthored = false
+
+    /// Cache neutral poses. Each presentation owns its hinge and localized title.
+    static func prototype(for game: BoardTitle) async -> Prototype? {
+        if let cached = prototypes[game] { return cached }
+        let name: String
+        switch game {
+        case .go: name = "JuniperGo"
+        case .chess: name = "RegentChess"
+        case .gomoku: name = "MapleFive"
+        case .xiangqi: name = "Vermilion"
+        case .star: name = "AgateStars"
+        case .junqi: name = "FieldBox"
+        }
+        let light = studioLight
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+            let model = try? await Entity(contentsOf: url)
+        else { return nil }
+        tuneFinish(model)
+        let prototype = Prototype(model: model, lighting: await light.value)
+        prototypes[game] = prototype
+        return prototype
+    }
+
+    private static func usesStudioLight(_ name: String) -> Bool {
+        ["Obsidian", "Blackwood", "Pearwood", "Agate0", "Vermilion"].contains { name.hasSuffix($0) }
+    }
+
+    static func tuneFinish(_ entity: Entity) {
+        if var model = entity.components[ModelComponent.self] {
+            for index in model.materials.indices {
+                guard var finish = model.materials[index] as? PhysicallyBasedMaterial else { continue }
+                let name = finish.name ?? ""
+                if name.hasSuffix("Obsidian") || name.hasSuffix("Blackwood") {
+                    let stone = name.hasSuffix("Obsidian")
+                    finish.specular = stone ? 0.35 : 0.39
+                    finish.roughness = stone ? 0.367 : 0.38
+                    finish.clearcoat = 0.016
+                    finish.clearcoatRoughness = 0.29
+                } else if finish.metallic.scale < 0.4 {
+                    let polished = finish.roughness.scale < 0.33
+                    finish.specular = polished ? 0.20 : 0.045
+                    finish.roughness = .init(floatLiteral: max(finish.roughness.scale, polished ? 0.39 : 0.56))
+                }
+                model.materials[index] = finish
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { tuneFinish(child) }
+    }
+
+    private static func fallbackMaterials(for game: BoardTitle) -> (
+        wood: PhysicallyBasedMaterial, felt: PhysicallyBasedMaterial
+    ) {
         let colors: (UIColor, UIColor) =
             switch game {
             case .go: (.white, UIColor(rgb: 0x582e1f))
@@ -61,14 +128,48 @@ import SwiftUI
             wood.baseColor.texture = .init(map)
         }
         wood.specular = 0.26
-        finish = wood
         var felt = YashiCraft.finish(colors.1, roughness: 1)
         if let nap = Self.nap { felt.baseColor.texture = .init(nap) }
         felt.clearcoat = 0.0
         felt.specular = 0.05
-        velvet = felt
+        return (wood, felt)
+    }
+
+    init(_ game: BoardTitle, locale: Locale, prototype: Prototype? = nil) {
+        self.game = game
         base.addChild(hinge)
         base.addChild(contents)
+        let upper = prototype?.model.findEntity(named: "Upper")
+        if game != .chess || upper != nil,
+            let shell = prototype?.model.findEntity(named: "Case"),
+            let cover = prototype?.model.findEntity(named: "Lid"),
+            let set = prototype?.model.findEntity(named: "Set")
+        {
+            // The exported meshes use the stage's Z-up space. The black
+            // chess pieces share the cover's local coordinates and pivot.
+            var mounts = [(shell, base), (cover, hinge), (set, contents)]
+            if let upper { mounts.append((upper, hinge)) }
+            for (model, parent) in mounts {
+                let instance = model.clone(recursive: true)
+                instance.transform = .identity
+                parent.addChild(instance)
+            }
+            if let lighting = prototype?.lighting { applyStudioLight(lighting) }
+            isAuthored = true
+            hinge.position = [0, 0.295, 0.164]
+            if game == .chess {
+                let title = Text(game.name)
+                    .font(.system(size: 46, weight: .semibold, design: .serif))
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                    .foregroundStyle(Color(red: 1, green: 0.80, blue: 0.45))
+                    .frame(width: 242, height: 72).environment(\.locale, locale)
+                imprint(title, on: base, size: [0.194, 0.058], at: [0, -0.300, 0.081], tilt: .pi / 2)
+            } else {
+                inscription(locale: locale, center: [0, -0.295, 0.089])
+            }
+            setOpen(true, animated: false)
+            return
+        }
         buildBox(locale: locale)
         switch game {
         case .go: bowls()
@@ -178,22 +279,25 @@ import SwiftUI
         key.position = [0, -d / 2 - 0.024, 0.081]
         key.scale = [0.028, 0.004, 0.029]
         base.addChild(key)
+        inscription(locale: locale, center: [0, -d / 2, 0.114])
+    }
+
+    private func inscription(locale: Locale, center: SIMD3<Float>) {
         let label = HStack(spacing: 12) {
             Rectangle().frame(width: 70, height: 1)
             Rectangle().frame(width: 5, height: 5).rotationEffect(.degrees(45))
             Text(game.name).font(.system(size: 46, weight: .semibold, design: .serif)).lineLimit(1).minimumScaleFactor(
                 0.6)
-            Image(systemName: "chevron.right").font(.system(size: 22, weight: .medium))
             Rectangle().frame(width: 5, height: 5).rotationEffect(.degrees(45))
             Rectangle().frame(width: 70, height: 1)
         }.foregroundStyle(Color(red: 1, green: 0.84, blue: 0.53)).frame(width: 580, height: 76)
             .environment(\.locale, locale)
-        imprint(label, on: hinge, size: [0.79, 0.104], at: [0, -d / 2, 0.114], inside: true)
+        imprint(label, on: hinge, size: isAuthored ? [0.57, 0.075] : [0.79, 0.104], at: center, tilt: .pi)
     }
 
     private func imprint<V: View>(
         _ label: V, on entity: Entity, size: SIMD2<Float>,
-        at center: SIMD3<Float>, inside: Bool = false
+        at center: SIMD3<Float>, tilt: Float = 0
     ) {
         let painter = ImageRenderer(content: label)
         painter.scale = 2
@@ -205,7 +309,7 @@ import SwiftUI
         ink.blending = .transparent(opacity: 1.0)
         let plate = ModelEntity(mesh: .generatePlane(width: size.x, height: size.y), materials: [ink])
         plate.position = center
-        if inside { plate.orientation = simd_quatf(angle: .pi, axis: Self.axis) }
+        if tilt != 0 { plate.orientation = simd_quatf(angle: tilt, axis: Self.axis) }
         entity.addChild(plate)
     }
 
@@ -325,5 +429,74 @@ extension UIColor {
         self.init(
             red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
             blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    }
+}
+
+// MARK: - Local lighting for display sets
+
+extension YashiCase {
+    // Build a small linear HDR panorama with two broad highlights and a
+    // narrow edge light. The panorama is used only for reflections and fill.
+    private nonisolated static func studioMap() -> CGImage? {
+        let width = 768
+        let height = width / 2
+        var pixels = [SIMD4<Float>]()
+        pixels.reserveCapacity(width * height)
+        let left = simd_normalize(SIMD3<Float>(-0.42, 0.67, 0.9))
+        let right = simd_normalize(SIMD3<Float>(0.42, 0.72, -0.94))
+        let fill = simd_normalize(SIMD3<Float>(-0.72, 0.98, -0.12))
+        let edge = simd_normalize(SIMD3<Float>(0.94, 0.34, 0.04))
+        func lobe(_ ray: SIMD3<Float>, _ axis: SIMD3<Float>, _ power: Float) -> Float {
+            pow(max(0, simd_dot(ray, axis)), power)
+        }
+        let angles = (0..<width).map { x -> SIMD2<Float> in
+            let angle = (Float(x) + 0.5) / Float(width) * .pi * 2
+            return [sin(angle), cos(angle)]
+        }
+        for y in 0..<height {
+            let latitude = (0.5 - (Float(y) + 0.5) / Float(height)) * .pi
+            let radius = cos(latitude)
+            let elevation = sin(latitude)
+            let ambient = 0.040 + 0.067 * max(0, elevation)
+            for direction in angles {
+                let ray = SIMD3<Float>(direction.x * radius, elevation, direction.y * radius)
+                let daylight = 9.5 * lobe(ray, left, 40) + 8.8 * lobe(ray, right, 40) + lobe(ray, fill, 12)
+                let strip = 2.2 * lobe(ray, edge, 12) * exp(-ray.z * ray.z * 33)
+                let value = ambient + daylight + strip
+                pixels.append([value, value * 0.952, value * 0.875, 1])
+            }
+        }
+        let data = pixels.withUnsafeBytes { Data($0) } as CFData
+        guard let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB),
+            let provider = CGDataProvider(data: data)
+        else { return nil }
+        let flags: CGBitmapInfo = [
+            .floatComponents, .byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        ]
+        return CGImage(
+            width: width, height: height, bitsPerComponent: 32, bitsPerPixel: 128,
+            bytesPerRow: width * MemoryLayout<SIMD4<Float>>.stride, space: space, bitmapInfo: flags,
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    // The Go bowls and stones share a mesh. Chess uses a separate dark tray.
+    // Leave the case, fittings and lining under the room's usual lighting.
+    private func applyStudioLight(_ environment: EnvironmentResource) {
+        let source = Entity()
+        var light = ImageBasedLightComponent(
+            source: .single(environment), intensityExponent: game == .chess ? 1.23 : 0.82)
+        light.inheritsRotation = false
+        source.components.set(light)
+        base.addChild(source)
+        func illuminate(_ item: Entity) {
+            if let model = item.components[ModelComponent.self],
+                model.materials.contains(where: { Self.usesStudioLight(($0 as? PhysicallyBasedMaterial)?.name ?? "") })
+            {
+                item.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0.055))
+                item.components.set(ImageBasedLightReceiverComponent(imageBasedLight: source))
+            }
+            for child in item.children { illuminate(child) }
+        }
+        illuminate(base)
     }
 }

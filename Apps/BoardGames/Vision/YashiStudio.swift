@@ -17,13 +17,15 @@ import SwiftUI
             current.setOpen(true, animated: animate)
             return
         }
+        let prototype = await YashiCase.prototype(for: title)
+        guard !Task.isCancelled else { return }
         let exchange = current != nil && animate
         if exchange {
             current?.setOpen(false, animated: true)
             do { try await Task.sleep(for: .milliseconds(155)) } catch { return }
         }
         guard !Task.isCancelled else { return }
-        let next = YashiCase(title, locale: locale)
+        let next = YashiCase(title, locale: locale, prototype: prototype)
         current?.base.removeFromParent()
         current = next
         self.locale = locale
@@ -36,6 +38,9 @@ import SwiftUI
 private struct YashiCaseStage: View {
     let title: BoardTitle
     let span: CGFloat
+    // The desktop stays horizontal. Only the case is inclined to show the contents.
+    private let caseAngle = 52.0
+    private var foot: CGFloat { span * 0.295 * cos(caseAngle * .pi / 180) }
     let shifted: Bool
     let covered: Bool
     @Environment(\.physicalMetrics) private var metrics
@@ -45,6 +50,23 @@ private struct YashiCaseStage: View {
     @State private var mount = YashiMount(studio: true)
     @State private var id = UUID()
     @State private var display = YashiDisplay()
+
+    // The case rests on its front edge. Two short rear feet meet the same
+    // desk plane when the viewer moves to the side of the window.
+    private func stand() -> Entity {
+        let support = Entity()
+        let angle = Float(caseAngle * .pi / 180)
+        let height = (0.295 + Float(0.20)) * cos(angle)
+        let material = YashiCraft.finish(UIColor(red: 0.28, green: 0.15, blue: 0.08, alpha: 1), roughness: 0.49)
+        for x: Float in [-0.374, 0.374] {
+            let foot = ModelEntity(mesh: .generateBox(size: [0.09, 0.065, height], cornerRadius: 0.009),
+                                   materials: [material])
+            foot.orientation = simd_quatf(angle: angle - .pi / 2, axis: [1, 0, 0])
+            foot.position = [x, 0.20, 0] - foot.orientation.act([0, 0, height * 0.5])
+            support.addChild(foot)
+        }
+        return support
+    }
 
     private struct Selection: Equatable {
         let game: BoardTitle
@@ -56,7 +78,8 @@ private struct YashiCaseStage: View {
         ZStack {
             YashiDesk(unit: span, width: span * 2.36, depth: span * 1.48, mount: mount)
                 .frame(width: span * 2.36, height: span * 1.48)
-                .offset(y: span * 0.355)
+                .rotation3DEffect(.degrees(90), axis: (x: 1, y: 0, z: 0))
+                .offset(y: foot)
                 .onAppear { study.gameTables[id] = mount }
                 .onDisappear {
                     mount.window?.isEnabled = true
@@ -68,15 +91,19 @@ private struct YashiCaseStage: View {
                     .frame(width: span * 1.075, height: span * 0.54)
                     .blur(radius: span * 0.033)
                     .offset(x: span * 0.028, y: span * 0.02)
-                    .offset(z: 0.5)
+                    .rotation3DEffect(.degrees(90), axis: (x: 1, y: 0, z: 0))
+                    .offset(y: foot - 1)
                 RealityView { content in
-                    content.add(display.root)
+                    let mount = stand()
+                    mount.addChild(display.root)
+                    content.add(mount)
                     content.add(YashiCraft.windowLight())
                 } update: { _ in
                     let scale = Float(metrics.convert(span, to: .meters))
-                    display.root.scale = [scale * 1.065, scale, scale]
+                    display.root.parent?.scale = [scale * 1.065, scale, scale]
                 }
                 .frame(width: span, height: span)
+                .rotation3DEffect(.degrees(caseAngle), axis: (x: 1, y: 0, z: 0))
                 .task(id: Selection(game: title, locale: locale, reduced: reduceMotion)) {
                     await display.show(title, locale: locale, animate: !reduceMotion && !covered)
                 }
@@ -85,7 +112,6 @@ private struct YashiCaseStage: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: shifted)
         }
         .frame(width: span, height: span)
-        .rotation3DEffect(.degrees(48), axis: (x: 1, y: 0, z: 0))
         .offset(z: span * 0.22)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -150,7 +176,7 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
                 .frame(width: min(width * 0.745, 966))
                 .offset(y: railTop - h * 0.023).offset(z: footerDepth)
                 actions()
-                    .frame(width: h * 0.685, height: min(78, h * 0.082))
+                    .frame(width: setup ? h * 0.685 : min(width * 0.745, 966), height: min(78, h * 0.082))
                     .offset(y: h * 0.752)
                     .offset(z: footerDepth)
                 if hasResume && !setup {
@@ -289,22 +315,27 @@ struct YashiTokenIcon: View {
 
 struct YashiRoomActions: View {
     let setup: Bool
+    let practice: () -> Void
     let create: () -> Void
     let join: () -> Void
 
     var body: some View {
         GeometryReader { frame in
-            HStack(spacing: frame.size.width * 0.035) {
-                room("创建房间", image: "plus", host: true, action: create)
-                room("加入房间", image: "door.left.hand.open", host: false, action: join)
+            HStack(spacing: frame.size.width * 0.022) {
+                if !setup {
+                    actionButton("电脑陪练", image: "cpu", id: "board-practice", primary: true, action: practice)
+                        .accessibilityHint("对局设置")
+                }
+                actionButton("创建房间", image: "plus", id: "board-create", primary: setup, action: create)
+                actionButton("加入房间", image: "door.left.hand.open", id: setup ? "setup-join" : "board-join", action: join)
                     .accessibilityHint("附近房间或邀请码")
             }
-            .font(.system(size: frame.size.height * 0.412, weight: .semibold, design: .serif))
+            .font(.system(size: min(29, frame.size.height * 0.375), weight: .semibold, design: .serif))
         }
     }
 
-    private func room(
-        _ title: LocalizedStringKey, image: String, host: Bool,
+    private func actionButton(
+        _ title: LocalizedStringKey, image: String, id: String, primary: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -313,7 +344,7 @@ struct YashiRoomActions: View {
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(
-                    host ? Color(red: 0.08, green: 0.29, blue: 0.19).opacity(0.86) : Color.black.opacity(0.34),
+                    primary ? Color(red: 0.08, green: 0.29, blue: 0.19).opacity(0.86) : Color.black.opacity(0.34),
                     in: Capsule()
                 )
                 .overlay {
@@ -327,7 +358,7 @@ struct YashiRoomActions: View {
         }
         .buttonStyle(.plain)
         .glassBackgroundEffect(in: Capsule())
-        .accessibilityIdentifier(host ? "board-create" : (setup ? "setup-join" : "board-join"))
+        .accessibilityIdentifier(id)
     }
 }
 

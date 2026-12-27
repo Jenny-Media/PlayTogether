@@ -69,11 +69,16 @@ struct YashiLayout {
     let bowls: Bool
     var deskWidth: CGFloat { extent * 1.76 }
     var deskDepth: CGFloat { extent * 1.40 }
-    var deskCenter: CGFloat { -extent * 0.087 }
-    var bowlX: CGFloat { extent * 0.669 }
-    var bowlY: CGFloat { extent * 0.33 }
+    var deskCenter: CGFloat { -extent * 0.23 }
+    // The outermost corner projects at most 0.396 of the extent downward.
+    // Only the board pivots. The study furniture stays on the level desk.
+    var supportHeight: CGFloat { extent * 0.41 }
+    var bowlX: CGFloat { extent * 0.706 }
+    var bowlY: CGFloat { extent * 0.168 }
     var bowlWidth: CGFloat { extent * 0.197 }
     var lift: CGFloat { extent * 0.274 }
+    // Keep the control surface in front of the desk lip, even at its center.
+    var controlDepth: CGFloat { extent * 0.81 }
     let distance: CGFloat
 
     init(_ size: CGSize, pose: YashiPose, title: BoardTitle, aspect: CGFloat, covered: Bool) {
@@ -118,7 +123,6 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                 header().font(.title3).frame(height: 78)
                 GeometryReader { proxy in
                     table(layout)
-                        .rotation3DEffect(.degrees(layout.angle), axis: (x:1, y:0, z:0))
                         .offset(z: covered ? 0 : layout.lift)
                         .offset(y: covered ? 0 : layout.distance)
                         .frame(width: proxy.size.width, height: proxy.size.height)
@@ -153,7 +157,7 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                 .font(.title3).frame(height: 86)
                 .offset(y: covered ? 0 : -unit * 0.298)
                 .tint(.white.opacity(0.16))
-                .offset(z: covered ? 0 : unit * 0.81)
+                .offset(z: covered ? 0 : layout.controlDepth)
             }
         }
         .padding(.horizontal, 16)
@@ -173,36 +177,44 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
         let height = span / max(1,aspect)
         return ZStack {
             if !covered {
-                YashiDesk(unit: layout.extent, width: layout.deskWidth, depth: layout.deskDepth, mount: mount)
-                    .frame(width: layout.deskWidth, height: layout.deskDepth)
-                    .offset(y: layout.deskCenter)
-                    .onAppear { study.gameTables[id] = mount }
-                    .onDisappear {
-                        mount.window?.isEnabled = true
-                        study.gameTables.removeValue(forKey: id)
-                    }
-                // Fade the contact band in the desk's plane. SwiftUI's regular
-                // shadow would fall on the window rather than the angled wood.
                 ZStack {
-                    ForEach(0..<8, id: \.self) { index in
-                        let spread = span * CGFloat(index) * 0.008
-                        shadowShape(span)
-                            .fill(.black.opacity(0.23 - 0.027 * Double(index)))
-                            .frame(width: width * 0.974 + spread, height: height * 0.974 + spread)
+                    YashiDesk(unit: layout.extent, width: layout.deskWidth, depth: layout.deskDepth, mount: mount)
+                        .frame(width: layout.deskWidth, height: layout.deskDepth)
+                        .offset(y: layout.deskCenter)
+                        .onAppear { study.gameTables[id] = mount }
+                        .onDisappear {
+                            mount.window?.isEnabled = true
+                            study.gameTables.removeValue(forKey: id)
+                        }
+                    YashiStand(height: layout.supportHeight)
+                        .frame(width: layout.extent, height: layout.extent)
+                    // Project the soft shadow onto the fixed desktop.
+                    ZStack {
+                        ForEach(0..<8, id: \.self) { index in
+                            let spread = span * CGFloat(index) * 0.008
+                            shadowShape(span)
+                                .fill(.black.opacity(0.14 - 0.016 * Double(index)))
+                                .frame(width: width * 0.974 + spread, height: height * 0.974 + spread)
+                        }
+                    }
+                    .blur(radius: span * 0.023)
+                    .rotationEffect(.degrees(layout.turn))
+                    .scaleEffect(x: 1, y: max(0.32, sin(layout.angle * .pi / 180)))
+                    .offset(z: 1.8)
+                    .allowsHitTesting(false)
+                    if layout.bowls {
+                        ForEach([false, true], id: \.self) { black in
+                            let d = layout.bowlWidth
+                            YashiBowl(black: black)
+                                .frame(width: d, height: d)
+                                .offset(x: (black ? 1 : -1) * layout.bowlX, y: layout.bowlY)
+                        }
                     }
                 }
-                .rotationEffect(.degrees(layout.turn))
-                .offset(x: span * 0.01, y: span * 0.012)
-                .offset(z: 1.8)
+                .frame(width: layout.extent, height: layout.extent)
+                .rotation3DEffect(.degrees(90), axis: (1,0,0))
+                .offset(y: layout.supportHeight)
                 .allowsHitTesting(false)
-                if layout.bowls {
-                    ForEach([false, true], id: \.self) { black in
-                        let d = layout.bowlWidth
-                        YashiBowl(black: black)
-                            .frame(width: d, height: d)
-                            .offset(x: (black ? 1 : -1) * layout.bowlX, y: (black ? 1 : -1) * layout.bowlY)
-                    }
-                }
             }
             board()
                 .environment(\.yashiAngled, layout.angle >= 15)
@@ -217,6 +229,7 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                 .frame(width: span, height: span)
                 .rotation3DEffect(.degrees(layout.turn), axis: (0,0,1))
                 .offset(z: covered ? 0 : layout.inset)
+                .rotation3DEffect(.degrees(layout.angle), axis: (1,0,0))
         }
         .frame(width: layout.extent, height: layout.extent)
     }
