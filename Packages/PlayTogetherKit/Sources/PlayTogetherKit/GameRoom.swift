@@ -16,6 +16,12 @@ public protocol RoomGame: Codable, Sendable {
     var seatCount: Int { get }
     /// Public title and rules identifier. This is visible while the board is still private.
     var lobbyTitle: String? { get }
+    /// Fixed lobbies may require seated guests to approve changes to this value.
+    /// Exclude changes that only resize the room.
+    var lobbyRulesID: String? { get }
+    /// A fixed table whose earlier saves disabled bots when every seat was human
+    /// can opt into changing that choice while editing its waiting room.
+    var canEnableLobbyComputers: Bool { get }
     /// A room with drop-in players can fill active vacancies before waiting seats.
     /// Fixed rosters keep their original arrival order.
     var fillActiveSeatsFirst: Bool { get }
@@ -35,6 +41,8 @@ public protocol RoomGame: Codable, Sendable {
     /// Expire offers made by or addressed to a different player. A temporary
     /// disconnect keeps both the reservation and the current offers.
     mutating func cancelOffers(involving seat: Int)
+    /// A waiting rematch can still discard its private deal when the roster changes.
+    mutating func changeLobbyOccupant(at seat: Int) throws
     mutating func apply(_ move: Move, by seat: Int) throws
 }
 
@@ -43,11 +51,14 @@ public extension RoomGame {
     var publicResult: View? { nil }
     var publicOutcome: RoomOutcome? { nil }
     var lobbyTitle: String? { nil }
+    var lobbyRulesID: String? { nil }
     var fillActiveSeatsFirst: Bool { false }
+    var canEnableLobbyComputers: Bool { false }
     func requiresPlayer(at seat: Int) -> Bool { true }
     var decisionID: Int? { nil }
     func allowsOutOfTurn(_ move: Move, by seat: Int) -> Bool { false }
     mutating func cancelOffers(involving seat: Int) {}
+    mutating func changeLobbyOccupant(at seat: Int) throws { cancelOffers(involving: seat) }
 }
 
 public enum RoomPhase: String, Codable, Sendable {
@@ -85,6 +96,12 @@ public struct RoomReceipt: Equatable, Codable, Sendable {
     public let revision: Int
 }
 
+/// A new choice invalidates confirmations in flight, even on a change back to the original rules.
+public struct LobbyRuleReview: Codable, Sendable {
+    public let id: UUID
+    public fileprivate(set) var seats: Set<Int>
+}
+
 public struct RoomSnapshot<View: Codable & Sendable>: Codable, Sendable {
     public let roomID: UUID
     public let revision: Int
@@ -101,6 +118,7 @@ public struct RoomSnapshot<View: Codable & Sendable>: Codable, Sendable {
     public let game: View?
     public internal(set) var unified: UnifiedRoomState?
     public internal(set) var publicResult: View?
+    public internal(set) var ruleReview: LobbyRuleReview?
 }
 
 public enum RoomError: Error, Equatable {
@@ -112,9 +130,10 @@ public enum RoomError: Error, Equatable {
 /// Seat zero is the host. All other seats may be held by guests or, if enabled, computers.
 public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     public let id: UUID
-    public let allowsComputers: Bool
+    public private(set) var allowsComputers: Bool
     public private(set) var game: Game
     public private(set) var revision = 0
+    public private(set) var ruleReview: LobbyRuleReview?
     public private(set) var unified: UnifiedRoomState?
 
     private enum Occupant: Codable, Sendable {
@@ -122,9 +141,12 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     }
 
     private var occupants: [Occupant]
-    private let teams: [Int?]
+    private var teams: [Int?]
     private var started = false
     private var resultSeats: [RoomSeat]?
+    // Only the host keeps this history. An older fixed-table guest sends the
+    // same request for an automatic retry and for a deliberate new join.
+    private var releasedTokens: Set<UUID>?
     private var connections: [Int: UUID] = [:]
     private var accepted: Set<UUID> = []
     private var receipts: [Int: RoomReceipt] = [:]
@@ -134,7 +156,7 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     // Connections are process-local. Restoring a host save reserves every guest seat offline.
     private enum CodingKeys: CodingKey {
         case id, allowsComputers, game, revision, occupants, teams, started
-        case accepted, receipts, submitted, turnRevision, resultSeats, unified
+        case accepted, receipts, submitted, turnRevision, resultSeats, unified, ruleReview, releasedTokens
     }
 
     public init(id: UUID = UUID(), game: Game, hostName: String, teams: [Int?]? = nil,
@@ -175,6 +197,13 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
               revision >= 0, revision < Int.max - occupants.count, (0...revision).contains(turnRevision),
               accepted.count <= revision, submitted.allSatisfy(occupants.indices.contains),
               started || (game.turn != .finished && submitted.isEmpty) else { return false }
+        if let ruleReview {
+            guard !started, unified == nil, game.lobbyRulesID != nil, !ruleReview.seats.isEmpty,
+                  ruleReview.seats.allSatisfy({ index in
+                      guard occupants.indices.contains(index), case .guest = occupants[index] else { return false }
+                      return true
+                  }) else { return false }
+        }
         if let resultSeats {
             guard phase == .finished, resultSeats.map(\.id) == Array(occupants.indices),
                   resultSeats.map(\.team) == teams else { return false }
@@ -191,6 +220,9 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
             case .guest(_, let token) where !tokens.insert(token).inserted: return false
             default: break
             }
+        }
+        if let releasedTokens {
+            guard unified == nil, game.lobbyRulesID != nil, releasedTokens.isDisjoint(with: tokens) else { return false }
         }
         return receipts.allSatisfy { seat, receipt in
             occupants.indices.contains(seat) && accepted.contains(receipt.id)
@@ -283,6 +315,70 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         revision += 1
     }
 
+    /// A waiting rematch is also a lobby. Every completed hand has an accepted
+    /// move, and those IDs survive rematches, seat releases and host restores.
+    public var canConfigureFixedLobby: Bool {
+        unified == nil && !started && accepted.isEmpty
+    }
+
+    /// Change the initial fixed-seat table without dropping guests or their reservations.
+    mutating func configureFixedLobby(_ next: Game, expectedRevision: Int, computers: [String]) throws {
+        let humans = next.seatCount - computers.count
+        let members = occupants.indices.filter { index in
+            switch occupants[index] {
+            case .host, .guest: true
+            case .open, .computer: false
+            }
+        }
+        guard canConfigureFixedLobby, revision == expectedRevision, humans >= 2,
+              teams.allSatisfy({ $0 == nil }), computers.isEmpty || allowsComputers || game.canEnableLobbyComputers,
+              next.turn != .finished, Self.validTurn(next, seats: next.seatCount), members.count <= humans
+        else { throw RoomError.notReady }
+        // Keep seat numbers unless a guest would fall outside the new human seats.
+        // In that case close gaps in order, moving all per-seat state together.
+        let compact = members.contains { $0 >= humans }
+        var updated = [Occupant](repeating: .open, count: humans)
+        var newConnections = [Int: UUID]()
+        var newReceipts = [Int: RoomReceipt]()
+        var pending = Set<Int>()
+        let changed = game.lobbyRulesID != next.lobbyRulesID
+        for (offset, old) in members.enumerated() {
+            let seat = compact ? offset : old
+            updated[seat] = occupants[old]
+            newConnections[seat] = connections[old]
+            newReceipts[seat] = receipts[old]
+            if old != 0 && (changed || ruleReview?.seats.contains(old) == true) {
+                pending.insert(seat)
+            }
+        }
+        if game.canEnableLobbyComputers { allowsComputers = true }
+        occupants = updated + computers.map(Occupant.computer)
+        teams = Array(repeating: nil, count: next.seatCount)
+        connections = newConnections
+        receipts = newReceipts
+        if changed {
+            ruleReview = pending.isEmpty ? nil : LobbyRuleReview(id: UUID(), seats: pending)
+        } else {
+            ruleReview?.seats = pending
+        }
+        game = next
+        seatingChanged()
+    }
+
+    mutating func confirmLobbyRules(_ id: UUID, from connection: UUID) throws {
+        let seat = try seat(for: connection)
+        guard !started, ruleReview?.id == id, ruleReview?.seats.contains(seat) == true else {
+            throw RoomError.staleRevision
+        }
+        clearReview(at: seat)
+        seatingChanged()
+    }
+
+    private mutating func clearReview(at seat: Int) {
+        ruleReview?.seats.remove(seat)
+        if ruleReview?.seats.isEmpty == true { ruleReview = nil }
+    }
+
     /// Change a waiting room's rules without starting a round or changing any membership.
     public mutating func configureUnifiedLobby(_ next: Game, expectedRevision: Int) throws {
         guard let state = unified, phase == .lobby, revision == expectedRevision,
@@ -348,6 +444,16 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         seatingChanged()
     }
 
+    var needsLobbyProtection: Bool { ruleReview != nil || releasedTokens != nil }
+
+    func wasReleased(_ token: UUID) -> Bool { releasedTokens?.contains(token) == true }
+
+    private mutating func recordRelease(at seat: Int) {
+        guard unified == nil, game.lobbyRulesID != nil, case .guest(_, let token) = occupants[seat] else { return }
+        if releasedTokens == nil { releasedTokens = [] }
+        releasedTokens?.insert(token)
+    }
+
     func reservation(for token: UUID) -> Int? {
         occupants.firstIndex { occupant in
             if case .guest(_, let saved) = occupant { return saved == token }
@@ -369,7 +475,7 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     }
 
     public mutating func leave(_ connection: UUID) throws {
-        release(try seat(for: connection))
+        try release(seat(for: connection))
     }
 
     /// Explicit host decision to release an offline guest's reservation.
@@ -378,18 +484,25 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
               unified == nil || phase == .lobby || phase == .finished else {
             throw RoomError.unavailableSeat
         }
-        release(seat)
+        try release(seat, byHost: true)
     }
 
-    private mutating func release(_ seat: Int) {
+    private mutating func changingOccupant(at seat: Int) throws {
+        if started { game.cancelOffers(involving: seat) }
+        else { try game.changeLobbyOccupant(at: seat) }
+    }
+
+    private mutating func release(_ seat: Int, byHost: Bool = false) throws {
         // Checkpoints from earlier builds may predate the frozen result roster.
         if phase == .finished, resultSeats == nil { resultSeats = seats }
         if unified == nil || (started && phase != .finished && game.requiresPlayer(at: seat)) {
-            game.cancelOffers(involving: seat)
+            try changingOccupant(at: seat)
         }
+        if byHost { recordRelease(at: seat) }
         unified?.members[seat] = nil
         unified?.preferences[seat] = nil
         connections[seat] = nil
+        clearReview(at: seat)
         occupants[seat] = .open
         receipts[seat] = nil
         seatingChanged(at: seat)
@@ -401,7 +514,11 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
         guard reservation(for: token) == nil, !connections.values.contains(connection) else {
             throw RoomError.alreadyConnected
         }
-        game.cancelOffers(involving: seat)
+        try changingOccupant(at: seat)
+        recordRelease(at: seat)
+        clearReview(at: seat)
+        releasedTokens?.remove(token)
+        if releasedTokens?.isEmpty == true { releasedTokens = nil }
         occupants[seat] = .guest(name, token)
         connections[seat] = connection
         receipts[seat] = nil
@@ -411,7 +528,9 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     public mutating func addComputer(at seat: Int, name: String) throws {
         guard allowsComputers else { throw RoomError.computersDisabled }
         try checkReplacement(at: seat)
-        game.cancelOffers(involving: seat)
+        try changingOccupant(at: seat)
+        recordRelease(at: seat)
+        clearReview(at: seat)
         occupants[seat] = .computer(name)
         receipts[seat] = nil
         seatingChanged()
@@ -425,14 +544,14 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
     }
 
     public mutating func start() throws {
-        guard unified == nil, !started, ready, game.turn != .finished else { throw RoomError.notReady }
+        guard unified == nil, !started, ruleReview == nil, ready, game.turn != .finished else { throw RoomError.notReady }
         started = true
         seatingChanged()
     }
 
     /// Keep reservations and teams. Missing players in the next game return the room to the lobby.
     public mutating func rematch(game next: Game) throws {
-        guard unified == nil, phase == .finished else { throw RoomError.notReady }
+        guard unified == nil, phase == .finished, next.lobbyRulesID == game.lobbyRulesID else { throw RoomError.notReady }
         guard Self.validTurn(next, seats: occupants.count), next.turn != .finished else {
             throw RoomError.invalidConfiguration
         }
@@ -472,7 +591,8 @@ public struct GameRoom<Game: RoomGame>: Codable, Sendable {
                      lobbyTitle: game.lobbyTitle, waitingSeats: waiting.isEmpty ? nil : waiting,
                      game: !started ? nil : differentMember ? game.unseatedView : game.view(for: viewer),
                      unified: state, publicResult: phase == .finished && state != nil &&
-                        (differentMember || !game.requiresPlayer(at: viewer)) ? game.publicResult : nil)
+                        (differentMember || !game.requiresPlayer(at: viewer)) ? game.publicResult : nil,
+                     ruleReview: ruleReview)
     }
 
     @discardableResult

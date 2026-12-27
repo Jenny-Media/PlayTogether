@@ -12,6 +12,8 @@ packages:
     path: ../../Packages/PlayTogetherAccess
   PlayTogetherKit:
     path: ../../Packages/PlayTogetherKit
+  ChineseCards:
+    path: ../../Games/Card/ChineseCards
   BigTwoCore:
     path: ../../Games/Card/BigTwo
 settings:
@@ -31,6 +33,7 @@ targets:
       - package: PlayTogetherAccess
       - package: PlayTogetherKit
       - package: BigTwoCore
+      - package: ChineseCards
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: media.jenny.CardGames$(VALIDATION_BUNDLE_SUFFIX)
@@ -65,6 +68,7 @@ targets:
       - package: PlayTogetherAccess
       - package: PlayTogetherKit
       - package: BigTwoCore
+      - package: ChineseCards
       - target: CardGames
     settings:
       base:
@@ -85,6 +89,7 @@ targets:
       - package: PlayTogetherAccess
       - package: PlayTogetherKit
       - package: BigTwoCore
+      - package: ChineseCards
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: media.jenny.CardGames.Purchases$(VALIDATION_BUNDLE_SUFFIX)
@@ -119,6 +124,7 @@ schemes:
         - name: CardGamesTests
         - package: CardKit/CardKitTests
         - package: BigTwoCore/BigTwoCoreTests
+        - package: ChineseCards/ChineseCardsTests
         - package: PlayTogetherKit/PlayTogetherKitTests
         - package: PlayTogetherAccess/PlayTogetherAccessTests
   CardGamesPurchases:

@@ -1,16 +1,49 @@
 import BigTwoCore
 import CardKit
+import ChineseCards
 import PlayTogetherKit
 
-/// A guest receives its own cards and the public sequence of plays.
-struct CardPosition: Codable, Equatable, Sendable {
-    let visible: BigTwoView
-    let humanCount: Int
+// Retain the original Big Two wire cases and save keys.
+enum CardMove: Codable, Equatable, Sendable {
+    case play([PlayingCard]), pass, action(CardAction)
+
+    init(_ move: BigTwoMove) {
+        switch move {
+        case .pass: self = .pass
+        case .play(let cards): self = .play(cards)
+        }
+    }
 }
 
-/// Only the host or a solo practice session retains the complete deal.
+struct CardPosition: Codable, Equatable, Sendable {
+    let visible: BigTwoView?
+    let player: PlayerView?
+    let humanCount: Int
+
+    var counts: [Int] { visible?.counts ?? player?.table.counts ?? [] }
+    var seat: Int? {
+        if let player { return player.table.finished ? nil : player.table.turn }
+        return visible?.turn
+    }
+    var handNumber: Int { visible?.handNumber ?? player?.table.number ?? 0 }
+    var moveCount: Int { visible?.moveCount ?? player?.table.step ?? 0 }
+    var canAct: Bool { visible?.canAct ?? player?.canAct ?? false }
+    var game: CardTitle { CardTitle(player?.table.variant) }
+
+    var setup: TableSetup {
+        TableSetup(game: game, seats: counts.count, people: humanCount,
+                   rules: player?.table.rules ?? (visible?.lowAce == true ? .lowAce : .standard))
+    }
+
+    func computerMove() -> CardMove? {
+        if let player { return player.suggestion().map(CardMove.action) }
+        return visible?.computerMove().map(CardMove.init)
+    }
+}
+
 struct CardMatch: RoomGame, Equatable {
-    private(set) var board: BigTwoGame
+    private(set) var board: BigTwoGame?
+    private(set) var deal: Deal?
     let humanCount: Int
 
     init(humanCount: Int = 4) {
@@ -18,7 +51,24 @@ struct CardMatch: RoomGame, Equatable {
         board = BigTwoGame()
     }
 
+    init(setup: TableSetup) throws {
+        guard setup.game.rulesets.contains(setup.rules), setup.game.range.contains(setup.seats), (1...setup.seats).contains(setup.people) else {
+            throw RoomError.invalidConfiguration
+        }
+        humanCount = setup.people
+        if let variant = setup.game.variant {
+            deal = try Deal(variant, seats: setup.seats, rules: setup.rules)
+        } else {
+            board = BigTwoGame(lowAce: setup.rules == .lowAce)
+        }
+    }
+
     #if DEBUG
+    init(guanDanSeed: UInt64) throws {
+        humanCount = 1
+        deal = try Deal(.guandan, seats: 4, seed: guanDanSeed)
+    }
+
     init(practiceSeed: UInt64) {
         humanCount = 1
         board = BigTwoGame(seed: practiceSeed)
@@ -28,42 +78,76 @@ struct CardMatch: RoomGame, Equatable {
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         humanCount = try fields.decode(Int.self, forKey: .humanCount)
-        guard (1...4).contains(humanCount) else { throw RoomError.invalidConfiguration }
-        board = try fields.decode(BigTwoGame.self, forKey: .board)
+        board = try fields.decodeIfPresent(BigTwoGame.self, forKey: .board)
+        deal = try fields.decodeIfPresent(Deal.self, forKey: .deal)
+        guard (board == nil) != (deal == nil), (1...seatCount).contains(humanCount) else {
+            throw RoomError.invalidConfiguration
+        }
     }
 
-    var seatCount: Int { 4 }
-    var advertisedTitle: String { "big-two.\(humanCount)" }
+    var seatCount: Int { deal?.table.counts.count ?? 4 }
+    var setup: TableSetup {
+        TableSetup(game: CardTitle(deal?.table.variant), seats: seatCount, people: humanCount,
+                   rules: deal?.table.rules ?? (board?.lowAce == true ? .lowAce : .standard))
+    }
+    var lobbyRulesID: String? { setup.game.id + "." + setup.rules.rawValue }
+    var advertisedTitle: String { setup.advertisement }
     var lobbyTitle: String? { advertisedTitle }
-    var turn: RoomTurn { board.turn.map(RoomTurn.player) ?? .finished }
+    var canEnableLobbyComputers: Bool { board != nil && humanCount == 4 }
+    var turn: RoomTurn {
+        if let deal { return deal.table.finished ? .finished : .player(deal.table.turn) }
+        return board?.turn.map(RoomTurn.player) ?? .finished
+    }
 
     func view(for seat: Int) -> CardPosition {
-        CardPosition(visible: board.view(for: seat), humanCount: humanCount)
+        CardPosition(visible: board?.view(for: seat), player: deal?.view(for: seat), humanCount: humanCount)
     }
 
-    mutating func apply(_ move: BigTwoMove, by seat: Int) throws {
-        guard board.play(move, by: seat) else { throw CardError.invalidPlay }
+    mutating func apply(_ move: CardMove, by seat: Int) throws {
+        switch move {
+        case .action(let action):
+            guard deal != nil else { throw CardError.invalidPlay }
+            try deal?.apply(action, by: seat)
+        case .play(let cards):
+            guard board?.play(.play(cards), by: seat) == true else { throw CardError.invalidPlay }
+        case .pass:
+            guard board?.play(.pass, by: seat) == true else { throw CardError.invalidPlay }
+        }
     }
 
-    // Permanent changes to seat ownership end the previous group's series.
-    // A reconnect using the same reservation bypasses this hook.
+    mutating func changeLobbyOccupant(at seat: Int) throws {
+        // No player has seen this rematch. Drop the previous group's dealer,
+        // levels and automatic tribute together, keeping the room's rules.
+        if seat < humanCount, let deal, deal.table.number > 1 {
+            self.deal = try Deal(deal.table.variant, seats: seatCount, rules: deal.table.rules)
+        } else {
+            cancelOffers(involving: seat)
+        }
+    }
+
     mutating func cancelOffers(involving seat: Int) {
-        board.startNewSeries()
+        board?.startNewSeries()
+        if seat < humanCount { deal?.startNewSeries() }
     }
 
     func nextRound() throws -> CardMatch {
-        guard let next = board.nextRound() else { throw RoomError.notReady }
-        var match = self
-        match.board = next
-        return match
+        guard turn == .finished else { throw RoomError.notReady }
+        var next = self
+        next.board = board?.nextRound()
+        next.deal = try deal?.nextRound()
+        return next
     }
 
     static func room(host: String, humanCount: Int, computerName: String) throws -> GameRoom<CardMatch> {
-        guard (2...4).contains(humanCount) else { throw RoomError.invalidConfiguration }
-        let match = Self(humanCount: humanCount)
-        var room = try GameRoom(game: match, hostName: host, allowsComputers: humanCount < match.seatCount)
-        for seat in humanCount..<match.seatCount {
-            try room.addComputer(at: seat, name: "\(computerName) \(seat - humanCount + 1)")
+        try room(host: host, setup: TableSetup(people: humanCount), computerName: computerName)
+    }
+
+    static func room(host: String, setup: TableSetup, computerName: String) throws -> GameRoom<CardMatch> {
+        guard setup.people >= 2 else { throw RoomError.invalidConfiguration }
+        let match = try CardMatch(setup: setup)
+        var room = try GameRoom(game: match, hostName: host, allowsComputers: true)
+        for seat in setup.people..<setup.seats {
+            try room.addComputer(at: seat, name: "\(computerName) \(seat - setup.people + 1)")
         }
         return room
     }
@@ -74,11 +158,10 @@ typealias CardSession = NearbyRoomSession<CardMatch>
 extension CardSession {
     static func forCards(recovery: NearbyHostRecovery? = nil) -> CardSession {
         CardSession(service: CardInvite.service, gameID: "big-two.4", hostRecovery: recovery,
-                    additionalGameIDs: ["big-two.2", "big-two.3"], advertisedGame: { $0.advertisedTitle })
+                    features: [CardSession.ruleReviewFeature], additionalGameIDs: Set(TableSetup.available.map(\.advertisement)), advertisedGame: { $0.advertisedTitle })
     }
 
-    /// Discard a computer decision if the table changed while it was thinking.
-    func submitCardComputer(_ move: BigTwoMove, at seat: Int, revision: Int) throws {
+    func submitCardComputer(_ move: CardMove, at seat: Int, revision: Int) throws {
         guard let room = hostRoom else { throw NearbyRoomError.unavailable }
         guard room.revision == revision else { throw RoomError.staleRevision }
         try submitComputer(move, at: seat)
