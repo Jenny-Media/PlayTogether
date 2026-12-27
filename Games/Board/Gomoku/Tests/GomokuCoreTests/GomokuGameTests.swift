@@ -20,6 +20,12 @@ final class GomokuGameTests: XCTestCase {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testExpertDevelopsADiagonalInAQuietOpening() {
+        let game = replay([point(7, 7), point(5, 8), point(5, 6), point(9, 7)])
+        XCTAssertEqual(game.computerMove(difficulty: .hard), point(7, 8))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), point(8, 8))
+    }
+
     func testHardForcesABlockBeforeMakingAnOpenFour() {
         var game = replay([
             point(7, 4), point(7, 3), point(7, 5), point(1, 0),
@@ -232,6 +238,7 @@ final class GomokuGameTests: XCTestCase {
         XCTAssertEqual(defense.computerMove(), point(2, 12))
         XCTAssertNotEqual(defense.computerMove(difficulty: .easy), point(2, 12))
         XCTAssertEqual(defense.computerMove(difficulty: .hard), point(2, 12))
+        XCTAssertEqual(defense.computerMove(difficulty: .expert), point(2, 12))
         let attack = replay([
             point(7, 5), point(5, 1), point(7, 6), point(5, 3), point(7, 8), point(5, 5),
         ])

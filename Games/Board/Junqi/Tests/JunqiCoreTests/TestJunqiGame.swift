@@ -55,7 +55,7 @@ final class JunqiGameTests: XCTestCase {
         deck.swapAt(points.firstIndex(of: 0)!, deck.firstIndex(of: .init(owner: 0, rank: .commander))!)
         var game = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
         XCTAssertTrue(game.play(.flip(0), by: 0))
-        for level in [BoardDifficulty.medium, .hard] {
+        for level in [BoardDifficulty.medium, .hard, .expert] {
             let move = try XCTUnwrap(game.view(for: 1).computerMove(difficulty: level))
             guard case .flip(let target) = move else { return XCTFail("Expected a flip") }
             XCTAssertTrue(game.view(for: 1).canFlip(target))
@@ -207,19 +207,24 @@ final class JunqiGameTests: XCTestCase {
     }
 
     func testDifficultyChangesDecisionsWithFixedDeployments() throws {
-        var easyDiffers = false, hardDiffers = false
+        var easyDiffers = false, hardDiffers = false, expertDiffers = false
         for variant in [JunqiVariant.open, .hidden] {
             var game = duel(variant)
             for _ in 0..<16 {
                 guard let seat = game.turn else { break }
                 let standard = try XCTUnwrap(game.computerMove())
                 if game.computerMove(difficulty: .easy) != standard { easyDiffers = true }
-                if game.computerMove(difficulty: .hard) != standard { hardDiffers = true }
+                let hard = try XCTUnwrap(game.computerMove(difficulty: .hard))
+                if hard != standard { hardDiffers = true }
+                let expert = try XCTUnwrap(game.view(for: seat).computerMove(difficulty: .expert))
+                XCTAssertEqual(expert, game.computerMove(difficulty: .expert))
+                if expert != hard { expertDiffers = true }
                 XCTAssertTrue(game.play(standard, by: seat))
             }
         }
         XCTAssertTrue(easyDiffers)
         XCTAssertTrue(hardDiffers)
+        XCTAssertTrue(expertDiffers)
     }
 
     func testUnseenDifferencesCannotChangeViewOrAutomatedDecision() throws {

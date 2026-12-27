@@ -18,6 +18,10 @@ three sizes. A rematch swaps the seats and preserves the size.
 Easy favors captures and avoids unnecessary self-atari. Medium also
 saves endangered chains and threatens adjacent groups. Hard applies
 pressure to groups with two liberties and checks immediate recaptures.
+Expert also rescues groups with two liberties when a move brings them to
+four or more, favors open space and increases pressure on 9×9.
+A per-turn chain index shares liberty counts between candidate moves.
+The rules engine checks captures and validates the selected move against superko.
 To account for White's komi, Black contests space earlier on 9×9.
 On larger boards Black adjusts the priority of connections and contact.
 On 19×19, Medium restores its usual connection priority after 241 actions.

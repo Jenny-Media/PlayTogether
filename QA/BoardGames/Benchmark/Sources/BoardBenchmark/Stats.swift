@@ -62,7 +62,8 @@ struct Stats: Codable {
         otherWins = results.filter { $0 == .other }.count
         firstScore = pairs.map(\.higherFirst.points).reduce(0, +) / Double(pairs.count)
         secondScore = pairs.map(\.higherSecond.points).reduce(0, +) / Double(pairs.count)
-        score = (firstScore + secondScore) / 2
+        // Divide once to preserve exact inclusive target boundaries.
+        score = (Double(wins) + 0.5 * Double(draws + otherWins)) / Double(results.count)
         (lower95, upper95) = Self.interval(pairs.map(\.score))
         // Resample the within-opening difference as well as the mean.
         // Positive differences favor the first seat (Black in Go).

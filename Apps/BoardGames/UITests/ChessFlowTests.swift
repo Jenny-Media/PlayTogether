@@ -27,12 +27,10 @@ final class ChessFlowTests: XCTestCase {
             app.buttons["choose-" + game].tap()
             let hard = app.segmentedControls.buttons["进阶"]
             XCTAssertTrue(hard.waitForExistence(timeout: 3))
-            if game == "xiangqi" {
-                XCTAssertTrue(expert.exists)
-                expert.tap()
-                XCTAssertTrue(expert.isSelected)
-            } else {
-                XCTAssertFalse(expert.exists)
+            XCTAssertTrue(expert.exists)
+            expert.tap()
+            XCTAssertTrue(expert.isSelected)
+            if game == "gomoku" {
                 hard.tap()
                 XCTAssertTrue(hard.isSelected)
             }

@@ -1,5 +1,7 @@
 # Native Expert vs Hard
 
+This historical report used the earlier target. See [four-level calibration](AllExpert.md) for the current 60–75% target and results.
+
 Measured December 27, 2026 with Apple Swift 6.4.4 in release mode on an arm64 Mac. The app and the benchmark call the same Swift game libraries. No external engine, weights, book or network service is required.
 
 ## Held-out results
@@ -31,12 +33,12 @@ Each batch passed `--check`. The second batch used the same code to confirm the 
 
 ## Reproduce
 
-Run from the repository root. The combined command covers both consecutive batches. For separate timing reports use `--pairs 256` with `--skip 4608` and `--skip 4864` and separate output folders. For a future independent evaluation of these games start at `--skip 5120` or later.
+Run from the repository root. The combined command covers both consecutive batches. For separate timing reports use `--pairs 256` with `--skip 4608` and `--skip 4864` and separate output folders. The [benchmark guide](README.md) lists unused ranges for new evaluations.
 
 ```sh
 out=$(mktemp -d)
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark \
-  --match expert --skip 4608 --pairs 512 --check --output "$out/expert"
+  --games chess,xiangqi --match expert --skip 4608 --pairs 512 --check --output "$out/expert"
 ```
 
-The [benchmark guide](README.md) describes how to select one game and interpret the score, confidence interval and timing fields. The 60–70% target applies to the score. The automated ordering check requires a lower confidence bound above 50%.
+The [benchmark guide](README.md) describes how to select one game and interpret the score, confidence interval and timing fields. The historical 60–70% target applied to the score. The automated ordering check requires a lower confidence bound above 50%.

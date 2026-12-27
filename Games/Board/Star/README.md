@@ -73,6 +73,10 @@ Medium weighs progress toward open camp holes across full routes.
 In duels, both levels keep trailing marbles closer to the middle.
 Hard prioritizes deep camp holes and gives extra weight to central routes
 and trailing pieces when four or six players share the board.
+Expert compares the top five routes by the longest forward jump they
+leave available to any of its marbles. This assumes other marbles stay
+in place. In a crowded six-player race Hard also uses this estimate,
+with less weight than Expert.
 Recent reversals carry a penalty. Equal choices follow a fixed traversal order.
 
 Saves contain the seat count, opening seat, routes and any off-board end

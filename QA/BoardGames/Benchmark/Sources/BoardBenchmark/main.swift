@@ -8,11 +8,12 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 128] [--skip 0] [--match medium|hard|expert] [--output NEW_FOLDER] [--check] [--max-go-gap POINTS]
+                   [--pairs 128] [--skip 0] [--match medium|hard|expert] [--output NEW_FOLDER] [--check] [--check-target] [--max-go-gap POINTS]
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
-    --match expert selects Expert vs Hard in chess and xiangqi.
+    --match expert selects Expert vs Hard in the selected games.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
+    --check-target requires at least 32 pairs and a score between 60% and 75% inclusive.
     --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
     var games = Mode.standard
@@ -21,9 +22,11 @@ struct Options {
     var skip = 0
     var output: URL?
     var check = false
+    var checkTarget = false
     var maxGoGap: Int?
 
     func accepts(_ stats: Stats) -> Bool {
+        if checkTarget && !(0.60...0.75).contains(stats.score) { return false }
         if check && stats.lower95 <= 0.5 { return false }
         if stats.game.isGo, let maxGoGap {
             // Compare half-points to keep an exact boundary inclusive.
@@ -34,14 +37,13 @@ struct Options {
     }
 
     init(_ arguments: [String]) throws {
-        var selectedGames = false
         var args = arguments.makeIterator()
         while let flag = args.next() {
+            if flag == "--check-target" { checkTarget = true; continue }
             if flag == "--check" { check = true; continue }
             guard let value = args.next(), !value.hasPrefix("--") else { throw Failure("Missing value for \(flag)") }
             switch flag {
             case "--games":
-                selectedGames = true
                 games = try value == "all" ? Mode.allCases : value.components(separatedBy: ",").map {
                     guard let mode = Mode(rawValue: $0) else { throw Failure("Unknown game \($0)") }
                     return mode
@@ -64,12 +66,8 @@ struct Options {
             default: throw Failure("Unknown option \(flag)")
             }
         }
-        if matchups == [.expert] {
-            if !selectedGames { games = Mode.standard.filter(\.supportsExpert) }
-            guard games.allSatisfy(\.supportsExpert) else { throw Failure("Expert requires chess or xiangqi") }
-        }
         if maxGoGap != nil && !games.contains(where: { $0.isGo }) { throw Failure("Select a Go mode") }
-        if (check || maxGoGap != nil) && pairs < 32 { throw Failure("Use at least 32 pairs for checks") }
+        if (check || checkTarget || maxGoGap != nil) && pairs < 32 { throw Failure("Use at least 32 pairs for checks") }
     }
 }
 

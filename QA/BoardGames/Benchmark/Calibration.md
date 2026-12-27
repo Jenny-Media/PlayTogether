@@ -1,5 +1,7 @@
 # Go color balance and second difficulty calibration
 
+This historical report used the earlier target. See [four-level calibration](AllExpert.md) for the current 60–75% target and results.
+
 All 12 adjacent-level scores for the six standard modes fell between 60% and 70%. That is up from 6 of 12. Across all 15 modes, 23 of 30 scores met the target, up from 11. All 30 passed the progression check.
 
 The mean distance outside the target fell from 2.80 to 0.29 percentage points, counting in-range scores as zero. Six of the seven remaining misses are within 1.1 points. The largest remaining gap is six-player Chinese Checkers, where Hard scored 53.5% against Medium.

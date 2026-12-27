@@ -11,15 +11,15 @@ final class BenchmarkTests: XCTestCase {
         }
     }
 
-    func testExpertIsOnlyMatchedAgainstHardInChessAndXiangqi() throws {
+    func testExpertIsMatchedAgainstHardInEveryMode() throws {
         let expert = try Options(["--match", "expert"])
-        XCTAssertEqual(expert.games, [.chess, .xiangqi])
+        XCTAssertEqual(expert.games, Mode.standard)
         XCTAssertEqual(try Options(["--skip", "5120"]).skip, 5120)
         XCTAssertThrowsError(try Options(["--skip", "45001"]))
         XCTAssertEqual(expert.matchups, [.expert])
         XCTAssertEqual(Matchup.expert.higher, .expert)
         XCTAssertEqual(Matchup.expert.lower, .hard)
-        XCTAssertThrowsError(try Options(["--games", "chess,go9", "--match", "expert"]))
+        XCTAssertEqual(try Options(["--games", "all", "--match", "expert"]).games, Mode.allCases)
 
         let options = try Options(["--pairs", "1"])
         for mode in Mode.allCases {
@@ -28,8 +28,21 @@ final class BenchmarkTests: XCTestCase {
                 seat: { $0 }, winner: { _ in 0 }, move: { _, _ in 1 },
                 play: { state, _, _ in state += 1; return true }
             )
-            let expected: [Matchup] = mode == .chess || mode == .xiangqi ? [.medium, .hard, .expert] : [.medium, .hard]
+            let expected: [Matchup] = [.medium, .hard, .expert]
             XCTAssertEqual(stats.map(\.matchup), expected)
+        }
+    }
+
+    func testTargetIsInclusiveAndSeparateFromOrdering() throws {
+        let options = try Options(["--pairs", "40", "--check-target"])
+        XCTAssertThrowsError(try Options(["--pairs", "31", "--check-target"]))
+        for wins in [23, 24, 30, 31] {
+            let pairs = (1...40).map { i in
+                let result: Result = i <= wins ? .win : .loss
+                return Pair(seed: i, higherFirst: result, higherSecond: result)
+            }
+            let stats = Stats(game: .go9, matchup: .expert, pairs: pairs, times: [:])
+            XCTAssertEqual(options.accepts(stats), wins == 24 || wins == 30)
         }
     }
 

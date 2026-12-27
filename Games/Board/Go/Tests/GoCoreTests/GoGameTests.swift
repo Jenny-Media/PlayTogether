@@ -26,6 +26,13 @@ final class GoGameTests: XCTestCase {
         XCTAssertEqual(GoScore.komi, 7.5)
     }
 
+    func testExpertExtendsIntoSpaceWithMoreLiberties() throws {
+        let game = try position([59, 64, 12, 15, 24, 23])
+        XCTAssertEqual(game.computerMove(difficulty: .hard), .place(22))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), .place(33))
+        XCTAssertEqual(try restored(game).computerMove(difficulty: .expert), .place(33))
+    }
+
     func testEasyAvoidsAnUnnecessarySelfAtari() throws {
         // The tempting central contact at 40 leaves only one liberty.
         let game = try position([0, 31, 8, 39, 80, 41])

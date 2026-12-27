@@ -13,6 +13,16 @@ final class StarGameTests: XCTestCase {
         try JSONDecoder().decode(StarGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testExpertPrefersARouteThatLeavesALongerForwardJump() throws {
+        var game = StarGame()
+        for route in [[111, 103], [6, 15], [115, 111], [15, 28], [114, 105], [9, 17]] {
+            let move = StarMove(path: route.map { StarPoint.all[$0] })
+            XCTAssertTrue(game.play(move, by: try XCTUnwrap(game.turn)))
+        }
+        XCTAssertEqual(game.computerMove(difficulty: .hard)?.path, [120, 115, 104].map { StarPoint.all[$0] })
+        XCTAssertEqual(game.computerMove(difficulty: .expert)?.path, [119, 114, 92].map { StarPoint.all[$0] })
+    }
+
     func testAllLayoutsHaveTenMarblesPerSeatAndOppositeTargets() throws {
         for count in [0, 1, 5, 7, Int.min, Int.max] { XCTAssertNil(StarGame(seatCount: count)) }
         let layouts = [[0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4, 5]]

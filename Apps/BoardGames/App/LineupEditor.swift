@@ -178,9 +178,9 @@ private struct LineupSheet: View {
             .accessibilityIdentifier("lineup-computers")
             if draft.starComputers > 0 {
                 Picker("陪练难度", selection: $draft.difficulty) {
-                    Text("入门").tag(BoardDifficulty.easy)
-                    Text("标准").tag(BoardDifficulty.medium)
-                    Text("进阶").tag(BoardDifficulty.hard)
+                    ForEach(BoardDifficulty.allCases, id: \.self) { level in
+                        Text(level.homeName).tag(level)
+                    }
                 }
                 .accessibilityIdentifier("lineup-difficulty")
             }
