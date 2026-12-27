@@ -421,11 +421,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單張、對子、三張、三帶一或一對、順子、連對、四帶二單或二對。兩組以上連續的三張可組成飛機，能單獨出，也可每組帶一張或每組帶一對。飛機的翅膀不能同時帶大小王。炸彈、王炸、春天翻倍。地主輸贏雙份。" } }
       }
     },
-    "可出单、对、三、三带二、五张起顺子、两连对起、飞机和四带三。炸弹压普通牌。未出过牌双扣。": {
+    "可出单张、对子、三张、三带二、五张起的顺子、两对起的连对和四带三。两组或以上连续的三张可组成飞机，能单独出，也可每组带两张，例如 333444 + 5678。炸弹压普通牌。未出过牌双扣。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with two, runs of 5+, consecutive pairs or triples and quads with three. Bombs beat regular plays. A full hand costs double." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單、對、三、三帶二、五張起順子、兩連對起、飛機和四帶三。炸彈壓普通牌。未出過牌雙扣。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with two extra cards, runs of 5 or more cards, two or more consecutive pairs, or quads with three extra cards. A plane is a run of two or more consecutive triples. Play it alone or add two extra cards per triple, as in 333444 + 5678. Bombs beat regular plays. A full hand costs double." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas sueltas, parejas, tríos, tríos con dos cartas, escaleras de 5 o más cartas, dos o más parejas consecutivas o póquer con tres cartas. Un avión consta de dos o más tríos consecutivos. Puedes jugarlo solo o añadir dos cartas por trío, como en 333444 + 5678. Las bombas superan las jugadas normales. Una mano completa cuesta el doble." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單張、對子、三張、三帶二、五張起的順子、兩對起的連對和四帶三。兩組或以上連續的三張可組成飛機，能單獨出，也可每組帶兩張，例如 333444 + 5678。炸彈壓普通牌。未出過牌雙扣。" } }
       }
     },
     "单、对、三、三带对、五张顺、三连对或两连三。同花顺压五炸，六炸更大，四王最大。下一局自动进还贡，双大王抗贡。": {

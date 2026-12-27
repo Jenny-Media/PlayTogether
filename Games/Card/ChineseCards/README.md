@@ -55,7 +55,8 @@ then rank. The app lists additional legal shapes in each game’s rules.
   uses the 48-card deck with only the spade 2 and no spade ace. Here the
   opening play includes 3♠. A legal reply is compulsory. Against a player
   with one card left, any single must be your highest, whether leading or replying. Two
-  consecutive pairs suffice. Triples can stand alone or carry two cards.
+  consecutive pairs suffice. A triple or a run of consecutive triples (a plane)
+  can stand alone or carry two extra cards per triple, as in 333444 + 5678.
   On the final play, a triple or run of triples may carry just one extra
   card per triple. Four can carry three. Each card left costs one point except a lone
   card costs nothing and a full hand costs double.

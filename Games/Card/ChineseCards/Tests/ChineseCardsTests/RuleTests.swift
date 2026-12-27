@@ -465,6 +465,10 @@ final class RuleTests: XCTestCase {
             var game = try Deal(.runFast, seats: 3, seed: 2, rules: rules)
             let full = rules == .fullWings || rules == .fullWingsCountLast
             let last = rules == .countLast || rules == .fullWingsCountLast
+            let triples = [2, 15, 41, 3, 16, 29] // 333444
+            let plane = triples + [4, 5, 6, 7] // 333444 + 5678
+            XCTAssertEqual(game.table.combination(triples, goingOut: false)?.shape, .triples)
+            XCTAssertEqual(game.table.combination(plane, goingOut: false)?.shape, .plane)
             for play in [[2, 15, 28, 3], [2, 15, 28, 3, 16, 29, 7, 8]] {
                 XCTAssertEqual(game.table.combination(play, goingOut: true) == nil, full)
                 XCTAssertNil(game.table.combination(play, goingOut: false))

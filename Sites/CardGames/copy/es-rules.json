@@ -43,7 +43,7 @@
     "seats": "3",
     "play": [
       "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, toda carta que juegues sola debe ser la más alta de tu mano, tanto al abrir como al responder.",
-      "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble.",
+      "Juega cartas sueltas, parejas, tríos, tríos con dos cartas, escaleras de 5 o más cartas, dos o más parejas consecutivas o póquer con tres cartas. Un avión consta de dos o más tríos consecutivos. Puedes jugarlo solo o añadir dos cartas por trío, como en 333444 + 5678. Las bombas superan las jugadas normales. Una mano completa cuesta el doble.",
       "Supera la misma combinación y longitud o juega una bomba superior. Si todos pasan, puedes salir con cualquier jugada válida.",
       "Las escaleras y las series de parejas o tríos no admiten doses ni comodines.",
       "Quien se queda sin cartas primero gana todos los puntos que pierden los demás. Cada carta restante cuesta 1 punto. La regla de la sala determina si se cuenta la última carta."

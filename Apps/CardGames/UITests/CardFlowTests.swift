@@ -285,6 +285,23 @@ final class CardFlowTests: XCTestCase {
         }
     }
 
+    func testLocalizedRunFastPlanes() {
+        for (language, wings) in [("zh-Hans", "每组带两张"), ("zh-Hant", "每組帶兩張"),
+                                  ("en", "two extra cards per triple"), ("es", "dos cartas por trío")] {
+            let app = launch(language)
+            app.buttons["card-choose"].tap()
+            app.buttons["game-runFast"].tap()
+            app.buttons["card-rules"].tap()
+            XCTAssertTrue(app.buttons["card-close-rules"].waitForExistence(timeout: 5))
+            let details = app.staticTexts["card-details"]
+            for _ in 0..<3 where !details.exists || !details.isHittable { app.swipeUp() }
+            XCTAssertTrue(details.label.contains(wings), details.label)
+            XCTAssertTrue(details.label.contains("333444 + 5678"), details.label)
+            capture("run-fast-rules-\(language)")
+            app.terminate()
+        }
+    }
+
     func testTenTitlesAndLandlordPractice() {
         let app = launch()
         app.buttons["card-choose"].tap()
