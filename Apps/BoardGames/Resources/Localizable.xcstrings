@@ -1,6 +1,13 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "设备过热，已暂时降低电脑难度。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Device is hot. AI difficulty temporarily reduced." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El dispositivo está caliente. Dificultad reducida temporalmente." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "裝置過熱，已暫時降低電腦難度。" } }
+      }
+    },
     "显示所有房间": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Show All Rooms" } },

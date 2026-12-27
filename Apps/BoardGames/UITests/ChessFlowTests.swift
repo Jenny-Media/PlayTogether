@@ -178,6 +178,53 @@ final class ChessFlowTests: XCTestCase {
         verifyReplyAtLevel("终极")
     }
 
+    func testHeatNoticeFollowsUltimateWithoutChangingTheSavedLevel() {
+        let app = open(simulateHeat: true)
+        app.segmentedControls.buttons["终极"].tap()
+        app.startBoardGame("computer")
+        let notice = app.descendants(matching: .any)["practice-heat-notice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 6))
+        XCTAssertTrue(notice.label.contains("暂时降低电脑难度"))
+        capture("ultimate-heat")
+        for level in ["专家", "终极"] {
+            app.buttons["move-mode"].tap()
+            app.buttons["陪练难度"].tap()
+            app.buttons[level].tap()
+            if level == "专家" {
+                XCTAssertTrue(notice.waitForNonExistence(timeout: 4))
+            } else {
+                XCTAssertTrue(notice.waitForExistence(timeout: 4))
+            }
+        }
+        app.buttons["match-leave"].tap()
+        app.openBoardSetup("chess")
+        XCTAssertTrue(app.segmentedControls.buttons["终极"].isSelected)
+    }
+
+    func testLocalizedHeatNoticeDuringUltimatePractice() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        for (language, locale, level, message) in [
+            ("en", "en_US", "Ultimate", "AI difficulty temporarily reduced"),
+            ("es", "es_ES", "Supremo", "Dificultad reducida temporalmente"),
+            ("zh-Hant", "zh_TW", "終極", "暫時降低電腦難度")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale,
+                                   "--isolated-practice", "--simulate-serious-heat"]
+            app.launch()
+            app.openBoardSetup("gomoku")
+            app.segmentedControls.buttons[level].tap()
+            app.startBoardGame("computer")
+            let notice = app.descendants(matching: .any)["practice-heat-notice"].firstMatch
+            XCTAssertTrue(notice.waitForExistence(timeout: 6))
+            XCTAssertTrue(notice.label.contains(message), notice.label)
+            XCTAssertTrue(app.staticTexts["gomoku-turn"].isHittable)
+            capture("ultimate-heat-" + language)
+            app.terminate()
+        }
+    }
+
     private func verifyReplyAtLevel(_ level: String) {
         let app = open()
         app.segmentedControls.buttons["入门"].tap()
@@ -231,11 +278,12 @@ final class ChessFlowTests: XCTestCase {
         target.tap()
     }
 
-    private func open() -> XCUIApplication {
+    private func open(simulateHeat: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "--isolated-practice"]
+        if simulateHeat { app.launchArguments.append("--simulate-serious-heat") }
         app.launch()
         let title = app.buttons["choose-chess"]
         XCTAssertTrue(title.waitForExistence(timeout: 8))

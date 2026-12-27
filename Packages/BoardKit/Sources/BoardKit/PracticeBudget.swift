@@ -5,17 +5,30 @@ import Foundation
 public struct PracticeBudget: Sendable {
     private let end: ContinuousClock.Instant
     private let divisor: Int
+    public let heatLimited: Bool
 
     public init() {
         #if os(iOS)
-        switch ProcessInfo.processInfo.thermalState {
+        let process = ProcessInfo.processInfo
+        #if DEBUG && targetEnvironment(simulator)
+        if process.arguments.contains("--isolated-practice") && process.arguments.contains("--simulate-serious-heat") {
+            self.init(thermalState: .serious, lowPower: false)
+            return
+        }
+        #endif
+        self.init(thermalState: process.thermalState, lowPower: process.isLowPowerModeEnabled)
+        #else
+        self.init(thermalState: .nominal, lowPower: false)
+        #endif
+    }
+
+    init(thermalState: ProcessInfo.ThermalState, lowPower: Bool) {
+        switch thermalState {
         case .critical: divisor = 8
         case .serious: divisor = 4
-        default: divisor = ProcessInfo.processInfo.isLowPowerModeEnabled ? 2 : 1
+        default: divisor = lowPower ? 2 : 1
         }
-        #else
-        divisor = 1
-        #endif
+        heatLimited = thermalState == .serious || thermalState == .critical
         end = .now.advanced(by: .milliseconds(8_000 / divisor))
     }
 
