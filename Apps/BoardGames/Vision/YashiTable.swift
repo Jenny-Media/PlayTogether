@@ -1,4 +1,5 @@
 import BoardKit
+import PlayTogetherKit
 import SwiftUI
 
 /// The marker is part of the button's own hover region, with no gaze callbacks.
@@ -126,11 +127,28 @@ struct YashiLayout {
     }
 }
 
+/// A host can lose the listener for new arrivals while everyone at the table keeps playing.
+enum YashiRecovery {
+    case none, discovery, reconnecting, retry
+
+    var needsPanel: Bool { self == .reconnecting || self == .retry }
+}
+
+extension GroupSession {
+    var yashiRecovery: YashiRecovery {
+        if status == .reconnecting { return .reconnecting }
+        guard canRetry else { return .none }
+        if status == .hosting, error == .unavailable, snapshot?.phase == .playing { return .discovery }
+        return .retry
+    }
+}
+
 struct YashiTable<Board: View, Header: View, Tools: View>: View {
     let title: BoardTitle
     let watching: Bool
     var aspect: CGFloat = 1
     @Binding var pose: YashiPose
+    let session: GroupSession?
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
     @ViewBuilder let tools: () -> Tools
@@ -146,7 +164,25 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
             let layout = YashiLayout(area, pose: pose, title: title, aspect: aspect, covered: covered)
             let unit = layout.extent
             VStack(spacing: 8) {
-                header().font(.title3).frame(height: 78)
+                HStack(spacing: 12) {
+                    header()
+                    if let session, session.yashiRecovery == .discovery {
+                        Button(action: session.retryConnection) {
+                            ViewThatFits(in: .horizontal) {
+                                Label {
+                                    Text("暂时无法加入 · 重试", tableName: "Yashi")
+                                } icon: { Image(systemName: "wifi.exclamationmark") }
+                                .fixedSize()
+                                Image(systemName: "wifi.exclamationmark")
+                            }
+                        }
+                        .tint(.orange)
+                        .accessibilityLabel(Text("暂时无法加入 · 重试", tableName: "Yashi"))
+                        .accessibilityIdentifier("nearby-reconnect")
+                        .help(Text("暂时无法加入 · 重试", tableName: "Yashi"))
+                    }
+                }
+                .font(.title3).frame(height: 78)
                 GeometryReader { proxy in
                     table(layout)
                         .offset(z: covered ? 0 : layout.lift)

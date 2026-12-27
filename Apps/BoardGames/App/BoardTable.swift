@@ -953,7 +953,7 @@ struct BoardTable: View {
 private extension BoardTable {
     var spatialNeedsPanel: Bool {
         deploying || finished || proposal != nil || saveFailed || moveFailed ||
-        !connected || (online && nearby.canRetry) || nearby.error == .moveRejected || textSize.isAccessibilitySize
+        !connected || (online && nearby.yashiRecovery.needsPanel) || nearby.error == .moveRejected || textSize.isAccessibilitySize
     }
 
     var usePanelMagnifier: Bool {
@@ -1005,7 +1005,8 @@ private extension BoardTable {
     }
 
     var spatialPlay: some View {
-        YashiTable(title: title, watching: false, aspect: aspect, pose: $tableView) {
+        YashiTable(title: title, watching: false, aspect: aspect, pose: $tableView,
+                   session: online ? nearby : nil) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {

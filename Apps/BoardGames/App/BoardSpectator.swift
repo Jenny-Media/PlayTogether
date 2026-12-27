@@ -122,7 +122,8 @@ struct BoardSpectator: View {
 
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
-        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView) {
+        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView,
+                   session: session) {
             board
         } header: {
             HStack(spacing: 16) {
@@ -162,11 +163,8 @@ struct BoardSpectator: View {
             if let id = BoardInvite.id(from: url), id != session.snapshot?.roomID { showRoster = false }
         }
         .onChange(of: covered) { if covered { showRoster = false } }
-        .onChange(of: session.canRetry, initial: true) {
-            if !covered && session.canRetry { showRoster = true }
-        }
-        .onChange(of: session.status) {
-            if !covered && (session.canRetry || session.status == .reconnecting) { showRoster = true }
+        .onChange(of: session.yashiRecovery, initial: true) {
+            if !covered && session.yashiRecovery.needsPanel { showRoster = true }
         }
         .onChange(of: session.snapshot?.phase, initial: true) {
             if !covered && (session.snapshot?.phase == .paused || finished) { showRoster = true }
@@ -216,7 +214,7 @@ struct BoardSpectator: View {
         session.status != .joined && session.status != .hosting
     }
     @ViewBuilder private var watchState: some View {
-        if session.isHost && session.canRetry {
+        if session.isHost && session.yashiRecovery == .retry {
             Text("房间暂时不可用", tableName: "Yashi")
         } else if inactive {
             Text("连接中断", tableName: "Yashi")

@@ -484,6 +484,28 @@
           }
         }
       }
+    },
+    "暂时无法加入 · 重试": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時無法加入 · 重試"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining unavailable · Retry"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede entrar · Reintentar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

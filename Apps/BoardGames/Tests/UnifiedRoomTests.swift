@@ -519,6 +519,10 @@ final class UnifiedRoomTests: XCTestCase {
         host.listenerChanged(.failed)
         XCTAssertTrue(host.canRetry)
         XCTAssertEqual(host.status, .hosting) // Computer turns require an active host.
+        #if os(visionOS)
+        XCTAssertEqual(host.yashiRecovery, .discovery)
+        XCTAssertFalse(host.yashiRecovery.needsPanel, "A watching host must stay on the timeline")
+        #endif
         for (index, human) in [first, second].enumerated() {
             try await until { human.snapshot?.canAct == true }
             try human.submitBoardMove(XCTUnwrap(host.hostRoom?.game.round.computerMove()))
@@ -531,6 +535,12 @@ final class UnifiedRoomTests: XCTestCase {
             XCTAssertThrowsError(try host.submitBoardComputer(move, at: seat, revision: revision))
         }
         try await until { first.snapshot?.canAct == true && second.snapshot?.game?.position?.moveCount == 4 }
+        #if os(visionOS)
+        host.retryConnection()
+        try await until { host.localAdvertisement != nil }
+        XCTAssertEqual(host.yashiRecovery, .none)
+        XCTAssertEqual(host.snapshot?.game?.spectator?.moveCount, 4)
+        #endif
         try host.stopUnifiedRound(epoch: XCTUnwrap(host.snapshot?.unified?.epoch))
         try await until { first.snapshot?.phase == .lobby && second.snapshot?.phase == .lobby }
         XCTAssertEqual(host.snapshot?.unified?.members.count, 3)
@@ -949,6 +959,8 @@ final class UnifiedRoomTests: XCTestCase {
         try await until { guest.snapshot?.phase == .playing }
         host.listener.cancel()
         host.listenerChanged(.failed)
+        XCTAssertEqual(host.yashiRecovery, .discovery)
+        XCTAssertFalse(host.yashiRecovery.needsPanel, "Discovery loss must not replace the spatial board")
         try host.submitBoardMove(.gomoku(.place(.init(row: 7, column: 7))))
         try await until { guest.snapshot?.canAct == true }
         try guest.submitBoardMove(.gomoku(.place(.init(row: 7, column: 8))))
@@ -989,6 +1001,9 @@ final class UnifiedRoomTests: XCTestCase {
         XCTAssertEqual(host.snapshot?.watchIdentity, identity)
         XCTAssertTrue(host.canRetry)
         XCTAssertEqual(host.snapshot?.phase, .paused)
+        #if os(visionOS)
+        XCTAssertTrue(host.yashiRecovery.needsPanel, "A failed save still requires recovery controls")
+        #endif
         XCTAssertEqual(store.data, saved)
         let board = try XCTUnwrap(host.snapshot?.watchedPosition(for: identity.round))
         XCTAssertEqual(board.moveCount, 0)
