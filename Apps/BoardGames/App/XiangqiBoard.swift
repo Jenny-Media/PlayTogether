@@ -149,7 +149,7 @@ struct XiangqiBoard: View {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
             #if os(visionOS)
-            .buttonStyle(YashiPointStyle())
+            .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.piece == nil ? .move : .capture))
             #else
             .buttonStyle(.plain)
             #endif

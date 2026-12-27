@@ -52,11 +52,13 @@ struct JunqiRailBoard: View {
                             .id(grid.rotation).id(grid.width).id(grid.height)
                     }
                 }
+                #if !os(visionOS)
                 if let drag, position.canDrag(drag.origin), let piece = position.pieces[drag.origin] {
                     JunqiTile(piece: piece, grid: grid)
                         .position(x: drag.location.x, y: drag.location.y - grid.height)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
+                #endif
             }
             .onChange(of: proxy.size) { press = nil }
             .onChange(of: position.canFlip) { press = nil }
@@ -85,7 +87,8 @@ struct JunqiRailBoard: View {
             Color.clear.frame(width: grid.width, height: grid.height).contentShape(Rectangle())
         }
         #if os(visionOS)
-        .buttonStyle(YashiPointStyle())
+        .buttonStyle(YashiPointStyle(destination: !cell.legal || cell.selected ? .none
+                                    : position.deploying ? .exchange : cell.piece == nil ? .move : .capture))
         #else
         .buttonStyle(.plain)
         #endif

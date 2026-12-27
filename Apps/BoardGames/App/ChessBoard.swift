@@ -199,7 +199,7 @@ struct ChessBoard: View {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
             #if os(visionOS)
-            .buttonStyle(YashiPointStyle())
+            .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.capture ? .capture : .move))
             #else
             .buttonStyle(.plain)
             #endif

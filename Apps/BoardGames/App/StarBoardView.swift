@@ -132,7 +132,7 @@ struct StarBoardView: View {
             Color.clear.frame(width: grid.step, height: grid.step).contentShape(Circle())
         }
         #if os(visionOS)
-        .buttonStyle(YashiPointStyle(circular: true))
+        .buttonStyle(YashiPointStyle(circular: true, destination: move == nil ? .none : .move))
         #else
         .buttonStyle(.plain)
         #endif

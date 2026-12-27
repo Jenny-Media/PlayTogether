@@ -123,7 +123,7 @@ struct HomeGameSetup: View {
     private func caseOptions(_ entry: HomePractice?) -> some View {
         ViewThatFits(in: .vertical) {
             caseContent(entry)
-            if entry == nil && mode != .nearby && textSize <= .xLarge {
+            if entry == nil && textSize <= .xLarge {
                 let proposal = rules
                 VStack(spacing: 6) {
                     ScrollView { caseContent(nil, pinStart: true) }
@@ -159,7 +159,6 @@ struct HomeGameSetup: View {
                     .accessibilityIdentifier("setup-cancel")
             }
             .tint(.white.opacity(0.17))
-            modes
             if title == .go {
                 YashiSizeOptions(goSize: $goSize)
             } else if title == .star {
@@ -167,18 +166,14 @@ struct HomeGameSetup: View {
             } else {
                 gameOptions
             }
-            if mode == .computer {
-                YashiDifficultyOptions(title: title).id(title)
-                if let entry, let moves = entry.moves {
-                    Label("已有存档 · \(Text(entry.rules.summary)) · 第 \(moves) 手", systemImage: "clock.arrow.circlepath")
-                        .font(.subheadline).accessibilityIdentifier("setup-saved")
-                } else if entry != nil {
-                    Text("无法读取陪练存档").font(.subheadline)
-                }
+            YashiDifficultyOptions(title: title).id(title)
+            if let entry, let moves = entry.moves {
+                Label("已有存档 · \(Text(entry.rules.summary)) · 第 \(moves) 手", systemImage: "clock.arrow.circlepath")
+                    .font(.subheadline).accessibilityIdentifier("setup-saved")
+            } else if entry != nil {
+                Text("无法读取陪练存档").font(.subheadline)
             }
-            if mode == .nearby {
-                Text("同一房间 · 最多 6 人").font(.subheadline)
-            } else if !pinStart {
+            if !pinStart {
                 actions(entry).tint(Color(red: 0.12, green: 0.39, blue: 0.26))
             }
         }
@@ -254,7 +249,9 @@ struct HomeGameSetup: View {
                 Text(mode == .nearby ? "同一房间 · 最多 6 人" : mode.label)
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            #if !os(visionOS)
             if changingFrom == nil { modes }
+            #endif
             gameOptions
             if mode == .computer {
                 VStack(alignment: .leading, spacing: 6) {
@@ -286,13 +283,12 @@ struct HomeGameSetup: View {
         .background(Color.homeTile, in: RoundedRectangle(cornerRadius: 18))
     }
 
+    #if !os(visionOS)
     private var modes: some View {
         let row = textSize > .xLarge ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
         return row {
             modeButton(.computer, id: "computer")
-            #if !os(visionOS)
             modeButton(.local, id: "local")
-            #endif
             modeButton(.nearby, id: "nearby")
         }
         .padding(3)
@@ -324,6 +320,7 @@ struct HomeGameSetup: View {
         .accessibilityIdentifier("mode-" + id)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
+    #endif
 
     @ViewBuilder private var gameOptions: some View {
         switch title {

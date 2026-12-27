@@ -236,8 +236,8 @@ struct BoardHome: View {
             .tint(.white.opacity(0.15)).yashiPill()
         } options: {
             HomeGameSetup(title: $title, players: $players, variant: $variant, goSize: $goSize,
-                          mode: $mode, access: access, cancel: { setup = false },
-                          purchase: purchase, join: { join(.browse(title)) }, launch: launch)
+                          mode: .constant(.computer), access: access, cancel: { setup = false },
+                          purchase: purchase, launch: launch)
         } resume: {
             VStack(spacing: 14) {
                 savedRoom
@@ -663,13 +663,17 @@ private struct HomeSettings: View {
                         Text("落子方式")
                         BoardMovePicker()
                     }
+                    #if !os(visionOS)
                     BoardLoupeToggle()
+                    #endif
                     Toggle("落子音效", isOn: $sounds)
                         .accessibilityIdentifier("board-sounds")
                 } header: {
                     Text("对弈偏好")
                 } footer: {
+                    #if !os(visionOS)
                     Text("军棋不使用落点放大镜。")
+                    #endif
                 }
                 Section {
                     Button(action: purchase) {

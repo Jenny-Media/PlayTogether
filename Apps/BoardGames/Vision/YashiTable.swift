@@ -1,23 +1,49 @@
 import BoardKit
 import SwiftUI
 
-/// Give each small point its own gaze highlight. The default button
-/// chrome would make neighbouring cells' hit areas overlap.
+/// The marker is part of the button's own hover region, with no gaze callbacks.
+/// A look brightens the local marker. Only activation can submit a move.
 struct YashiPointStyle: ButtonStyle {
+    enum Destination { case none, move, capture, exchange }
+
     var circular = false
+    var destination: Destination = .none
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
-        let shape = circular ? AnyShape(Circle()) : AnyShape(Rectangle())
+        let hit = circular ? AnyShape(Circle()) : AnyShape(Rectangle())
+        let marked = destination != .none
+        let occupied = destination == .capture || destination == .exchange
+        let accent: Color = switch destination {
+        case .capture: .orange
+        case .exchange: .cyan
+        case .none, .move: .mint
+        }
+        let outline = occupied && !circular
+            ? AnyShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            : AnyShape(Circle())
+        let resting = marked ? 0.68 : 0.015
+        let pressed = configuration.isPressed
+        let grow = marked && !occupied && !reduceMotion
         configuration.label
-            .background(.white.opacity(configuration.isPressed ? 0.25 : 0.015), in: shape)
-            .contentShape(.interaction, shape)
-            .contentShape(.hoverEffect, Circle())
             .background {
-                ZStack {
-                    Circle().fill(.mint.opacity(0.46))
-                    Circle().strokeBorder(.white.opacity(0.86), lineWidth: 2)
-                }.padding(2).shadow(color: .mint, radius: 7)
-                    .hoverEffect { effect, active, _ in effect.opacity(active ? 1 : 0) }
-                    .allowsHitTesting(false)
+                if enabled {
+                    outline.fill(accent.opacity(occupied ? 0.17 : 0.42))
+                        .overlay { outline.stroke(.white, lineWidth: marked ? 3 : 2) }
+                        .overlay {
+                            if marked { outline.stroke(accent, lineWidth: 1.5).padding(3) }
+                        }
+                        .padding(occupied ? 2 : 3)
+                        .scaleEffect(marked && !occupied ? 0.70 : 1)
+                        .shadow(color: marked ? .black.opacity(0.7) : accent, radius: 3)
+                }
+            }
+            .contentShape(.interaction, hit)
+            .contentShape(.hoverEffect, hit)
+            .hoverEffect(isEnabled: enabled) { effect, active, _ in
+                effect.opacity(active || pressed ? 1 : resting)
+                    .scaleEffect(active && grow ? 1.18 : 1)
             }
             .accessibilityActivationPoint(.center)
     }

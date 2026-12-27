@@ -35,7 +35,8 @@ own position. Only moves and existing room messages travel between players.
 - **一盒一棋** opens with the Go case. Select any of the six games on the
   bottom strip to exchange the case. Choose **Computer Practice** directly
   on Home to configure a game against the computer. Opening the case or
-  selecting the highlighted game again also offers nearby play. Same-device
+  selecting the highlighted game again opens the same practice options.
+  Create and Join stay separate below the case. Same-device
   play remains available on iPhone and iPad. Reduce Motion skips the exchange animation.
 - **Create Room** uses the selected game. **Join Room** opens the browser
   directly. Joining from setup puts matching games first. Invite friends by
@@ -50,6 +51,9 @@ own position. Only moves and existing room messages travel between players.
   lower tilt limit to keep the pawns visible. Spectators start with a
   three-quarter view and can adjust it while watching live or rewinding.
   Each person controls their own view for the current game.
+- Select a piece to see its legal destinations. Looking at a destination
+  brightens its marker. Pinch to move or drag to the marked point. The headset
+  keeps drag feedback on the board without the automatic touch magnifier.
 - In 13×13 or 19×19 Go and Gomoku, the magnifying glass lets you select one
   of nine regions. Tap an enlarged intersection to return to the full board.
   The usual instant and confirmation modes still apply. During Go scoring

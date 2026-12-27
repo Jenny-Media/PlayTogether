@@ -42,14 +42,12 @@ import XCTest
             XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
         }
         tap("choose-go", in: app)
-        tap("mode-nearby", in: app)
+        checkPracticePanel(in: app)
         tap("setup-cancel", in: app)
         tap("board-practice", in: app)
-        XCTAssertTrue(app.buttons["mode-computer"].waitForExistence(timeout: 6))
-        XCTAssertFalse(app.buttons["mode-local"].exists)
-        XCTAssertTrue(app.buttons["mode-nearby"].exists)
+        checkPracticePanel(in: app)
         tap("choose-gomoku", in: app)
-        XCTAssertTrue(app.buttons["mode-computer"].isSelected)
+        checkPracticePanel(in: app)
         XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
         tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 10))
@@ -59,6 +57,13 @@ import XCTest
         XCTAssertTrue(app.buttons["choose-gomoku"].isSelected)
     }
 
+    private func checkPracticePanel(in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["setup-start"].waitForExistence(timeout: 6))
+        for mode in ["computer", "local", "nearby"] {
+            XCTAssertFalse(app.buttons["mode-" + mode].exists)
+        }
+    }
+
     func testCompactSetupKeepsSelectedRules() {
         let app = launch("home", compact: true)
         tap("choose-junqi", in: app)
@@ -66,7 +71,7 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any)["junqi-variant"].wait(for: \.isHittable, toEqual: true, timeout: 6))
         XCTAssertTrue(app.buttons["setup-start"].isHittable)
         tap("choose-go", in: app)
-        tap("mode-computer", in: app)
+        checkPracticePanel(in: app)
         tap("9×9", in: app)
         tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["go-point-8-8"].waitForExistence(timeout: 12))
@@ -120,6 +125,9 @@ import XCTest
             switch title {
             case "chess":
                 tap("chess-point-6-4", in: app)
+                XCTAssertTrue(app.buttons["chess-point-5-4"].isEnabled)
+                XCTAssertTrue(app.buttons["chess-point-4-4"].isEnabled)
+                assertUnavailable(app.buttons["chess-point-5-3"])
                 tap("chess-point-4-4", in: app)
             case "xiangqi":
                 tap("xq-point-6-4", in: app)
@@ -141,6 +149,42 @@ import XCTest
         }
         tap("yashi-environment", in: app)
         XCTAssertTrue(environment.wait(for: \.label, toEqual: "雅室", timeout: 10))
+    }
+
+    // visionOS sometimes exposes a disabled empty square in the UI test tree.
+    // It must never be an actionable destination.
+    private func assertUnavailable(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(target.exists && target.isEnabled, file: file, line: line)
+    }
+
+    func testDestinationsFollowSelectionWithoutPlaying() {
+        let chess = launch("chess")
+        let knight = chess.buttons["chess-point-7-6"]
+        XCTAssertTrue(knight.waitForExistence(timeout: 12))
+        knight.tap()
+        XCTAssertTrue(knight.isSelected)
+        for file in [5, 7] {
+            let landing = chess.buttons["chess-point-5-" + String(file)]
+            XCTAssertTrue(landing.waitForExistence(timeout: 3))
+            XCTAssertTrue(landing.isEnabled)
+        }
+        assertUnavailable(chess.buttons["chess-point-5-6"])
+        tap("chess-point-6-0", in: chess)
+        XCTAssertFalse(knight.isSelected)
+        assertUnavailable(chess.buttons["chess-point-5-5"])
+        XCTAssertTrue(chess.buttons["chess-point-4-0"].isEnabled)
+        XCTAssertFalse(chess.buttons["review-board"].isEnabled)
+        chess.terminate()
+
+        let xiangqi = launch("xiangqi")
+        tap("xq-point-7-1", in: xiangqi)
+        // A cannon can land before the screen or capture the horse beyond it.
+        XCTAssertTrue(xiangqi.buttons["xq-point-3-1"].isEnabled)
+        XCTAssertFalse(xiangqi.buttons["xq-point-2-1"].isEnabled)
+        XCTAssertTrue(xiangqi.buttons["xq-point-0-1"].isEnabled)
+        XCTAssertFalse(xiangqi.buttons["review-board"].isEnabled)
+        tap("xq-point-7-1", in: xiangqi)
+        XCTAssertFalse(xiangqi.buttons["xq-point-0-1"].isEnabled)
     }
 
     func testRevealingAfterTurningArmyBoard() {
@@ -231,6 +275,8 @@ import XCTest
         let target = app.buttons["go-point-8-8"]
         XCTAssertTrue(origin.waitForExistence(timeout: 15))
         tap("move-mode", in: app)
+        XCTAssertTrue(app.buttons["move-mode-confirm"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["board-loupe"].exists)
         tap("move-mode-confirm", in: app)
         tap("yashi-inspect", in: app)
         tap("yashi-angle", in: app)
@@ -425,7 +471,7 @@ import XCTest
         tap("nearby-leave", in: app)
         tap("choose-chess", in: app)
         tap("choose-chess", in: app)
-        tap("mode-nearby", in: app)
+        checkPracticePanel(in: app)
         tap("setup-join", in: app)
         XCTAssertTrue(app.textFields["nearby-code"].waitForExistence(timeout: 10))
         tap("nearby-leave", in: app)
