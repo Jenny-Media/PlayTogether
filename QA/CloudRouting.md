@@ -214,7 +214,7 @@ moves. Each affected product appears once per event.
 | `Apps/CardGames/`, `Games/Card/`, `Packages/CardKit/` | CardGames |
 | `Packages/PlayTogetherUI/` | BoardGames, CardGames |
 | `Packages/PlayTogetherKit/`, `Packages/PlayTogetherAccess/`, `PlayTogether.xcworkspace/`, shared `ci_scripts/` and `scripts/` | All three |
-| `website/`, `Sites/BoardGames/`, Markdown, docs, artwork sources, store and TestFlight notes, local QA | None |
+| `website/`, `Sites/BoardGames/`, `Sites/CardGames/`, Markdown, docs, artwork sources, store and TestFlight notes, local QA | None |
 
 Directory rules include manifests, test plans, projects, shared schemes,
 resources and tests. The package in `Apps/Mahjong/` belongs to Mahjong.

@@ -257,10 +257,16 @@ final class CardFlowTests: XCTestCase {
     }
 
     func testLocalizedLandlordAttachmentsAndReturnHome() {
-        for (language, attachments) in [("en", "triples with a single or a pair"),
-                                        ("es", "tríos con una carta o una pareja")] {
+        let translations = [
+            ("en", "triples with a single or a pair", "Play it alone", "cannot include both jokers", "leading or replying"),
+            ("es", "tríos con una carta o una pareja", "jugarlo solo", "no pueden incluir ambos comodines", "al abrir como al responder")
+        ]
+        for (language, attachments, bare, jokers, singles) in translations {
             let app = launch(language)
             app.buttons["card-choose"].tap()
+            let runFast = app.buttons["game-runFast"]
+            XCTAssertTrue(runFast.waitForExistence(timeout: 5))
+            XCTAssertTrue(runFast.label.contains(singles))
             app.buttons["game-landlord"].tap()
             app.buttons["card-practice"].tap()
             XCTAssertTrue(app.buttons["bid-3"].waitForExistence(timeout: 6))
@@ -268,6 +274,8 @@ final class CardFlowTests: XCTestCase {
             let details = app.staticTexts["card-details"]
             XCTAssertTrue(details.waitForExistence(timeout: 5))
             XCTAssertTrue(details.label.contains(attachments))
+            XCTAssertTrue(details.label.contains(bare))
+            XCTAssertTrue(details.label.contains(jokers))
             capture("landlord-rules-\(language)")
             app.buttons["card-close-rules"].tap()
             app.buttons["card-leave"].tap()

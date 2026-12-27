@@ -281,6 +281,17 @@ final class RuleTests: XCTestCase {
         }
     }
 
+    func testLandlordConsecutiveTriplesAndJokerWings() throws {
+        let triples = [3, 16, 29, 4, 17, 30] // 444 555
+        for rules in Variant.landlord.rulesets {
+            let table = try Deal(.landlord, seats: 3, seed: 17, rules: rules).table
+            XCTAssertEqual(table.combination(triples, goingOut: false)?.shape, .triples)
+            XCTAssertEqual(table.combination(triples + [2, 53], goingOut: false)?.shape, .plane)
+            XCTAssertEqual(table.combination(triples + [2, 15, 5, 18], goingOut: false)?.shape, .plane)
+            XCTAssertNil(table.combination(triples + [52, 53], goingOut: false))
+        }
+    }
+
     func testLandlordRespondsWithAPlaneWhenFourTriplesAreAmbiguous() throws {
         // 333 444 555 + J Q K, then 777 888 999 + TTT.
         let first = [2,15,28, 3,16,29, 4,17,30, 10,11,12]
@@ -300,6 +311,21 @@ final class RuleTests: XCTestCase {
         try game.apply(.pass, by: 2)
         try game.apply(.pass, by: 0)
         XCTAssertNil(game.table.leadCombination)
+    }
+
+    func testRunFastHighestSingleAppliesToLeadsAndReplies() throws {
+        var table = try Deal(.runFast, seats: 3, seed: 1).table
+        table.step = 39
+        table.turn = 2
+        table.counts = [1, 1, 2]
+        for lead in [nil, Play(seat: 1, cards: [8])] { // Free lead or reply to a nine
+            table.lead = lead
+            let view = PlayerView(table: table, seat: 2, hand: [10, 0]) // Jack and ace
+            XCTAssertFalse(view.accepts(.play([10])))
+            XCTAssertTrue(view.accepts(.play([0])))
+        }
+        table.counts[0] = 2
+        XCTAssertTrue(PlayerView(table: table, seat: 2, hand: [10, 0]).accepts(.play([10])))
     }
 
     func testRunFastMustRespondEvenWhenWingsMakeAnotherRun() throws {

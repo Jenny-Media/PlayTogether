@@ -25,7 +25,7 @@
     "seats": "3",
     "play": [
       "Empieza con 17 cartas. Puja de 1 a 3 o pasa. Quien gane la puja recibe tres cartas y se enfrenta a los dos campesinos. Si todos pasan, se reparte de nuevo.",
-      "Cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas, aviones con cartas sueltas o parejas y póquer con dos cartas o dos parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble.",
+      "Juega cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas o póquer con dos cartas o dos parejas. Un avión consta de dos o más tríos consecutivos. Puedes jugarlo solo o añadir una carta por trío o una pareja por trío. Las alas no pueden incluir ambos comodines. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble.",
       "Supera la misma combinación y longitud o juega una bomba superior. Si todos pasan, puedes salir con cualquier jugada válida.",
       "Las escaleras y las series de parejas o tríos no admiten doses ni comodines."
     ],
@@ -42,7 +42,7 @@
     "name": "Corre rápido",
     "seats": "3",
     "play": [
-      "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, juega tu carta más alta al salir con una sola.",
+      "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, toda carta que juegues sola debe ser la más alta de tu mano, tanto al abrir como al responder.",
       "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble.",
       "Supera la misma combinación y longitud o juega una bomba superior. Si todos pasan, puedes salir con cualquier jugada válida.",
       "Las escaleras y las series de parejas o tríos no admiten doses ni comodines.",

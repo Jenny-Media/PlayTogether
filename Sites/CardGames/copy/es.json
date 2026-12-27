@@ -97,6 +97,10 @@
       "Pide al anfitrión que reserve tu plaza y vuelve a entrar con el mismo dispositivo para conservar las puntuaciones de todos. Si la app se reinicia, el anfitrión puede recuperar la última sala desde Inicio. Liberar una plaza o sustituir a un jugador pone a cero las puntuaciones de todos. Durante una mano, quien entra recibe las cartas restantes y el turno de esa plaza. Si hay una sustitución mientras esperas la revancha, empieza otra serie con las mismas reglas. En Guan Dan, se reparten cartas nuevas, se reinician los niveles y no hay tributo."
     ],
     [
+      "¿Cómo reanudo una mano de práctica?",
+      "En Inicio, toca el nombre del juego debajo de las cartas. Elige el juego marcado con un reloj. Cuando veas «Reanudar la última mano» en el botón «Contra la computadora», tócalo. Cada juego guarda su propia mano. Reanudarla no consume una de tus partidas gratuitas."
+    ],
+    [
       "¿Cómo restauro una compra?",
       "Conéctate a internet con la cuenta de Apple de la compra. Abre Versión completa y toca Restaurar compras. Restaurar la prueba no cambia la fecha de inicio."
     ],

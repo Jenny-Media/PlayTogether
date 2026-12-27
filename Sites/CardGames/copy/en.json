@@ -97,6 +97,10 @@
       "Ask the host to keep your seat reserved. Rejoin on the same device to keep everyone’s scores. If the host app restarts, the host can reopen the last room from Home. Releasing a seat or replacing a player resets the scores for everyone. During a hand, the replacement takes the remaining cards and turn. A replacement in a waiting rematch starts a new series under the same rules. In Guan Dan, that means a fresh deal with levels reset and no tribute."
     ],
     [
+      "How do I resume a practice hand?",
+      "On Home, tap the game name below the cards. A clock marks each game with a saved hand. Choose the game you want, then tap Play vs. Computer when it says “Resume your last hand.” Each game has its own save. Resuming leaves your daily allowance unchanged."
+    ],
+    [
       "How do I restore access?",
       "Go online with the Apple Account used for the purchase. On Home, open Full access and tap Restore Purchases. Restoring a trial keeps its original start date."
     ],

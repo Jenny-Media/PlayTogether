@@ -60,7 +60,7 @@ struct CardTitle: Identifiable, Hashable, Sendable {
     var details: LocalizedStringKey {
         switch variant {
         case nil: TableSetup.bigTwoRules
-        case .landlord: "单、对、三、三带一或一对、顺子、连对、飞机带单或对、四带二单或二对。炸弹、王炸、春天翻倍。地主输赢双份。"
+        case .landlord: "可出单张、对子、三张、三带一或一对、顺子、连对、四带二单或二对。两组或以上连续的三张可组成飞机，能单独出，也可每组带一张或每组带一对。飞机的翅膀不能同时带大小王。炸弹、王炸、春天翻倍。地主输赢双份。"
         case .runFast: "可出单、对、三、三带二、五张起顺子、两连对起、飞机和四带三。炸弹压普通牌。未出过牌双扣。"
         case .guandan: "单、对、三、三带对、五张顺、三连对或两连三。同花顺压五炸，六炸更大，四王最大。下一局自动进还贡，双大王抗贡。"
         case .thirteen: "轻点手牌依次排入，点已排的牌可撤回。头道只比高牌、对子、三条。逐家逐道比较，胜一道得 1 分。"
