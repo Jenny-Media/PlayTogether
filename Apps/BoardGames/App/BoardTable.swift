@@ -403,6 +403,19 @@ struct BoardTable: View {
             ? LiveTableDisplay.liveRoom(nearby.snapshot?.phase, nearby.status)
             : !finished))
         .modifier(RoundSheets(session: nearby, access: access, presentation: roundUI))
+        // A fold can replace the entire board pane while the choice is open.
+        .sheet(isPresented: Binding(
+            get: { !chessSelection.promotionChoices.isEmpty && canPlay },
+            set: { if !$0 && !chessSelection.promotionChoices.isEmpty { chessSelection.cancel() } }
+        )) {
+            if case .chess(let match) = position, let side = match.board.turn {
+                ChessPromotionPicker(side: side) { kind in
+                    guard canPlay, case .chess(let current) = position,
+                          let move = chessSelection.promote(kind, in: current.board) else { return }
+                    makeMove(.chess(.play(move)))
+                } cancel: { chessSelection.cancel() }
+            }
+        }
         .sheet(isPresented: $roomDetails) {
             UnifiedRoomHall(session: nearby, access: access, exit: exit, fromTable: true, history: $history)
         }

@@ -213,8 +213,9 @@ struct BoardHome: View {
 
     #if os(visionOS)
     private var yashiHome: some View {
-        YashiStudio(title: $title, setup: $setup,
-                    hasResume: hostSave.needsReview || !access.practiceLibrary.isEmpty) {
+        let entries = access.practiceLibrary
+        return YashiStudio(title: $title, setup: $setup,
+                           hasResume: hostSave.needsReview || !entries.isEmpty) {
             HStack(spacing: 12) {
                 Text(verbatim: "雅")
                     .font(.system(size: 30, weight: .medium, design: .serif))
@@ -241,15 +242,15 @@ struct BoardHome: View {
         } resume: {
             VStack(spacing: 14) {
                 savedRoom
-                if !access.practiceLibrary.isEmpty {
+                if !entries.isEmpty {
                     VStack(spacing: 8) {
-                        if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
+                        if let recent = entries.first(where: { $0.playedAt != nil }) {
                             Button { resume(recent) } label: {
                                 Label(recent.rules.summary, systemImage: "clock.arrow.circlepath")
                             }
                             .accessibilityIdentifier("continue-practice")
                         }
-                        Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
+                        Button("全部存档 \(entries.count)") { panel = .saves }
                             .accessibilityIdentifier("all-practice")
                     }
                     .lineLimit(1).minimumScaleFactor(0.79)

@@ -131,10 +131,10 @@ struct ChessBoard: View {
             }
             .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
             .onChange(of: proxy.size) {
-                // Only the drag depends on screen coordinates. A queued
-                // move still refers to the same squares after a resize.
+                // Presenting the promotion sheet can itself resize the spatial board.
+                // Keep both unresolved promotions and queued moves tied to their squares.
                 drag = nil
-                if pendingMove == nil { selection.cancel() }
+                if pendingMove == nil && selection.promotionChoices.isEmpty { selection.cancel() }
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -147,10 +147,6 @@ struct ChessBoard: View {
         .onChange(of: flipped) { cancelInput() }
         .sensoryFeedback(.selection, trigger: selection) { _, next in next.origin != nil }
         .sensoryFeedback(.selection, trigger: drag?.source) { _, next in next != nil }
-        .sheet(isPresented: Binding(
-            get: { allowsInput && !selection.promotionChoices.isEmpty },
-            set: { if !$0 && !selection.promotionChoices.isEmpty { selection.cancel() } }
-        )) { promotionPicker }
     }
 
     @ViewBuilder private func squareView(_ cell: ChessCell, projection: ChessGame?, grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
@@ -220,31 +216,33 @@ struct ChessBoard: View {
             .position(x: area.midX, y: area.midY)
         }
     }
+}
 
-    private var promotionPicker: some View {
+struct ChessPromotionPicker: View {
+    let side: ChessSide
+    let promote: (ChessKind) -> Void
+    let cancel: () -> Void
+
+    var body: some View {
         NavigationStack {
             List(ChessKind.promotions, id: \.self) { kind in
-                if let side = game.turn {
-                    let piece = ChessPiece(side: side, kind: kind)
-                    Button {
-                        guard allowsInput, let move = selection.promote(kind, in: game) else { return }
-                        play(move)
-                    } label: {
-                        HStack(spacing: 16) {
-                            ChessToken(piece: piece).frame(width: 44, height: 44)
-                            piece.name
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                let piece = ChessPiece(side: side, kind: kind)
+                Button { promote(kind) } label: {
+                    HStack(spacing: 16) {
+                        ChessToken(piece: piece).frame(width: 44, height: 44)
+                        piece.name
                     }
-                    .accessibilityIdentifier("chess-promote-" + kind.rawValue)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("chess-promote-" + kind.rawValue)
             }
             .navigationTitle("选择升变棋子")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { selection.cancel() }
+                    Button("取消", action: cancel)
+                        .accessibilityIdentifier("chess-promotion-cancel")
                 }
             }
         }

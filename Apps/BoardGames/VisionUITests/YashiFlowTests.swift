@@ -55,6 +55,9 @@ import XCTest
         // An untouched practice round returns directly without a discard prompt.
         XCTAssertTrue(open.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["choose-gomoku"].isSelected)
+        XCTAssertTrue(app.buttons["all-practice"].waitForExistence(timeout: 5))
+        tap("continue-practice", in: app)
+        XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 10))
     }
 
     private func checkPracticePanel(in app: XCUIApplication) {
@@ -155,6 +158,26 @@ import XCTest
     // It must never be an actionable destination.
     private func assertUnavailable(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(target.exists && target.isEnabled, file: file, line: line)
+    }
+
+    func testPromotionSurvivesLoweringTheSpatialBoard() {
+        let app = launch("chess")
+        XCTAssertTrue(app.buttons["chess-point-6-0"].waitForExistence(timeout: 12))
+        // 1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q
+        for (from, to) in [("6-0", "4-0"), ("1-7", "3-7"), ("4-0", "3-0"), ("3-7", "4-7"),
+                           ("3-0", "2-0"), ("4-7", "5-7"), ("2-0", "1-1"), ("5-7", "6-6"),
+                           ("1-1", "0-0")] {
+            for point in [from, to] {
+                let button = app.buttons["chess-point-" + point]
+                XCTAssertTrue(button.wait(for: \.isEnabled, toEqual: true, timeout: 5), point)
+                button.tap()
+            }
+        }
+        let queen = app.buttons["chess-promote-queen"]
+        XCTAssertTrue(queen.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        queen.tap()
+        XCTAssertTrue(app.buttons["chess-point-1-4"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue((app.buttons["chess-point-0-0"].value as? String)?.contains("白方后") == true)
     }
 
     func testDestinationsFollowSelectionWithoutPlaying() {
