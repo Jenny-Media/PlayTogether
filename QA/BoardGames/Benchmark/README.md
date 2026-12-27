@@ -1,6 +1,8 @@
 # Board Games strength benchmark
 
-See the [latest results](EndgameReview.md) for immediate wins, Flip endgames and report validation. See the [previous matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
+The [latest comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.
+
+See the [previous matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
 
 Go Ultimate comparisons require the native weights in `GoCore_GoCore.bundle` beside the executable. Both the native and external runners check the model checksum and load the evaluator before playing. Missing or invalid weights produce exit code 2 without creating a result folder. Lower levels and offline report verification remain available without the weights.
 
