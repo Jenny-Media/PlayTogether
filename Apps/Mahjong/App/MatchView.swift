@@ -1,5 +1,6 @@
 import FuzhouAccess
 import FuzhouCore
+import struct PlayTogetherUI.LiveTableDisplay
 import SwiftUI
 import UIKit
 
@@ -124,6 +125,7 @@ struct MatchView<Session: MatchSession>: View {
         Group {
             if let table = session.table {
                 board(table).accessibilityHidden(showsScorecard)
+                    .modifier(LiveTableDisplay(playing: !session.paused && table.step != .finished))
             }
         }
         .teaBackdrop()

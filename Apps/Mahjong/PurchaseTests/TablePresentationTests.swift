@@ -548,6 +548,47 @@ final class TablePresentationTests: XCTestCase {
         }
     }
 
+    func testOnlyLiveVisibleMahjongHandsKeepDisplayAwake() async throws {
+        let suite = "MahjongDisplayTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = GameAccess(defaults: defaults, keychainService: nil)
+        let app = UIApplication.shared
+        let previous = app.isIdleTimerDisabled
+        let scene = try XCTUnwrap(app.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            app.isIdleTimerDisabled = previous
+        }
+        app.isIdleTimerDisabled = false
+        var game = FuzhouMatch()
+        let session = DisplaySession()
+        session.table = game.table(for: .east)
+        let table = MatchView(session: session, access: access)
+            .environment(GameLanguagePreference.shared)
+            .environment(\.scenePhase, .active)
+        window.rootViewController = UIHostingController(rootView: table)
+        window.isHidden = false
+        try await waitFor { app.isIdleTimerDisabled }
+        session.paused = true
+        try await waitFor { !app.isIdleTimerDisabled }
+        session.paused = false
+        try await waitFor { app.isIdleTimerDisabled }
+        while game.result == nil, let (seat, move) = game.nextComputerMove(excluding: []) {
+            XCTAssertTrue(game.apply(move, by: seat))
+        }
+        XCTAssertNotNil(game.result)
+        session.table = game.table(for: .east)
+        try await waitFor { !app.isIdleTimerDisabled }
+        game.nextRound()
+        session.table = game.table(for: .east)
+        try await waitFor { app.isIdleTimerDisabled }
+        session.table = nil
+        try await waitFor { !app.isIdleTimerDisabled }
+    }
+
     func testGuestSeatInspectorDismissesWhenHostDealsAgain() async throws {
         var game = FuzhouMatch()
         while game.result == nil, let (seat, move) = game.nextComputerMove(excluding: []) {
@@ -625,6 +666,22 @@ final class NearbyNicknameTests: XCTestCase {
             XCTAssertNotEqual(replacement, "牌友")
         }
     }
+}
+
+@MainActor @Observable
+private final class DisplaySession: MatchSession {
+    var table: TableState?
+    var paused = false
+    let revision = 0
+    let players: [RoomPlayer] = []
+    let canAdvance = false
+    let computerHasMove = false
+    let openingRound: Int? = nil
+    var rackOrder: [Tile.ID]?
+    func finishOpening(_ round: Int) {}
+    func submit(_ move: Move) -> Bool { false }
+    func advanceComputer() async {}
+    func nextHand() {}
 }
 
 @MainActor @Observable

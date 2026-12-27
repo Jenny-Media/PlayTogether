@@ -117,7 +117,7 @@ struct BoardSpectator: View {
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
 
     var body: some View {
-        layout.modifier(BoardScreenAwake(playing: BoardIdleTimer.liveRoom(session.snapshot?.phase, session.status)))
+        layout.modifier(LiveTableDisplay(playing: LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
     }
 
     @ViewBuilder private var layout: some View {

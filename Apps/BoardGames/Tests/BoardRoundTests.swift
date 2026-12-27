@@ -4,7 +4,7 @@ import GomokuCore
 import JunqiCore
 import PlayTogetherAccess
 import PlayTogetherKit
-import PlayTogetherUI
+@testable import PlayTogetherUI
 import SwiftUI
 import XCTest
 import XiangqiCore
@@ -14,13 +14,13 @@ import XiangqiCore
 final class BoardIdleTimerTests: XCTestCase {
     func testOnlyConnectedLiveRoomsKeepTheScreenAwake() {
         for status in [NearbyRoomStatus.hosting, .joined] {
-            XCTAssertTrue(BoardIdleTimer.liveRoom(.playing, status))
+            XCTAssertTrue(LiveTableDisplay.liveRoom(.playing, status))
             for phase in [RoomPhase?.none, .lobby, .paused, .finished] {
-                XCTAssertFalse(BoardIdleTimer.liveRoom(phase, status))
+                XCTAssertFalse(LiveTableDisplay.liveRoom(phase, status))
             }
         }
         for status in [NearbyRoomStatus.reconnecting, .failed, .closed, .connecting, .idle, .browsing, .awaitingApproval] {
-            XCTAssertFalse(BoardIdleTimer.liveRoom(.playing, status))
+            XCTAssertFalse(LiveTableDisplay.liveRoom(.playing, status))
         }
     }
 
@@ -29,20 +29,20 @@ final class BoardIdleTimerTests: XCTestCase {
         let original = app.isIdleTimerDisabled
         let a = UUID(), b = UUID()
         defer {
-            BoardIdleTimer.set(a, awake: false)
-            BoardIdleTimer.set(b, awake: false)
+            TableIdleTimer.set(a, awake: false)
+            TableIdleTimer.set(b, awake: false)
             app.isIdleTimerDisabled = original
         }
         for prior in [false, true] {
             app.isIdleTimerDisabled = prior
-            BoardIdleTimer.set(a, awake: true)
-            BoardIdleTimer.set(a, awake: true)
-            BoardIdleTimer.set(b, awake: true)
+            TableIdleTimer.set(a, awake: true)
+            TableIdleTimer.set(a, awake: true)
+            TableIdleTimer.set(b, awake: true)
             XCTAssertTrue(app.isIdleTimerDisabled)
-            BoardIdleTimer.set(a, awake: false)
-            BoardIdleTimer.set(a, awake: false)
+            TableIdleTimer.set(a, awake: false)
+            TableIdleTimer.set(a, awake: false)
             XCTAssertTrue(app.isIdleTimerDisabled)
-            BoardIdleTimer.set(b, awake: false)
+            TableIdleTimer.set(b, awake: false)
             XCTAssertEqual(app.isIdleTimerDisabled, prior)
         }
     }

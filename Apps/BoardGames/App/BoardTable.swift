@@ -9,7 +9,6 @@ import PlayTogetherAccess
 import PlayTogetherKit
 import PlayTogetherUI
 import SwiftUI
-import UIKit
 
 /// Only a single new move between two live positions makes a sound. Returning
 /// from review, restoring a room and undoing a turn are silent.
@@ -28,52 +27,6 @@ struct BoardMoveCue: Equatable {
 
     func follows(_ previous: Self) -> Bool {
         live && previous.live && count == previous.count + 1
-    }
-}
-
-/// UIKit has one idle timer per app. A second table or a closing window
-/// must not release the display while another live round is still visible.
-@MainActor
-enum BoardIdleTimer {
-    private static var tables = Set<UUID>()
-    private static var previous = false
-
-    static func liveRoom(_ phase: RoomPhase?, _ status: NearbyRoomStatus) -> Bool {
-        phase == .playing && (status == .hosting || status == .joined)
-    }
-
-    static func set(_ id: UUID, awake: Bool) {
-        let app = UIApplication.shared
-        if awake {
-            guard tables.insert(id).inserted, tables.count == 1 else { return }
-            previous = app.isIdleTimerDisabled
-            app.isIdleTimerDisabled = true
-        } else if tables.remove(id) != nil && tables.isEmpty {
-            app.isIdleTimerDisabled = previous
-        }
-    }
-}
-
-struct BoardScreenAwake: ViewModifier {
-    let playing: Bool
-    @Environment(\.scenePhase) private var phase
-    @State private var id: UUID?
-
-    func body(content: Content) -> some View {
-        let awake = playing && phase == .active
-        content
-            .onAppear {
-                let key = id ?? UUID()
-                id = key
-                BoardIdleTimer.set(key, awake: awake)
-            }
-            .onChange(of: awake) { _, value in
-                if let id { BoardIdleTimer.set(id, awake: value) }
-            }
-            .onDisappear {
-                if let id { BoardIdleTimer.set(id, awake: false) }
-                id = nil
-            }
     }
 }
 
@@ -444,8 +397,8 @@ struct BoardTable: View {
 
     var body: some View {
         layout
-        .modifier(BoardScreenAwake(playing: online
-            ? BoardIdleTimer.liveRoom(nearby.snapshot?.phase, nearby.status)
+        .modifier(LiveTableDisplay(playing: online
+            ? LiveTableDisplay.liveRoom(nearby.snapshot?.phase, nearby.status)
             : !finished))
         .modifier(RoundSheets(session: nearby, access: access, presentation: roundUI))
         .sheet(isPresented: $roomDetails) {
