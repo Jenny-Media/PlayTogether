@@ -1,7 +1,13 @@
 import BigTwoCore
 import CardKit
+import ChineseCards
+#if DEBUG && targetEnvironment(simulator)
+@_spi(Testing) import PlayTogetherAccess
+@_spi(Testing) import PlayTogetherKit
+#else
 import PlayTogetherAccess
 import PlayTogetherKit
+#endif
 import PlayTogetherUI
 import SwiftUI
 
@@ -18,12 +24,51 @@ struct CardGamesApp: App {
     }
 }
 
+/// Use the same isolated host slot across a test's relaunches. Even a
+/// practice-only UI test should leave the normal app's preferences alone.
+@MainActor
+enum CardTestRun {
+    static let id: String? = {
+        #if DEBUG
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("--isolated-practice") {
+            return (UUID(uuidString: process.environment["CARDS_HOST_TEST"] ?? "") ?? UUID()).uuidString
+        }
+        #endif
+        return nil
+    }()
+    // Scope only card preferences. The shared language picker and its host
+    // must use the same GameLanguage storage, including its test-language key.
+    static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
+    #if DEBUG && targetEnvironment(simulator)
+    static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
+    #endif
+
+    static var hostService: String {
+        let base = (Bundle.main.bundleIdentifier ?? CardPolicy.productNamespace) + ".host"
+        return base + (id.map { ".test." + $0 } ?? "")
+    }
+}
+
 extension CardAccess {
+    static var isolatedHostFixture: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        let process = ProcessInfo.processInfo
+        return process.arguments.contains("--isolated-practice") && process.arguments.contains("--ui-test-host")
+            && UUID(uuidString: process.environment["CARDS_HOST_TEST"] ?? "") != nil
+        #else
+        return false
+        #endif
+    }
+
     static func forApp() -> CardAccess {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--isolated-practice"),
-           let defaults = UserDefaults(suiteName: "CardGames.UITests." + UUID().uuidString) {
-            return CardAccess(defaults: defaults, keychainService: nil)
+        if CardTestRun.id != nil {
+            let access = CardAccess(defaults: CardTestRun.defaults, keychainService: nil)
+            #if targetEnvironment(simulator)
+            if isolatedHostFixture { access.simulateEntitlements(.init(lifetime: true), trialHistory: nil) }
+            #endif
+            return access
         }
         #endif
         return CardAccess()
@@ -37,29 +82,37 @@ extension CardAccess {
         }
     }
 
-    var practice: Practice {
-        guard let data = archive.saves["big-two"] else { return .fresh }
+    var practice: Practice { practice(for: CardTitle()) }
+
+    func practice(for game: CardTitle) -> Practice {
+        guard let data = archive.saves[game.id] else { return .fresh }
         guard let match = try? JSONDecoder().decode(CardMatch.self, from: data),
-              match.humanCount == 1 else { return .unreadable }
-        return match.board.winner == nil ? .saved(match) : .fresh
+              match.humanCount == 1, match.setup.game == game else { return .unreadable }
+        return match.turn == .finished ? .fresh : .saved(match)
     }
 }
 
-private enum Mode { case home, nearby, practice }
+private enum Mode { case home, nearby, practice, recovery }
 
 struct CardGamesRoot: View {
     let access: CardAccess
     var initialURL: URL? = nil
     @State private var mode = Mode.home
+    @State private var selected = CardTitle()
+    @State private var seats = 4
+    @State private var rulesGame: TableSetup?
+    @State private var hostSave = CardHostSave()
+    @AppStorage("card.lastGame", store: CardTestRun.defaults) private var lastGame = "big-two"
+    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
     @State private var local: CardMatch?
     @State private var session = CardSession.forCards(recovery: .keychain(
-        service: (Bundle.main.bundleIdentifier ?? CardPolicy.productNamespace) + ".host",
+        service: CardTestRun.hostService,
         rulesVersion: "1"))
     @State private var invitation: UUID?
     @State private var queued: UUID?
     @State private var preview: CardInvitation?
     @State private var purchase = false
-    @State private var showRules = false
+    private var showRules: Bool { rulesGame != nil }
     @State private var confirmLeave = false
     @State private var replacePractice = false
     @State private var failure: LocalizedStringKey?
@@ -98,28 +151,61 @@ struct CardGamesRoot: View {
                 return CardNickname.label(for: seat, among: roster)
             }
         }
-        return [GameLanguage.text("你")] + (1...3).map { GameLanguage.text("电脑 \($0)") }
+        return [GameLanguage.text("你")] + (1..<(local?.seatCount ?? 4)).map { GameLanguage.text("电脑 \($0)") }
     }
 
-    var body: some View {
+    private var content: some View {
         ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if let position {
                 table(position)
+            } else if mode == .recovery {
+                NavigationStack {
+                    List {
+                        if hostSave.needsReview {
+                            CardHostRestore(session: session, state: $hostSave, authorizeHost: authorize,
+                                            resumed: { mode = .nearby }, discarded: { mode = .home })
+                        } else {
+                            Button("创建房间", action: create)
+                        }
+                    }
+                    .navigationTitle("上次创建的牌局")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("返回") { mode = .home; refreshSave() }
+                        }
+                    }
+                }
             } else if online {
-                CardLobby(session: session, invitation: $invitation, authorize: authorize,
-                          exit: leave, rules: { showRules = true })
+                CardLobby(session: session, invitation: $invitation, preferred: selected, authorize: authorize,
+                          exit: leave, rules: { rulesGame = $0 })
             } else {
-                CardHome(resuming: access.practice.resuming,
-                         nearby: { mode = .nearby },
+                CardHome(selected: $selected, seats: $seats, access: access, create: create,
+                         resumeHost: hostSave.needsReview ? { refreshSave(); mode = .recovery } : nil,
+                         resuming: access.practice(for: selected).resuming,
+                         nearby: browse,
                          practice: start,
                          purchase: { purchase = true },
-                         rules: { showRules = true })
+                         rules: {
+                             if case .saved(let game) = access.practice(for: selected) { rulesGame = game.setup }
+                             else { rulesGame = selected.practiceSetup(seats: seats) }
+                         })
             }
         }
-        .tint(scheme == .dark ? .mint : Color.tableGreen)
+    }
+
+    private var presentedContent: some View {
+        content.tint(scheme == .dark ? .mint : Color.tableGreen)
         .sheet(isPresented: $purchase, onDismiss: presentInvitation) { CardPurchaseView(access: access) }
-        .sheet(isPresented: $showRules, onDismiss: presentInvitation) { CardRules() }
+        .sheet(item: $rulesGame, onDismiss: presentInvitation) { setup in
+            CardRules(setup: setup, practice: mode == .home && !access.practice(for: setup.game).resuming)
+        }
+        .onChange(of: session.snapshot?.lobbyTitle) {
+            if online { rulesGame = nil }
+        }
+        .onChange(of: session.rooms.first(where: { $0.id == invitation })?.cardSetup) {
+            if online && invitation != nil { rulesGame = nil }
+        }
         .sheet(item: $preview) { item in
             CardInvitePreview(id: item.id, endsRoom: session.isHost) {
                 guard item.id == preview?.id, session.snapshot?.roomID != item.id else { return }
@@ -129,7 +215,7 @@ struct CardGamesRoot: View {
             .presentationDetents([.medium, .large])
         }
         .alert("无法读取陪练存档", isPresented: $replacePractice) {
-            Button("开始新牌局", role: .destructive) { begin(CardMatch(humanCount: 1)) }
+            Button("开始新牌局", role: .destructive) { newPractice() }
             Button("取消", role: .cancel) {}
         } message: {
             Text("新牌局会替换原存档，并按当前方案计入陪练次数。")
@@ -146,19 +232,40 @@ struct CardGamesRoot: View {
         } message: {
             if let failure { Text(failure) }
         }
-        .task { if !hostedTest { await access.start() } }
+    }
+
+    var body: some View {
+        presentedContent.task {
+            if !ProcessInfo.processInfo.arguments.contains("--isolated-practice"),
+               let last = CardTitle.all.first(where: { $0.id == lastGame }) {
+                selected = last
+                seats = last.seats
+            }
+            refreshSave()
+            if !hostedTest && !CardAccess.isolatedHostFixture { await access.start() }
+        }
+        .onChange(of: selected) { lastGame = selected.id }
+        .onChange(of: session.hostRoom?.game.setup) { _, setup in
+            if let setup { selected = setup.game; seats = setup.seats }
+        }
         .onChange(of: phase) {
             if phase == .active {
                 session.foreground()
                 access.refreshClock()
-                if !hostedTest { Task { await access.refreshEntitlements() } }
+                if mode == .home || mode == .recovery { refreshSave() }
+                if !hostedTest && !CardAccess.isolatedHostFixture { Task { await access.refreshEntitlements() } }
             } else if phase == .background {
                 session.background()
             }
             if phase != .active { pending = nil }
         }
         .onChange(of: session.snapshot?.revision) { if online { pending = nil } }
-        .onChange(of: session.status) { if online && !session.isHost && session.status != .joined { pending = nil } }
+        .onChange(of: session.status) {
+            if online && !session.isHost && session.status != .joined { pending = nil }
+            #if DEBUG && targetEnvironment(simulator)
+            if session.status == .joined { changeLoopbackRules() }
+            #endif
+        }
         .onChange(of: access.busy) { if !access.busy { presentInvitation() } }
         .onChange(of: initialURL, initial: true) { _, url in
             guard let url, let id = CardInvite.id(from: url), id != session.snapshot?.roomID else { return }
@@ -173,12 +280,11 @@ struct CardGamesRoot: View {
     }
 
     private func table(_ position: CardPosition) -> some View {
-        let view = position.visible
         return VStack(spacing: 6) {
             HStack {
                 Button {
                     pending = nil
-                    if online && view.winner == nil { confirmLeave = true }
+                    if online && position.seat != nil { confirmLeave = true }
                     else { leave() }
                 } label: { Label("返回", systemImage: "chevron.left") }
                     .accessibilityIdentifier("card-leave")
@@ -189,10 +295,10 @@ struct CardGamesRoot: View {
                         self.pending = nil
                     }
                 } else {
-                    Text("大老二").font(.headline)
+                    Text(verbatim: position.game.name).font(.headline)
                 }
                 Spacer()
-                Button { showRules = true } label: {
+                Button { rulesGame = position.setup } label: {
                     Label("玩法", systemImage: "questionmark.circle")
                 }
                 .accessibilityIdentifier("card-rules")
@@ -202,16 +308,23 @@ struct CardGamesRoot: View {
             if online {
                 connection
             }
-            BigTwoTable(view: view, names: names, canPlay: ready && view.canAct, pending: pending?.play) { move in
-                guard ready && view.canAct, self.position == position, let currentTurn else { return }
-                switch move {
-                case .play(let cards): guard view.canPlay(cards) else { return }
-                case .pass: guard view.canPass else { return }
+            if let view = position.visible {
+                BigTwoTable(view: view, names: names, canPlay: ready && view.canAct, pending: pending?.play) { move in
+                    guard ready && view.canAct, self.position == position, let currentTurn else { return }
+                    switch move {
+                    case .play(let cards): guard view.canPlay(cards) else { return }
+                    case .pass: guard view.canPass else { return }
+                    }
+                    pending = MoveWindow(move, context: currentTurn,
+                                         duration: UIAccessibility.isVoiceOverRunning ? .seconds(5) : .milliseconds(2_500))
                 }
-                pending = MoveWindow(move, context: currentTurn,
-                                     duration: UIAccessibility.isVoiceOverRunning ? .seconds(5) : .milliseconds(2_500))
+            } else if let player = position.player {
+                FamilyTable(player: player, names: names, ready: ready) { move in
+                    guard ready, self.position == position, player.accepts(move) else { return }
+                    submit(.action(move))
+                }
             }
-            if view.winner != nil {
+            if position.seat == nil {
                 if !online || session.isHost {
                     Button("下一局", action: rematch)
                         .buttonStyle(.borderedProminent).controlSize(.large)
@@ -219,13 +332,21 @@ struct CardGamesRoot: View {
                 } else { Text("等待房主发牌").foregroundStyle(.secondary) }
             }
         }
+        .background {
+            if position.player != nil {
+                LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+        }
+        .preferredColorScheme(position.player == nil ? nil : .dark)
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {
             guard let saved = pending else { return }
             do { try await Task.sleep(until: saved.deadline, clock: .continuous) } catch { return }
             guard !Task.isCancelled, let move = MoveWindow.takeDue(&pending, id: saved.id, context: currentTurn),
-                  ready, self.position?.visible.canAct == true else { return }
-            submit(move)
+                  ready, self.position?.canAct == true else { return }
+            submit(CardMove(move))
         }
     }
 
@@ -258,9 +379,9 @@ struct CardGamesRoot: View {
     }
 
     private var currentTurn: ComputerTurn? {
-        guard let position, let seat = position.visible.turn else { return nil }
+        guard let position, let seat = position.seat else { return nil }
         return ComputerTurn(room: session.snapshot?.roomID, revision: session.snapshot?.revision ?? 0,
-                            hand: position.visible.handNumber, move: position.visible.moveCount, seat: seat)
+                            hand: position.handNumber, move: position.moveCount, seat: seat)
     }
 
     private var botJob: ComputerTurn? {
@@ -271,7 +392,11 @@ struct CardGamesRoot: View {
 
     private func playComputer() async {
         guard let job = botJob, let match = online ? session.hostRoom?.game : local else { return }
-        let hand = match.view(for: job.seat).visible
+        #if DEBUG && targetEnvironment(simulator)
+        // Keep the declared lead on screen until the UI test has inspected it.
+        if !online && CardTestRun.wildcardLead && match.deal?.table.variant == .guandan { return }
+        #endif
+        let hand = match.view(for: job.seat)
         do { try await Task.sleep(for: .milliseconds(440)) } catch { return }
         let move = await Task.detached(priority: .userInitiated) { hand.computerMove() }.value
         guard !Task.isCancelled, job == botJob, let move else { return }
@@ -283,39 +408,116 @@ struct CardGamesRoot: View {
         }
     }
 
-    private func submit(_ move: BigTwoMove) {
+    private func submit(_ move: CardMove) {
         do {
             if online {
                 try session.submit(move)
-            } else if var match = local, let seat = match.board.turn {
+            } else if var match = local, case .player(let seat) = match.turn {
                 try match.apply(move, by: seat)
-                access.savePractice(key: "big-two", save: try JSONEncoder().encode(match))
+                guard access.commitPractice(key: match.setup.game.id, save: try JSONEncoder().encode(match), starting: false)
+                else { failure = "存档不可用。请解锁设备并重试。"; return }
                 local = match
             }
         } catch { failure = "出牌未生效，请重试。" }
     }
 
     private func start() {
-        switch access.practice {
+        switch access.practice(for: selected) {
         case .saved(let saved):
             local = saved
             mode = .practice
         case .fresh:
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("--isolated-practice"), args.contains("--opening-pair") {
+            if selected.variant == nil, args.contains("--isolated-practice"), args.contains("--opening-pair") {
                 begin(CardMatch(practiceSeed: 6))
                 return
             }
             #endif
-            begin(CardMatch(humanCount: 1))
+            newPractice()
         case .unreadable: replacePractice = true
         }
     }
 
+    private func newPractice() {
+        do {
+            #if DEBUG && targetEnvironment(simulator)
+            if selected.variant == .guandan, CardTestRun.wildcardLead {
+                begin(try CardMatch(guanDanSeed: 2738))
+                return
+            }
+            #endif
+            begin(try CardMatch(setup: selected.practiceSetup(seats: seats)))
+        } catch { failure = "无法开始下一局，请确认所有人已连接。" }
+    }
+
+    private func refreshSave() {
+        hostSave.refresh(session)
+    }
+
+    private func browse() {
+        #if DEBUG && targetEnvironment(simulator)
+        if CardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--ui-test-invite") {
+            Task {
+                do { try await previewLoopbackRoom() }
+                catch { assertionFailure("Loopback fixture failed: \(error)") }
+            }
+            return
+        }
+        #endif
+        mode = .nearby
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    // Drive the real guest UI and transport without advertising a test table on the LAN.
+    @State private var testHost: CardSession?
+    private func previewLoopbackRoom() async throws {
+        let host = CardSession.forCards()
+        var setup = CardTitle(.runFast).standardRoom
+        setup.rules = .fullWingsCountLast
+        let room = try CardMatch.room(host: "Lin", setup: setup, computerName: "CPU")
+        try host.host(room, name: "Lin", advertise: false)
+        testHost = host
+        for _ in 0..<100 {
+            if session.discoverLoopback(host) { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        mode = .nearby
+    }
+
+    private func changeLoopbackRules() {
+        guard let testHost, let room = testHost.hostRoom, room.game.setup.rules == .fullWingsCountLast else { return }
+        var setup = room.game.setup
+        setup.rules = .countLast
+        try? testHost.configureFixedLobby(CardMatch(setup: setup), expected: room, computers: [])
+    }
+    #endif
+
+    private func create() {
+        refreshSave()
+        if hostSave.needsReview { mode = .recovery; return }
+        guard authorize() else { return }
+        let name = CardNickname.clean(nickname)
+        do {
+            let setup = TableSetup(game: selected, seats: seats, people: seats)
+            let room = try CardMatch.room(host: name, setup: setup, computerName: GameLanguage.text("电脑"))
+            try session.host(room, name: name, advertise: !CardAccess.isolatedHostFixture)
+            mode = .nearby
+        } catch NearbyRoomError.checkpointExists {
+            refreshSave()
+            mode = .recovery
+        } catch NearbyRoomError.checkpointFailed {
+            failure = "存档不可用。请解锁设备并重试。"
+        } catch { failure = "无法创建牌局，请检查本地网络权限。" }
+    }
+
     private func begin(_ match: CardMatch) {
         guard let save = try? JSONEncoder().encode(match) else { failure = "存档不可用。请解锁设备并重试。"; return }
-        guard access.beginPractice(key: "big-two", save: save) else { purchase = true; return }
+        guard access.commitPractice(key: match.setup.game.id, save: save, starting: true) else {
+            if access.remainingPractice == 0 { purchase = true }
+            else { failure = "存档不可用。请解锁设备并重试。" }
+            return
+        }
         local = match
         mode = .practice
     }
@@ -339,16 +541,21 @@ struct CardGamesRoot: View {
     private func leave() {
         pending = nil
         guard session.leave() else { failure = "存档不可用。请解锁设备并重试。"; return }
+        #if DEBUG && targetEnvironment(simulator)
+        testHost?.leave()
+        testHost = nil
+        #endif
         invitation = nil
         local = nil
         mode = .home
+        refreshSave()
     }
 
     private func presentInvitation() {
         guard let id = queued, !access.busy else { return }
         pending = nil
         if purchase { purchase = false; return }
-        if showRules { showRules = false; return }
+        if showRules { rulesGame = nil; return }
         confirmLeave = false
         replacePractice = false
         queued = nil

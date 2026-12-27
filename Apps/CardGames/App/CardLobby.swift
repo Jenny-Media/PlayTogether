@@ -1,26 +1,7 @@
+import CardKit
 import PlayTogetherKit
 import PlayTogetherUI
 import SwiftUI
-
-struct TableSetup {
-    let people: Int
-
-    init(people: Int) { self.people = people }
-
-    init?(advertisement: String) {
-        guard let count = (2...4).first(where: { advertisement == "big-two.\($0)" }) else { return nil }
-        people = count
-    }
-
-    var summary: LocalizedStringKey {
-        if people == 4 { return "大老二 · 4 位牌友" }
-        return "大老二 · \(people) 位牌友，\(4 - people) 位电脑"
-    }
-
-    static var rules: LocalizedStringKey {
-        "每人 13 张，首手必须包含 ♦3。点数从 3 到 2，同点数时 ♦ < ♣ < ♥ < ♠。可出单张、对子、三张或五张牌。连续三家不出后重新领出。"
-    }
-}
 
 extension NearbyService.Advertisement {
     var cardSetup: TableSetup {
@@ -31,68 +12,208 @@ extension NearbyService.Advertisement {
 struct CardLobby: View {
     let session: CardSession
     @Binding var invitation: UUID?
+    let preferred: CardTitle
     let authorize: @MainActor () -> Bool
     let exit: () -> Void
-    let rules: () -> Void
-    @AppStorage("card.nickname") private var nickname = ""
-    @State private var people = 4
-    @State private var problem: LocalizedStringKey?
+    let rules: (TableSetup) -> Void
+    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
     @State private var joining: TableSetup?
+    @State private var refreshed: UUID?
+    @State private var edit: TableSetup?
+    @State private var confirm = false
 
-    private var active: TableSetup {
-        if let id = session.snapshot?.lobbyTitle, let setup = TableSetup(advertisement: id) { return setup }
+    private var active: TableSetup? {
+        if let id = session.snapshot?.lobbyTitle { return TableSetup(advertisement: id) }
         if let room = session.rooms.first(where: { $0.id == invitation }) { return room.cardSetup }
-        if session.status != .browsing, let joining { return joining }
-        return TableSetup(people: people)
+        return session.status == .browsing ? nil : joining
     }
 
     var body: some View {
         NavigationStack {
             NearbyLobby(session: session, nickname: $nickname, invitation: $invitation,
                         labels: cardLobbyLabel, inviteURL: { URL(string: CardInvite.url(for: $0)) },
-                        parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.summary },
-                        previewBeforeJoining: true, host: host, authorizeStart: authorize, join: join) {
-                Section {
-                    Label(active.summary, systemImage: "suit.spade.fill").font(.headline)
-                    Text(TableSetup.rules).font(.subheadline)
-                    Button("查看玩法与计分", action: rules).accessibilityIdentifier("card-lobby-rules")
-                    Text("加入和重新连接免费。只有自己可以看到手牌。").font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if let problem { Text(problem) }
-                }
-                if session.status == .browsing && invitation == nil {
-                    CardHostRestore(session: session, authorizeHost: authorize)
+                        parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.listing },
+                        previewBeforeJoining: true, inviteFirst: true, host: nil, authorizeStart: authorize, join: join) {
+                if let active {
                     Section {
-                        Picker("真人数量", selection: $people) {
-                            ForEach(2...4, id: \.self) { n in Text("\(n) 人").tag(n) }
+                        if let invitation, refreshed == invitation {
+                            Text("请重新查看房间设置后再加入。").foregroundStyle(.secondary)
                         }
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("card-people")
+                        Label(active.summary, systemImage: "suit.spade.fill").font(.headline)
+                        Text(active.overview).font(.subheadline)
+                        if let snapshot = session.snapshot, let review = snapshot.ruleReview {
+                            if review.seats.contains(snapshot.viewer) {
+                                Text("房主更改了玩法或规则").font(.headline)
+                                CardRuleChanges(setup: active, includeDefaults: true)
+                                Button("确认新规则") { try? session.confirmRules(review.id) }
+                                    .disabled(session.status != .joined)
+                                    .accessibilityIdentifier("card-confirm-rules")
+                            } else {
+                                CardRuleChanges(setup: active)
+                                let names = snapshot.seats.filter { review.seats.contains($0.id) }
+                                    .compactMap(\.name).formatted(.list(type: .and))
+                                Text("等待确认规则 · \(names)").foregroundStyle(.secondary)
+                            }
+                        } else {
+                            CardRuleChanges(setup: active)
+                        }
+                        if session.isHost {
+                            Button("更换玩法与人数") { edit = active }
+                                .accessibilityIdentifier("card-edit-room")
+                        }
+                        Button("查看玩法与计分") { rules(active) }.accessibilityIdentifier("card-lobby-rules")
+                    }
+                } else if invitation == nil {
+                    Section {
+                        Text("加入和重新连接免费。部分玩法会在结算时亮牌。").font(.footnote)
+                        Button("查看玩法与计分") { rules(preferred.standardRoom) }.accessibilityIdentifier("card-lobby-rules")
                     }
                 }
             }
-            .navigationTitle("附近牌局").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(session.snapshot == nil ? "加入房间" : "附近牌局")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("返回", action: exit).accessibilityIdentifier("card-leave-lobby")
+                    Button("返回") { if session.isHost { confirm = true } else { exit() } }
+                        .accessibilityIdentifier("card-leave-lobby")
                 }
             }
+            .confirmationDialog("离开会结束所有人的牌局。", isPresented: $confirm, titleVisibility: .visible) {
+                Button("离开", role: .destructive, action: exit)
+                Button("取消", role: .cancel) {}
+            }
         }
-    }
-
-    private func host() throws {
-        problem = nil
-        guard authorize() else { return }
-        let name = CardNickname.clean(nickname)
-        let table = try CardMatch.room(host: name, humanCount: people, computerName: GameLanguage.text("电脑"))
-        do { try session.host(table, name: name) }
-        catch NearbyRoomError.checkpointExists { problem = "请先恢复或放弃上次的牌局。" }
-        catch NearbyRoomError.checkpointFailed { problem = "存档不可用。请解锁设备并重试。" }
+        .onChange(of: session.rejectedRoomID, initial: true) {
+            guard let id = session.rejectedRoomID else { return }
+            joining = nil
+            refreshed = id
+            invitation = id
+            session.browse()
+        }
+        .onChange(of: active?.advertisement) { previous, current in
+            if previous != nil, current != nil, session.status == .browsing { refreshed = invitation }
+        }
+        .sheet(item: $edit) { setup in
+            CardRoomEditor(session: session, setup: setup)
+        }
     }
 
     private func join(_ room: NearbyService.Advertisement) throws {
         let token = try CardReservation.token(for: room)
         try session.join(room, name: CardNickname.clean(nickname), token: token)
         joining = room.cardSetup
+        refreshed = nil
+    }
+}
+
+private struct CardRoomEditor: View {
+    let session: CardSession
+    @State var setup: TableSetup
+    @State private var failed = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("玩法", selection: $setup.game) {
+                        ForEach(CardTitle.all) { title in Text(verbatim: title.name).tag(title) }
+                    }
+                    .accessibilityIdentifier("room-game")
+                    .onChange(of: setup.game) {
+                        setup.rules = .standard
+                        setup.seats = setup.game.seats
+                        setup.people = setup.seats
+                    }
+                    Text(setup.overview).font(.subheadline)
+                }
+                Section {
+                    if setup.game.range.count > 1 {
+                        Stepper(GameLanguage.text("座位数") + " · \(setup.seats)", value: $setup.seats, in: setup.game.range)
+                            .onChange(of: setup.seats) { setup.people = min(setup.people, setup.seats) }
+                    }
+                    Picker("真人数量", selection: $setup.people) {
+                        ForEach(2...setup.seats, id: \.self) { n in Text("\(n) 人").tag(n) }
+                    }.pickerStyle(.segmented).accessibilityIdentifier("card-people")
+                    Text(setup.summary)
+                    if failed { Text("请保留已加入的座位，并确认牌友支持此玩法。").foregroundStyle(.red) }
+                }
+                CardRuleEditor(setup: $setup)
+            }
+            .navigationTitle("更换玩法与人数").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("确定", action: update).accessibilityIdentifier("card-apply-room")
+                }
+            }
+        }
+    }
+
+    private func update() {
+        guard let room = session.hostRoom else { failed = true; return }
+        if setup == room.game.setup { dismiss(); return }
+        do {
+            let next = try CardMatch(setup: setup)
+            let bots = (0..<(setup.seats - setup.people)).map { GameLanguage.text("电脑 \($0 + 1)") }
+            try session.configureFixedLobby(next, expected: room, computers: bots)
+            dismiss()
+        } catch { failed = true }
+    }
+}
+
+struct CardRuleChanges: View {
+    let setup: TableSetup
+    var includeDefaults = false
+
+    var body: some View {
+        if setup.rules != .standard || includeDefaults {
+            VStack(alignment: .leading, spacing: 6) {
+                if setup.rules == .standard {
+                    Label("标准规则", systemImage: "checklist").font(.subheadline.bold())
+                } else {
+                    Label("自定义规则", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.bold()).foregroundStyle(.tint)
+                        .accessibilityIdentifier("card-custom")
+                }
+                ForEach(setup.game.options) { option in
+                    if setup.rules.includes(option.id) {
+                        Text(option.custom).accessibilityIdentifier("change-" + option.id.rawValue)
+                    } else if includeDefaults {
+                        Text(option.standard).accessibilityIdentifier("standard-" + option.id.rawValue)
+                    }
+                }
+            }
+            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct CardRuleEditor: View {
+    @Binding var setup: TableSetup
+    var practice = false
+
+    var body: some View {
+        Section {
+            ForEach(setup.game.options) { option in
+                Toggle(isOn: Binding(get: { setup.rules.includes(option.id) },
+                                     set: { setup.set(option.id, enabled: $0) })) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(option.title)
+                        Text(setup.rules.includes(option.id) ? option.custom : option.standard)
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("rule-" + option.id.rawValue)
+            }
+            if setup.rules != .standard {
+                Button("恢复标准规则") { setup.rules = .standard }.accessibilityIdentifier("card-reset-rules")
+            }
+        } header: {
+            if practice { Text("陪练规则") } else { Text("自定义规则") }
+        } footer: {
+            if practice { Text("仅用于新的陪练牌局。创建房间仍使用标准规则。") }
+        }
     }
 }

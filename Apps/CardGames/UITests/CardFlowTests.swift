@@ -51,7 +51,7 @@ final class CardFlowTests: XCTestCase {
     }
 
     func testLocalizedHome() {
-        for (language, label) in [("en", "Nearby games"), ("es", "Partidas cercanas"), ("zh-Hant", "附近牌局")] {
+        for (language, label) in [("en", "Join Room"), ("es", "Unirse a sala"), ("zh-Hant", "加入房間")] {
             let app = launch(language)
             XCTAssertTrue(app.buttons["card-nearby"].label.contains(label))
             capture("cards-home-\(language)")
@@ -78,12 +78,9 @@ final class CardFlowTests: XCTestCase {
         let scan = app.buttons["nearby-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 6))
         XCTAssertTrue(scan.label.contains("掃描邀請"), scan.label)
-        let host = app.buttons["nearby-host"]
-        // The host section is created lazily below the join controls.
-        if !host.exists { app.swipeUp() }
-        XCTAssertTrue(host.waitForExistence(timeout: 6))
-        XCTAssertTrue(host.label.contains("建立牌局"), host.label)
+        XCTAssertFalse(app.buttons["nearby-host"].exists)
         app.buttons["card-leave-lobby"].tap()
+        XCTAssertTrue(app.buttons["card-create"].label.contains("建立房間"))
         app.buttons["card-practice"].tap()
         let opponent = app.descendants(matching: .any).matching(identifier: "bigtwo-seat-1").firstMatch
         XCTAssertTrue(opponent.waitForExistence(timeout: 6))
@@ -184,6 +181,41 @@ final class CardFlowTests: XCTestCase {
         #endif
     }
 
+    func testFoldSeparatesLandlordHandAndBids() throws {
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
+            throw XCTSkip("Requires an iPhone Duo simulator")
+        }
+        let angle = hinge.angle
+        let orientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in
+            XCUIDevice.shared.orientation = orientation
+            XCUIDevice.shared.hinge?.angle = angle
+        }
+        let app = launch()
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.buttons["bid-3"].waitForExistence(timeout: 5))
+        hinge.angle = .pi / 2
+        for book in [true, false] {
+            XCUIDevice.shared.orientation = book ? .portrait : .landscapeLeft
+            let turn = app.staticTexts["family-turn"]
+            let card = hand(in: app).firstMatch
+            let separated = expectation(for: NSPredicate { _, _ in
+                guard turn.exists, card.exists else { return false }
+                return book ? turn.frame.maxX < app.frame.midX && card.frame.minX > app.frame.midX
+                            : turn.frame.maxY < app.frame.midY && card.frame.minY > app.frame.midY
+            }, evaluatedWith: app)
+            wait(for: [separated], timeout: 8)
+            XCTAssertEqual(hand(in: app).count, 17)
+            capture(book ? "landlord-book" : "landlord-tabletop")
+        }
+        #else
+        throw XCTSkip("Requires simulator hinge support")
+        #endif
+    }
+
     func testPracticePlaysAndResumesWithoutAnotherDeal() {
         let app = launch()
         let practice = app.buttons["card-practice"]
@@ -221,12 +253,323 @@ final class CardFlowTests: XCTestCase {
         capture("cards-resume")
     }
 
-    private func launch(_ language: String = "zh-Hans", arguments: [String] = []) -> XCUIApplication {
+    func testTenTitlesAndLandlordPractice() {
+        let app = launch()
+        app.buttons["card-choose"].tap()
+        let landlord = app.buttons["game-landlord"]
+        XCTAssertTrue(landlord.waitForExistence(timeout: 5))
+        capture("card-catalog")
+        landlord.tap()
+        app.buttons["card-practice"].tap()
+        let bid = app.buttons["bid-3"]
+        XCTAssertTrue(bid.waitForExistence(timeout: 6))
+        capture("landlord-bidding")
+        bid.tap()
+        let hint = app.buttons["family-hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 6))
+        hint.tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.isEnabled)
+        capture("landlord-choice")
+        play.tap()
+        XCTAssertTrue(app.staticTexts["family-last"].waitForExistence(timeout: 5))
+        app.buttons["card-leave"].tap()
+        app.buttons["card-choose"].tap()
+        app.buttons["game-runFast"].tap()
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.staticTexts["family-turn"].waitForExistence(timeout: 5))
+        capture("run-fast")
+        app.buttons["card-leave"].tap()
+        app.buttons["card-choose"].tap()
+        landlord.tap()
+        XCTAssertTrue(app.buttons["card-practice"].label.contains("继续"))
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.staticTexts["family-last"].waitForExistence(timeout: 6))
+        XCTAssertFalse(bid.exists)
+    }
+
+    func testGuanDanWildcardLeadOffersDistinctPlays() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--wildcard-lead"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-guandan"].tap()
+        app.buttons["card-practice"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        for id in [48, 102, 36, 90, 27, 81] {
+            let card = app.buttons["family-card-\(id)"]
+            if !card.isHittable { app.buttons["family-card-48"].swipeUp() }
+            card.tap()
+        }
+        play.tap()
+        let triples = app.buttons["两连三 · 10–J"]
+        XCTAssertTrue(triples.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["三连对 · 10–Q"].exists)
+        XCTAssertTrue(app.buttons["三连对 · 9–J"].exists)
+        capture("guandan-choose")
+        triples.tap()
+        let lead = app.staticTexts["family-lead-shape"]
+        XCTAssertTrue(lead.waitForExistence(timeout: 4))
+        XCTAssertEqual(lead.label, "两连三 · 10–J")
+        capture("guandan-declared")
+        #else
+        throw XCTSkip("The wildcard fixture requires a Debug simulator build")
+        #endif
+    }
+
+    func testRevealAndScoringRules() {
+        let app = launch()
+        for (title, detail) in [("goldenFlower", "全部亮牌"), ("thirteen", "公开每人的三道牌"),
+                                ("tractor", "40–79"), ("fiftyK", "每张 5 计 5 分")] {
+            app.buttons["card-choose"].tap()
+            let game = app.buttons["game-" + title]
+            XCTAssertTrue(app.buttons["game-landlord"].waitForExistence(timeout: 4))
+            for _ in 0..<3 where !game.isHittable { app.swipeUp() }
+            game.tap()
+            app.buttons["card-rules"].tap()
+            let close = app.buttons["card-close-rules"]
+            XCTAssertTrue(close.waitForExistence(timeout: 4))
+            let scoring = app.staticTexts["card-scoring"]
+            for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
+            XCTAssertTrue(scoring.label.contains(detail), scoring.label)
+            capture("scoring-" + title)
+            close.tap()
+        }
+    }
+
+    func testOtherTablesAndPrivateActions() throws {
+        let app = try launchHost()
+        for id in ["thirteen", "tractor", "guandan", "shangyou", "fiftyK", "redTen", "goldenFlower"] {
+            app.buttons["card-choose"].tap()
+            let option = app.buttons["game-" + id]
+            XCTAssertTrue(app.buttons["game-landlord"].waitForExistence(timeout: 5))
+            for _ in 0..<3 where !option.isHittable { app.swipeUp() }
+            option.tap()
+            app.buttons["card-practice"].tap()
+            XCTAssertTrue(app.staticTexts["family-turn"].waitForExistence(timeout: 6))
+            if id == "goldenFlower" {
+                XCTAssertEqual(hand(in: app).count, 0)
+                app.buttons["flower-peek"].tap()
+                XCTAssertTrue(hand(in: app).firstMatch.waitForExistence(timeout: 4))
+                XCTAssertEqual(hand(in: app).count, 3)
+            } else {
+                if id == "tractor" {
+                    let suits = ["方块", "梅花", "红桃", "黑桃"]
+                    for (index, name) in suits.enumerated() {
+                        XCTAssertEqual(app.buttons["trump-\(index)"].label, name)
+                    }
+                    let card = hand(in: app).firstMatch
+                    XCTAssertTrue(suits.contains(where: { card.label.hasPrefix($0) }))
+                    app.buttons["trump-2"].tap()
+                }
+                XCTAssertTrue(app.buttons["family-hint"].waitForExistence(timeout: 6))
+                app.buttons["family-hint"].tap()
+                XCTAssertTrue(app.buttons["family-play"].isEnabled)
+            }
+            capture("cards-" + id)
+            app.buttons["card-leave"].tap()
+            XCTAssertTrue(app.buttons["card-choose"].waitForExistence(timeout: 4))
+        }
+    }
+
+    private func hand(in app: XCUIApplication) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'family-card-'"))
+    }
+
+    func testDirectHostAndAdjustWaitingRoom() throws {
+        let app = try launchHost()
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-create"].tap()
+        let edit = app.buttons["card-edit-room"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["nearby-scan"].exists)
+        let code = app.staticTexts["nearby-room-code"]
+        XCTAssertTrue(code.isHittable)
+        let originalCode = code.label
+        XCTAssertEqual(originalCode.count, 4)
+        capture("landlord-room")
+        edit.tap()
+        XCTAssertTrue(app.segmentedControls["card-people"].waitForExistence(timeout: 4))
+        app.segmentedControls["card-people"].buttons.firstMatch.tap()
+        app.buttons["card-apply-room"].tap()
+        XCTAssertEqual(code.label, originalCode)
+        if !app.staticTexts["电脑 1"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["电脑 1"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["nearby-start"].isEnabled)
+        app.buttons["card-leave-lobby"].tap()
+        app.buttons["离开"].tap()
+        XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+    }
+
+    func testHostRecoveryAcrossRelaunchAndIsolatedRuns() throws {
+        let run = UUID()
+        let app = try launchHost(run)
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-create"].tap()
+        let code = app.staticTexts["nearby-room-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 8))
+        let original = code.label
+        app.terminate()
+
+        let separate = try launchHost()
+        XCTAssertFalse(separate.buttons["card-recovery"].exists)
+        separate.terminate()
+
+        let returning = try launchHost(run)
+        XCTAssertTrue(returning.buttons["card-recovery"].waitForExistence(timeout: 6))
+        returning.buttons["card-create"].tap()
+        let resume = returning.buttons["resume-host"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 6))
+        XCTAssertTrue(returning.buttons["discard-host"].exists)
+        XCTAssertFalse(returning.buttons["创建房间"].exists)
+        capture("card-recovery")
+        resume.tap()
+        let restored = returning.staticTexts["nearby-room-code"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 8))
+        XCTAssertEqual(restored.label, original)
+        capture("card-restored")
+        returning.terminate()
+
+        let discard = try launchHost(run)
+        XCTAssertTrue(discard.buttons["card-recovery"].waitForExistence(timeout: 6))
+        discard.buttons["card-recovery"].tap()
+        discard.buttons["discard-host"].tap()
+        // SwiftUI can expose both the action sheet row and its label as buttons.
+        discard.buttons.matching(identifier: "confirm-discard-host").firstMatch.tap()
+        XCTAssertTrue(discard.buttons["card-create"].waitForExistence(timeout: 6))
+        XCTAssertFalse(discard.buttons["card-recovery"].exists)
+        discard.buttons["card-create"].tap()
+        XCTAssertTrue(discard.buttons["card-edit-room"].waitForExistence(timeout: 8))
+        discard.buttons["card-leave-lobby"].tap()
+        discard.buttons["离开"].tap()
+        XCTAssertTrue(discard.buttons["card-create"].waitForExistence(timeout: 6))
+    }
+
+    func testCustomRoomRulesRestoreAndReset() throws {
+        let run = UUID()
+        let app = try launchHost(run)
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-rules"].tap()
+        let practice = app.switches["rule-v1-distinct"].firstMatch
+        XCTAssertTrue(practice.waitForExistence(timeout: 5))
+        practice.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["card-reset-rules"].waitForExistence(timeout: 4))
+        app.buttons["card-close-rules"].tap()
+        app.buttons["card-create"].tap()
+        let code = app.staticTexts["nearby-room-code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 8))
+        let original = code.label
+        XCTAssertFalse(app.staticTexts["change-v1-distinct"].exists)
+        app.buttons["card-edit-room"].tap()
+        let rule = app.switches["rule-v1-distinct"].firstMatch
+        XCTAssertTrue(rule.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["card-reset-rules"].exists)
+        rule.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["card-reset-rules"].waitForExistence(timeout: 4))
+        capture("rules-editor")
+        app.buttons["card-apply-room"].tap()
+        XCTAssertTrue(app.staticTexts["change-v1-distinct"].waitForExistence(timeout: 5))
+        XCTAssertEqual(original, code.label)
+        capture("custom-room")
+        app.terminate()
+
+        let returning = try launchHost(run)
+        returning.buttons["card-recovery"].tap()
+        XCTAssertTrue(returning.staticTexts["change-v1-distinct"].waitForExistence(timeout: 5))
+        returning.buttons["resume-host"].tap()
+        XCTAssertTrue(returning.staticTexts["nearby-room-code"].waitForExistence(timeout: 8))
+        XCTAssertEqual(original, returning.staticTexts["nearby-room-code"].label)
+        XCTAssertTrue(returning.staticTexts["change-v1-distinct"].exists)
+        returning.buttons["card-edit-room"].tap()
+        returning.buttons["card-reset-rules"].tap()
+        returning.buttons["card-apply-room"].tap()
+        XCTAssertTrue(returning.staticTexts["change-v1-distinct"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(original, returning.staticTexts["nearby-room-code"].label)
+        returning.buttons["card-leave-lobby"].tap()
+        returning.buttons["离开"].tap()
+        returning.buttons["card-choose"].tap()
+        returning.buttons["game-landlord"].tap()
+        returning.buttons["card-rules"].tap()
+        XCTAssertTrue(returning.buttons["card-reset-rules"].waitForExistence(timeout: 4))
+    }
+
+    func testEnglishGuestSeesCustomRulesBeforeJoiningByCode() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch("en", arguments: ["--ui-test-host", "--ui-test-invite"], hostRun: UUID())
+        app.buttons["card-nearby"].tap()
+        let room = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nearby-room-'")).firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 8))
+        let code = String(room.identifier.suffix(36))
+        let field = app.textFields["nearby-code"]
+        field.tap()
+        field.typeText(String(code.prefix(4)))
+        app.buttons["nearby-code-join"].tap()
+        XCTAssertTrue(app.buttons["nearby-join-preview"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["change-v1-last"].label.contains("1 point"))
+        XCTAssertTrue(app.staticTexts["change-v1-full"].label.contains("triple"))
+        capture("guest-preview-en")
+        app.buttons["card-lobby-rules"].tap()
+        let scoring = app.staticTexts["card-scoring"]
+        for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
+        XCTAssertTrue(scoring.label.contains("Each card left costs 1 point"))
+        capture("guest-scoring-en")
+        #else
+        throw XCTSkip("Loopback UI tests use the Debug simulator build")
+        #endif
+    }
+
+    func testCustomGuestPreviewAndRuleChange() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-invite"], hostRun: UUID())
+        app.buttons["card-nearby"].tap()
+        let room = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nearby-room-'")).firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 8))
+        room.tap()
+        let join = app.buttons["nearby-join-preview"]
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        for key in ["change-v1-full", "change-v1-last"] {
+            XCTAssertTrue(app.staticTexts[key].isHittable)
+        }
+        capture("guest-preview")
+        app.buttons["card-lobby-rules"].tap()
+        XCTAssertTrue(app.staticTexts["change-v1-full"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.switches["rule-v1-full"].exists)
+        app.buttons["card-close-rules"].tap()
+        join.tap()
+        let confirm = app.buttons["card-confirm-rules"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["change-v1-full"].exists)
+        XCTAssertTrue(app.staticTexts["standard-v1-full"].exists)
+        XCTAssertTrue(app.staticTexts["change-v1-last"].exists)
+        capture("guest-confirm")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["change-v1-last"].exists)
+        app.buttons["card-leave-lobby"].tap()
+        #else
+        throw XCTSkip("Loopback UI tests use the Debug simulator build")
+        #endif
+    }
+
+    private func launchHost(_ run: UUID = UUID()) throws -> XCUIApplication {
+        #if DEBUG && targetEnvironment(simulator)
+        return launch(arguments: ["--ui-test-host"], hostRun: run)
+        #else
+        throw XCTSkip("The local host entitlement fixture requires a Debug simulator build")
+        #endif
+    }
+
+    private func launch(_ language: String = "zh-Hans", arguments: [String] = [],
+                        hostRun: UUID? = nil) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "zh_CN",
                                "--isolated-practice"] + arguments
+        if let hostRun { app.launchEnvironment["CARDS_HOST_TEST"] = hostRun.uuidString }
         app.launch()
         XCTAssertTrue(app.buttons["card-nearby"].waitForExistence(timeout: 8))
         return app

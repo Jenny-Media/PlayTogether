@@ -12,6 +12,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
     private let parseInvite: @MainActor (URL) -> UUID?
     private let roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)?
     private let previewBeforeJoining: Bool
+    private let inviteFirst: Bool
     private let waitingLabel: LocalizedStringKey?
     private let host: (@MainActor () throws -> Void)?
     private let authorizeStart: @MainActor () -> Bool
@@ -32,6 +33,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 parseInvite: @escaping @MainActor (URL) -> UUID?,
                 roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)? = nil,
                 previewBeforeJoining: Bool = false,
+                inviteFirst: Bool = false,
                 waitingLabel: LocalizedStringKey? = nil,
                 host: (@MainActor () throws -> Void)?,
                 authorizeStart: @escaping @MainActor () -> Bool,
@@ -45,6 +47,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         self.parseInvite = parseInvite
         self.roomDetails = roomDetails
         self.previewBeforeJoining = previewBeforeJoining
+        self.inviteFirst = inviteFirst
         self.waitingLabel = waitingLabel
         self.host = host
         self.authorizeStart = authorizeStart
@@ -54,6 +57,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
 
     public var body: some View {
         List {
+            if inviteFirst, session.isHost, let snapshot = session.snapshot {
+                invitationSection(snapshot)
+            }
             header
             if let snapshot = session.snapshot {
                 waitingRoom(snapshot)
@@ -218,6 +224,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
             }
         }
         .disabled(room.admission == .full)
+        .accessibilityIdentifier(invitation == room.id ? "nearby-join-preview" : "nearby-room-" + room.id.uuidString)
     }
 
     private func joinRoom(_ room: NearbyService.Advertisement) {
@@ -257,7 +264,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                     guard authorizeStart() else { return }
                     do { try session.start() } catch { message = .startFailed }
                 }
-                .disabled(session.status != .hosting || snapshot.seats.contains { seat in
+                .disabled(session.status != .hosting || snapshot.ruleReview != nil || snapshot.seats.contains { seat in
                     (seat.status == .open || seat.status == .disconnected) &&
                         session.hostRoom?.game.requiresPlayer(at: seat.id) != false
                 })
@@ -266,8 +273,25 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 Text(labels(.waitingForHost))
             }
         }
-        if session.isHost {
-            Section(labels(.invite)) {
+        if session.isHost && !inviteFirst { invitationSection(snapshot) }
+    }
+
+    @ViewBuilder private func invitationSection(_ snapshot: RoomSnapshot<Game.View>) -> some View {
+        Section(labels(.invite)) {
+            if inviteFirst, !typeSize.isAccessibilitySize, let url = inviteURL(snapshot.roomID) {
+                HStack(spacing: 12) {
+                    InvitationQRCode(url: url, labels: labels).frame(maxWidth: 156)
+                    VStack(spacing: 12) {
+                        Text(verbatim: NearbyService.shortCode(for: snapshot.roomID))
+                            .font(.largeTitle.monospaced().bold())
+                            .textSelection(.enabled)
+                            .speechSpellsOutCharacters()
+                            .accessibilityIdentifier("nearby-room-code")
+                        ShareLink(item: url) { Label(labels(.share), systemImage: "square.and.arrow.up") }
+                            .buttonStyle(.bordered).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity)
+                }
+            } else {
                 VStack(spacing: 12) {
                     Text(verbatim: NearbyService.shortCode(for: snapshot.roomID))
                         .font(.largeTitle.monospaced().bold())

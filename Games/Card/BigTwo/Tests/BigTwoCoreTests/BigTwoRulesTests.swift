@@ -65,4 +65,29 @@ final class BigTwoRulesTests: XCTestCase {
         XCTAssertEqual(BigTwoRules.scoreChanges(counts: [13, 13, 13, 0]), [-39, -39, -39, 117])
         XCTAssertEqual(BigTwoRules.scoreChanges(counts: [13, 13, 1, 3]), [0, 0, 0, 0])
     }
+
+    func testOptionalLowStraightAndRematch() throws {
+        let low = cards("A♠ 2♠ 3♣ 4♠ 5♦")
+        XCTAssertNil(BigTwoRules.kind(of: low))
+        let wheel = try XCTUnwrap(BigTwoPlay(low, by: 1, lowAce: true))
+        XCTAssertEqual(wheel.kind, .straight)
+        XCTAssertTrue(try play("3♣ 4♦ 5♥ 6♠ 7♣").beats(wheel))
+        let stronger = try XCTUnwrap(BigTwoPlay(cards("A♦ 2♦ 3♣ 4♠ 5♠"), by: 1, lowAce: true))
+        XCTAssertTrue(stronger.beats(wheel))
+        XCTAssertEqual(BigTwoRules.kind(of: cards("A♣ 2♣ 3♣ 4♣ 5♣"), lowAce: true), .straightFlush)
+        XCTAssertNil(BigTwoRules.kind(of: cards("2♣ 3♣ 4♣ 5♥ 6♣"), lowAce: true))
+        var game = BigTwoGame(seed: 75, lowAce: true)
+        while let seat = game.turn {
+            let view = game.view(for: seat)
+            XCTAssertTrue(view.lowAce)
+            let move = try XCTUnwrap(view.computerMove())
+            guard game.play(move, by: seat) && game.moveCount < 250 else { return XCTFail() }
+        }
+        let data = try JSONEncoder().encode(game)
+        let copy = try JSONDecoder().decode(BigTwoGame.self, from: data)
+        XCTAssertEqual(game, copy)
+        XCTAssertTrue(try XCTUnwrap(copy.nextRound()).lowAce)
+        let bad = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "v1-wheel", with: "standard")
+        XCTAssertThrowsError(try JSONDecoder().decode(BigTwoGame.self, from: Data(bad.utf8)))
+    }
 }

@@ -1,5 +1,6 @@
 import BigTwoCore
 import CardKit
+import ChineseCards
 import Foundation
 @testable import PlayTogetherKit
 import PlayTogetherUI
@@ -48,6 +49,22 @@ final class NearbyCardTests: XCTestCase {
         try await until { resumed.snapshot?.phase == .playing }
         XCTAssertEqual(resumed.snapshot?.viewer, before.viewer)
         XCTAssertEqual(resumed.snapshot?.game, before.game)
+    }
+
+    func testIsolatedGuestHistorySurvivesRelaunchAndStaysSeparate() throws {
+        let run = UUID().uuidString
+        let directory = CardReservation.historyDirectory(run: run)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertEqual(CardReservation.historyDirectory(run: nil), URL.applicationSupportDirectory)
+        XCTAssertNotEqual(directory, URL.applicationSupportDirectory)
+        let key = Data(repeating: 1, count: 32)
+        let record = CardInvite.service.record(id: UUID(), name: "Lin", publicKey: key,
+                                               metadata: ["join": "open", "game": "runFast.3.3.v1-full-last"])
+        let ad = try XCTUnwrap(CardInvite.service.advertisement(from: record, endpoint: .hostPort(host: "localhost", port: 1000)))
+        let history = NearbySeatHistory.card
+        let token = try history.token(for: ad, directory: directory)
+        XCTAssertEqual(try history.savedToken(for: ad, in: CardReservation.historyDirectory(run: run)), token)
+        XCTAssertThrowsError(try history.savedToken(for: ad, in: CardReservation.historyDirectory(run: UUID().uuidString)))
     }
 
     func testCardDropUsesOnlyTheDraggedCardOrItsSelectedGroup() throws {
@@ -110,11 +127,11 @@ final class NearbyCardTests: XCTestCase {
         XCTAssertEqual(room.seats.map(\.status), [.host, .open, .open, .computer])
         XCTAssertNil(room.hostSnapshot.game)
         var match = room.game
-        let seat = try XCTUnwrap(match.board.turn)
-        let other = match.view(for: (seat + 1) % 4).visible
+        let seat = try XCTUnwrap(match.board?.turn)
+        let other = try XCTUnwrap(match.view(for: (seat + 1) % 4).visible)
         let actor = match.view(for: seat)
-        XCTAssertTrue(Set(actor.visible.hand).isDisjoint(with: other.hand))
-        XCTAssertTrue(match.view(for: -1).visible.hand.isEmpty)
+        XCTAssertTrue(Set(try XCTUnwrap(actor.visible).hand).isDisjoint(with: other.hand))
+        XCTAssertTrue(try XCTUnwrap(match.view(for: -1).visible).hand.isEmpty)
         XCTAssertThrowsError(try match.apply(.pass, by: seat))
         XCTAssertThrowsError(try match.nextRound())
         XCTAssertEqual(match, room.game)
@@ -124,10 +141,10 @@ final class NearbyCardTests: XCTestCase {
 
         // Every remaining card beats 3♦, but the next player cannot play someone else's card.
         try match.apply(.play([BigTwoRules.openingCard]), by: seat)
-        let foreign = try XCTUnwrap(match.view(for: seat).visible.hand.first)
-        let next = try XCTUnwrap(match.board.turn)
+        let foreign = try XCTUnwrap(match.view(for: seat).visible?.hand.first)
+        let next = try XCTUnwrap(match.board?.turn)
         XCTAssertThrowsError(try match.apply(.play([foreign]), by: next))
-        XCTAssertEqual(match.board.moveCount, 1)
+        XCTAssertEqual(match.board?.moveCount, 1)
     }
 
     @MainActor
@@ -160,14 +177,14 @@ final class NearbyCardTests: XCTestCase {
         }
         try host.start()
         try await until { clients.allSatisfy { $0.snapshot?.phase == .playing } }
-        var expected = room.game.board
+        var expected = try XCTUnwrap(room.game.board)
         var interrupted = false
         while let seat = expected.turn {
             let move = try XCTUnwrap(expected.view(for: seat).computerMove())
             let computer = seat >= humanCount
             if !interrupted && expected.moveCount > 0 && (computer || humanCount == 4 && seat == 1) {
                 let before = try XCTUnwrap(guest.snapshot)
-                let hand = try XCTUnwrap(before.game?.visible.hand)
+                let hand = try XCTUnwrap(before.game?.visible?.hand)
                 var local = CardHand(hand)
                 XCTAssertTrue(local.move(from: 0, to: hand.count - 1))
                 guest.background()
@@ -180,10 +197,10 @@ final class NearbyCardTests: XCTestCase {
                 }
                 XCTAssertEqual(guest.snapshot?.viewer, before.viewer)
                 XCTAssertEqual(guest.snapshot?.game, before.game)
-                XCTAssertTrue(local.update(try XCTUnwrap(guest.snapshot?.game?.visible.hand)))
+                XCTAssertTrue(local.update(try XCTUnwrap(guest.snapshot?.game?.visible?.hand)))
                 XCTAssertEqual(local.cards.last, hand.first)
                 if computer {
-                    XCTAssertThrowsError(try host.submitCardComputer(move, at: seat, revision: before.revision)) {
+                    XCTAssertThrowsError(try host.submitCardComputer(CardMove(move), at: seat, revision: before.revision)) {
                         XCTAssertEqual($0 as? RoomError, .staleRevision)
                     }
                 }
@@ -192,10 +209,10 @@ final class NearbyCardTests: XCTestCase {
 
             let revision = try XCTUnwrap(host.snapshot?.revision)
             if computer {
-                try host.submitCardComputer(move, at: seat, revision: revision)
+                try host.submitCardComputer(CardMove(move), at: seat, revision: revision)
             } else {
                 XCTAssertEqual(clients[seat].snapshot?.canAct, true)
-                try clients[seat].submit(move)
+                try clients[seat].submit(CardMove(move))
             }
             guard expected.play(move, by: seat) else { return XCTFail("Invalid computer choice") }
             try await until {
@@ -215,10 +232,10 @@ final class NearbyCardTests: XCTestCase {
         try await until { clients.allSatisfy { $0.snapshot?.phase == .playing } }
         for (viewer, client) in clients.enumerated() {
             let state = try XCTUnwrap(client.snapshot?.game)
-            XCTAssertEqual(state.visible, next.board.view(for: viewer))
-            XCTAssertEqual(state.visible.handNumber, 2)
-            XCTAssertEqual(state.visible.scores, expected.scores)
-            XCTAssertEqual(state.visible.hand.count, 13)
+            XCTAssertEqual(state.visible, next.board?.view(for: viewer))
+            XCTAssertEqual(state.visible?.handNumber, 2)
+            XCTAssertEqual(state.visible?.scores, expected.scores)
+            XCTAssertEqual(state.visible?.hand.count, 13)
             XCTAssertEqual(state.humanCount, humanCount)
         }
     }
@@ -246,12 +263,12 @@ final class NearbyCardTests: XCTestCase {
         try await until { guest.status == .joined }
         try original?.start()
         try await until { guest.snapshot?.phase == .playing }
-        let first = try XCTUnwrap(room.game.board.turn)
-        let move = try XCTUnwrap(room.game.board.computerMove())
-        if first == 0 { try original?.submit(move) }
-        else if first == 1 { try guest.submit(move) }
-        else { try original?.submitComputer(move, at: first) }
-        try await until { !guest.pendingAction && guest.snapshot?.game?.visible.moveCount == 1 }
+        let first = try XCTUnwrap(room.game.board?.turn)
+        let move = try XCTUnwrap(room.game.board?.computerMove())
+        if first == 0 { try original?.submit(CardMove(move)) }
+        else if first == 1 { try guest.submit(CardMove(move)) }
+        else { try original?.submitComputer(CardMove(move), at: first) }
+        try await until { !guest.pendingAction && guest.snapshot?.game?.visible?.moveCount == 1 }
         let before = try XCTUnwrap(guest.snapshot)
         let deal = try XCTUnwrap(original?.hostRoom?.game)
         guest.background()
@@ -273,6 +290,329 @@ final class NearbyCardTests: XCTestCase {
         XCTAssertEqual(restored.hostRoom?.game, deal)
         XCTAssertTrue(restored.leave())
         XCTAssertNil(try restored.savedHost())
+    }
+
+    @MainActor
+    func testEveryNewGameSwitchesFromBigTwoAndPlaysOverLoopback() async throws {
+        let setups = TableSetup.available.filter {
+            $0.game.variant != nil && $0.seats == $0.game.range.upperBound && $0.people == 2
+        }
+        for setup in setups {
+            let host = CardSession.forCards(), guest = CardSession.forCards()
+            defer { guest.leave(); host.leave() }
+            let room = try CardMatch.room(host: "A", humanCount: 4, computerName: "CPU")
+            try host.host(room, name: "A", advertise: false)
+            try await until { host.localAdvertisement != nil }
+            let first = try XCTUnwrap(host.localAdvertisement)
+            try guest.join(first, name: "B", token: UUID())
+            try await until { guest.status == .joined }
+            let n = setup.seats
+            let match = try CardMatch(setup: setup)
+            let bots = Array(repeating: "Bot", count: n - 2)
+            XCTAssertThrowsError(try host.configureFixedLobby(match, expected: room, computers: bots))
+            try host.configureFixedLobby(match, expected: XCTUnwrap(host.hostRoom), computers: bots)
+            try await until { guest.snapshot?.lobbyTitle == setup.advertisement }
+            XCTAssertEqual(host.localAdvertisement?.id, first.id)
+            XCTAssertEqual(host.localAdvertisement?.record["game"], setup.advertisement)
+            XCTAssertEqual(guest.snapshot?.seats.count, n)
+            XCTAssertEqual(guest.snapshot?.viewer, 1)
+            XCTAssertNil(guest.snapshot?.game)
+            let review = try XCTUnwrap(guest.snapshot?.ruleReview)
+            XCTAssertThrowsError(try host.start())
+            try guest.confirmRules(review.id)
+            try await until { host.snapshot?.ruleReview == nil }
+            try host.start()
+            try await until { guest.snapshot?.phase == .playing }
+            var step = 0
+            while let latest = host.hostRoom, case .player(let seat) = latest.game.turn {
+                step += 1
+                guard step < 700 else { return XCTFail("Stuck \(setup.id)") }
+                XCTAssertEqual(guest.snapshot?.game, latest.game.view(for: 1))
+                if step == 3 {
+                    let before = try XCTUnwrap(guest.snapshot?.game)
+                    guest.background()
+                    try await until { host.snapshot?.phase == .paused }
+                    guest.foreground()
+                    try await until { guest.status == .joined && guest.snapshot?.phase == .playing }
+                    XCTAssertEqual(guest.snapshot?.game, before)
+                    continue
+                }
+                let action = try XCTUnwrap(latest.game.view(for: seat).computerMove())
+                switch seat {
+                case 0: try host.submit(action)
+                case 1: try guest.submit(action)
+                default: try host.submitCardComputer(action, at: seat, revision: latest.revision)
+                }
+                try await until { !guest.pendingAction && guest.snapshot?.revision == latest.revision + 1 }
+            }
+            XCTAssertEqual(guest.snapshot?.phase, .finished)
+            let scores = try XCTUnwrap(guest.snapshot?.game?.player?.table.scores)
+            XCTAssertEqual(scores.reduce(0, +), 0)
+            let next = try XCTUnwrap(host.hostRoom).game.nextRound()
+            try host.rematch(game: next)
+            try await until { guest.snapshot?.phase == .playing }
+            XCTAssertEqual(guest.snapshot?.game?.player?.table.scores, scores)
+            XCTAssertEqual(guest.snapshot?.game?.player?.table.number, 2)
+            XCTAssertEqual(guest.snapshot?.game?.setup, setup)
+        }
+    }
+
+    func testRuleReviewBindsToGuestAndChangeAcrossRestoration() throws {
+        let setup = CardTitle(.runFast).standardRoom
+        var room = try CardMatch.room(host: "A", setup: setup, computerName: "CPU")
+        let token = UUID(), first = UUID(), second = UUID()
+        try room.join(name: "B", token: token, connection: first)
+        var custom = setup
+        custom.rules = .fullWings
+        try room.configureFixedLobby(CardMatch(setup: custom), expectedRevision: room.revision, computers: [])
+        let original = try XCTUnwrap(room.ruleReview)
+        XCTAssertEqual(original.seats, [1])
+        try room.join(name: "C", token: UUID(), connection: second)
+        XCTAssertThrowsError(try room.confirmLobbyRules(original.id, from: second))
+        XCTAssertThrowsError(try room.start())
+        custom.rules = .fullWingsCountLast
+        try room.configureFixedLobby(CardMatch(setup: custom), expectedRevision: room.revision, computers: [])
+        XCTAssertThrowsError(try room.confirmLobbyRules(original.id, from: first))
+        let current = try XCTUnwrap(room.ruleReview)
+        XCTAssertEqual(current.seats, [1, 2])
+        try room.confirmLobbyRules(current.id, from: second)
+        XCTAssertThrowsError(try room.start())
+        var saved = try JSONDecoder().decode(GameRoom<CardMatch>.self, from: JSONEncoder().encode(room))
+        XCTAssertTrue(saved.validCheckpoint)
+        XCTAssertEqual(saved.ruleReview?.id, current.id)
+        XCTAssertEqual(saved.ruleReview?.seats, [1])
+        let returning = UUID()
+        XCTAssertEqual(try saved.join(name: "B", token: token, connection: returning), 1)
+        try saved.confirmLobbyRules(current.id, from: returning)
+        XCTAssertNil(saved.ruleReview)
+
+        try room.leave(first)
+        XCTAssertNil(room.ruleReview)
+        try room.join(name: "D", token: UUID(), connection: UUID())
+        try room.start()
+        XCTAssertEqual(room.hostSnapshot.game?.setup, custom)
+        XCTAssertThrowsError(try room.configureFixedLobby(CardMatch(setup: setup), expectedRevision: room.revision, computers: []))
+    }
+
+    @MainActor
+    func testCustomPreviewRejectsStaleSettingsAndIncompatibleGuest() async throws {
+        let host = CardSession.forCards(), guest = CardSession.forCards()
+        let old = CardSession(service: CardInvite.service, gameID: "big-two.2")
+        defer { guest.leave(); old.leave(); host.leave() }
+        let initial = try CardMatch.room(host: "A", humanCount: 2, computerName: "CPU")
+        try host.host(initial, name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        let original = try XCTUnwrap(host.localAdvertisement)
+        try old.join(original, name: "Old", token: UUID())
+        try await until { old.status == .joined }
+        let custom = TableSetup(people: 2, rules: .lowAce)
+        let next = try CardMatch(setup: custom)
+        let bots = ["CPU 1", "CPU 2"]
+        XCTAssertThrowsError(try host.configureFixedLobby(next, expected: XCTUnwrap(host.hostRoom), computers: bots))
+        old.leave()
+        try await until { host.snapshot?.seats[1].status == .open }
+        try host.configureFixedLobby(next, expected: XCTUnwrap(host.hostRoom), computers: bots)
+        let endpoint = try XCTUnwrap(host.localAdvertisement)
+        XCTAssertEqual(endpoint.id, original.id)
+        XCTAssertEqual(endpoint.cardSetup, custom)
+        XCTAssertThrowsError(try old.join(endpoint, name: "Old", token: UUID()))
+        let token = UUID()
+        try guest.join(original, name: "B", token: token)
+        try await until { guest.error == .joinRejected }
+        XCTAssertEqual(host.snapshot?.seats[1].status, .open)
+        try guest.join(endpoint, name: "B", token: token)
+        try await until { guest.status == .joined }
+        XCTAssertNil(host.snapshot?.ruleReview)
+        try host.configureFixedLobby(initial.game, expected: XCTUnwrap(host.hostRoom), computers: bots)
+        try await until { guest.snapshot?.ruleReview != nil }
+        let outdated = try XCTUnwrap(guest.snapshot?.ruleReview)
+        try host.configureFixedLobby(next, expected: XCTUnwrap(host.hostRoom), computers: bots)
+        try await until { guest.snapshot?.ruleReview?.id != outdated.id }
+        XCTAssertThrowsError(try guest.confirmRules(outdated.id))
+        XCTAssertThrowsError(try host.start())
+        try guest.confirmRules(XCTUnwrap(guest.snapshot?.ruleReview?.id))
+        try await until { host.snapshot?.ruleReview == nil }
+        try host.start()
+        try await until { guest.snapshot?.phase == .playing }
+        XCTAssertEqual(guest.snapshot?.game?.setup, custom)
+        guest.background()
+        try await until { host.snapshot?.phase == .paused }
+        guest.foreground()
+        try await until { guest.status == .joined }
+        XCTAssertEqual(guest.snapshot?.game?.setup, custom)
+    }
+
+    func testLobbyNeverEvictsGuestsWhenChangingGames() throws {
+        var room = try CardMatch.room(host: "A", humanCount: 4, computerName: "Bot")
+        for name in ["B", "C", "D"] { try room.join(name: name, token: UUID(), connection: UUID()) }
+        let setup = TableSetup(game: CardTitle(.landlord), seats: 3, people: 3)
+        let original = room.seats
+        XCTAssertThrowsError(try room.configureFixedLobby(CardMatch(setup: setup), expectedRevision: room.revision,
+                                                          computers: []))
+        XCTAssertEqual(room.seats, original)
+        XCTAssertEqual(room.game.advertisedTitle, "big-two.4")
+    }
+
+    @MainActor
+    func testRediscoveryBeforeFirstJoinRequiresTheReviewedSetup() async throws {
+        let host = CardSession.forCards(), guest = CardSession.forCards()
+        defer { guest.leave(); host.leave() }
+        let room = try CardMatch.room(host: "A", humanCount: 4, computerName: "CPU")
+        try host.host(room, name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        let original = try XCTUnwrap(host.localAdvertisement)
+        guard case .hostPort(_, let port) = original.endpoint else { return XCTFail("Expected loopback") }
+        // Two addresses for one listener model rediscovery on another interface.
+        let preview = try XCTUnwrap(CardInvite.service.advertisement(
+            from: original.record, endpoint: .hostPort(host: "localhost", port: port)))
+        XCTAssertNotEqual(preview.endpoint, original.endpoint)
+        try guest.join(preview, name: "B", token: UUID())
+        guest.background()
+        let setup = TableSetup(game: CardTitle(.landlord), seats: 3, people: 3)
+        try host.configureFixedLobby(CardMatch(setup: setup), expected: room, computers: [])
+        guest.foreground()
+        guest.discovered([try XCTUnwrap(host.localAdvertisement)])
+        try await until { guest.status == .joined || guest.status == .failed }
+        XCTAssertEqual(guest.status, .failed)
+        XCTAssertEqual(guest.error, .joinRejected)
+        XCTAssertNil(guest.snapshot)
+        XCTAssertEqual(host.hostRoom?.seats[1].status, .open)
+        try guest.join(XCTUnwrap(host.localAdvertisement), name: "B", token: UUID())
+        try await until { guest.status == .joined }
+        XCTAssertEqual(guest.snapshot?.lobbyTitle, setup.advertisement)
+    }
+
+    @MainActor
+    func testReleasedGuestMustReviewAgainBeforeTakingAnOpenSeat() async throws {
+        for rediscover in [false, true] {
+            let host = CardSession.forCards(), guest = CardSession.forCards()
+            defer { guest.leave(); host.leave() }
+            let initial = try CardMatch.room(host: "A", humanCount: 2, computerName: "CPU")
+            try host.host(initial, name: "A", advertise: false)
+            try await until { host.localAdvertisement != nil }
+            let first = try XCTUnwrap(host.localAdvertisement)
+            let token = UUID()
+            try guest.join(first, name: "B", token: token)
+            try await until { guest.status == .joined }
+            let bots = ["CPU 1", "CPU 2"]
+            if !rediscover {
+                let lowAce = try CardMatch(setup: TableSetup(people: 2, rules: .lowAce))
+                try host.configureFixedLobby(lowAce, expected: XCTUnwrap(host.hostRoom), computers: bots)
+                try await until { guest.snapshot?.ruleReview != nil }
+                try guest.confirmRules(XCTUnwrap(guest.snapshot?.ruleReview?.id))
+                try await until { host.snapshot?.ruleReview == nil && guest.snapshot?.ruleReview == nil }
+            }
+            guest.background()
+            try await until { host.snapshot?.seats[1].status == .disconnected }
+            try host.openSeat(at: 1)
+            let setup = rediscover
+                ? TableSetup(game: CardTitle(.runFast), seats: 3, people: 2, rules: .fullWingsCountLast)
+                : initial.game.setup
+            try host.configureFixedLobby(CardMatch(setup: setup), expected: XCTUnwrap(host.hostRoom),
+                                         computers: rediscover ? ["CPU"] : bots)
+            let latest = try XCTUnwrap(host.localAdvertisement)
+            guest.foreground()
+            if rediscover {
+                guard case .hostPort(_, let port) = latest.endpoint else { return XCTFail("Expected loopback") }
+                let alternate = try XCTUnwrap(CardInvite.service.advertisement(
+                    from: latest.record, endpoint: .hostPort(host: "localhost", port: port)))
+                guest.discovered([alternate])
+            }
+            try await until { guest.status == .failed || guest.status == .joined }
+            XCTAssertEqual(guest.error, .joinRejected)
+            XCTAssertEqual(guest.rejectedRoomID, first.id)
+            XCTAssertNil(guest.snapshot)
+            XCTAssertEqual(host.snapshot?.seats[1].status, .open)
+            XCTAssertThrowsError(try host.start())
+            try guest.join(latest, name: "B", token: token)
+            try await until { guest.status == .joined }
+            XCTAssertNil(guest.rejectedRoomID)
+            try host.start()
+            try await until { guest.snapshot?.phase == .playing }
+            XCTAssertEqual(guest.snapshot?.game?.setup, setup)
+        }
+    }
+
+    func testReplacementBeforeRematchClearsTributeAndLevelsButRejoinKeepsDeal() throws {
+        for variant in [Variant.shangyou, .guandan, .tractor] {
+            let count = variant.seats.lowerBound
+            let setup = TableSetup(game: CardTitle(variant), seats: count, people: count,
+                                   rules: variant == .shangyou ? .standard : variant.rulesets[1])
+            var room = try CardMatch.room(host: "A", setup: setup, computerName: "CPU")
+            let connections = (0..<count).map { _ in UUID() }
+            let tokens = (0..<count).map { _ in UUID() }
+            for i in 1..<count {
+                try room.join(name: "Guest\(i)", token: tokens[i], connection: connections[i])
+            }
+            try room.start()
+            while case .player(let seat) = room.game.turn {
+                guard room.revision < 600 else { return XCTFail("Stuck in \(variant)") }
+                let move = try XCTUnwrap(room.game.view(for: seat).computerMove())
+                let action = RoomAction(revision: room.revision, move: move)
+                if seat == 0 { try room.submitHost(action) }
+                else { try room.submit(action, from: connections[seat]) }
+            }
+            room.disconnect(connections[1])
+            try room.rematch(game: room.game.nextRound())
+            XCTAssertEqual(room.phase, .lobby)
+            XCTAssertNil(room.hostSnapshot.game)
+            let saved = room.game
+            XCTAssertEqual(saved.deal?.table.number, 2)
+            var returning = room
+            try returning.join(name: "Guest1", token: tokens[1], connection: UUID())
+            try returning.start()
+            XCTAssertEqual(returning.game, saved)
+            // Even a live takeover before the first move must preserve the exposed cards.
+            let visible = returning.game.view(for: 0).player
+            returning.disconnect(connections[2])
+            try returning.replace(at: 2, name: "New", token: UUID(), connection: UUID())
+            XCTAssertEqual(returning.game.view(for: 0).player?.hand, visible?.hand)
+            XCTAssertEqual(returning.game.deal?.table.tribute, visible?.table.tribute)
+            XCTAssertEqual(returning.game.deal?.table.levels, visible?.table.levels)
+
+            try room.openSeat(at: 1)
+            try room.join(name: "New", token: UUID(), connection: UUID())
+            try room.start()
+            let table = try XCTUnwrap(room.game.deal?.table)
+            XCTAssertEqual(table.number, 1)
+            XCTAssertEqual(table.scores, Array(repeating: 0, count: count))
+            XCTAssertTrue(table.tribute.isEmpty)
+            XCTAssertEqual(table.levels, [2, 2])
+            XCTAssertEqual(table.dealer, 0)
+            XCTAssertEqual(table.rules, setup.rules)
+            XCTAssertEqual(try JSONDecoder().decode(CardMatch.self, from: JSONEncoder().encode(room.game)), room.game)
+        }
+    }
+
+    func testRestoredFourHumanBigTwoLobbyCanAddComputers() throws {
+        let old = try GameRoom(game: CardMatch(humanCount: 4), hostName: "A", allowsComputers: false)
+        let data = try JSONEncoder().encode(old)
+        var room = try JSONDecoder().decode(GameRoom<CardMatch>.self, from: data)
+        XCTAssertFalse(room.allowsComputers)
+        try room.configureFixedLobby(CardMatch(humanCount: 2), expectedRevision: room.revision,
+                                     computers: ["C", "D"])
+        XCTAssertEqual(room.seats.map(\.status), [.host, .open, .computer, .computer])
+        XCTAssertEqual(room.id, old.id)
+        let updated = try JSONDecoder().decode(GameRoom<CardMatch>.self, from: JSONEncoder().encode(room))
+        XCTAssertTrue(updated.allowsComputers)
+        XCTAssertEqual(updated.game.advertisedTitle, "big-two.2")
+    }
+
+    func testGuestReplacementKeepsTheCurrentHandsResultOnRematch() throws {
+        let setup = TableSetup(game: CardTitle(.goldenFlower), seats: 2, people: 2)
+        var room = try CardMatch.room(host: "A", setup: setup, computerName: "CPU")
+        let guest = UUID()
+        try room.join(name: "B", token: UUID(), connection: guest)
+        try room.start()
+        try room.submitHost(.init(revision: room.revision, move: .action(.peek)))
+        room.disconnect(guest)
+        try room.openSeat(at: 1)
+        try room.replace(at: 1, name: "C", token: UUID(), connection: UUID())
+        try room.submitHost(.init(revision: room.revision, move: .action(.fold)))
+        XCTAssertEqual(room.game.deal?.table.scores, [-1, 1])
+        try room.rematch(game: room.game.nextRound())
+        XCTAssertEqual(room.game.deal?.table.scores, [-1, 1])
+        XCTAssertEqual(room.game.deal?.table.number, 2)
     }
 
     @MainActor

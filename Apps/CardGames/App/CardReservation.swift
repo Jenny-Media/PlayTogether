@@ -21,8 +21,17 @@ enum CardNickname {
 }
 
 enum CardReservation {
-    static func token(for room: NearbyService.Advertisement) throws -> UUID {
-        try NearbySeatHistory.card.token(for: room)
+    static func historyDirectory(run: String?) -> URL {
+        guard let run else { return .applicationSupportDirectory }
+        return URL.temporaryDirectory.appending(path: "CardGames.UITests").appending(path: run)
+    }
+
+    @MainActor static func canSwitch(to room: NearbyService.Advertisement) -> Bool {
+        NearbySeatHistory.card.canSwitch(to: room, directory: historyDirectory(run: CardTestRun.id))
+    }
+
+    @MainActor static func token(for room: NearbyService.Advertisement) throws -> UUID {
+        try NearbySeatHistory.card.token(for: room, directory: historyDirectory(run: CardTestRun.id))
     }
 
     static func token(room: UUID, hostKey: Data, directory: URL) throws -> UUID {

@@ -234,7 +234,7 @@ struct BigTwoHand: View {
         if view.isOpening && view.canAct && !selected.contains(BigTwoRules.openingCard) {
             return "首手须包含方块 3"
         }
-        guard let kind = BigTwoRules.kind(of: selected) else { return "请选择有效牌型" }
+        guard let kind = BigTwoRules.kind(of: selected, lowAce: view.lowAce) else { return "请选择有效牌型" }
         if view.canAct && !view.canPlay(selected) { return "请出相同张数且更大的牌" }
         return kind.name
     }
@@ -272,14 +272,17 @@ extension BigTwoKind {
     }
 }
 
-extension PlayingCard {
+extension CardSuit {
     var spoken: String {
-        let suitName: String = switch suit {
+        switch self {
         case .diamonds: GameLanguage.text("方块")
         case .clubs: GameLanguage.text("梅花")
         case .hearts: GameLanguage.text("红桃")
         case .spades: GameLanguage.text("黑桃")
         }
-        return "\(suitName) \(rank.label)"
     }
+}
+
+extension PlayingCard {
+    var spoken: String { "\(suit.spoken) \(rank.label)" }
 }

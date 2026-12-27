@@ -1,6 +1,440 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "创建房间": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Create Room" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Crear sala" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "建立房間" } }
+      }
+    },
+    "加入房间": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Join Room" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Unirse a sala" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "加入房間" } }
+      }
+    },
+    "与电脑牌友练习": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play against computers" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega contra la computadora" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "與電腦牌友練習" } }
+      }
+    },
+    "座位数": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Seats" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Asientos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "座位數" } }
+      }
+    },
+    "确定": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Confirmar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "確定" } }
+      }
+    },
+    "跟牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Following a play" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Responder a una jugada" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟牌" } }
+      }
+    },
+    "选择玩法": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose a game" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elegir juego" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "選擇玩法" } }
+      }
+    },
+    "更换玩法与人数": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Game and players" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juego y jugadores" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "更換玩法與人數" } }
+      }
+    },
+    "请保留已加入的座位，并确认牌友支持此玩法。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keep all joined players seated and check that everyone supports this game." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Conserva los asientos ocupados y comprueba que todos tengan este juego." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請保留已加入的座位，並確認牌友支援此玩法。" } }
+      }
+    },
+    "%@ · %lld 位牌友": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld players" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld jugadores" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友" } }
+      }
+    },
+    "%@ · %lld 位牌友，%lld 位电脑": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld people, %lld computers" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %lld computadoras" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友，%lld 位電腦" } }
+      }
+    },
+    "争上游": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Zheng Shangyou" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Zheng Shangyou" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "爭上游" } }
+      }
+    },
+    "五十K": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Five Ten King" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cinco, diez y rey" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "五十K" } }
+      }
+    },
+    "十三水": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chinese Poker" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Póquer chino" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "十三水" } }
+      }
+    },
+    "升级": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tractor" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tractor" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "升級" } }
+      }
+    },
+    "掼蛋": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Guan Dan" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Guan Dan" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "摜蛋" } }
+      }
+    },
+    "斗地主": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dou Dizhu" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dou Dizhu" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "鬥地主" } }
+      }
+    },
+    "炸金花": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Golden Flower" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Flor dorada" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "炸金花" } }
+      }
+    },
+    "红十": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red Tens" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dieces rojos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "紅十" } }
+      }
+    },
+    "跑得快": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Run Fast" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Corre rápido" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跑得快" } }
+      }
+    },
+    "上一轮": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous trick" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Baza anterior" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "上一輪" } }
+      }
+    },
+    "不叫": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No bid" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Paso" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "不叫" } }
+      }
+    },
+    "主牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Trump" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Triunfo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "主牌" } }
+      }
+    },
+    "加分": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Raise" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Subir" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "加分" } }
+      }
+    },
+    "叫分": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bid" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pujar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "叫分" } }
+      }
+    },
+    "后一道不能弱于前一道。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Each row must be at least as strong as the one above." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cada fila debe ser igual o más fuerte que la anterior." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "後一道不能弱於前一道。" } }
+      }
+    },
+    "地主": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Landlord" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Terrateniente" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "地主" } }
+      }
+    },
+    "大王": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Big joker" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comodín mayor" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "大王" } }
+      }
+    },
+    "小王": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Small joker" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comodín menor" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "小王" } }
+      }
+    },
+    "已摆好": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ready" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Listo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "已擺好" } }
+      }
+    },
+    "底牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Kitty" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Fondo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "底牌" } }
+      }
+    },
+    "弃牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Fold" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Retirarse" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "棄牌" } }
+      }
+    },
+    "总分池": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Points in play" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Puntos en juego" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "總分池" } }
+      }
+    },
+    "扣底 %lld/8": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bury %lld/8" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Apartar %lld/8" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "扣底 %lld/8" } }
+      }
+    },
+    "本局结束": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Hand complete" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Fin de la mano" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "本局結束" } }
+      }
+    },
+    "比牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Compare" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comparar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "比牌" } }
+      }
+    },
+    "看牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Look" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ver cartas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "看牌" } }
+      }
+    },
+    "确认摆牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm rows" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Confirmar filas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "確認擺牌" } }
+      }
+    },
+    "跟分 %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Call %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Igualar %lld" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟分 %lld" } }
+      }
+    },
+    "轮到 %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ to play" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Turno de %@" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輪到 %@" } }
+      }
+    },
+    "进贡与还贡": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tribute and return" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tributo y devolución" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "進貢與還貢" } }
+      }
+    },
+    "选择主牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose trump" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige el triunfo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "選擇主牌" } }
+      }
+    },
+    "重新领出": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "New lead" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Nueva salida" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "重新領出" } }
+      }
+    },
+    "按相同牌型和张数压过上家，或用更大的炸弹。其他人都不出时可重新领出。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Supera la misma combinación y longitud o juega una bomba superior. Si todos pasan, puedes salir con cualquier jugada válida." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按相同牌型和張數壓過上家，或用更大的炸彈。其他人都不出時可重新領出。" } }
+      }
+    },
+    "每人 17 张，依次叫 1–3 分或不叫。最高者拿 3 张底牌，对抗两位农民。无人叫分则重发。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Start with 17 cards. Bid 1–3 or pass. The highest bidder takes three extra cards and faces both farmers. All passes trigger a redeal." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Empieza con 17 cartas. Puja de 1 a 3 o pasa. Quien gane la puja recibe tres cartas y se enfrenta a los dos campesinos. Si todos pasan, se reparte de nuevo." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人 17 張，依次叫 1–3 分或不叫。最高者拿 3 張底牌，對抗兩位農民。無人叫分則重發。" } }
+      }
+    },
+    "每人 16 张，留 ♠2、去 ♠A。首出带 ♠3，能管必管。下家报单时出单须出最大。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Deal 16 each. Keep only the ♠2 among twos and remove ♠A. Open with ♠3. Beat a play if possible. If the next player has one card, lead your highest single when playing one." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, juega tu carta más alta al salir con una sola." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人 16 張，留 ♠2、去 ♠A。首出帶 ♠3，能管必管。下家報單時出單須出最大。" } }
+      }
+    },
+    "两副牌，对家组队。红桃级牌可配非王牌。头游所在队按队友名次升 1–3 级。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Two decks. Sit opposite your partner. Heart level cards can stand for any non-joker. The first finisher’s team advances 1–3 levels based on the partner’s place." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos barajas y parejas enfrentadas. El nivel de corazones sustituye a cualquier carta salvo comodines. El equipo que termina primero sube de 1 a 3 niveles según el puesto de su pareja." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "兩副牌，對家組隊。紅心級牌可配非王牌。頭游所在隊按隊友名次升 1–3 級。" } }
+      }
+    },
+    "按顺序选择 13 张牌，分成头道 3 张、中道 5 张、尾道 5 张。后一道不能弱于前一道。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Select 13 cards in order for rows of 3, 5 and 5. Each row must be at least as strong as the previous one." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige 13 cartas en orden para filas de 3, 5 y 5. Cada fila debe ser igual o más fuerte que la anterior." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按順序選擇 13 張牌，分成頭道 3 張、中道 5 張、尾道 5 張。後一道不能弱於前一道。" } }
+      }
+    },
+    "两副牌，对家组队。庄家选主、扣 8 张底牌。闲家抢到 80 分换庄。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Two decks and opposite partners. The dealer chooses trump and buries eight cards. Challengers take over at 80 points." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos barajas y parejas enfrentadas. Quien reparte elige el triunfo y aparta ocho cartas. Los rivales pasan a repartir con 80 puntos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "兩副牌，對家組隊。莊家選主、扣 8 張底牌。閒家搶到 80 分換莊。" } }
+      }
+    },
+    "按出完先后排名。下一局末游向头游进最大牌，头游还最小牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finish early to rank higher. Next hand, last gives first their highest card and receives the lowest in return." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Termina pronto para subir de puesto. En la siguiente mano el último da su carta mayor al primero y recibe la menor." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按出完先後排名。下一局末游向頭游進最大牌，頭游還最小牌。" } }
+      }
+    },
+    "两副牌，对家组队。用 5、10、K 组成炸弹，抢得分牌。先出完的一队收走余分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Two decks and opposite partners. Make 5-10-K bombs and capture points. The first team out takes the remaining points." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos barajas y parejas enfrentadas. Forma bombas de 5-10-K y captura puntos. La primera pareja en terminar gana los puntos restantes." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "兩副牌，對家組隊。用 5、10、K 組成炸彈，搶得分牌。先出完的一隊收走餘分。" } }
+      }
+    },
+    "持 ♥10 与 ♦10 的玩家暗中组队，兼持两张则一打多。先全队出完获胜。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The ♥10 and ♦10 holders are secret partners. Holding both means playing alone. First team out wins." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quienes tengan el 10♥ y el 10♦ son aliados secretos. Si tienes ambos juegas en solitario. Gana el primer equipo sin cartas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "持 ♥10 與 ♦10 的玩家暗中組隊，兼持兩張則一打多。先全隊出完獲勝。" } }
+      }
+    },
+    "每人三张，只计本局积分，无现金或奖品。可以暗跟、看牌、加分、比牌或弃牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Three cards each. Points only, no money or prizes. Play blind, look, raise, compare or fold." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tres cartas por persona. Solo puntos, sin dinero ni premios. Juega a ciegas, mira, sube, compara o retírate." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人三張，只計本局積分，無現金或獎品。可以暗跟、看牌、加分、比牌或棄牌。" } }
+      }
+    },
+    "单、对、三、三带一或一对、顺子、连对、飞机带单或对、四带二单或二对。炸弹、王炸、春天翻倍。地主输赢双份。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, runs, planes with wings and quads with two singles or pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, series, aviones con alas y póquer con dos cartas o parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶一或一對、順子、連對、飛機帶單或對、四帶二單或二對。炸彈、王炸、春天翻倍。地主輸贏雙份。" } }
+      }
+    },
+    "可出单、对、三、三带二、五张起顺子、两连对起、飞机和四带三。炸弹压普通牌。未出过牌双扣。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, triples with two, runs of 5+, consecutive pairs or triples and quads with three. Bombs beat regular plays. A full hand costs double." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可出單、對、三、三帶二、五張起順子、兩連對起、飛機和四帶三。炸彈壓普通牌。未出過牌雙扣。" } }
+      }
+    },
+    "单、对、三、三带对、五张顺、三连对或两连三。同花顺压五炸，六炸更大，四王最大。下一局自动进还贡，双大王抗贡。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, full houses, five-card straights, three pairs or two triples in sequence. Straight flush beats a five-card bomb, six beats that, four jokers beat all. Tribute is automatic unless blocked by both big jokers." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, full, escaleras de cinco y series de tres parejas o dos tríos. La escalera de color supera la bomba de cinco, pero pierde con seis. Cuatro comodines ganan siempre. Los dos comodines mayores evitan el tributo automático." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶對、五張順、三連對或兩連三。同花順壓五炸，六炸更大，四王最大。下一局自動進還貢，雙大王抗貢。" } }
+      }
+    },
+    "轻点手牌依次排入，点已排的牌可撤回。头道只比高牌、对子、三条。逐家逐道比较，胜一道得 1 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap cards in order and tap again to remove. The front allows high card, pair or trips. Compare each row with every rival. Win one point per row." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca las cartas en orden y vuelve a tocarlas para quitarlas. La primera fila admite carta alta, pareja o trío. Compara cada fila con cada rival. Gana un punto por fila." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點手牌依次排入，點已排的牌可撤回。頭道只比高牌、對子、三條。逐家逐道比較，勝一道得 1 分。" } }
+      }
+    },
+    "可领单、对或同花连续对子。跟同门，优先跟拖拉机和对子，缺门可主杀。5 计 5 分，10 和 K 各 10 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lead one card, a pair or consecutive pairs of one suit. Follow suit and match consecutive pairs or pairs if possible. Trump when void. Fives score 5, tens and kings 10." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sal con carta, pareja o parejas consecutivas del mismo palo. Sigue el palo y las parejas consecutivas o parejas si puedes. Sin ese palo puedes fallar. Los cincos valen 5, los dieces y reyes 10." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "可領單、對或同花連續對子。跟同門，優先跟拖拉機和對子，缺門可主殺。5 計 5 分，10 和 K 各 10 分。" } }
+      }
+    },
+    "单、对、三、三带对、顺子、连对、连三和炸弹。名次每差一位相差 2 分，所有人的得分之和为零。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Places are two points apart. Scores sum to zero." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, full, escaleras, parejas o tríos seguidos y bombas. Dos puntos separan cada puesto. La suma es cero." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶對、順子、連對、連三和炸彈。名次每差一位相差 2 分，所有人的得分之和為零。" } }
+      }
+    },
+    "单、对、三、三带对、顺子、连对、连三。炸弹从小到大为杂色五十K、同花五十K、四张及以上、四王。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play singles, pairs, triples, full houses, straights and runs of pairs or triples. Bombs rank from mixed 5-10-K to suited 5-10-K, four or more alike and four jokers." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega cartas, parejas, tríos, full, escaleras y series de parejas o tríos. Las bombas van de 5-10-K mixto a 5-10-K del mismo palo, cuatro o más iguales y cuatro comodines." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、三帶對、順子、連對、連三。炸彈從小到大為雜色五十K、同花五十K、四張及以上、四王。" } }
+      }
+    },
+    "单、对、三、顺子、连对、连三、四张炸弹。红十单张最大，双红十压炸弹。每人按对方人数计输赢。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Singles, pairs, triples, runs and four-card bombs. A red ten is the highest single. Both red tens beat bombs. Gain or lose one point per opponent." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas, parejas, tríos, series y bombas de cuatro. El diez rojo es la carta más alta. Ambos dieces rojos vencen las bombas. Gana o pierde un punto por rival." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "單、對、三、順子、連對、連三、四張炸彈。紅十單張最大，雙紅十壓炸彈。每人按對方人數計輸贏。" } }
+      }
+    },
+    "每人起始出 1 分，跟分上限 5。看牌后翻倍，比牌再翻倍，平牌挑战方负。豹子、同花顺、同花、顺子、对子、高牌依次递减。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Start at one point each, base capped at five. Looking doubles the cost, comparing doubles it again. Challenger loses ties. Trips beat straight flush, flush, straight, pair and high card in that order." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cada uno aporta un punto, base máxima de cinco. Mirar duplica el coste y comparar vuelve a duplicarlo. En empate pierde quien reta. De mayor a menor, trío, escalera de color, color, escalera, pareja y carta alta." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每人起始出 1 分，跟分上限 5。看牌後翻倍，比牌再翻倍，平牌挑戰方負。豹子、同花順、同花、順子、對子、高牌依次遞減。" } }
+      }
+    },
     "接替申请 %lld": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Seat request %lld" } },
@@ -253,11 +687,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "加入" } }
       }
     },
-    "加入和重新连接免费。只有自己可以看到手牌。": {
+    "加入和重新连接免费。部分玩法会在结算时亮牌。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Joining and reconnecting are free. Only you can see your hand." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Unirte y volver a conectarte es gratis. Solo tú puedes ver tu mano." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "加入和重新連線皆免費。只有自己可以看到手牌。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Joining and reconnecting are free. Some games reveal hands at showdown." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Unirte y volver a conectarte es gratis. En algunos juegos se muestran las cartas al final de la mano." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "加入和重新連線皆免費。部分玩法會在結算時亮牌。" } }
       }
     },
     "加入朋友的牌局": {
@@ -1177,11 +1611,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "購買記錄已更新。" } }
       }
     },
-    "跟牌必须张数相同且更大。五张牌从小到大为顺子、同花、葫芦、四带一、同花顺。顺子中 A 只能作大牌，2 不参与。": {
+    "跟牌必须张数相同且更大。五张牌从小到大为顺子、同花、葫芦、四带一、同花顺。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Beat the previous play with the same number of cards. From lowest to highest, five-card hands are straight, flush, full house, four of a kind plus one card, and straight flush. Aces are high in straights. Twos can’t be part of a straight." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Supera la jugada anterior con el mismo número de cartas. De menor a mayor, las jugadas de cinco cartas son escalera, color, full, póquer con una carta más y escalera de color. En las escaleras, el as solo cuenta como carta alta y el 2 no se admite." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟牌必須張數相同且更大。五張牌由小到大為順子、同花、葫蘆、鐵支加一張、同花順。順子中 A 只能作大牌，2 不參與。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Beat the previous play with the same number of cards. From lowest to highest, five-card hands are straight, flush, full house, four of a kind plus one card, and straight flush." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Supera la jugada anterior con el mismo número de cartas. De menor a mayor, las jugadas de cinco cartas son escalera, color, full, póquer con una carta más y escalera de color." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟牌必須張數相同且更大。五張牌由小到大為順子、同花、葫蘆、鐵支加一張、同花順。" } }
       }
     },
     "轮到%@出牌": {
@@ -1392,6 +1826,426 @@
         "en": { "stringUnit": { "state": "translated", "value": "Spades" } },
         "es": { "stringUnit": { "state": "translated", "value": "Picas" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "黑桃" } }
+      }
+    },
+    "允许 A2345": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Allow A2345" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Permitir A2345" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "允許 A2345" } }
+      }
+    },
+    "A2345 是最小的顺子，同花顺也一样。2 只可用于此顺子。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A2345 is the lowest straight or straight flush. No other straight can include a 2." } },
+        "es": { "stringUnit": { "state": "translated", "value": "A2345 es la escalera más baja, también de color. Solo esta escalera admite el 2." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "A2345 是最小的順子，同花順也一樣。2 只可用於此順子。" } }
+      }
+    },
+    "顺子中 A 只能作大牌，2 不参与。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Aces are high in straights. Twos are excluded." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El as solo vale alto en escaleras. No se admite el 2." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "順子中 A 只能作大牌，2 不參與。" } }
+      }
+    },
+    "四带二单须不同点": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Require distinct singles with a four" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos cartas distintas con póquer" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶二單須不同點" } }
+      }
+    },
+    "四带二单不能带一对或双王。例如 6666＋78 可以，6666＋77 不行。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Four with two singles cannot carry a pair or both jokers. 6666 + 78 is legal, 6666 + 77 is not." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El póquer con dos cartas sueltas no admite una pareja ni ambos comodines. Vale 6666 + 78, pero no 6666 + 77." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶二單不能帶一對或雙王。例如 6666＋78 可以，6666＋77 不行。" } }
+      }
+    },
+    "四带二单可带一对或双王。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A four with two singles may carry a pair or both jokers." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El póquer con dos cartas sueltas admite una pareja o ambos comodines." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶二單可帶一對或雙王。" } }
+      }
+    },
+    "末手禁三带一": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No three plus one to finish" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sin trío más una al cerrar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "末手禁三帶一" } }
+      }
+    },
+    "最后一手不能三带一，飞机也不能每组三张只带一张。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You can’t go out with a triple plus one or a plane with one extra card per triple." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se puede cerrar con un trío más una carta ni con un avión con una carta por trío." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "最後一手不能三帶一，飛機也不能每組三張只帶一張。" } }
+      }
+    },
+    "最后一手可三带一，飞机也可每组三张带一张。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "To go out, a triple or each triple in a plane may carry just one extra card." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Para cerrar, un trío o cada trío de un avión puede llevar una sola carta." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "最後一手可三帶一，飛機也可每組三張帶一張。" } }
+      }
+    },
+    "剩一张扣分": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Count the last card" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Contar la última carta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "剩一張扣分" } }
+      }
+    },
+    "剩一张也扣 1 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "One card left costs 1 point." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quedarse con una carta cuesta 1 punto." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "剩一張也扣 1 分。" } }
+      }
+    },
+    "剩一张免扣。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "One card left costs no points." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quedarse con una carta no cuesta puntos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "剩一張免扣。" } }
+      }
+    },
+    "双下大贡先出": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Higher tribute leads" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sale el tributo más alto" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雙下大貢先出" } }
+      }
+    },
+    "双下时，贡牌较大者向头游进贡并先出。同点时由座号较大的输家先出。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "After a double loss, the higher tribute goes to the winner and its giver leads. The higher seat number breaks ties." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si pierden ambos compañeros, quien dé el tributo mayor al ganador sale primero. En empate sale el asiento con número más alto." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雙下時，貢牌較大者向頭游進貢並先出。同點時由座號較大的輸家先出。" } }
+      }
+    },
+    "双下时，若需进贡，座号较大的输家向头游进贡并先出。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "After a double loss, the higher-numbered losing seat gives tribute to the winner and leads unless tribute is blocked." } },
+        "es": { "stringUnit": { "state": "translated", "value": "En derrota doble, el perdedor con mayor número de asiento tributa al ganador y sale, salvo exención." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雙下時，若需進貢，座號較大的輸家向頭游進貢並先出。" } }
+      }
+    },
+    "抠底固定两倍": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Fixed 2× bottom bonus" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Fondo siempre al doble" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "摳底固定兩倍" } }
+      }
+    },
+    "闲家抠底时，底牌分固定翻倍。用对子抠底也只算 2 倍。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "When attackers take the last trick, buried points always count twice, even with a pair." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si los atacantes ganan la última baza, el fondo vale el doble, incluso con pareja." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "閒家摳底時，底牌分固定翻倍。用對子摳底也只算 2 倍。" } }
+      }
+    },
+    "闲家抠底时，底牌分乘以每人末轮出牌张数的两倍。单张 2 倍，对子 4 倍。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Attackers winning the last trick multiply buried points by twice the lead length. A single gives 2×, a pair 4×." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si los atacantes ganan la última baza, el fondo se multiplica por el doble de cartas de salida. Una carta da 2× y una pareja 4×." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "閒家摳底時，底牌分乘以每人末輪出牌張數的兩倍。單張 2 倍，對子 4 倍。" } }
+      }
+    },
+    "三道全胜不加倍": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No sweep bonus" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sin bono por barrida" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三道全勝不加倍" } }
+      }
+    },
+    "对同一家三道全胜得 3 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Winning all three rows against one player scores 3 points." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ganar las tres filas a un rival da 3 puntos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "對同一家三道全勝得 3 分。" } }
+      }
+    },
+    "对同一家三道全胜得 6 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Winning all three rows against one player scores 6 points." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ganar las tres filas a un rival da 6 puntos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "對同一家三道全勝得 6 分。" } }
+      }
+    },
+    "免进贡": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Skip tribute" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sin tributo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "免進貢" } }
+      }
+    },
+    "下一局不进贡，也不还牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No tribute or return card on the next deal." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se intercambian cartas de tributo en la próxima mano." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "下一局不進貢，也不還牌。" } }
+      }
+    },
+    "下一局末游进最大牌，头游还最小牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Next deal, last place gives their highest card to first place and receives the lowest in return." } },
+        "es": { "stringUnit": { "state": "translated", "value": "En la siguiente mano, el último da su carta más alta al primero y recibe la más baja." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "下一局末游進最大牌，頭游還最小牌。" } }
+      }
+    },
+    "同花五十K 不分大小": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tie suited 5–10–K sets" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Igualar los 5–10–K del mismo palo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "同花五十K 不分大小" } }
+      }
+    },
+    "同花五十K 之间不能互压，仍大于杂色五十K。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suited 5–10–K sets tie with one another and still beat mixed sets." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los 5–10–K de un solo palo empatan entre sí y ganan a los mixtos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "同花五十K 之間不能互壓，仍大於雜色五十K。" } }
+      }
+    },
+    "同花五十K 按 ♦ < ♣ < ♥ < ♠ 比大小。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suited 5–10–K sets rank ♦ < ♣ < ♥ < ♠." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los 5–10–K de un solo palo se ordenan ♦ < ♣ < ♥ < ♠." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "同花五十K 按 ♦ < ♣ < ♥ < ♠ 比大小。" } }
+      }
+    },
+    "开局亮明阵营": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reveal teams at the deal" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Mostrar equipos al repartir" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "開局亮明陣營" } }
+      }
+    },
+    "发牌时公开标记持有红十的玩家，不展示手牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red Ten holders are marked from the deal. Hands stay private." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se marca a quienes tengan dieces rojos desde el reparto. Las manos son privadas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "發牌時公開標記持有紅十的玩家，不展示手牌。" } }
+      }
+    },
+    "开局不公开谁持有红十。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red Ten holders start hidden." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se revela al inicio quién tiene dieces rojos." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "開局不公開誰持有紅十。" } }
+      }
+    },
+    "快速比牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Short round" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Ronda corta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "快速比牌" } }
+      }
+    },
+    "全桌行动上限为人数 × 3。跟、加、比、弃均计入，看牌不计。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The table gets 3 turns per starting player in total. Calls, raises, comparisons and folds count. Peeking is free." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Límite de 3 turnos por jugador inicial en total. Igualar, subir, comparar y retirarse cuentan. Mirar no cuenta." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全桌行動上限為人數 × 3。跟、加、比、棄均計入，看牌不計。" } }
+      }
+    },
+    "全桌行动上限为人数 × 6。跟、加、比、弃均计入，看牌不计。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The table gets 6 turns per starting player in total. Calls, raises, comparisons and folds count. Peeking is free." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Límite de 6 turnos por jugador inicial en total. Igualar, subir, comparar y retirarse cuentan. Mirar no cuenta." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全桌行動上限為人數 × 6。跟、加、比、棄均計入，看牌不計。" } }
+      }
+    },
+    "自定义规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Custom rules" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reglas personalizadas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "自訂規則" } }
+      }
+    },
+    "标准规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Standard rules" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reglas estándar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "標準規則" } }
+      }
+    },
+    "恢复标准规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reset to standard" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Restablecer reglas estándar" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "恢復標準規則" } }
+      }
+    },
+    "确认新规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm new rules" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Confirmar reglas nuevas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "確認新規則" } }
+      }
+    },
+    "房主更改了玩法或规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The host changed the game or rules" } },
+        "es": { "stringUnit": { "state": "translated", "value": "El anfitrión cambió el juego o las reglas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "房主更改了玩法或規則" } }
+      }
+    },
+    "等待确认规则 · %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Waiting for confirmation · %@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esperando confirmación · %@" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "等待確認規則 · %@" } }
+      }
+    },
+    "请重新查看房间设置后再加入。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Review the latest room settings before joining again." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Comprueba los ajustes actuales de la sala antes de volver a unirte." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請重新查看房間設定後再加入。" } }
+      }
+    },
+    "按出完先后排名。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finish in order of going out." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Las posiciones dependen del orden en que se acaben las cartas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按出完先後排名。" } }
+      }
+    },
+    "持 ♥10 与 ♦10 的玩家组队，兼持两张则一打多。先全队出完获胜。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The ♥10 and ♦10 holders team up. A player with both plays alone. The first team out wins." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los jugadores con ♥10 y ♦10 forman equipo. Quien tenga ambas juega solo. Gana el primer equipo sin cartas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "持 ♥10 與 ♦10 的玩家組隊，兼持兩張則一打多。先全隊出完獲勝。" } }
+      }
+    },
+    "持有红十": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red Ten holder" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tiene un diez rojo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "持有紅十" } }
+      }
+    },
+    "%@ · %lld 位牌友 · 自定义": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld players · Custom" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld jugadores · Personalizada" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友 · 自訂" } }
+      }
+    },
+    "%@ · %lld 位牌友，%lld 位电脑 · 自定义": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld people, %lld computers · Custom" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %lld computadoras · Personalizada" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友，%lld 位電腦 · 自訂" } }
+      }
+    },
+    "陪练规则": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Practice rules" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Reglas de práctica" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "陪練規則" } }
+      }
+    },
+    "仅用于新的陪练牌局。创建房间仍使用标准规则。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Applies to new practice games. New rooms start with standard rules." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Solo para nuevas partidas de práctica. Las salas se crean con reglas estándar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "僅用於新的陪練牌局。建立房間仍使用標準規則。" } }
+      }
+    },
+    "顺子、连对和连三都不能用 2 或王。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Straights and runs of pairs or triples cannot include twos or jokers." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Las escaleras y las series de parejas o tríos no admiten doses ni comodines." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "順子、連對和連三都不能用 2 或王。" } }
+      }
+    },
+    "顺子、连对和连三不能用王。2 只可用于 A2345、AA 22 33 或 AAA 222。红桃级牌有多种出法时，点“出牌”选择牌型和点数。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Runs cannot include jokers. Twos can appear only in A2345, AA 22 33 or AAA 222. If the wild hearts allow several plays, tap Play to choose the combination and rank." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Las series no admiten comodines. Los doses solo entran en A2345, AA 22 33 o AAA 222. Si los corazones del nivel permiten varias jugadas, pulsa Jugar para elegir la combinación y el valor." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "順子、連對和連三不能用王。2 只可用於 A2345、AA 22 33 或 AAA 222。紅心級牌有多種出法時，點「出牌」選擇牌型和點數。" } }
+      }
+    },
+    "先出完者获胜。其余玩家每张余牌扣 1 分，剩一张按本房规则计分。赢家获得所有扣分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The first player out wins all points lost by the others. Each card left costs 1 point. The room rule determines whether a lone card counts." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Quien se queda sin cartas primero gana todos los puntos que pierden los demás. Cada carta restante cuesta 1 punto. La regla de la sala determina si se cuenta la última carta." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "先出完者獲勝。其餘玩家每張餘牌扣 1 分，剩一張按本房規則計分。贏家獲得所有扣分。" } }
+      }
+    },
+    "所有人确认摆牌后，公开每人的三道牌。每道平局不计分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Once everyone confirms, all three rows of every hand are revealed. Tied rows score zero." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cuando todos confirman, se muestran las tres filas de cada mano. Los empates no puntúan." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "所有人確認擺牌後，公開每人的三道牌。每道平手不計分。" } }
+      }
+    },
+    "闲家得 0 分，庄家队升 3 级。得 1–39 分升 2 级，40–79 分升 1 级。闲家得 80 分起换庄，每多满 40 分升 1 级。每人按升幅赢或输分，至少 1 分。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Defenders advance 3 levels if the challengers score 0, 2 levels for 1–39 and 1 level for 40–79. At 80 the challengers take over and gain a level per full 40 above 80. Each player wins or loses the number of levels gained, with a minimum of 1 point." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los defensores suben 3 niveles si los rivales suman 0 puntos, 2 con 1–39 y 1 con 40–79. Con 80 los rivales toman el mando y suben un nivel por cada 40 puntos adicionales completos. Cada jugador gana o pierde tantos puntos como niveles, con un mínimo de 1." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "閒家得 0 分，莊家隊升 3 級。得 1–39 分升 2 級，40–79 分升 1 級。閒家得 80 分起換莊，每多滿 40 分升 1 級。每人按升幅贏或輸分，至少 1 分。" } }
+      }
+    },
+    "每张 5 计 5 分，10 和 K 各计 10 分。每人得分为本队总分减 100。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Each 5 is worth 5 points. Tens and kings are worth 10 each. Each player scores their team’s total minus 100." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cada 5 vale 5 puntos. Los dieces y reyes valen 10 cada uno. Cada jugador suma el total de su equipo menos 100." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "每張 5 計 5 分，10 和 K 各計 10 分。每人得分為本隊總分減 100。" } }
+      }
+    },
+    "只剩一人时直接获胜。达到行动上限时，仍在局中的玩家全部亮牌，牌最大者获胜，同牌力时座号小者胜。赢家收取分池，每人扣除自己投入的分数。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The last player in wins without showing cards. At the turn limit, all remaining hands are revealed. The strongest wins, with ties going to the lower seat number. The winner takes the pool. Everyone subtracts their own contribution." } },
+        "es": { "stringUnit": { "state": "translated", "value": "El último jugador gana sin mostrar cartas. Al llegar al límite de turnos, se revelan las manos restantes. Gana la mejor mano y, si hay empate, el asiento de menor número. El ganador recibe el fondo y cada jugador descuenta su aportación." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "只剩一人時直接獲勝。達到行動上限時，仍在局中的玩家全部亮牌，牌最大者獲勝，同牌力時座號小者勝。贏家收取分池，每人扣除自己投入的分數。" } }
+      }
+    },
+    "选择牌型": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose a combination" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige una combinación" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "選擇牌型" } }
+      }
+    },
+    "三连对": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Three consecutive pairs" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tres parejas seguidas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三連對" } }
+      }
+    },
+    "两连三": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Two consecutive triples" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Dos tríos seguidos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "兩連三" } }
+      }
+    },
+    "三带对": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Full house" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Full" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三帶對" } }
+      }
+    },
+    "炸弹": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bomb" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Bomba" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "炸彈" } }
+      }
+    },
+    "四王": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Four jokers" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cuatro comodines" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四王" } }
       }
     }
   },

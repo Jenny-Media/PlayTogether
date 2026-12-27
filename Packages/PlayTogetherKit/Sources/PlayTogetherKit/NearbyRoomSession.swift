@@ -45,8 +45,9 @@ public enum NearbyRoomError: Error, Equatable {
 private enum GuestRequest<Move: Codable & Sendable>: Codable {
     case inspectReservation(UUID)
     case wish(RoomWish, epoch: UUID)
+    case confirmRules(UUID)
     case join(game: String, name: String, token: UUID, features: Set<String>?, supportedGames: Set<String>?,
-              membership: UUID?, reservationOnly: Bool?)
+              membership: UUID?, reservationOnly: Bool?, returningToTable: Bool?)
     case move(RoomAction<Move>)
     case leave
 }
@@ -74,6 +75,8 @@ extension NearbyBrowser: RoomBrowser {}
 public final class NearbyRoomSession<Game: RoomGame> {
     public private(set) var status = NearbyRoomStatus.idle
     public private(set) var error: NearbyRoomError?
+    /// A rejected attempt can outlive the lobby that began it, including a return from a live game.
+    public private(set) var rejectedRoomID: UUID?
     public private(set) var rooms: [NearbyService.Advertisement] = []
     public private(set) var snapshot: RoomSnapshot<Game.View>?
     public private(set) var hostRoom: GameRoom<Game>?
@@ -119,7 +122,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
         let token: UUID
         let expectedMembership: UUID?
         // Discovery can change both the endpoint and the game before our first request.
-        // A new member of a unified room must still join the game they reviewed.
+        // A first-time guest must still join the setup they reviewed.
         let previewedGame: String?
         var sentJoin = false
     }
@@ -160,6 +163,8 @@ public final class NearbyRoomSession<Game: RoomGame> {
         self.hostRecovery = hostRecovery
     }
 
+    public static var ruleReviewFeature: String { "lobby-rule-review-v1" }
+
     /// Feature hints only control optional interactions. A reconnecting device
     /// must advertise its own support even if it resumes an existing seat.
     public func allGuestsSupport(_ feature: String) -> Bool {
@@ -195,6 +200,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
     public func browse() {
         guard !isHost, reservation == nil else { return }
         stopSearch()
+        rejectedRoomID = nil
         status = .browsing
         error = nil
         search()
@@ -331,6 +337,16 @@ public final class NearbyRoomSession<Game: RoomGame> {
         status = .hosting
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// Supply a real local-only listener to a UI test instead of starting Bonjour.
+    @_spi(Testing) public func discoverLoopback(_ host: NearbyRoomSession<Game>) -> Bool {
+        guard status == .idle, let advertisement = host.localAdvertisement else { return false }
+        status = .browsing
+        discovered([advertisement])
+        return !rooms.isEmpty
+    }
+    #endif
+
     var localAdvertisement: NearbyService.Advertisement? {
         guard listening, let hosting, !hosting.advertise, let port = listener.port else { return nil }
         return service.advertisement(from: hosting.record, endpoint: .hostPort(host: "127.0.0.1", port: port))
@@ -404,7 +420,7 @@ public final class NearbyRoomSession<Game: RoomGame> {
             // This lookup cannot claim a seat or subscribe to future game updates.
             peer.send(Reply.reservation(room.reservation(for: token).map { room.seats[$0] }))
             peer.finishSending()
-        case .join(let game, let name, let token, let features, let supportedGames, let membership, let reservationOnly):
+        case .join(let game, let name, let token, let features, let supportedGames, let membership, let reservationOnly, let returningToTable):
             let current = hosting?.record["game"]
             do {
                 let games = supportedGameIDs.intersection((supportedGames ?? []).union([game]))
@@ -424,8 +440,14 @@ public final class NearbyRoomSession<Game: RoomGame> {
                               membership == nil || membership == currentID
                         else { throw NearbyRoomError.joinRejected }
                     }
+                    if returningToTable == true {
+                        guard room.unified == nil, room.reservation(for: token) != nil else {
+                            throw NearbyRoomError.joinRejected
+                        }
+                    }
                     let seat = try room.join(name: name, token: token, connection: peer.id)
-                    guard game == current || previous[seat].status == .disconnected else {
+                    guard game == current || previous[seat].status == .disconnected,
+                          room.ruleReview?.seats.contains(seat) != true || features?.contains(Self.ruleReviewFeature) == true else {
                         throw NearbyRoomError.joinRejected
                     }
                 }
@@ -444,6 +466,14 @@ public final class NearbyRoomSession<Game: RoomGame> {
                 disconnected(peer)
                 peer.send((error as? RoomError) == .alreadyConnected ? Reply.busy : Reply.rejectedJoin)
                 peer.finishSending()
+            }
+        case .confirmRules(let id):
+            do {
+                try updateHost { try $0.confirmLobbyRules(id, from: peer.id) }
+            } catch {
+                if self.error != .checkpointFailed, let fresh = try? hostRoom?.snapshot(for: peer.id) {
+                    peer.send(Reply.update(fresh))
+                }
             }
         case .wish(let wish, let epoch):
             do {
@@ -530,6 +560,26 @@ public final class NearbyRoomSession<Game: RoomGame> {
     public func sendWish(_ wish: RoomWish, epoch: UUID) throws {
         guard status == .joined, snapshot?.unified?.epoch == epoch, let guest,
               guest.send(Request.wish(wish, epoch: epoch)) else { throw NearbyRoomError.unavailable }
+    }
+
+    public func confirmRules(_ id: UUID) throws {
+        guard status == .joined, let guest, let snapshot, let review = snapshot.ruleReview,
+              review.id == id, review.seats.contains(snapshot.viewer),
+              guest.send(Request.confirmRules(id)) else { throw NearbyRoomError.unavailable }
+    }
+
+    public func configureFixedLobby(_ next: Game, expected: GameRoom<Game>, computers: [String]) throws {
+        let title = try title(for: next)
+        guard status == .hosting, hostRoom?.id == expected.id, canSwitchGame(to: title) else {
+            throw NearbyRoomError.unavailable
+        }
+        if next.lobbyRulesID != expected.game.lobbyRulesID,
+           expected.seats.contains(where: { $0.status == .connected }),
+           !allGuestsSupport(Self.ruleReviewFeature) {
+            throw NearbyRoomError.unavailable
+        }
+        try commitHost { try $0.configureFixedLobby(next, expectedRevision: expected.revision, computers: computers) }
+        publish(announcing: title)
     }
 
     public func configureUnifiedLobby(_ next: Game, expected: GameRoom<Game>) throws {
@@ -637,12 +687,13 @@ public final class NearbyRoomSession<Game: RoomGame> {
               service.advertisement(from: room.record, endpoint: room.endpoint) != nil else {
             throw NearbyRoomError.unavailable
         }
-        let preview = expectedMembership == nil && room.record["phase"] != nil ? room.record["game"] : nil
+        let preview = expectedMembership == nil ? room.record["game"] : nil
         let saved = Reservation(room: room, name: name, token: token, expectedMembership: expectedMembership,
                                 previewedGame: preview)
         let channel = try makeChannel(saved)
         stopSearch()
         reservation = saved
+        rejectedRoomID = nil
         status = .connecting
         error = nil
         attempts = 0
@@ -666,18 +717,25 @@ public final class NearbyRoomSession<Game: RoomGame> {
 
     private func makeChannel(_ saved: Reservation) throws -> NearbyChannel {
         let room = saved.room
-        let preview = saved.sentJoin ? nil : saved.previewedGame
+        // Fixed tables have no membership receipt. Keep the original setup until
+        // we have a seat, even when the first join may have been sent already.
+        let preview = snapshot == nil ? saved.previewedGame : nil
         guard let game = preview ?? room.record["game"] else { throw NearbyRoomError.unavailable }
         let channel = try NearbyChannel(connectingTo: room.endpoint, room: room.id, hostKey: room.publicKey)
         channel.opened = { [weak self] peer in
             guard let self, guest === peer else { peer.close(); return }
             let member = snapshot.flatMap { $0.unified?.members[$0.viewer] } ?? saved.expectedMembership
-            // Only unified rooms advertise a phase. Keep legacy admission and replacement requests unchanged.
             let retry = saved.sentJoin && room.record["phase"] != nil && member == nil
+            // An automatic return must never reclaim a released seat under new rules.
+            // Older Big Two hosts reject reservationOnly outside unified rooms, so
+            // send a separate optional field they can ignore.
+            let returningToTable = snapshot != nil && snapshot?.unified == nil
+                && features.contains(Self.ruleReviewFeature)
             if peer.send(Request.join(game: game, name: saved.name, token: saved.token,
                                       features: features.isEmpty ? nil : features,
                                       supportedGames: supportedGameIDs.count > 1 ? supportedGameIDs : nil,
-                                      membership: member, reservationOnly: retry ? true : nil)) {
+                                      membership: member, reservationOnly: retry ? true : nil,
+                                      returningToTable: returningToTable ? true : nil)) {
                 reservation?.sentJoin = true
             }
         }
@@ -838,6 +896,8 @@ public final class NearbyRoomSession<Game: RoomGame> {
     private func endGuest(_ state: NearbyRoomStatus, reason: NearbyRoomError?) {
         closeGuest()
         stopSearch()
+        // A host declining a replacement is final. Keep that message visible.
+        rejectedRoomID = reason == .joinRejected && status != .awaitingApproval ? reservation?.room.id : nil
         reservation = nil
         snapshot = nil
         pendingID = nil

@@ -6,7 +6,7 @@ struct VacancyControls: View {
     let session: CardSession
 
     var body: some View {
-        if let snapshot = session.snapshot, let counts = snapshot.game?.visible.counts {
+        if let snapshot = session.snapshot, let counts = snapshot.game?.counts {
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(snapshot.seats) { seat in

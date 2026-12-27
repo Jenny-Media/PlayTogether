@@ -34,7 +34,7 @@ private struct BigTwoSurface: View {
     @State private var passHint = false
     @State private var cue = TableCue(.card)
     @Environment(\.scenePhase) private var phase
-    @AppStorage("bigTwo.sounds") private var sounds = true
+    @AppStorage("bigTwo.sounds", store: CardTestRun.defaults) private var sounds = true
 
     /// Filter immediately, including the first render of an arriving snapshot.
     private var hand: CardHand<PlayingCard> {
