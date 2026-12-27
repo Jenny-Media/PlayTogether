@@ -171,6 +171,8 @@ those rooms before creating a new one.
 
 ## Practice difficulty
 
+Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to compare adjacent levels with paired openings and replay checks.
+
 Each game remembers Easy, Medium or Hard locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The
 host also controls the level of any computer seats in Chinese Checkers.

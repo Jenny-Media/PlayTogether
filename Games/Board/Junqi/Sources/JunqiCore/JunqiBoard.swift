@@ -128,7 +128,7 @@ public struct JunqiBoard: Sendable {
         return deployment(for: seat, using: &rng)
     }
 
-    func deployment<R: RandomNumberGenerator>(for seat: Int, using rng: inout R) -> [JunqiRank] {
+    public func deployment<R: RandomNumberGenerator>(for seat: Int, using rng: inout R) -> [JunqiRank] {
         guard homes.indices.contains(seat) else { return [] }
         var ranks = Array<JunqiRank?>(repeating: nil, count: 25)
         ranks[Bool.random(using: &rng) ? 1 : 3] = .flag
