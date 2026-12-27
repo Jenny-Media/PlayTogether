@@ -36,11 +36,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "五十 K 炸彈，組隊搶分" } }
       }
     },
-    "仅在下次创建或加入房间时使用。": {
+    "创建房间或首次入座时使用新昵称。返回预留座位时仍用原昵称。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "This name will apply the next time you create or join a room." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Este apodo se usará la próxima vez que crees una sala o te unas a una." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "僅在下次建立或加入房間時使用。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "You’ll use this name when you host or take a new seat. Returning to a reserved seat keeps your original name." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Usarás este apodo al crear una sala u ocupar un asiento nuevo. Si vuelves a tu asiento reservado, conservarás el apodo anterior." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "建立房間或首次入座時使用新暱稱。回到預留座位時仍用原暱稱。" } }
       }
     },
     "体验中": {
@@ -148,11 +148,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "我的暱稱" } }
       }
     },
-    "按出完顺序排名，末游进贡": {
+    "按出完牌的先后排名": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Last out pays tribute" } },
-        "es": { "stringUnit": { "state": "translated", "value": "El último paga tributo" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按出完順序排名，末遊進貢" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Ranked by finishing order" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cuanto antes termines, mejor puesto" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "按出完牌的先後排名" } }
       }
     },
     "按总座位数筛选，包含电脑牌友。": {
@@ -218,11 +218,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "更改附近連線時使用的暱稱" } }
       }
     },
-    "红十暗中组队": {
+    "红十决定阵营": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Red tens form a secret team" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Los dieces rojos forman equipo en secreto" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "紅十暗中組隊" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Red tens decide the teams" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Los dieces rojos definen los equipos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "紅十決定陣營" } }
       }
     },
     "能管必管，先出完获胜": {

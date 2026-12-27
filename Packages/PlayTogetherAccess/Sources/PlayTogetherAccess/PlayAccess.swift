@@ -271,8 +271,10 @@ public final class PlayAccess<Policy: AccessPolicy> {
     #if DEBUG
     // Support the host app’s StoreKitTest fixtures across the package boundary.
     @_spi(Testing)
-    public func simulateEntitlements(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?) {
+    public func simulateEntitlements(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?,
+                                     simulateCacheFailure: Bool = false) {
         reconcile(current, trialHistory: trialHistory)
+        if simulateCacheFailure { offlineCacheAvailable = false }
     }
     #endif
 

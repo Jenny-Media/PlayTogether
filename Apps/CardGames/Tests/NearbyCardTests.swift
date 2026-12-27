@@ -685,9 +685,12 @@ final class NearbyCardTests: XCTestCase {
             XCTAssertEqual(manual.rejectedRoomID, room.id)
             XCTAssertNil(manual.snapshot)
             XCTAssertEqual(host.snapshot?.seats[1].status, .disconnected)
-            try manual.join(XCTUnwrap(host.localAdvertisement), name: "Guest", token: token)
+            // Editing the nickname only affects new seats. This token reclaims the old one.
+            try manual.join(XCTUnwrap(host.localAdvertisement), name: "New name", token: token)
             try await until { manual.status == .joined }
             XCTAssertEqual(manual.snapshot?.viewer, 1)
+            XCTAssertEqual(manual.snapshot?.seats[1].name, "Guest")
+            XCTAssertEqual(host.snapshot?.seats[1].name, "Guest")
             XCTAssertEqual(manual.snapshot?.lobbyTitle, setup.advertisement)
         }
     }

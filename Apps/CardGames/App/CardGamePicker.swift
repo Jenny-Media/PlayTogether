@@ -9,9 +9,9 @@ extension CardTitle {
         case nil: "方块 3 先出，2 最大"
         case .thirteen: "十三张分三道，比大小"
         case .tractor: "选主扣底，抢分换庄"
-        case .shangyou: "按出完顺序排名，末游进贡"
+        case .shangyou: "按出完牌的先后排名"
         case .fiftyK: "五十 K 炸弹，组队抢分"
-        case .redTen: "红十暗中组队"
+        case .redTen: "红十决定阵营"
         case .goldenFlower: "三张牌比大小，仅计分"
         }
     }

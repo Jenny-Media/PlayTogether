@@ -25,8 +25,9 @@ filter sets that table size. Home remembers the last game and seat count.
 
 Card Games suggests a nickname in your chosen language the first time you
 play. Tap your name on Home, in Settings or before joining to edit it,
-shuffle suggestions or choose a family nickname. Save to use the name the
-next time you host or join. The apps keep their nicknames separate.
+shuffle suggestions or choose a family nickname. Your saved nickname applies
+when you host a new room or take a new seat. Returning to a reserved seat
+keeps your original nickname. The apps keep their nicknames separate.
 
 **Create Room** opens a waiting room for the selected game.
 Share the QR, link or four-character code. In **Game and players**, select a
@@ -86,9 +87,9 @@ and [ChineseCards](../../Games/Card/ChineseCards/README.md) for details.
 | 掼蛋 · Guan Dan | 4 | Help your partner finish and advance |
 | 十三水 · Chinese Poker | 2–4 | Set three private rows |
 | 升级 · Tractor | 4 | Choose trump, bury eight and win tricks |
-| 争上游 · Zheng Shangyou | 3–6 | Finish early for the next hand’s tribute |
+| 争上游 · Zheng Shangyou | 3–6 | Finish early to earn a higher rank |
 | 五十K · Five Ten King | 4 | Capture point cards with a partner |
-| 红十 · Red Tens | 4–5 | Find your hidden partner or play alone |
+| 红十 · Red Tens | 4–5 | The red tens determine who plays together |
 | 炸金花 · Golden Flower | 2–6 | Look, call, raise, compare or fold for points only |
 
 Practice fills the rest of the table with computers. Each game keeps its
@@ -140,7 +141,8 @@ A free player can start two practice hands a day. Joining, reconnecting
 and resuming a hand do not require payment. Home shows **Full access** for
 free players and **On trial** during a trial. The button disappears for
 lifetime owners. **Settings** always shows purchase status and **Restore
-Purchases**. Verify the real terms and
-pricing separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)
+Purchases**. If the device cannot save offline access, Settings shows a
+warning even before a restore attempt. Verify the real terms and pricing
+separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)
 for the offline group run and [routing checks](../../QA/CloudRouting.md)
 for Cloud evidence.

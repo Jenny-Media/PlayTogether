@@ -138,7 +138,7 @@ struct CardSettings: View {
                     CardAccessStatus(access: access)
                     RestorePurchases(access: access) { attemptedRestore = true }
                     if access.busy { ProgressView("正在处理…") }
-                    if attemptedRestore { CardAccessFeedback(access: access) }
+                    CardAccessFeedback(access: access, showMessage: attemptedRestore)
                 }
             }
             .onAppear { access.refreshClock() }
@@ -190,14 +190,16 @@ private struct CardAccessStatus: View {
 
 private struct CardAccessFeedback: View {
     let access: CardAccess
+    var showMessage = true
 
     var body: some View {
-        if let message = access.message {
+        if showMessage, let message = access.message {
             Text(message.cardText).accessibilityIdentifier("purchase-message")
         }
         if !access.offlineCacheAvailable {
             Text("无法在本机保存解锁记录。离线游玩前，请先联网恢复购买。")
                 .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("purchase-offline-warning")
         }
     }
 }

@@ -169,7 +169,7 @@ public struct PlayerNicknameEditor: View {
         case .tooManyCharacters: Text("新昵称最多 12 个字符")
         case .tooManyBytes: Text("昵称包含过多复杂字符，请减少表情符号")
         case nil where candidate.isLegacy: Text("可保留原昵称。新昵称最多 12 个字符。")
-        case nil: Text("仅在下次创建或加入房间时使用。")
+        case nil: Text("创建房间或首次入座时使用新昵称。返回预留座位时仍用原昵称。")
         }
     }
 

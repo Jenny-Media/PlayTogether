@@ -67,8 +67,10 @@ extension CardAccess {
             let access = CardAccess(defaults: CardTestRun.defaults, keychainService: nil)
             #if targetEnvironment(simulator)
             if isolatedHostFixture {
-                let trial = ProcessInfo.processInfo.arguments.contains("--ui-test-trial")
-                access.simulateEntitlements(trial ? .init(trialStart: Date()) : .init(lifetime: true), trialHistory: nil)
+                let arguments = ProcessInfo.processInfo.arguments
+                let trial = arguments.contains("--ui-test-trial")
+                access.simulateEntitlements(trial ? .init(trialStart: Date()) : .init(lifetime: true),
+                                            trialHistory: nil, simulateCacheFailure: arguments.contains("--ui-test-cache-failure"))
             }
             #endif
             return access
