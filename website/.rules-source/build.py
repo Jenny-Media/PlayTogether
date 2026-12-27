@@ -218,20 +218,20 @@ def fei_lesson(local, locale):
     example = f"""        <fieldset class="fei-choice">
           <legend>{local['example_title']}</legend>
           <div class="fei-options">
-            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-result" checked> {local['keep']}</label>
-            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-result"> {local['offer']}</label>
+            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-description" checked> {local['keep']}</label>
+            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-description"> {local['offer']}</label>
           </div>
           <div class="fei-outcome" id="keep-result">
             <div class="fei-tiles" aria-hidden="true">
               <span class="tile tile-dots"></span><span class="tile tile-fei">{fei}</span>
             </div>
-            <div><h3>{local['pair']}</h3><p>{local['example']}</p></div>
+            <div id="keep-description"><h3>{local['pair']}</h3><p>{local['example']}</p></div>
           </div>
           <div class="fei-outcome" id="offer-result">
             <div class="fei-tiles" aria-hidden="true">
               <span class="tile tile-fei">{fei}</span><span>→</span><span class="tile tile-back"></span>
             </div>
-            <div><h3>{local['draw']}</h3><p>{local['exposed']}</p></div>
+            <div id="offer-description"><h3>{local['draw']}</h3><p>{local['exposed']}</p></div>
           </div>
         </fieldset>
         <div class="fei-setup">

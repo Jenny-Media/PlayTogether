@@ -88,20 +88,20 @@
         <fieldset class="fei-choice">
           <legend>手里有一张四筒，又摸到一张飞牌。出牌前，你会怎么选？</legend>
           <div class="fei-options">
-            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-result" checked> 留下飞牌</label>
-            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-result"> 亮出飞牌</label>
+            <label><input type="radio" name="fei" value="keep" aria-describedby="keep-description" checked> 留下飞牌</label>
+            <label><input type="radio" name="fei" value="offer" aria-describedby="offer-description"> 亮出飞牌</label>
           </div>
           <div class="fei-outcome" id="keep-result">
             <div class="fei-tiles" aria-hidden="true">
               <span class="tile tile-dots"></span><span class="tile tile-fei">飞</span>
             </div>
-            <div><h3>凑成一对</h3><p>飞牌当作第二张四筒，两张就能作将。这张飞牌不再另计亮牌的一番。</p></div>
+            <div id="keep-description"><h3>凑成一对</h3><p>飞牌当作第二张四筒，两张就能作将。这张飞牌不再另计亮牌的一番。</p></div>
           </div>
           <div class="fei-outcome" id="offer-result">
             <div class="fei-tiles" aria-hidden="true">
               <span class="tile tile-fei">飞</span><span>→</span><span class="tile tile-back"></span>
             </div>
-            <div><h3>加一番，补一张</h3><p>把飞牌亮在手牌外，得一番，再从牌墙尾补一张。这张飞牌不能再拿回来和四筒配对。</p></div>
+            <div id="offer-description"><h3>加一番，补一张</h3><p>把飞牌亮在手牌外，得一番，再从牌墙尾补一张。这张飞牌不能再拿回来和四筒配对。</p></div>
           </div>
         </fieldset>
         <div class="fei-setup">

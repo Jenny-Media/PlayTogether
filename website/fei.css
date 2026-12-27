@@ -80,7 +80,12 @@
   }
 }
 @supports not selector(:has(*)) { .fei-options { display: none; } }
-@media print { .fei-options { display: none; } .fei-outcome { break-inside: avoid; } }
+@media print {
+  .fei-options { display: none; }
+  .fei-outcome { break-inside: avoid; }
+  /* The dots and replacement tile are drawn with background gradients. */
+  .tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 @media (max-width: 42rem) {
   .tile-set { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.75rem, 40%)), 1fr)); }
   .fei-outcome { grid-template-columns: minmax(0, 1fr); }

@@ -23,15 +23,26 @@ for (const [prefix, directory, lang] of [
     const sample = page.locator('#examples');
     const keep = sample.locator('#keep-result');
     const offer = sample.locator('#offer-result');
+    // A reference to a hidden result can expose its decorative tiles in Chromium.
+    const session = await page.context().newCDPSession(page);
+    const explanations = await Promise.all([keep, offer].map(async result =>
+      (await result.locator('h3, p').allTextContents()).join(' ')));
+    async function checkDescriptions() {
+      const { nodes } = await session.send('Accessibility.getFullAXTree');
+      const radios = nodes.filter(node => node.role.value === 'radio');
+      assert.deepEqual(radios.map(node => node.description?.value), explanations);
+    }
     assert.deepEqual(await page.locator('.tile-set dd').allTextContents(), ['× 36', '× 28', '× 16', '× 4']);
     assert.equal(await page.locator('a[href="#examples"]').innerText(), await sample.locator('h2').innerText());
     assert.equal(await keep.isVisible(), true);
     assert.equal(await offer.isVisible(), false);
+    await checkDescriptions();
     await sample.locator('input[value=keep]').focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await sample.locator('input[value=offer]').isChecked(), true);
     assert.equal(await keep.isVisible(), false);
     assert.equal(await offer.isVisible(), true);
+    await checkDescriptions();
     assert.ok(await offer.locator('.tile-back').isVisible());
     await page.emulateMedia({ forcedColors: 'active' });
     await sample.locator('label').first().click();
@@ -55,9 +66,17 @@ for (const [prefix, directory, lang] of [
     assert.ok(await page.locator('.tile-set dt').evaluateAll(terms => terms.every(t => t.scrollWidth <= t.clientWidth)));
     await sample.locator('label').last().click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    await page.emulateMedia({media: 'print'});
+    await page.emulateMedia({media: 'print', forcedColors: 'none'});
     assert.ok(await keep.isVisible() && await offer.isVisible());
     assert.equal(await sample.locator('.fei-options').isVisible(), false);
+    for (const selector of ['.tile-set .tile-dots', '#keep-result .tile-dots', '#offer-result .tile-back']) {
+      const tile = page.locator(selector);
+      assert.ok(await tile.isVisible());
+      assert.ok(await tile.evaluate(el => {
+        const style = getComputedStyle(el);
+        return style.printColorAdjust === 'exact' && style.backgroundImage !== 'none';
+      }), 'Print the markings even when background graphics are disabled on ' + selector);
+    }
   });
 }
 
