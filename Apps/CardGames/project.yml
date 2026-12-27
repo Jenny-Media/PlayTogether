@@ -46,6 +46,7 @@ targets:
       path: AppInfo.plist
       properties:
         CFBundleDisplayName: 同桌纸牌
+        ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UISupportedInterfaceOrientations:
