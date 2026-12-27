@@ -199,6 +199,9 @@ struct GomokuSearch {
         }
         if ply >= 22 { return potential }
         var choice = moves[0].index
+        // The first iteration may run out of nodes while defending a fork.
+        // Keep its best ordered move until a whole iteration succeeds.
+        if ply == 0 && root == nil { root = choice }
         let width = ply == 0 ? 16 : (ply < 3 ? 10 : 6)
         for move in moves.prefix(width) {
             update(move.index, first, 1)

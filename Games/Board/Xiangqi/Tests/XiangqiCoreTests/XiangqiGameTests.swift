@@ -68,6 +68,27 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
     }
 
+    func testExpertDoesNotCreditACaptureAfterLosingByRepeatedCheck() throws {
+        var game = XiangqiGame()
+        // The final six plies repeat the same check and evasion. Red has
+        // a material gain on the board after the next cycle, but no turn.
+        let moves = ["9080", "0314", "8083", "1425", "6454", "2151", "7175", "0120",
+                     "6858", "2012", "8323", "1233", "9270", "2747", "2324", "0403",
+                     "2423", "0304", "2324", "0403"]
+        for code in moves {
+            let p = code.compactMap(\.wholeNumberValue)
+            XCTAssertTrue(game.play(move(p[0], p[1], p[2], p[3]), by: try XCTUnwrap(game.turn)))
+        }
+        let restored = try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+        let check = move(2, 4, 2, 3)
+        XCTAssertTrue(game.play(check, by: .red))
+        XCTAssertEqual(game.legalMoves, [move(0, 3, 0, 4)])
+        XCTAssertTrue(game.play(move(0, 3, 0, 4), by: .black))
+        XCTAssertEqual(game.finish, .repeatedCheck)
+        XCTAssertEqual(game.winner, .black)
+        XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: .expert)), check)
+    }
+
     func testExpertPrefersACheckingForkToTakingASoldier() {
         var game = position([point(4, 2): red(.horse), point(3, 5): black(.chariot),
                              point(6, 3): black(.soldier)])

@@ -26,14 +26,15 @@ extension JunqiView {
 
         // An enemy can threaten along straight rails even without being an
         // engineer. Unrevealed ranks in headquarters are immobile.
-        var reach = [[Int]](repeating: [], count: pieces.count)
+        var intruders = Set<Int>()
         for p in rivals {
             guard let owner = pieces[p]?.owner, options[p].contains(where: { $0.mobile }) else { continue }
             var hypothesis = pieces
             hypothesis[p] = JunqiPiece(owner: owner, rank: .platoon)
-            for q in geometry.targets(from: p, for: owner, pieces: hypothesis) { reach[q].append(p) }
+            if geometry.targets(from: p, for: owner, pieces: hypothesis).contains(where: guards.contains) {
+                intruders.insert(p)
+            }
         }
-        let intruders = Set(guards.flatMap { reach[$0] })
         var best: JunqiMove?
         var top = Int.min
         for from in geometry.points where pieces[from]?.owner == seat {
@@ -78,10 +79,9 @@ extension JunqiView {
                 if approach == 1 { advance += 200 }
                 if progress > 0 { advance += rank.strength * (team ? 5 : 6) }
                 if !geometry.camps.contains(to) && survival > 0 {
-                    // A rival cannot attack its own occupied square. After a
-                    // successful capture the victim is gone and the origin may
-                    // have opened a rail. Only use ranks possible in this view.
-                    let threats = defenders.isEmpty ? reach[to] : rivals.filter { enemy in
+                    // Vacating the origin can open a rail even on a quiet
+                    // retreat. Only use ranks possible in this player's view.
+                    let threats = rivals.filter { enemy in
                         guard enemy != to, let owner = projected[enemy]?.owner,
                               options[enemy].contains(where: { $0.mobile }) else { return false }
                         var hypothesis = projected

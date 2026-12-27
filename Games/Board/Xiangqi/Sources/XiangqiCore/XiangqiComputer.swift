@@ -21,19 +21,20 @@ extension XiangqiGame {
                 score = 0
             } else {
                 let capture = piece(at: move.to)?.kind.value ?? 0
+                let advance = side.forward * (move.to.row - move.from.row)
+                let centrality = abs(move.from.column - 4) - abs(move.to.column - 4)
+                let development = piece(at: move.from)?.kind == .general ? -10 : min(advance, 2) + centrality
+                let activity = difficulty == .expert ? activityChange(move, next: next) : 0
+                let value = capture + development + (next.inCheck ? 15 : 0) + activity
                 let reply: Int
                 if difficulty == .easy {
                     // Beginners notice a hanging mover, but can miss threats elsewhere.
                     reply = next.legalMoves.contains { $0.to == move.to }
                         ? (piece(at: move.from)?.kind.value ?? 0) / 2 : 0
                 } else {
-                    reply = next.exchangeRisk(difficulty)
+                    reply = next.exchangeRisk(difficulty, moveValue: value)
                 }
-                let advance = side.forward * (move.to.row - move.from.row)
-                let centrality = abs(move.from.column - 4) - abs(move.to.column - 4)
-                let development = piece(at: move.from)?.kind == .general ? -10 : min(advance, 2) + centrality
-                let activity = difficulty == .expert ? activityChange(move, next: next) : 0
-                score = capture - reply + development + (next.inCheck ? 15 : 0) + activity
+                score = value - reply
             }
             if score > bestScore {
                 bestScore = score
@@ -57,17 +58,37 @@ extension XiangqiGame {
 
     // Hard examines the opponent's captures and our best legal recapture.
     // A defended piece can be worth offering for a more valuable attacker.
-    private func exchangeRisk(_ difficulty: BoardDifficulty) -> Int {
+    private func exchangeRisk(_ difficulty: BoardDifficulty, moveValue: Int) -> Int {
         // After giving check, the opponent must respond. Expert credits only the
         // material we can still win after their best evasion, even on another square.
         let forcing = difficulty == .expert && inCheck
-        var risk = forcing ? -90_000 : 0
+        var risk = difficulty == .expert ? -90_000 : 0
+        var line = self
         for reply in legalMoves {
             let cost = piece(at: reply.to)?.kind.value ?? 0
             if difficulty == .hard || difficulty == .expert {
                 // Even a quiet move or a small capture can end the game.
-                guard let response = current.after(reply) else { continue }
-                if !response.hasLegalMove { return 90_000 }
+                let response: XiangqiPosition
+                if difficulty == .expert {
+                    // An evasion can adjudicate a perpetual check or chase.
+                    // Resolve it with history before crediting another capture.
+                    guard line.play(reply, by: current.side) else { continue }
+                    defer { _ = line.undo() }
+                    if let winner = line.winner {
+                        if winner == current.side { return 90_000 }
+                        continue
+                    }
+                    if line.outcome == .draw {
+                        risk = max(risk, moveValue)
+                        continue
+                    }
+                    if !forcing { risk = max(0, risk) }
+                    response = line.current
+                } else {
+                    guard let next = current.after(reply) else { continue }
+                    if !next.hasLegalMove { return 90_000 }
+                    response = next
+                }
                 guard cost > risk else { continue }
                 let gain: Int
                 if forcing {

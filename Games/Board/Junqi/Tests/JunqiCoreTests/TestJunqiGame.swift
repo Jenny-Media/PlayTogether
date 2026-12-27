@@ -271,6 +271,34 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(view.replay(at: 0)).possibleRanks(), before.possibleRanks())
     }
 
+    func testUltimateSeesARailwayOpenedByARetreat() throws {
+        // Hidden deal 143. The public battles identify the commander at 9.
+        var game = JunqiGame(variant: .hidden)
+        XCTAssertTrue(game.play(.deploy([
+            .platoon, .mine, .mine, .flag, .battalion, .engineer, .mine, .commander, .bomb,
+            .platoon, .regiment, .bomb, .regiment, .battalion, .platoon, .engineer, .engineer,
+            .division, .brigade, .company, .division, .company, .brigade, .company, .army
+        ]), by: 0))
+        XCTAssertTrue(game.play(.deploy([
+            .commander, .flag, .bomb, .company, .mine, .battalion, .regiment, .mine, .mine,
+            .bomb, .platoon, .battalion, .brigade, .regiment, .engineer, .division, .division,
+            .platoon, .army, .engineer, .brigade, .platoon, .company, .company, .engineer
+        ]), by: 1))
+        for (from, to) in [(50,46), (18,23), (44,38), (20,21), (34,29), (8,13), (29,24),
+                           (10,11), (24,19), (12,17), (19,14), (15,20), (14,9), (4,9)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = try roundTrip(game.view(for: 0))
+        XCTAssertNil(view.pieces[9]?.rank)
+        XCTAssertEqual(view.possibleRanks()[9], [.commander])
+        XCTAssertNil(view.pieces[44])
+        let retreat = JunqiMove.move(from: 39, to: 44)
+        XCTAssertNotEqual(try XCTUnwrap(view.computerMove(difficulty: .ultimate)), retreat)
+        XCTAssertTrue(game.play(retreat, by: 0))
+        XCTAssertTrue(game.play(.move(from: 9, to: 44), by: 1))
+        XCTAssertEqual(game.view(for: 1).pieces[44]?.rank, .commander)
+    }
+
     func testUltimateRecognizesARecaptureOnAnOccupiedSquare() throws {
         // Benchmark deal 1, after eleven moves. The defender's brigade at
         // 31 can take the regiment on 32 only after the capture from 27.

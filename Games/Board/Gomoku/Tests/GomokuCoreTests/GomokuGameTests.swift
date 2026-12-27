@@ -20,17 +20,39 @@ final class GomokuGameTests: XCTestCase {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
     }
 
-    func testUltimateKeepsTheOnlyDefenseWhenSearchStopsEarly() throws {
-        let moves = [34, 6, 39, 9, 41, 10, 77, 15, 78, 18, 81, 19, 98, 198, 99, 30, 101, 51,
+    private func tacticalPosition(thirteenth: Int) -> GomokuGame {
+        let moves = [34, 6, 39, 9, 41, 10, 77, 15, 78, 18, 81, 19, thirteenth, 198, 99, 30, 101, 51,
                      102, 68, 14, 70, 196, 72, 192, 110, 184, 111, 186, 114, 188, 216, 151,
                      150, 136, 203, 59, 107, 177, 160, 133, 179, 22]
-        let game = replay(moves.map { point($0 / 15, $0 % 15) })
+        return replay(moves.map { point($0 / 15, $0 % 15) })
+    }
+
+    func testUltimateKeepsTheOnlyDefenseWhenSearchStopsEarly() throws {
+        let game = tacticalPosition(thirteenth: 98)
         XCTAssertEqual(game.turn, .white)
         // White must fill the gap between 98–99 and 101–102. Even the
         // serious thermal allowance can expire before the first depth.
         for limit in [1, 30_000, 60_000, 240_000] {
             var search = GomokuSearch(game, nodeLimit: limit)
             XCTAssertEqual(search.choose(for: .white), point(6, 10), "Node cap \(limit)")
+        }
+    }
+
+    func testUltimateDefendsAForkBeforeCompletingTheFirstIteration() throws {
+        // Black can play 100 to threaten both 98 and 103. White can also
+        // counter at 69, threatening to win at 71 before Black can finish.
+        for stone in [1, 116] {
+            let game = try restored(tacticalPosition(thirteenth: stone))
+            for limit in [1, 30_000, 60_000, 240_000] {
+                var search = GomokuSearch(game, nodeLimit: limit)
+                let reply = try XCTUnwrap(search.choose(for: .white))
+                if reply == point(6, 10) { continue }
+                var line = game
+                XCTAssertTrue(line.place(reply, by: .white))
+                XCTAssertTrue(line.place(point(6, 10), by: .black))
+                XCTAssertTrue(line.place(point(4, 11), by: .white))
+                XCTAssertEqual(line.winner, .white, "Stone \(stone), node cap \(limit)")
+            }
         }
     }
 
