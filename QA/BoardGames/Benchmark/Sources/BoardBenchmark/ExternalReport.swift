@@ -12,16 +12,21 @@ extension ExternalReport {
         var rows = ["game,engine,binarySHA256,networkSHA256,nodes,visits,skill,skip,pairs,level,wins,draws,losses,"
                     + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms,nnRandomize"]
         for directory in directories {
-            let root = URL(fileURLWithPath: directory, isDirectory: true)
-            let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
-            let report = try JSONDecoder().decode(Self.self, from: data)
-            let log = try Data(contentsOf: root.appendingPathComponent("replays.jsonl"), options: .mappedIfSafe)
+            let (report, log) = try load(directory)
             rows += try report.checkedRows(log)
         }
         return rows.joined(separator: "\n")
     }
 
-    private func checkedRows(_ log: Data) throws -> [String] {
+    private static func load(_ directory: String) throws -> (Self, Data) {
+        let root = URL(fileURLWithPath: directory, isDirectory: true)
+        let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
+        let report = try JSONDecoder().decode(Self.self, from: data)
+        let log = try Data(contentsOf: root.appendingPathComponent("replays.jsonl"), options: .mappedIfSafe)
+        return (report, log)
+    }
+
+    private func checkedRows(_ log: Data, collect: ([Pair]) -> Void = { _ in }) throws -> [String] {
         guard engine.supports(game), (1...5000).contains(pairs), !scores.isEmpty,
               Set(scores.map(\.level)).count == scores.count else { throw Failure("Invalid report") }
         var lines = log.split(separator: 10).makeIterator()
@@ -58,6 +63,7 @@ extension ExternalReport {
                   score.score == verified.score, score.firstScore == verified.firstScore,
                   score.secondScore == verified.secondScore, score.lower95 == verified.lower95,
                   score.upper95 == verified.upper95 else { throw Failure("Scores do not match replays") }
+            collect(results)
             return margin == nil ? nil : total / Double(pairs * 2)
         }
 
@@ -89,5 +95,43 @@ extension ExternalReport {
         }
         guard lines.next() == nil else { throw Failure("Extra replays after last pair") }
         return rows
+    }
+}
+
+/// Pool full opening pairs, never percentages or interval endpoints. Ranges
+/// may be split across runs for parallel local validation.
+extension ExternalReport {
+    static func checkGo(_ directories: [String]) throws -> (summary: String, passed: Bool) {
+        let parts = try directories.map(load).sorted { $0.0.skip < $1.0.skip }
+        guard let first = parts.first?.0, first.game.isGo, (0...45_000).contains(first.skip)
+        else { throw Failure("Supply runs for one Go size") }
+        var results: [Pair] = []
+        for (report, log) in parts {
+            guard report.game == first.game, report.engine == .katago,
+                  report.name == "KataGo 1.19.0+g170-b6c96-s175M",
+                  report.networkSHA256 == ExternalOptions.goNetworkHash,
+                  report.binarySHA256 == first.binarySHA256, report.nnRandomize == false,
+                  report.threads == 1, report.visits == 2, report.scores.map(\.level) == [.ultimate],
+                  report.skip == first.skip + results.count
+            else { throw Failure("Expected consecutive Ultimate runs against the same two-visit KataGo") }
+            _ = try report.checkedRows(log) { results += $0 }
+        }
+        guard (32...5000).contains(results.count) else { throw Failure("Expected 32–5000 opening pairs") }
+        let starts = try first.game.openings(pairs: results.count, skip: first.skip) { try $0.go(first.game.goSize) }
+        guard starts.map(\.0) == results.map(\.seed) else { throw Failure("Wrong opening range") }
+        let target: Int
+        switch first.game.goSize {
+        case .nine: target = 75
+        case .thirteen: target = 65
+        case .nineteen: target = 60
+        }
+        let score = ExternalScore(level: .ultimate, pairs: results, native: [], engine: [])
+        let games = 2 * results.count
+        let summary = "\(first.game.rawValue) skip \(first.skip) pairs \(results.count) " +
+            "\(score.wins)/\(score.draws)/\(score.losses) W/D/L " +
+            String(format: "%.1f%% [%.1f, %.1f] Black/White %.1f/%.1f, target %d%%",
+                   100 * Double(score.wins) / Double(games), 100 * score.lower95, 100 * score.upper95,
+                   100 * score.firstScore, 100 * score.secondScore, target)
+        return (summary, score.wins * 100 >= target * games)
     }
 }

@@ -48,6 +48,51 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try options("fairy", "chess", ["--network", "net\nquit"]))
     }
 
+    func testGoTargetsCheckCompletePairsAndReferenceSettings() throws {
+        // Both players pass in these fixtures. White wins by komi. Switch
+        // the score for the tracked player by changing only the native seat.
+        func save(_ game: Mode, skip: Int, total: Int, visits: Int = 2) throws -> String {
+            let folder = directory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            var log = Data()
+            let encoder = JSONEncoder()
+            let starts = try game.openings(pairs: total, skip: skip) { try $0.go(game.goSize) }
+            var pairs = [Pair]()
+            for (seed, start) in starts {
+                var end = start
+                for move in [GoMove.pass, .pass, .accept, .accept] {
+                    XCTAssertTrue(end.play(move, by: try XCTUnwrap(end.turn)))
+                }
+                XCTAssertEqual(end.winner, .white)
+                for seat in 0...1 {
+                    let row = ExternalReplay(game: game, seed: seed, level: .ultimate, nativeSeat: seat,
+                                             result: seat == 0 ? .loss : .win, initial: start, final: end)
+                    log.append(try encoder.encode(row))
+                    log.append(10)
+                }
+                pairs.append(Pair(seed: seed, higherFirst: .loss, higherSecond: .win))
+            }
+            let score = ExternalScore(level: .ultimate, pairs: pairs, native: [], engine: [])
+            let report = ExternalReport(game: game, engine: .katago, name: "KataGo 1.19.0+g170-b6c96-s175M",
+                                        binarySHA256: "fixture", networkSHA256: ExternalOptions.goNetworkHash,
+                                        threads: 1, pairs: total, skip: skip, nodes: nil, visits: visits,
+                                        skill: nil, nnRandomize: false, scores: [score])
+            try encoder.encode(report).write(to: folder.appendingPathComponent("scores.json"))
+            try log.write(to: folder.appendingPathComponent("replays.jsonl"))
+            return folder.path
+        }
+        let a = try save(.go9, skip: 0, total: 16)
+        let b = try save(.go9, skip: 16, total: 16)
+        let result = try ExternalReport.checkGo([b, a])
+        XCTAssertFalse(result.passed)
+        XCTAssertTrue(result.summary.contains("target 75%"))
+        XCTAssertThrowsError(try ExternalReport.checkGo([a]))
+        XCTAssertThrowsError(try ExternalReport.checkGo([a, a]))
+        XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 17, total: 16)]))
+        XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go9, skip: 16, total: 16, visits: 4)]))
+        XCTAssertThrowsError(try ExternalReport.checkGo([a, save(.go13, skip: 16, total: 16)]))
+    }
+
     func testUnapprovedWeightsFailBeforeLaunch() throws {
         try fixture("touch \"$0.started\"")
         for (engine, game) in [("katago", "go9"), ("fairy", "chess"), ("fairy", "xiangqi")] {

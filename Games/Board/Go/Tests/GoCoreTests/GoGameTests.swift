@@ -10,8 +10,10 @@ final class GoGameTests: XCTestCase {
         let weights = result.policy.map { exp($0) }
         XCTAssertEqual(weights.count, 82)
         // Independent raw inference, symmetry 0, 7.5 komi, positional superko.
-        XCTAssertEqual(weights[40] / weights.reduce(0, +), 0.253454, accuracy: 0.0001)
-        XCTAssertEqual(result.value, -0.026702, accuracy: 0.0001)
+        XCTAssertEqual(weights[31] / weights.reduce(0, +), 0.235912, accuracy: 0.0001)
+        XCTAssertEqual(result.value, -0.450282, accuracy: 0.0001)
+        XCTAssertEqual(result.lead, -0.959, accuracy: 0.001)
+        XCTAssertEqual(result.ownership[40], 0.197926, accuracy: 0.0001)
         XCTAssertThrowsError(try GoNetwork(Data()))
     }
 
@@ -25,12 +27,49 @@ final class GoGameTests: XCTestCase {
         let weights = result.policy.enumerated().map { i, value in
             i == game.stones.count || game.canPlace(i) ? exp(value) : 0
         }
-        XCTAssertEqual(weights[126] / weights.reduce(0, +), 0.447889, accuracy: 0.0002)
-        XCTAssertEqual(result.value, 0.078568, accuracy: 0.0002)
+        XCTAssertEqual(weights[126] / weights.reduce(0, +), 0.445370, accuracy: 0.0002)
+        XCTAssertEqual(result.value, 0.245494, accuracy: 0.0002)
+        XCTAssertEqual(result.lead, 1.263, accuracy: 0.001)
+        XCTAssertEqual(result.ownership[120], -0.784463, accuracy: 0.0002)
         let original = game
         let action = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
         XCTAssertEqual(game, original)
         XCTAssertTrue(game.play(action, by: .white))
+    }
+
+    func testNetworkOnNineteenWithNearbyStones() throws {
+        var game = GoGame(size: .nineteen)
+        for p in [60, 300, 290, 72, 309, 318] {
+            XCTAssertTrue(game.play(.place(p), by: try XCTUnwrap(game.turn)))
+        }
+        let result = try XCTUnwrap(GoNetwork.shared).predict(game, side: .black)
+        let weights = result.policy.enumerated().map { i, value in
+            i == game.stones.count || game.canPlace(i) ? exp(value) : 0
+        }
+        XCTAssertEqual(weights[268] / weights.reduce(0, +), 0.541601, accuracy: 0.0002)
+        XCTAssertEqual(result.value, -0.266296, accuracy: 0.0002)
+    }
+
+    func testLadderAndBreaker() throws {
+        let budget = PracticeBudget()
+        let chase = try position([20, 11, 72, 19, 73, 12, 74])
+        let ladders = GoLadders(chase, budget: budget)
+        XCTAssertTrue(ladders.trapped.contains(20))
+        XCTAssertTrue(ladders.attacks.contains(29))
+        let breaker = try position([20, 11, 72, 19, 73, 12, 50])
+        XCTAssertFalse(GoLadders(breaker, budget: budget).trapped.contains(20))
+    }
+
+    func testLadderInputsFollowSavedHistory() throws {
+        let budget = PracticeBudget()
+        let game = try restored(position([20, 11, 72, 19, 73, 12, 74, 29, 21]))
+        let history = LadderHistory(game, budget: budget)
+        let ladders = GoLadders(game, budget: budget)
+        let (planes, _) = game.networkInputs(for: .white, ladders: ladders, history: history)
+        for feature in 14...16 { XCTAssertEqual(planes[20 * 22 + feature], 1) }
+        XCTAssertEqual(planes[22 * 22 + 17], 1)
+        let result = try XCTUnwrap(GoNetwork.shared).predict(game, side: .white)
+        XCTAssertEqual(result.lead, 27.809, accuracy: 0.002)
     }
 
     private func position(_ points: [Int]) throws -> GoGame {
@@ -223,6 +262,64 @@ final class GoGameTests: XCTestCase {
         let moves = try XCTUnwrap(data["moves"] as? [Any])
         data["moves"] = moves + moves
         XCTAssertThrowsError(try JSONDecoder().decode(GoGame.self, from: JSONSerialization.data(withJSONObject: data)))
+    }
+
+    func testOnlyUltimateFinishesACaptureAfterPassWhenBehind() throws {
+        var game = try position([1, 0, 80])
+        XCTAssertTrue(game.play(.pass, by: .white))
+        XCTAssertEqual(game.score.winner, .white)
+        let saved = try restored(game)
+        for level in BoardDifficulty.allCases where level != .ultimate {
+            XCTAssertEqual(game.computerMove(difficulty: level), .pass)
+        }
+        let move = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(move, .place(9))
+        XCTAssertEqual(game, saved)
+        XCTAssertTrue(game.play(move, by: .black))
+        XCTAssertEqual(game.lastCaptures, [0])
+        XCTAssertFalse(game.scoring)
+        XCTAssertEqual(game.score.winner, .black)
+        XCTAssertTrue(game.play(.pass, by: .white))
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate), .pass)
+        XCTAssertTrue(game.play(.pass, by: .black))
+        XCTAssertTrue(game.scoring)
+        XCTAssertEqual(try restored(game), game)
+    }
+
+    func testUltimatePlaysOutASurroundedGroupAcrossPasses() throws {
+        // A 9×9 endgame from external seed 21212. White has a seven-stone
+        // chain with two liberties. Both moves must be legal placements.
+        var game = try position([
+            21, 51, 34, 55, 41, 58, 48, 57, 47, 46, 56, 65, 64, 66, 37, 63,
+            50, 60, 42, 28, 45, 73, 38, 20, 12, 11, 29, 27, 36, 9, 19, 18,
+            1, 10, 2, 52, 43, 49, 40, 44, 35, 53, 59, 68, 54, 64, 30, 69, 3
+        ])
+        XCTAssertEqual(game.score.white - Double(game.score.black), 3.5)
+        for target in [0, 19] {
+            XCTAssertTrue(game.play(.pass, by: .white))
+            game = try restored(game)
+            let move = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+            XCTAssertEqual(move, .place(target))
+            XCTAssertTrue(game.play(move, by: .black))
+            XCTAssertEqual(game.turn, .white)
+            XCTAssertFalse(game.scoring)
+        }
+        XCTAssertEqual(game.lastCaptures, [9, 10, 11, 18, 20, 27, 28])
+        XCTAssertEqual(Double(game.score.black) - game.score.white, 13.5)
+        XCTAssertTrue(game.play(.pass, by: .white))
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate), .pass)
+    }
+
+    func testUltimatePassesWhenAheadEvenWithACaptureOrBehindWithoutOne() throws {
+        var ahead = try position([0, 1])
+        XCTAssertTrue(ahead.play(.pass, by: .black))
+        XCTAssertEqual(ahead.score.winner, .white)
+        XCTAssertTrue(ahead.canPlace(9))
+        XCTAssertEqual(ahead.computerMove(difficulty: .ultimate), .pass)
+        var behind = try position([20, 60, 30])
+        XCTAssertTrue(behind.play(.pass, by: .white))
+        XCTAssertEqual(behind.score.winner, .white)
+        XCTAssertEqual(behind.computerMove(difficulty: .ultimate), .pass)
     }
 
     func testAllSizesAndPracticeLevelsFinishAfterPass() throws {

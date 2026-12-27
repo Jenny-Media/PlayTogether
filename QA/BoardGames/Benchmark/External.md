@@ -27,6 +27,22 @@ done
 
 Use `--level expert` to select one level. All five are included by default. Use `--level ultimate` for the strongest policy. For a fast compatibility check, use `--pairs 1 --skip 0`. The default sample is 32 pairs at offset zero. The default search budgets are 1,000 nodes or four visits. Use the explicit settings above for the initial budgets and sample sizes.
 
+## Check the Go Ultimate targets
+
+Run `"$bench" external check-go "$out/go9"` on an Ultimate-only run. Use
+one board size per invocation. Targets are at least 75% wins on 9×9, 65%
+on 13×13 and 60% on 19×19. Exit 0 means the point estimate meets the
+target, 1 means it fell short and 2 means the evidence was invalid.
+
+Provide one run or several contiguous ranges covering 32–5,000 distinct
+openings. For example, runs of 16 pairs at offsets 16,384 and 16,400
+can be checked together. The command validates the replay outcomes, both
+seats, the exact opening sequence, KataGo version, two visits, thread count,
+network hash, fixed symmetry and consistency of the engine binary across
+runs. Check the binary hash against the prior panel separately. The 95%
+interval resamples whole pairs across the combined range. Never average
+percentiles or confidence limits from separate runs.
+
 ## Tested builds
 
 | Opponent | Build and configuration |
@@ -42,7 +58,7 @@ The [Go Expert follow-up](GoExpert.md) fixed the neural network orientation for 
 
 ## Weights and distribution
 
-These commands exchange moves with a separate local process. Keep the reference executables, engine source and external weights outside the app, repository and result archive. The Go package contains one separately reviewed [CC0 network](../../../Games/Board/Go/Weights.md) for its own Swift implementation. The Go comparison shares these parameters with the reference and measures two different implementations. There is no runtime download. Use trusted local builds and review their licenses before changing how they are used or shared. See the [GPLv3 private-use terms](https://github.com/official-stockfish/Stockfish/blob/sf_19/Copying.txt) and the [KataGo license](https://github.com/lightvector/KataGo/blob/v1.19.0/LICENSE).
+These commands exchange moves with a separate local process. Keep the reference executables, engine source and external weights outside the app, repository and result archive. The Go package contains one separately reviewed [CC0 network](../../../Games/Board/Go/Weights.md) for its own Swift implementation. The native Ultimate player uses ten blocks. Keep the reference on its original six-block network. There is no runtime download. Use trusted local builds and review their licenses before changing how they are used or shared. See the [GPLv3 private-use terms](https://github.com/official-stockfish/Stockfish/blob/sf_19/Copying.txt) and the [KataGo license](https://github.com/lightvector/KataGo/blob/v1.19.0/LICENSE).
 
 The runner checks the following SHA-256 values before launching with an external network. Stockfish uses its own embedded evaluation. The default Pikafish weights are excluded. The [Pikafish network terms](https://github.com/official-pikafish/Networks#nnue-license) separately identify the CC0 exception for Fairy-Stockfish Xiangqi. The Go model is from the [g170 series](https://katagotraining.org/network_license/).
 

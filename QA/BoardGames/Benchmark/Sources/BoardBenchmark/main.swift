@@ -104,6 +104,10 @@ do {
         if args.dropFirst() == ["--help"] { print(ExternalOptions.help); exit(0) }
         if args.dropFirst().first == "report" {
             print(try ExternalReport.csv(Array(args.dropFirst(2))))
+        } else if args.dropFirst().first == "check-go" {
+            let result = try ExternalReport.checkGo(Array(args.dropFirst(2)))
+            print(result.summary)
+            if !result.passed { exit(1) }
         } else {
             try ExternalOptions(Array(args.dropFirst())).run()
         }

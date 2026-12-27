@@ -1,5 +1,7 @@
 # Ultimate difficulty
 
+This is the original six-game calibration at `4e95db5`. See [Go Ultimate against KataGo](GoUltimate.md) for the subsequent Go changes, model size and validation.
+
 December 27, 2026 · Apple Swift 6.4.4 · arm64 macOS · Release
 
 Ultimate targets a score of at least 75% against Expert with no upper bound. Easy through Expert retain the 60–75% band. All 15 matchups cleared the separate progression check, a paired 95% lower bound above 50%. **14 of 15** met the strength target.

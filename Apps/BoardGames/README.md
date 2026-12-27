@@ -175,7 +175,7 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 Ultimate uses a separate, bounded search. Go also uses [bundled g170 weights](../../Games/Board/Go/Weights.md).
-See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md) for results and limitations.
+See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md) and the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) for results and limitations.
 Practice works offline. Each game remembers its own selection locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The
 host also controls the level of any computer seats in Chinese Checkers.
@@ -188,7 +188,7 @@ A change applies to the next computer decision and keeps the saved game.
 | Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races | Plan several turns and anticipate rivals’ routes |
 | Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and infer possible ranks from public events |
 | Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check | Three plies with full recapture risk on defended captures | Deepen tactics, resolve captures and evaluate king safety |
-| Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space | Guide a local search with the g170 policy and value predictions |
+| Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space | Read ladders and use a ten-block network to guide search and finish captures |
 
 ## Go
 
@@ -196,8 +196,9 @@ Choose 9×9, 13×13 or 19×19. Each size has its own practice save. All sizes
 share one difficulty preference and the same daily allowance as other games.
 To finish, pass on consecutive turns. Mark dead groups, check the area score
 and accept on both sides. Any change cancels the previous approval. Resume
-play if the players disagree. In practice the computer follows a pass with
-a pass and accepts the human’s markings.
+play if the players disagree. Easy through Expert always pass after you
+pass. Ultimate may finish a capture first if passing would lose on the
+unmarked board. You can play or pass again. All levels accept your markings.
 
 ## Chess
 

@@ -1,12 +1,13 @@
 import Accelerate
+import BoardKit
 import Foundation
 
-/// Native inference for the fixed g170-b6c96 network, format 8. See
+/// Native inference for the fixed g170e-b10c128 network, format 8. See
 /// Games/Board/Go/Weights.md for the unmodified weights and provenance.
 /// The shared layers are immutable. Activations belong to one decision.
 struct GoNetwork: Sendable {
     static let shared: GoNetwork? = {
-        guard let url = Bundle.module.url(forResource: "g170", withExtension: "bin"),
+        guard let url = Bundle.module.url(forResource: "g170e-b10c128", withExtension: "bin"),
               let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
         return try? GoNetwork(data)
     }()
@@ -122,7 +123,7 @@ struct GoNetwork: Sendable {
         let projection: Layer
 
         init(_ file: inout Reader, _ channels: Int, kernel: Int) throws {
-            convolution = try Layer(&file, 96, 32, kernel)
+            convolution = try Layer(&file, 128, 32, kernel)
             activation = try Activation(&file, 32)
             projection = try Layer(&file, 96, channels)
         }
@@ -138,12 +139,12 @@ struct GoNetwork: Sendable {
         let context: Context?
 
         init(_ file: inout Reader, global: Bool) throws {
-            let channels = global ? 64 : 96
-            first = try Activation(&file, 96)
-            inner = try Layer(&file, 96, channels, 3)
+            let channels = global ? 96 : 128
+            first = try Activation(&file, 128)
+            inner = try Layer(&file, 128, channels, 3)
             context = global ? try Context(&file, channels, kernel: 3) : nil
             second = try Activation(&file, channels, scaled: true)
-            outer = try Layer(&file, channels, 96, 3)
+            outer = try Layer(&file, channels, 128, 3)
         }
 
         func apply(_ input: inout [Float], _ n: Int) {
@@ -159,49 +160,71 @@ struct GoNetwork: Sendable {
     private let blocks: [Residual]
     private let trunk, policyActivation, valueActivation: Activation
     private let policy, point, pass, value, hidden, outcome: Layer
+    private let score, ownership: Layer
+    private let scoreBias: [Float]
     private let context: Context
     private let hiddenBias, outcomeBias: [Float]
 
     init(_ data: Data) throws {
-        guard data.count == 4_124_446,
-              data.starts(with: "g170-b6c96-s175395328-d26788732\n8\n22\n19\n".utf8) else {
+        guard data.count == 12_003_218,
+              data.starts(with: "g170-b10c128-s1141046784-d204142634\n8\n22\n19\n".utf8) else {
             throw Reader.Failure.format
         }
         var file = Reader(data: data)
-        spatial = try Layer(&file, 22, 96, 5)
-        global = try Layer(&file, 19, 96)
-        blocks = try (1...6).map { try Residual(&file, global: $0 == 3 || $0 == 5) }
-        trunk = try Activation(&file, 96)
-        policy = try Layer(&file, 96, 32)
+        spatial = try Layer(&file, 22, 128, 5)
+        global = try Layer(&file, 19, 128)
+        blocks = try (1...10).map { try Residual(&file, global: $0 == 5 || $0 == 8) }
+        trunk = try Activation(&file, 128)
+        policy = try Layer(&file, 128, 32)
         context = try Context(&file, 32, kernel: 1)
         policyActivation = try Activation(&file, 32)
         point = try Layer(&file, 32, 1)
         pass = try Layer(&file, 96, 1)
-        value = try Layer(&file, 96, 32)
+        value = try Layer(&file, 128, 32)
         valueActivation = try Activation(&file, 32)
-        hidden = try Layer(&file, 96, 64)
-        hiddenBias = try file.read(64)
-        outcome = try Layer(&file, 64, 3)
+        hidden = try Layer(&file, 96, 80)
+        hiddenBias = try file.read(80)
+        outcome = try Layer(&file, 80, 3)
         outcomeBias = try file.read(3)
-        // The remaining score and ownership heads are unused.
+        score = try Layer(&file, 80, 4)
+        scoreBias = try file.read(4)
+        ownership = try Layer(&file, 32, 1)
     }
 
-    /// Raw move logits (pass last) and win minus loss for the player to move.
-    func predict(_ game: GoGame, side: GoSide) -> (policy: [Float], value: Float) {
+    /// All quantities are relative to the player to move. Pass is last.
+    struct Prediction {
+        let policy: [Float]
+        let value: Float
+        let lead: Float
+        let ownership: [Float]
+    }
+
+    func predict(_ game: GoGame, side: GoSide) -> Prediction {
+        let budget = PracticeBudget()
+        return predict(game, side: side, ladders: GoLadders(game, budget: budget),
+                       history: LadderHistory(game, budget: budget))
+    }
+
+    func predict(_ game: GoGame, side: GoSide, ladders: GoLadders, history: LadderHistory)
+        -> Prediction {
         let n = game.size.rawValue
-        let (board, rules) = game.networkInputs(for: side)
+        let (board, rules) = game.networkInputs(for: side, ladders: ladders, history: history)
         var x = spatial.apply(board, n)
         let bias = global.apply(rules)
-        for i in x.indices { x[i] += bias[i % 96] }
+        for i in x.indices { x[i] += bias[i % 128] }
         for block in blocks { block.apply(&x, n) }
         x = trunk.apply(x)
         let pooled = context.pooled(x, n)
         let y = policyActivation.apply(policy.apply(x, n), adding: context.projection.apply(pooled))
         let logits = point.apply(y, n) + pass.apply(pooled)
-        let features = Self.pool(valueActivation.apply(value.apply(x, n)), n, value: true)
+        let spatialValue = valueActivation.apply(value.apply(x, n))
+        let features = Self.pool(spatialValue, n, value: true)
         var dense = hidden.apply(features)
         for i in dense.indices { dense[i] = max(0, dense[i] + hiddenBias[i]) }
         let v = outcome.apply(dense)
-        return (logits, tanh((v[0] + outcomeBias[0] - v[1] - outcomeBias[1]) * 0.5))
+        let winLoss = tanh((v[0] + outcomeBias[0] - v[1] - outcomeBias[1]) * 0.5)
+        let lead = 20 * (score.apply(dense)[2] + scoreBias[2])
+        return Prediction(policy: logits, value: winLoss, lead: lead,
+                          ownership: ownership.apply(spatialValue, n).map { tanh($0) })
     }
 }

@@ -7,7 +7,7 @@ extension GoGame {
         let advanced = difficulty == .hard || difficulty == .expert
         guard let side = turn else { return nil }
         if scoring { return .accept }
-        if passed { return .pass }
+        if passed { return difficulty == .ultimate ? replyToPass(side) : .pass }
 
         let n = size.rawValue
         let regions = score.territory

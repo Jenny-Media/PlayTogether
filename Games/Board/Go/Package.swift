@@ -11,7 +11,7 @@ let package = Package(
         .package(path: "../../../Packages/BoardKit"),
     ],
     targets: [
-        .target(name: "GoCore", dependencies: ["BoardKit"], resources: [.copy("g170.bin")]),
+        .target(name: "GoCore", dependencies: ["BoardKit"], resources: [.copy("g170e-b10c128.bin")]),
         .testTarget(name: "GoCoreTests", dependencies: ["GoCore", "BoardKit"]),
     ]
 )

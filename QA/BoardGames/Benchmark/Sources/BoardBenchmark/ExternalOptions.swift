@@ -24,6 +24,7 @@ struct ExternalOptions {
     rapfi       gomoku            [--nodes 1000] (internal configuration)
     katago      go9, go13 or go19 [--visits 4] --network PATH
     BoardBenchmark external report RUN_FOLDER [RUN_FOLDER ...] checks replays and prints CSV.
+    BoardBenchmark external check-go RUN_FOLDER [RUN_FOLDER ...] checks one size against two-visit KataGo.
     Use trusted local executables. See External.md for supported network checksums.
     """
     let engine: ReferenceEngine
@@ -82,6 +83,8 @@ struct ExternalOptions {
         return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
 
+    static let goNetworkHash = "f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d"
+
     func verifiedNetwork() throws -> String? {
         guard let network else { return nil }
         let hash = try Self.checksum(network)
@@ -89,7 +92,7 @@ struct ExternalOptions {
         switch game {
         case .chess: expected = "3475407dc19973ea44467678634cce023d620e419770c111cc8937fe6689ec87"
         case .xiangqi: expected = "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"
-        case .go9, .go13, .go19: expected = "f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d"
+        case .go9, .go13, .go19: expected = Self.goNetworkHash
         default: throw Failure("Unexpected network")
         }
         guard hash == expected else { throw Failure("Unrecognized \(game.rawValue) network SHA-256 \(hash)") }
