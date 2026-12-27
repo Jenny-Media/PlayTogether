@@ -1,0 +1,117 @@
+{
+  "lang": "en",
+  "language": "English",
+  "skip": "Skip to content",
+  "nav": [
+    "Home",
+    "Rules",
+    "Support",
+    "Privacy"
+  ],
+  "privacy": [
+    [
+      "Your device",
+      "Your device stores your language, nickname, practice hands, rule choices and daily allowance. Removing the app clears its local app data, but keychain entries may persist."
+    ],
+    [
+      "Nearby rooms",
+      "A host advertises the room identifier, nickname, public key, game settings and availability on the local network. When you request a seat, your device shares your nickname and a seat token with the host. Pick a nickname you are comfortable sharing."
+    ],
+    [
+      "Cards and recovery",
+      "The host device manages the full deal and keeps a recovery copy in its keychain. Guest devices keep recent seat records for reconnection. Players see names, public plays and scores. Some games reveal hands at the end. A replacement can see cards belonging to the seat they take. The host can discard a saved room."
+    ],
+    [
+      "Invitations and permissions",
+      "The app uses Local Network to find and join games. With your permission the camera scans invitation QR codes on your device. The app does not save or send camera images. Use the four-character code instead, or change permissions in Settings. When you share a link, the service you choose receives the room invitation."
+    ],
+    [
+      "Purchases",
+      "Apple processes payments. We don’t receive your card details. The app uses StoreKit to verify purchases and caches access status, trial dates and the trial transaction ID in the device keychain. It also saves each trial’s original transaction ID and start date in app preferences alongside practice saves. This history preserves the original start date even after a trial ends or you switch Apple Accounts. Deleting the app removes its preferences. Keychain records may remain."
+    ],
+    [
+      "Website and support",
+      "This website uses no analytics scripts or tracking cookies. Our web host, Vercel, processes connection information such as your IP address to deliver and protect these pages. If you email us, we receive your address, message and any attachments. We use them to respond and resolve the issue, and keep them only as long as needed for support or legal obligations."
+    ],
+    [
+      "Your choices",
+      "You can change your nickname and revoke Local Network or Camera permissions. Email us to request access, correction or deletion of support correspondence. We cannot remotely erase data stored on another player’s device."
+    ]
+  ],
+  "name": "Card Games",
+  "title": [
+    "Ten games.",
+    "One table."
+  ],
+  "intro": "Play Dou Dizhu, Run Fast and eight more card games with friends on the same Wi‑Fi. Short a player? Fill open seats with computer players or practice solo.",
+  "featured": "Explore the games",
+  "start": "How to play",
+  "platform": "Coming to iPhone and iPad",
+  "choose": "Pick your game",
+  "all": "All rules",
+  "players": "players",
+  "play": "Set up a table",
+  "screen": "Card Games home screen showing Big Two, Create Room, Join Room and Play vs. Computer",
+  "steps": [
+    [
+      "Choose a game",
+      "Tap the title below the cards. For games with flexible seating, choose how many seats to deal."
+    ],
+    [
+      "Make the table yours",
+      "With full access, tap Create Room. Open Game and players to adjust the seats and rules. Share the QR code or four-character code."
+    ],
+    [
+      "Check the rules and join",
+      "Guests tap Join Room to find the table. Review its rules first, then join for free. If the host changes the rules, everyone confirms before play."
+    ]
+  ],
+  "price": "Free and full access",
+  "free": "Free",
+  "limited": "Start two new practice hands each day across all games. Resume saved hands, join nearby games and reconnect for free.",
+  "paid": "Full access",
+  "unlimited": "Host nearby rooms and practice without limits. Eligible players can try it for 14 days with no automatic charge, or unlock it permanently with one purchase. See the app for local pricing.",
+  "online": "Play on the same Wi‑Fi without internet. Connect to the internet to start a trial, buy or restore.",
+  "rules": "Rules at the table",
+  "variant": "Custom rules",
+  "normal": "Standard",
+  "how": "Choose a game for its standard rules and optional variations. Seat counts include computer players. You can set different practice rules for each game.",
+  "points": "Points are for scoring only. You cannot buy, transfer or redeem them for cash or prizes.",
+  "support": "Help and support",
+  "contact": "Contact us",
+  "faq": [
+    [
+      "Why can’t I find a room?",
+      "Connect both devices to the same Wi‑Fi and allow Local Network access for Card Games in Settings. Keep the room open on the host device. Some guest networks block connections between devices. Try another shared network."
+    ],
+    [
+      "Can I join without the camera?",
+      "Yes. Tap Join Room and enter the four-character code, or choose the table from the nearby list. Camera access is only needed for QR scanning."
+    ],
+    [
+      "How do I change the rules?",
+      "Before the first hand, the host can open Game and players, then Custom rules. Switching games restores the standard rules. Once play begins, start a new room to change the rules, even if you’re waiting for a rematch. For practice, open Rules and scoring on Home. If that game has an unfinished hand, finish it first to make the rules editable."
+    ],
+    [
+      "How can I get my seat back?",
+      "Ask the host to keep your seat reserved. Rejoin on the same device to keep everyone’s scores. If the host app restarts, the host can reopen the last room from Home. Releasing a seat or replacing a player resets the scores for everyone. During a hand, the replacement takes the remaining cards and turn. A replacement in a waiting rematch starts a new series under the same rules. In Guan Dan, that means a fresh deal with levels reset and no tribute."
+    ],
+    [
+      "How do I resume a practice hand?",
+      "On Home, tap the game name below the cards. A clock marks each game with a saved hand. Choose the game you want, then tap Play vs. Computer when it says “Resume your last hand.” Each game has its own save. Resuming leaves your daily allowance unchanged."
+    ],
+    [
+      "How do I restore access?",
+      "Go online with the Apple Account used for the purchase. On Home, open Full access and tap Restore Purchases. Restoring a trial keeps its original start date."
+    ],
+    [
+      "Why can’t I see a price?",
+      "Make sure your device is online and purchases are allowed. Open Full access and retry loading the price. Both offers depend on the App Store returning a price."
+    ]
+  ],
+  "emailHelp": "Tell us the game, device model, iOS version and what happened. Leave out invitation codes, private cards and payment details.",
+  "policy": "Privacy policy",
+  "privacyIntro": "Jenny Media LLC makes Card Games. You can play without a game account. We run no game server, do not track players for advertising and do not sell personal information.",
+  "date": "Updated December 27, 2026",
+  "languageLabel": "Language"
+}

@@ -14,7 +14,8 @@ Open [PlayTogether.xcworkspace](../../PlayTogether.xcworkspace) and select
 
 Choose 简体中文, 繁體中文, English or Español on first launch. Use the globe
 on the home screen to change the language independently of Board Games
-and the device.
+and the device. The [support and privacy links](../../Sites/CardGames/README.md)
+on Home follow your chosen game language.
 
 Tap the current game name to choose from ten games. Big Two is the
 initial choice. For games with a variable table size, choose the total seat
@@ -125,7 +126,7 @@ Debug UI tests with `--isolated-practice` keep guest seat history under
 the run ID in temporary storage. Use the same `CARDS_HOST_TEST` UUID
 across launches of one test.
 
-The provisional catalog uses an independent trial and lifetime unlock.
+The local StoreKit catalog mirrors the 14-day trial and US $4.99 lifetime unlock.
 A free player can start two practice hands a day. Joining, reconnecting
 and resuming a hand do not require payment. Verify the real terms and
 pricing separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)

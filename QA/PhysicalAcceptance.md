@@ -127,7 +127,7 @@ a separate test environment.
 | --- | --- | --- | --- | --- | --- | --- |
 | Mahjong | Pending | Pending | Pending | Pending | Pending | Pending / pending |
 | Board Games | 1.0.0 (19), `c1da832` | Complete | Internal and external testing | Room-first update pending | [Checklist](BoardGamesRelease.md) | Public version unsubmitted |
-| Card Games | Pending | Pending | Pending | Pending | Pending | Pending / pending |
+| Card Games | Pending | Pending | Pending | Pending | [Store preparation](CardGamesStoreDraft.md) | Pending / pending |
 
 For each app check localized descriptions, promotional text, screenshots,
 purchase terms, reviewer notes, TestFlight instructions, support and privacy
@@ -196,9 +196,9 @@ before changing any identifiers or prices.
 
 ## Store preparation and recovery
 
-The [Board Games](BoardGamesStoreDraft.md) and [Big Two](CardGamesStoreDraft.md)
-drafts cover the five proposed storefront locales, tester instructions and
-gallery shots. Treat names, access terms and screenshots as proposals.
+Use the [Board Games draft](BoardGamesStoreDraft.md) and the
+[Card Games store preparation guide](CardGamesStoreDraft.md). The historical
+Big Two copy and gallery plan need updating for the full ten-game collection.
 Use [the support checklist](SupportReadiness.md) before entering any new URL.
 
 Tag the exact approved commit independently per product. Keep App Review

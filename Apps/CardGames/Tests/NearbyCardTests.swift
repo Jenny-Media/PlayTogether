@@ -8,6 +8,16 @@ import XCTest
 @testable import CardGames
 
 final class NearbyCardTests: XCTestCase {
+    func testCardWebsiteUsesTheChosenGameLanguage() {
+        let paths: [GameLanguage: String] = [.simplified: "", .traditional: "zh-hant/", .english: "en/", .spanish: "es/"]
+        for language in GameLanguage.allCases {
+            for page in CardWebsite.allCases {
+                XCTAssertEqual(page.url(for: language).absoluteString,
+                               "https://cards.jenny.media/\(page.rawValue)/" + (paths[language] ?? "unknown"))
+            }
+        }
+    }
+
     @MainActor
     func testReturningInvitationNeedsAnExistingSeatAndRejoinsTheSameHand() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
