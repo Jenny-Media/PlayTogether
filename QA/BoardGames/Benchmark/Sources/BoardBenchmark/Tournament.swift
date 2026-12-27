@@ -7,6 +7,19 @@ import JunqiCore
 import StarCore
 import XiangqiCore
 
+/// Check the CLI's native resource before creating output or starting a
+/// reference engine. SwiftPM's Bundle.module traps if the bundle is absent.
+enum NativeGoModel {
+    static func require(in directory: URL = Bundle.main.bundleURL) throws {
+        let resource = directory.appendingPathComponent("GoCore_GoCore.bundle")
+        guard let file = Bundle(url: resource)?.url(forResource: "g170e-b10c128", withExtension: "bin"),
+              try ExternalOptions.checksum(file) == "49b75eacdfd8587fe153e6889070d509504750a45fda16105e67bf8c456148d4",
+              GoGame.hasUltimateEvaluator else {
+            throw Failure("Missing or invalid native Go Ultimate model. Rebuild BoardBenchmark with its GoCore resource bundle.")
+        }
+    }
+}
+
 enum Mode: String, CaseIterable, Codable {
     case chess, xiangqi, gomoku, go9, go13, go19, star2, star3, star4, star6
     case flip, hidden, open, teamHidden, teamOpen

@@ -2,6 +2,12 @@ import Accelerate
 import BoardKit
 import Foundation
 
+extension GoGame {
+    /// Practice can fall back to Expert. Strength comparisons must require
+    /// the same successfully decoded evaluator that search will use.
+    public static var hasUltimateEvaluator: Bool { GoNetwork.shared != nil }
+}
+
 /// Native inference for the fixed g170e-b10c128 network, format 8. See
 /// Games/Board/Go/Weights.md for the unmodified weights and provenance.
 /// The shared layers are immutable. Activations belong to one decision.

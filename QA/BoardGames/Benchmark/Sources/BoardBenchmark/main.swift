@@ -75,6 +75,9 @@ struct Options {
 }
 
 func run(_ options: Options) throws -> Bool {
+    if options.games.contains(where: { $0.isGo }) && options.matchups.contains(.ultimate) {
+        try NativeGoModel.require()
+    }
     var log: FileHandle?
     if let output = options.output {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)

@@ -202,10 +202,22 @@ final class ExternalTests: XCTestCase {
         try reject(.gomoku, gomoku, g)
     }
 
+    func testGoUltimateRequiresNativeWeightsInTheBenchmarkBundle() throws {
+        XCTAssertTrue(GoGame.hasUltimateEvaluator)
+        // An empty package and a truncated network must fail even when a
+        // working evaluator is cached in the test process.
+        XCTAssertThrowsError(try NativeGoModel.require(in: directory))
+        let resources = directory.appendingPathComponent("GoCore_GoCore.bundle/Contents/Resources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try NativeGoModel.require(in: directory))
+        try Data("truncated".utf8).write(to: resources.appendingPathComponent("g170e-b10c128.bin"))
+        XCTAssertThrowsError(try NativeGoModel.require(in: directory))
+    }
+
     func testUnapprovedWeightsFailBeforeLaunch() throws {
         try fixture("touch \"$0.started\"")
         for (engine, game) in [("katago", "go9"), ("fairy", "chess"), ("fairy", "xiangqi")] {
-            let config = try options(engine, game, ["--network", script.path])
+            let config = try options(engine, game, ["--network", script.path, "--level", "expert"])
             XCTAssertThrowsError(try config.run())
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: script.path + ".started"))

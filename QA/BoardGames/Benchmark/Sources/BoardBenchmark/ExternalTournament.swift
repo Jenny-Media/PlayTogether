@@ -56,6 +56,7 @@ struct ExternalReplay<Game: Codable>: Codable {
 
 extension ExternalOptions {
     func run() throws {
+        if game.isGo && levels.contains(.ultimate) { try NativeGoModel.require() }
         let networkHash = try verifiedNetwork()
         let binaryHash = try Self.checksum(binary)
         var log: FileHandle?
