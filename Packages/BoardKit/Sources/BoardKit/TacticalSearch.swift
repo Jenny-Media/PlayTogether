@@ -37,14 +37,27 @@ public struct TacticalSearch<Board: TacticalBoard> {
     public mutating func choose() -> Board.Move? {
         guard board.result == nil, !Task.isCancelled else { return nil }
         let position = board.position
+        // A single capture extension can use the whole first iteration on a
+        // hot device. Check terminal moves before extending any line.
+        let legal = board.moves(capturesOnly: false)
         var choice: Board.Move?
+        for move in legal {
+            guard remaining > 0, !budget.shouldStop else { break }
+            remaining -= 1
+            board.make(move)
+            let result = board.result
+            board.unmake()
+            if result == -1 { return Task.isCancelled ? nil : move }
+            if choice == nil && result != 1 { choice = move }
+        }
         for depth in 1...10 {
+            guard !budget.shouldStop else { break }
             guard let value = search(depth: depth, ply: 0, alpha: -mate, beta: mate) else { break }
-            choice = preferred[position]
+            choice = preferred[position] ?? choice
             if abs(value) >= mate - 32 { break }
         }
         if Task.isCancelled { return nil }
-        return choice ?? board.moves(capturesOnly: false).first
+        return choice ?? legal.first
     }
 
     private mutating func search(depth: Int, ply: Int, alpha: Int, beta: Int) -> Int? {

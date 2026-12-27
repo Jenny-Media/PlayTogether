@@ -4,10 +4,7 @@ extension XiangqiGame {
     /// Score legal replies in stable rank/file order. A forced win outranks material.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> XiangqiMove? {
         guard let side = turn else { return nil }
-        if difficulty == .ultimate {
-            var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: 40_000)
-            return search.choose()
-        }
+        if difficulty == .ultimate { return ultimateMove(nodes: 40_000) }
         var best: XiangqiMove?
         var bestScore = Int.min
         for move in legalMoves {
@@ -130,6 +127,13 @@ private extension XiangqiKind {
         case .elephant, .advisor: 200
         case .soldier: 100
         }
+    }
+}
+
+extension XiangqiGame {
+    func ultimateMove(nodes: Int) -> XiangqiMove? {
+        var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: nodes)
+        return search.choose()
     }
 }
 

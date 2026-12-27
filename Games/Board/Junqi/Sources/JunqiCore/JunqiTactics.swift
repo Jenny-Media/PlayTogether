@@ -14,10 +14,10 @@ extension JunqiRank {
     }
 }
 
-/// Open and Flip use visible-piece exchanges. A face-down piece stays
-/// face down throughout the search. Revealing one is an option to spend
-/// the turn, valued by which player controls its approach.
+/// Open and Flip use visible-piece exchanges. Unknown flips spend a turn
+/// without guessing a rank. The final piece can be deduced from public play.
 struct JunqiTactics {
+    private static let flipHorizon = 3
     private let view: JunqiView
     private let board: JunqiBoard
     private let flip: JunqiFlip?
@@ -40,7 +40,7 @@ struct JunqiTactics {
 
     mutating func choose(for seat: Int) -> JunqiMove? {
         // Unknown flips quickly make a long principal variation unreliable.
-        let horizon = view.variant == .flip ? 3 : 4
+        let horizon = view.variant == .flip ? Self.flipHorizon : 4
         for depth in 1...horizon {
             guard let score = search(view.pieces, seat, depth, 0, 0, -200_000, 200_000) else { break }
             if abs(score) >= 90_000 { break }
@@ -70,10 +70,10 @@ struct JunqiTactics {
         }
         let flipping = view.variant == .flip
         var moves = [Option]()
-        var covered = false
+        var coveredCount = 0
         for from in board.points {
             guard let unit = pieces[from] else { continue }
-            if unit.owner == nil { covered = true; continue }
+            if unit.owner == nil { coveredCount += 1; continue }
             guard unit.owner == seat, let rank = unit.rank, rank.mobile else { continue }
             for to in board.targets(from: from, for: seat, pieces: pieces) {
                 let victim = pieces[to]?.rank
@@ -127,22 +127,42 @@ struct JunqiTactics {
             }
         }
 
+        // With at least two pieces still covered a final move always leaves
+        // another possible flip. Only a flag capture (handled above) can win.
+        if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
         var best = quietSearch ? max(0, alpha) : alpha
         if best >= beta { return best }
         var decision: JunqiMove?
-        if !quietSearch && covered {
+        var deferredFlip: Int?
+        if !quietSearch && coveredCount > 0 {
             // Evaluate the opportunity cost of flipping before assuming a quiet
             // move is free. An unrevealed flag can be anywhere in Flip.
             let gain = (flag == nil ? 0 : -60) + (ownFlag == nil ? 0 : 10)
                 + (ply == 0 ? flip?.value ?? 0 : 0)
-            guard let reply = search(pieces, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
-            if gain - reply > best {
+            var next = pieces
+            // The final ply is searched even at the usual depth cutoff.
+            let nearLimit = turnsLeft <= Self.flipHorizon + 1
+            if nearLimit && coveredCount == 1, let flip {
+                // The final piece is determined entirely by public reveals.
+                for owner in 0...1 {
+                    if let rank = view.unflippedRanks(for: owner).first {
+                        next[flip.point] = JunqiPiece(owner: owner, rank: rank)
+                    }
+                }
+            }
+            guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
+            if nearLimit && turnsLeft > 1 && coveredCount > 1 {
+                // A reveal could expose the flag or uncover an attacker.
+                // Search visible moves without using an uncertain draw as
+                // a pruning bound, and give them priority on ties.
+                deferredFlip = gain - reply
+            } else if gain - reply > best {
                 best = gain - reply
                 if ply == 0, let flip { decision = .flip(flip.point) }
             }
             if best >= beta { return best }
         }
-        if !quietSearch && !covered && moves.isEmpty { return ply * 100 - 100_000 }
+        if !quietSearch && coveredCount == 0 && moves.isEmpty { return ply * 100 - 100_000 }
         moves.sort { $0.priority > $1.priority }
         for candidate in moves.prefix(ply == 0 || turnsLeft == 1 ? moves.count : (depth > 0 ? 9 : 4)) {
             if quietSearch && candidate.gain <= best { continue }
@@ -160,6 +180,10 @@ struct JunqiTactics {
                 decision = candidate.move
             }
             if best >= beta { break }
+        }
+        if let deferredFlip, deferredFlip > best {
+            best = deferredFlip
+            if ply == 0, let flip { decision = .flip(flip.point) }
         }
         if ply == 0 { choice = decision }
         return best

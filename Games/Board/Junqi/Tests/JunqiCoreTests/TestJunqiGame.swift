@@ -516,11 +516,11 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
-    func testFlipUltimateSavesTheDrawButStillTakesAFlagOnTheLastPly() throws {
+    private func flipWithTwoTurnsLeft(atZero rankAtZero: JunqiRank) throws -> JunqiGame {
         let board = JunqiBoard(variant: .flip)
         let points = board.home(for: 0) + board.home(for: 1)
         let visible: [(Int, Int, JunqiRank)] = [
-            (0, 0, .flag), (5, 1, .engineer), (10, 0, .bomb),
+            (0, 0, rankAtZero), (5, 1, .engineer), (10, 0, .bomb),
             (15, 1, .army), (34, 0, .commander), (29, 1, .division)
         ]
         var deck = JunqiGame.flipArmy
@@ -538,8 +538,37 @@ final class JunqiGameTests: XCTestCase {
                 XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
             }
         }
-        game = try roundTrip(game)
         XCTAssertEqual(game.moveCount, 238)
+        return try roundTrip(game)
+    }
+
+    func testFlipUltimateKeepsACertainDrawInsteadOfRevealingAHiddenFlag() throws {
+        var game = try flipWithTwoTurnsLeft(atZero: .mine)
+        // The opponent also has a safe move one turn earlier. A flip
+        // there could uncover an attacker or a flag before the last turn.
+        let earlier = try XCTUnwrap(game.view(for: 1).replay(at: 237))
+        guard case .move = earlier.computerMove(difficulty: .ultimate) else {
+            return XCTFail("Prefer the visible continuation with three turns left")
+        }
+        let view = game.view(for: 0)
+        XCTAssertTrue(view.unflippedRanks(for: 0).contains(.flag))
+        let defense = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        guard case .move = defense else { return XCTFail("A visible move guarantees a draw") }
+        XCTAssertTrue(game.play(defense, by: 0))
+        let reply = game.view(for: 1)
+        for point in reply.board.points {
+            var moves = reply.targets(from: point).map { JunqiMove.move(from: point, to: $0) }
+            if reply.canFlip(point) { moves.append(.flip(point)) }
+            for move in moves {
+                var end = game
+                XCTAssertTrue(end.play(move, by: 1))
+                XCTAssertEqual(end.result, .draw)
+            }
+        }
+    }
+
+    func testFlipUltimateSavesTheDrawButStillTakesAFlagOnTheLastPly() throws {
+        var game = try flipWithTwoTurnsLeft(atZero: .flag)
         let defense = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
         XCTAssertEqual(defense, .move(from: 10, to: 5))
         var trap = game
