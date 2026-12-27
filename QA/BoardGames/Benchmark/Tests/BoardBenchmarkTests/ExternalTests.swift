@@ -143,11 +143,54 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try ExternalReport.checkGo([first, save(.go9, skip: 16, total: 16)]))
     }
 
+    func testChessReportsRequireNamesMatchingTheEngineEvenForLegacyRuns() throws {
+        // No network and integer skill are legal for both UCI opponents.
+        // Use a complete pair so only the identity distinguishes these cases.
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
+        var generator = Generator(seed: 1)
+        let start = try generator.chess().position
+        let end = try playGame(start, context: "Chess report", turn: \.turn,
+                               play: { $0.play($1, by: $2) }, choose: { game, _ in game.legalMoves.first })
+        let white: Result = end.winner.map { $0 == .white ? .win : .loss } ?? .draw
+        let black: Result = end.winner.map { $0 == .black ? .win : .loss } ?? .draw
+        let pair = Pair(seed: 1, higherFirst: white, higherSecond: black)
+        let score = ExternalScore(level: .hard, pairs: [pair], native: [], engine: [])
+        let encoder = JSONEncoder()
+        var log = Data()
+        for seat in 0...1 {
+            let replay = ExternalReplay(game: .chess, seed: 1, level: .hard, nativeSeat: seat,
+                                        result: seat == 0 ? white : black, initial: start, final: end)
+            log.append(try encoder.encode(replay))
+            log.append(10)
+        }
+        try log.write(to: output.appendingPathComponent("replays.jsonl"))
+        for legacy in [false, true] {
+            for engine in [ReferenceEngine.stockfish, .fairy] {
+                func rows(name: String) throws -> String {
+                    let report = ExternalReport(game: .chess, engine: engine, name: name,
+                                                binarySHA256: String(repeating: "d", count: 64), networkSHA256: nil,
+                                                threads: 1, pairs: 1, skip: 0, nodes: 1000, visits: nil,
+                                                skill: 0, nnRandomize: nil, scores: [score],
+                                                nativeSHA256: legacy ? nil : String(repeating: "b", count: 64),
+                                                replaySHA256: legacy ? nil : ExternalOptions.checksum(log))
+                    try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"))
+                    return try ExternalReport.csv([output.path], allowLegacy: legacy)
+                }
+                let stockfish = "Stockfish 19", fairy = "Fairy-Stockfish fixture"
+                XCTAssertTrue(try rows(name: engine == .stockfish ? stockfish : fairy).contains("chess,\(engine.rawValue),"))
+                XCTAssertThrowsError(try rows(name: engine == .stockfish ? fairy : stockfish))
+            }
+        }
+        XCTAssertFalse(ReferenceEngine.rapfi.accepts(name: "Fairy-Stockfish fixture"))
+        XCTAssertFalse(ReferenceEngine.fairy.accepts(name: "Fairy-Stockfish \nStockfish 19"))
+    }
+
     func testGoReportRejectsInvalidSettingsButAllowsHistoricalSymmetryDefaults() throws {
         let run = try save(.go9, skip: 0, total: 32)
         let file = URL(fileURLWithPath: run).appendingPathComponent("scores.json")
         let original = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let changes: [[String: Any]] = [
+            ["name": "Stockfish 19"], ["name": "KataGo "],
             ["networkSHA256": "old,archive"], ["networkSHA256": NSNull()],
             ["networkSHA256": try XCTUnwrap(ExternalOptions.networkHash(for: .chess))],
             ["threads": 2], ["visits": 0], ["visits": 100_001], ["nodes": 100],
@@ -245,7 +288,8 @@ final class ExternalTests: XCTestCase {
                 log.append(try encoder.encode(row))
                 log.append(10)
             }
-            let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
+            let name = mode == .gomoku ? #"name="Rapfi", version="fixture""# : "Fairy-Stockfish fixture"
+            let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: name,
                                         binarySHA256: String(repeating: "d", count: 64), networkSHA256: nil,
                                         threads: 1, pairs: 1, skip: 0,
                                         nodes: 100, visits: nil, skill: mode == .gomoku ? nil : 20,

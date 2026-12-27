@@ -54,6 +54,9 @@ extension ExternalReport {
         let root = URL(fileURLWithPath: directory, isDirectory: true)
         let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
         let report = try JSONDecoder().decode(Self.self, from: data)
+        guard report.engine.accepts(name: report.name) else {
+            throw Failure("Engine name does not match \(report.engine.rawValue) in \(directory)")
+        }
         guard report.validProfile else { throw Failure("Invalid opponent settings in \(directory)") }
         guard ExternalOptions.pairRange.contains(report.pairs),
               ExternalOptions.skipRange.contains(report.skip), !report.scores.isEmpty,

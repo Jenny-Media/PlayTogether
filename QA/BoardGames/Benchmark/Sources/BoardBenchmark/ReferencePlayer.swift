@@ -49,7 +49,7 @@ final class ReferencePlayer {
             pipe = try EngineProcess(options.binary, exitCommand: "END")
             try pipe.send("ABOUT")
             let reply = try pipe.read { !$0.hasPrefix("MESSAGE") }
-            guard let id = reply.last, id.hasPrefix("name=\"Rapfi\", version=") else { throw Failure("Expected Rapfi") }
+            guard let id = reply.last, options.engine.accepts(name: id) else { throw Failure("Expected Rapfi") }
             name = id
         case .katago:
             guard let network = options.network else { throw Failure("Expected Go network") }
@@ -63,6 +63,7 @@ final class ReferencePlayer {
             ])
             guard try gtp("name") == "KataGo" else { throw Failure("Expected KataGo") }
             name = try "KataGo " + gtp("version")
+            guard options.engine.accepts(name: name) else { throw Failure("Missing KataGo version") }
             try gtp("boardsize \(options.game.goSize.rawValue)")
             try gtp(#"kata-set-rules {"ko":"POSITIONAL","scoring":"AREA","tax":"NONE","suicide":false}"#)
             try gtp("komi \(GoScore.komi)")
@@ -94,10 +95,12 @@ final class ReferencePlayer {
         let reply = try pipe.read { $0 == "uciok" }
         let fairy = options.engine == .fairy
         let expected = fairy ? "Fairy-Stockfish" : "Stockfish"
-        guard let id = reply.first(where: { $0.hasPrefix("id name " + expected + " ") }),
+        let prefix = "id name "
+        guard let id = reply.first(where: { $0.hasPrefix(prefix) }),
+              options.engine.accepts(name: String(id.dropFirst(prefix.count))),
               let skill = options.skill, reply.contains(where: { $0.hasPrefix("option name Skill Level ") })
         else { throw Failure("Expected \(expected) with Skill Level support") }
-        name = String(id.dropFirst(8))
+        name = String(id.dropFirst(prefix.count))
         if fairy {
             let variant = options.game.rawValue
             guard let modes = reply.first(where: { $0.hasPrefix("option name UCI_Variant ") }),

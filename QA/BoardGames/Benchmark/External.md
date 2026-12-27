@@ -51,6 +51,8 @@ percentiles or confidence limits from separate runs.
 
 Both `external report` and `external check-go` require an engine `binarySHA256` of exactly 64 lowercase hexadecimal characters, including for legacy runs. This checks the format. Compare the digest to the trusted executable separately.
 
+The saved `name` must match the selected engine’s protocol identity, including when reading a legacy folder. For example, a Chess run labeled `fairy` with the name `Stockfish 19` fails with exit 2 before any CSV is printed. The live adapter and the report loader use the same name checks. They allow version changes. The Go target check separately requires the specified KataGo version.
+
 Before emitting any CSV rows, the loader checks that the settings match a supported single-threaded profile. It rejects invalid budgets, incompatible options and unrecognized network hashes with exit 2. Stockfish and Rapfi use no separate network. Fairy-Stockfish may use the listed network for its game. KataGo requires the listed Go network and a visit count. Historical KataGo reports without the symmetry field can still be inspected individually with `--allow-legacy`. They cannot pass the fixed-symmetry target check.
 
 Keep `scores.json` and `replays.jsonl` from the same run together. New results include `nativeSHA256` for the running BoardBenchmark executable and `replaySHA256` for the exact replay bytes. Both commands verify the replay digest before scoring. `external report` lists each build separately in the CSV. `external check-go` requires one native build across all pooled batches. Build once and use that executable for the entire comparison. Rebuilding can change the binary digest even from the same source.

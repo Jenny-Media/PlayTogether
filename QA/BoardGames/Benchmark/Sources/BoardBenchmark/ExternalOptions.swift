@@ -7,6 +7,19 @@ enum ReferenceEngine: String, Codable {
 
     var budgetRange: ClosedRange<Int> { self == .katago ? 1...100_000 : 1...10_000_000 }
 
+    /// Match the identity announced by UCI, GTP or Gomocup, both when
+    /// connecting and when reading a saved run. Version strings may vary.
+    func accepts(name: String) -> Bool {
+        let prefix: String = switch self {
+        case .stockfish: "Stockfish "
+        case .fairy: "Fairy-Stockfish "
+        case .katago: "KataGo "
+        case .rapfi: #"name="Rapfi", version="#
+        }
+        return name.hasPrefix(prefix) && !name.contains(where: \.isNewline)
+            && name.dropFirst(prefix.count).contains { !$0.isWhitespace }
+    }
+
     func accepts(skill: Double?) -> Bool {
         switch self {
         case .stockfish, .fairy:
