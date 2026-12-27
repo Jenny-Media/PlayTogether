@@ -126,7 +126,7 @@ struct CardSettings: View {
     let access: CardAccess
     @Binding var nickname: String
     @Environment(\.dismiss) private var dismiss
-    @State private var attemptedRestore = false
+    @State private var showRestoreResult = false
 
     var body: some View {
         NavigationStack {
@@ -136,12 +136,16 @@ struct CardSettings: View {
                 }
                 Section("购买状态") {
                     CardAccessStatus(access: access)
-                    RestorePurchases(access: access) { attemptedRestore = true }
+                    RestorePurchases(access: access) { showRestoreResult = true }
                     if access.busy { ProgressView("正在处理…") }
-                    CardAccessFeedback(access: access, showMessage: attemptedRestore)
+                    CardAccessFeedback(access: access, showMessage: showRestoreResult)
                 }
             }
-            .onAppear { access.refreshClock() }
+            .onAppear {
+                access.refreshClock()
+                // A restore can outlive the Settings sheet that started it.
+                if access.isRestoring { showRestoreResult = true }
+            }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -160,7 +164,7 @@ private struct RestorePurchases: View {
     var body: some View {
         Button("恢复购买") {
             started()
-            Task { await access.restore() }
+            Task { await access.restorePurchases() }
         }
         .disabled(access.busy)
         .accessibilityIdentifier("purchase-restore")

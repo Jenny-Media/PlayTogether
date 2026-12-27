@@ -121,6 +121,36 @@ final class CardFlowTests: XCTestCase {
         #endif
     }
 
+    func testReopeningSettingsDuringRestoreShowsFailure() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-restore-failure"], hostRun: UUID())
+        let settings = app.buttons["card-settings"]
+        let close = app.buttons["card-settings-close"]
+        let restore = app.buttons["purchase-restore"]
+        let message = app.staticTexts["purchase-message"]
+        settings.tap()
+        restore.tap()
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+        close.tap()
+        settings.tap()
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        XCTAssertFalse(restore.isEnabled)
+        capture("cards-restore-in-progress")
+        XCTAssertTrue(message.waitForExistence(timeout: 15))
+        XCTAssertTrue(message.label.contains("无法恢复购买"))
+        XCTAssertTrue(restore.isEnabled)
+        capture("cards-restore-failure")
+
+        close.tap()
+        XCTAssertFalse(app.buttons["card-access"].exists)
+        settings.tap()
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        XCTAssertFalse(message.exists)
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
     func testOfflineWarningAppearsBeforeRestoreAndOnReopeningSettings() throws {
         #if DEBUG && targetEnvironment(simulator)
         let app = launch(arguments: ["--ui-test-host", "--ui-test-cache-failure"], hostRun: UUID())

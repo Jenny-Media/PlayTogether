@@ -142,7 +142,11 @@ and resuming a hand do not require payment. Home shows **Full access** for
 free players and **On trial** during a trial. The button disappears for
 lifetime owners. **Settings** always shows purchase status and **Restore
 Purchases**. If the device cannot save offline access, Settings shows a
-warning even before a restore attempt. Verify the real terms and pricing
-separately. Use the [physical test sheet](../../QA/PhysicalAcceptance.md)
+warning even before a restore attempt. Reopening Settings while a restore
+is in progress shows its result when it finishes. Opening Settings later
+does not repeat a previous result.
+
+Verify the real terms and pricing separately. Use the
+[physical test sheet](../../QA/PhysicalAcceptance.md)
 for the offline group run and [routing checks](../../QA/CloudRouting.md)
 for Cloud evidence.

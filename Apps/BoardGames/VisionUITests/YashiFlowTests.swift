@@ -469,6 +469,7 @@ import XCTest
         tap("game-language", in: app)
         tap("language-close", in: app)
         tap("board-nickname", in: app)
+        XCTAssertTrue(app.textFields["board-nickname-input"].waitForExistence(timeout: 5))
         tap("board-nickname-cancel", in: app)
         tap("yashi-environment", in: app)
         XCTAssertTrue(app.buttons["choose-go"].waitForExistence(timeout: 5))

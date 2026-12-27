@@ -61,6 +61,16 @@ extension CardAccess {
         #endif
     }
 
+    func restorePurchases() async {
+        #if DEBUG && targetEnvironment(simulator)
+        if Self.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--ui-test-restore-failure") {
+            await simulateFailedRestore(after: .seconds(9))
+            return
+        }
+        #endif
+        await restore()
+    }
+
     static func forApp() -> CardAccess {
         #if DEBUG
         if CardTestRun.id != nil {

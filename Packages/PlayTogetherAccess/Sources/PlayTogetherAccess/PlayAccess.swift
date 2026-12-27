@@ -26,7 +26,10 @@ public final class PlayAccess<Policy: AccessPolicy> {
     public private(set) var archive: Archive
     public private(set) var clock: Date
     public private(set) var products: [String: Product] = [:]
-    public private(set) var busy = false
+    private enum Operation { case purchase, restore }
+    private var operation: Operation?
+    public var busy: Bool { operation != nil }
+    public var isRestoring: Bool { operation == .restore }
     public private(set) var loadingProducts = false
     public private(set) var catalogMessage: Message?
     public private(set) var offlineCacheAvailable = true
@@ -276,6 +279,14 @@ public final class PlayAccess<Policy: AccessPolicy> {
         reconcile(current, trialHistory: trialHistory)
         if simulateCacheFailure { offlineCacheAvailable = false }
     }
+
+    @_spi(Testing)
+    public func simulateFailedRestore(after delay: Duration) async {
+        await restore {
+            try await Task.sleep(for: delay)
+            throw URLError(.notConnectedToInternet)
+        }
+    }
     #endif
 
     public func loadProducts() async {
@@ -328,9 +339,9 @@ public final class PlayAccess<Policy: AccessPolicy> {
         _ productID: String, presenting: @MainActor (Product) async throws -> Product.PurchaseResult
     ) async {
         guard !busy, !loadingProducts, Self.owns(productID) else { return }
-        busy = true
+        operation = .purchase
         message = nil
-        defer { busy = false }
+        defer { operation = nil }
         if productID == Self.trialID {
             if trialEligibility == .checking { await refreshEntitlements() }
             if trialEligibility == .eligible, trialProduct == nil { await loadProducts() }
@@ -444,9 +455,9 @@ public final class PlayAccess<Policy: AccessPolicy> {
 
     func restore(syncAndRefresh: () async throws -> Void) async {
         guard !busy else { return }
-        busy = true
+        operation = .restore
         message = nil
-        defer { busy = false }
+        defer { operation = nil }
         do {
             try await syncAndRefresh()
             switch tier {
