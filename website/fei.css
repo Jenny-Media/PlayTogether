@@ -18,21 +18,21 @@
 .tile {
   display: grid;
   place-items: center;
-  width: 2.8rem;
-  height: 3.75rem;
+  width: 1.34em;
+  height: 1.79em;
   border: 1px solid #f8f4dc;
   border-radius: .4rem;
   background: linear-gradient(135deg, #fffdf2, #ede2c6);
   color: #143e37;
   box-shadow: 0 3px #c5b991, 0 5px #27634a, 0 7px 10px #08150f80;
-  font: bold 2.1rem/1 "Songti SC", "Songti TC", serif;
+  font: bold min(2.1rem, 13vw)/1 "Songti SC", "Songti TC", serif;
 }
 .tile-set .tile { margin: 0 auto .85rem; }
 .tile-dots {
   --red-dot: radial-gradient(circle, #8b2314 16%, #fff4d5 20% 30%, #aa3527 34% 62%, transparent 67%);
   --blue-dot: radial-gradient(circle, #163657 16%, #fff4d5 20% 30%, #25497e 34% 62%, transparent 67%);
   background: var(--red-dot) 14% 20%, var(--red-dot) 86% 80%, var(--blue-dot) 86% 20%, var(--blue-dot) 14% 80%, #fff9e4;
-  background-size: 1rem 1rem;
+  background-size: .48em .48em;
   background-repeat: no-repeat;
 }
 .tile-fei { color: #ac3222; }
@@ -82,7 +82,7 @@
 @supports not selector(:has(*)) { .fei-options { display: none; } }
 @media print { .fei-options { display: none; } .fei-outcome { break-inside: avoid; } }
 @media (max-width: 42rem) {
-  .tile-set { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-set { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.75rem, 40%)), 1fr)); }
   .fei-outcome { grid-template-columns: minmax(0, 1fr); }
   .fei-options label { flex: 1 1 8rem; padding-inline: .5rem; justify-content: center; }
 }

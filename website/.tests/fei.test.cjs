@@ -49,6 +49,12 @@ for (const [prefix, directory, lang] of [
       await page.setViewportSize({ width, height: 840 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     }
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    assert.equal(await page.locator('.tile-set').evaluate(key => getComputedStyle(key).gridTemplateColumns.split(' ').length), 1);
+    assert.ok(await page.locator('.tile-set dt').evaluateAll(terms => terms.every(t => t.scrollWidth <= t.clientWidth)));
+    await sample.locator('label').last().click();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.emulateMedia({media: 'print'});
     assert.ok(await keep.isVisible() && await offer.isVisible());
     assert.equal(await sample.locator('.fei-options').isVisible(), false);
