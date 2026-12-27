@@ -30,7 +30,8 @@ extension JunqiView {
         for p in rivals {
             guard let owner = pieces[p]?.owner, options[p].contains(where: { $0.mobile }) else { continue }
             var hypothesis = pieces
-            hypothesis[p] = JunqiPiece(owner: owner, rank: .platoon)
+            let engineer = options[p].allSatisfy { $0 == .engineer }
+            hypothesis[p] = JunqiPiece(owner: owner, rank: engineer ? .engineer : .platoon)
             if geometry.targets(from: p, for: owner, pieces: hypothesis).contains(where: guards.contains) {
                 intruders.insert(p)
             }
@@ -85,7 +86,8 @@ extension JunqiView {
                         guard enemy != to, let owner = projected[enemy]?.owner,
                               options[enemy].contains(where: { $0.mobile }) else { return false }
                         var hypothesis = projected
-                        hypothesis[enemy] = JunqiPiece(owner: owner, rank: .platoon)
+                        let engineer = options[enemy].allSatisfy { $0 == .engineer }
+                        hypothesis[enemy] = JunqiPiece(owner: owner, rank: engineer ? .engineer : .platoon)
                         return geometry.targets(from: enemy, for: owner, pieces: hypothesis).contains(to)
                     }
                     let risk = threats.map { enemy in
@@ -93,9 +95,12 @@ extension JunqiView {
                         let dangerous = attackers.count { JunqiBattle.resolve($0, against: rank) == .attackerWins }
                         return rank.material * dangerous / max(1, attackers.count)
                     }.max() ?? 0
-                    advance -= risk * (team ? 8 : 7) / 10
+                    // Even a successful attack may lose the mover immediately.
+                    // Keep this exposure separate from the future route bonus.
+                    value -= risk * (team ? 8 : 7) / 10
                 }
-                value += advance * max(team ? 70 : 90, survival) / 100
+                // Only a surviving attacker can use the projected route.
+                value += advance * survival / 100
                 if reversedRecentMove(from: from, to: to) { value -= team ? 160 : 180 }
                 if value > top { top = value; best = action }
             }

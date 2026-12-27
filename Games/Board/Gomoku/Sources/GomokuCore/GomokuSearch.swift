@@ -23,7 +23,9 @@ struct GomokuSearch {
             switch gaps.nonzeroBitCount {
             case 0: return five
             case 1: wins |= gaps
-            case 2: pairs.append(gaps)
+            case 2:
+                // Overlapping windows can require the exact same two stones.
+                if !pairs.contains(gaps) { pairs.append(gaps) }
             case 3: value += 2
             default: break
             }

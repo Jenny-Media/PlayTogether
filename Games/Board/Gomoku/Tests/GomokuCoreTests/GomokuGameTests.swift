@@ -56,6 +56,17 @@ final class GomokuGameTests: XCTestCase {
         }
     }
 
+    func testUltimateIgnoresTwoWindowsWithIdenticalGaps() throws {
+        // White at 112 would need the same two empty points in both
+        // overlapping windows along each axis. Only 110 makes an open three.
+        let moves = [114, 108, 115, 109, 116, 113, 67, 52, 172, 82, 132, 142, 144, 157, 65]
+        let game = try restored(replay(moves.map { point($0 / 15, $0 % 15) }))
+        for limit in [30_000, 240_000] {
+            var search = GomokuSearch(game, nodeLimit: limit)
+            XCTAssertEqual(search.choose(for: .white), point(7, 5))
+        }
+    }
+
     func testUltimateWhiteBlocksTheLowerEndOfTheFile() throws {
         // Paired opening 15757. Both ends stop the immediate open four,
         // the lower end also places a stone beside White’s (9, 9).

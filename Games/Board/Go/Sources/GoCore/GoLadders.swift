@@ -145,10 +145,11 @@ struct LadderHistory {
     let earlier: [Int]
 
     init(_ game: GoGame, budget: PracticeBudget) {
-        var past = game.replay(through: max(0, game.moves.count - 2))
+        let index = game.moves.indices.reversed().lazy.filter { game.moves[$0].isPlay }.dropFirst().first
+        var past = game.replay(through: index ?? 0)
         earlier = GoLadders(past, budget: budget).trapped
-        if game.moves.count >= 2, let side = past.turn {
-            past.play(game.moves[game.moves.count - 2], by: side)
+        if let index, let side = past.turn {
+            past.play(game.moves[index], by: side)
         }
         previous = GoLadders(past, budget: budget).trapped
     }

@@ -299,9 +299,33 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertEqual(game.view(for: 1).pieces[44]?.rank, .commander)
     }
 
-    func testUltimateRecognizesARecaptureOnAnOccupiedSquare() throws {
-        // Benchmark deal 1, after eleven moves. The defender's brigade at
-        // 31 can take the regiment on 32 only after the capture from 27.
+    func testUltimateDoesNotRewardAFutureRouteAfterCertainDefeat() throws {
+        // Deal 2. A battalion lost on 29 and the defender moved to 34.
+        var game = JunqiGame(variant: .hidden)
+        XCTAssertTrue(game.play(.deploy([
+            .division, .company, .company, .flag, .division, .commander, .mine, .mine, .mine,
+            .platoon, .bomb, .regiment, .brigade, .company, .platoon, .bomb, .engineer,
+            .engineer, .engineer, .battalion, .platoon, .regiment, .battalion, .brigade, .army
+        ]), by: 0))
+        XCTAssertTrue(game.play(.deploy([
+            .battalion, .battalion, .platoon, .flag, .platoon, .commander, .mine, .mine, .mine,
+            .bomb, .engineer, .company, .brigade, .brigade, .engineer, .division, .bomb,
+            .army, .regiment, .company, .company, .division, .engineer, .platoon, .regiment
+        ]), by: 1))
+        for (from, to) in [(44,38), (14,13), (34,29), (18,23), (35,36), (13,18), (29,24), (9,13),
+                           (50,46), (19,24), (49,48), (24,29), (41,42), (16,21), (39,29), (29,34)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = try roundTrip(game.view(for: 0))
+        XCTAssertEqual(view.pieces[54]?.rank, .platoon)
+        XCTAssertNil(view.pieces[34]?.rank)
+        let defenders = view.possibleRanks()[34]
+        XCTAssertFalse(defenders.isEmpty)
+        XCTAssertTrue(defenders.allSatisfy { JunqiBattle.resolve(.platoon, against: $0) == .defenderWins })
+        XCTAssertNotEqual(try XCTUnwrap(view.computerMove(difficulty: .ultimate)), .move(from: 54, to: 34))
+    }
+
+    private func firstHiddenDeal() -> JunqiGame {
         var game = JunqiGame(variant: .hidden, startingSeat: 0)
         XCTAssertTrue(game.play(.deploy([
             .engineer, .division, .company, .flag, .battalion, .engineer, .mine, .mine, .army, .mine,
@@ -313,6 +337,32 @@ final class JunqiGameTests: XCTestCase {
             .regiment, .battalion, .engineer, .army, .company, .brigade, .brigade, .division,
             .commander, .division, .company, .platoon, .regiment, .engineer, .engineer
         ]), by: 1))
+        return game
+    }
+
+    func testUltimateInfersAnEngineerFromAPublicRailwayTurn() throws {
+        var game = firstHiddenDeal()
+        for (from, to) in [(50,46), (27,32), (55,50), (32,31), (39,38), (29,34), (53,48), (34,44),
+                           (49,29), (24,29), (33,24), (26,54), (48,54), (25,54), (24,23), (19,54),
+                           (23,18), (20,30), (59,54), (14,54), (38,33), (30,31), (37,36), (15,35),
+                           (43,38), (35,40), (38,34), (40,41), (34,54), (10,45), (45,15), (31,33),
+                           (50,20), (5,15)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let before = game.view(for: 1)
+        XCTAssertTrue(before.possibleRanks()[20].contains(.commander))
+        XCTAssertTrue(game.play(.move(from: 20, to: 27), by: 0))
+        let view = try roundTrip(game.view(for: 1))
+        XCTAssertNil(view.pieces[27]?.rank)
+        XCTAssertEqual(Set(view.possibleRanks()[27]), [.engineer])
+        XCTAssertEqual(view.replay(at: 34)?.possibleRanks(), before.possibleRanks())
+        XCTAssertEqual(view.computerMove(difficulty: .ultimate), .move(from: 22, to: 27))
+    }
+
+    func testUltimateRecognizesARecaptureOnAnOccupiedSquare() throws {
+        // Benchmark deal 1, after eleven moves. The defender's brigade at
+        // 31 can take the regiment on 32 only after the capture from 27.
+        var game = firstHiddenDeal()
         for (from, to) in [(50,46), (10,11), (55,50), (12,17), (39,38), (28,23),
                            (53,48), (22,21), (37,36), (18,13), (47,42)] {
             XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))

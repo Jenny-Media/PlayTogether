@@ -69,6 +69,34 @@ final class GoGameTests: XCTestCase {
         XCTAssertTrue(game.play(action, by: .white))
     }
 
+    func testUltimateIgnoresScoringEditsInResumedPlay() throws {
+        func resumed(_ edits: [GoMove]) throws -> GoGame {
+            var game = try position([40, 42])
+            for move in [GoMove.pass, .pass] + edits + [.resume, .place(28)] {
+                XCTAssertTrue(game.play(move, by: try XCTUnwrap(game.turn)))
+            }
+            return try restored(game)
+        }
+        let direct = try resumed([])
+        let edited = try resumed([.mark(40), .mark(40), .accept])
+        XCTAssertEqual(direct.stones, edited.stones)
+        XCTAssertEqual(edited.turn, .white)
+        XCTAssertEqual(edited.playCount, 5)
+        XCTAssertEqual(edited.computerMove(difficulty: .ultimate), direct.computerMove(difficulty: .ultimate))
+        let budget = PracticeBudget()
+        for game in [direct, edited] {
+            let (planes, globals) = game.networkInputs(for: .white, ladders: GoLadders(game, budget: budget),
+                                                        history: LadderHistory(game, budget: budget))
+            XCTAssertEqual(Array(globals.prefix(5)), [0, 1, 1, 0, 0])
+            for (age, point) in [(0, 28), (3, 42), (4, 40)] {
+                XCTAssertEqual(planes[point * 22 + 9 + age], 1)
+            }
+        }
+        var undone = edited
+        XCTAssertTrue(undone.undo())
+        XCTAssertEqual(undone.playCount, 4)
+    }
+
     func testNetworkOnNineteenWithNearbyStones() throws {
         var game = GoGame(size: .nineteen)
         for p in [60, 300, 290, 72, 309, 318] {
@@ -327,6 +355,32 @@ final class GoGameTests: XCTestCase {
         XCTAssertTrue(game.play(.pass, by: .black))
         XCTAssertTrue(game.scoring)
         XCTAssertEqual(try restored(game), game)
+    }
+
+    func testUltimateAvoidsSnapbackWhenAnotherCaptureWinsOnTheBoard() throws {
+        var game = try position([
+            1, 0, 18, 10, 2, 19, 3, 27, 45, 80, 46, 39, 47, 21, 48, 20, 49, 32, 50,
+            25, 51, 40, 54, 17, 56, 15, 58, 30, 60, 28, 61, 36, 63, 22, 64, 16, 65,
+            31, 66, 8, 67, 37, 68, 13, 69, 29, 72, 7, 74, 38, 76, 41, 78, 44, 79
+        ])
+        XCTAssertTrue(game.play(.pass, by: .white))
+        game = try restored(game)
+        XCTAssertEqual(game.score.white - Double(game.score.black), 0.5)
+        var trap = game
+        XCTAssertTrue(trap.play(.place(9), by: .black))
+        XCTAssertEqual(trap.lastCaptures, [0])
+        XCTAssertTrue(trap.play(.place(0), by: .white))
+        XCTAssertEqual(trap.lastCaptures, [9, 18])
+        let move = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(move, .place(71))
+        XCTAssertTrue(game.play(move, by: .black))
+        XCTAssertEqual(game.lastCaptures, [80])
+        XCTAssertEqual(game.score.winner, .black)
+        for point in game.stones.indices where game.canPlace(point) {
+            var reply = game
+            XCTAssertTrue(reply.play(.place(point), by: .white))
+            XCTAssertEqual(reply.score.winner, .black)
+        }
     }
 
     func testUltimatePlaysOutASurroundedGroupAcrossPasses() throws {

@@ -10,6 +10,13 @@ public enum GoSide: UInt8, Codable, Sendable {
 
 public enum GoMove: Equatable, Codable, Sendable {
     case place(Int), pass, mark(Int), accept, resume
+
+    var isPlay: Bool {
+        switch self {
+        case .place, .pass: true
+        case .mark, .accept, .resume: false
+        }
+    }
 }
 
 public struct GoScore: Equatable, Sendable {
@@ -26,6 +33,8 @@ public struct GoGame: Equatable, Codable, Sendable {
     public let size: GoSize
     public private(set) var blackSeat = 0
     public private(set) var moves: [GoMove] = []
+    // Rebuilt during replay and decoding. Scoring actions don't consume a turn.
+    private(set) var playCount = 0
     public private(set) var stones: [GoSide?]
     public private(set) var winner: GoSide?
     public private(set) var resigned: GoSide?
@@ -149,6 +158,7 @@ public struct GoGame: Equatable, Codable, Sendable {
             acceptedBy = nil
         }
         lastCaptures = captures
+        if move.isPlay { playCount += 1 }
         moves.append(move)
         return true
     }

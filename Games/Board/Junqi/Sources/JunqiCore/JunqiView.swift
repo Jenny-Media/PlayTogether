@@ -110,6 +110,10 @@ public struct JunqiView: Equatable, Codable, Sendable {
 
     mutating func append(_ step: JunqiStep) {
         history.append(step)
+        apply(step)
+    }
+
+    private mutating func apply(_ step: JunqiStep) {
         switch step.event {
         case .flipped(let point):
             pieces[point] = step.flipped
@@ -234,9 +238,22 @@ extension JunqiView {
                 }
             }
         }
+        // Reconstruct occupancy before each public move. A railway detour can
+        // identify an engineer even if both endpoints are on the same line.
+        var past = self
+        past.pieces = opening
         for step in history {
+            defer { past.apply(step) }
             guard case .moved(let from, let to, let battle) = step.event else { continue }
-            let moving = options[from].filter(\.mobile)
+            var moving = options[from].filter(\.mobile)
+            if moving.contains(.engineer), moving.contains(where: { $0 != .engineer }),
+               let owner = past.pieces[from]?.owner {
+                var ordinary = past.pieces
+                ordinary[from] = JunqiPiece(owner: owner, rank: .platoon)
+                if !geometry.targets(from: from, for: owner, pieces: ordinary).contains(to) {
+                    moving = moving.filter { $0 == .engineer }
+                }
+            }
             let defender = options[to]
             options[from] = []
             switch battle {

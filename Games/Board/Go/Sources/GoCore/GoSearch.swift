@@ -26,7 +26,7 @@ extension GoGame {
         for ko in superkoPoints(for: side) {
             planes[ko * 22 + 6] = 1
         }
-        for (age, move) in moves.reversed().prefix(5).enumerated() {
+        for (age, move) in moves.reversed().lazy.filter(\.isPlay).prefix(5).enumerated() {
             switch move {
             case .place(let p): planes[p * 22 + 9 + age] = 1
             case .pass: globals[age] = 1
@@ -68,7 +68,7 @@ private final class GoNode {
 
     func visit(_ network: GoNetwork, budget: PracticeBudget) -> Float {
         let value: Float
-        if game.scoring || game.moves.count >= 2 * game.stones.count {
+        if game.scoring || game.playCount >= 2 * game.stones.count {
             value = game.score.winner == game.turn ? 1 : -1
         } else if visits == 0, let side = game.turn {
             let ladders = GoLadders(game, budget: budget)
@@ -83,8 +83,8 @@ private final class GoNode {
             // scoring. The app keeps every stone unless players mark it.
             // Don't volunteer to end a losing game with open space left.
             let passIndex = game.stones.count
-            let playOn = game.moves.count < passIndex &&
-                (game.moves.count < passIndex / 2 || game.score.winner != side)
+            let playOn = game.playCount < passIndex &&
+                (game.playCount < passIndex / 2 || game.score.winner != side)
             var high: Float?
             for i in order where !playOn || i != passIndex {
                 if choices.count >= 8 { break }
@@ -150,15 +150,21 @@ extension GoGame {
     func replyToPass(_ side: GoSide) -> GoMove? {
         let budget = PracticeBudget()
         guard !budget.shouldStop else { return nil }
-        guard score.winner != side, moves.count < stones.count * 2,
+        guard score.winner != side, playCount < stones.count * 2,
               let network = GoNetwork.shared else { return .pass }
         let prediction = network.predict(self, side: side)
         for p in cleanupCandidates(side, prediction) {
             if budget.shouldStop { break }
-            guard let next = placement(p, by: side) else { continue }
-            if !next.captured.isEmpty { return .place(p) }
-            let border = chain(p, on: next.board).boundary
-            if border.count(where: { next.board[$0] == nil }) >= 2 { return .place(p) }
+            var next = self
+            guard next.play(.place(p), by: side) else { continue }
+            let liberties = next.chain(p, on: next.stones).boundary.filter { next.stones[$0] == nil }
+            if liberties.count >= 2 { return .place(p) }
+            // A capture can leave the whole joined chain vulnerable to snapback.
+            // Check the actual reply so a superko ban still protects a safe capture.
+            guard !next.lastCaptures.isEmpty, let liberty = liberties.first else { continue }
+            if let reply = next.placement(liberty, by: side.opponent),
+               reply.captured.count >= next.lastCaptures.count { continue }
+            return .place(p)
         }
         return Task.isCancelled ? nil : .pass
     }
@@ -191,7 +197,7 @@ extension GoGame {
     /// physically removed or explicitly marked in the scoring review.
     private func cleanup(side: GoSide, prediction: GoNetwork.Prediction, best: GoNode?,
                          network: GoNetwork, budget: PracticeBudget) -> GoMove? {
-        guard moves.count >= stones.count / 5, moves.count < stones.count * 2,
+        guard playCount >= stones.count / 5, playCount < stones.count * 2,
               prediction.lead > 0, let best else { return nil }
         let map = prediction.ownership
         let confidence = map.reduce(0) { $0 + abs($1) } / Float(map.count)
