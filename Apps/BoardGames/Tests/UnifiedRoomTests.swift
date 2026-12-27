@@ -413,6 +413,59 @@ final class UnifiedRoomTests: XCTestCase {
     }
 
     @MainActor
+    func testHostManagingTwoGuestsKeepsOnlyLiveRoundAwake() async throws {
+        let host = GroupSession.forGroups(), first = GroupSession.forGroups(), second = GroupSession.forGroups()
+        defer { second.leave(); first.leave(); host.leave() }
+        let setup = GroupSetup(.gomoku)
+        try host.host(.gathering(setup.round, host: "A"), name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        let ad = try XCTUnwrap(host.localAdvertisement)
+        try first.join(ad, name: "B", token: UUID())
+        try await until { first.status == .joined }
+        try second.join(ad, name: "C", token: UUID())
+        try await until { second.status == .joined }
+
+        let app = UIApplication.shared
+        let original = app.isIdleTimerDisabled
+        let scene = try XCTUnwrap(app.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            app.isIdleTimerDisabled = original
+        }
+        app.isIdleTimerDisabled = false
+        let suite = "HostDisplayTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = BoardAccess(defaults: defaults, keychainService: nil)
+        let hall = UnifiedRoomHall(session: host, access: access, exit: {}, history: .constant(nil))
+            .environment(\.scenePhase, .active)
+            #if os(visionOS)
+            .environment(YashiStudy())
+            #endif
+        window.rootViewController = UIHostingController(rootView: hall)
+        window.isHidden = false
+        try host.startUnified(setup: setup, members: [1, 2], expected: XCTUnwrap(host.hostRoom))
+        try await until { first.snapshot?.canAct == true && app.isIdleTimerDisabled }
+        XCTAssertNil(host.snapshot?.game?.position)
+        XCTAssertNotNil(host.snapshot?.watchableRound)
+
+        host.listenerChanged(.failed)
+        try first.submitBoardMove(.gomoku(.place(.init(row: 7, column: 7))))
+        try await until { second.snapshot?.canAct == true }
+        XCTAssertTrue(app.isIdleTimerDisabled)
+        host.listenerChanged(.advertised)
+        second.background()
+        try await until { host.snapshot?.phase == .paused && !app.isIdleTimerDisabled }
+        second.foreground()
+        try await until { second.status == .joined && second.snapshot?.canAct == true &&
+            host.snapshot?.phase == .playing && app.isIdleTimerDisabled }
+        try second.submitBoardMove(.gomoku(.resign))
+        try await until { host.snapshot?.phase == .finished && !app.isIdleTimerDisabled }
+    }
+
+    @MainActor
     func testConnectedRoomSwitchesPlayersAndGamesWhileHostRunsComputers() async throws {
         let host = GroupSession.forGroups(), first = GroupSession.forGroups(), second = GroupSession.forGroups()
         defer { second.leave(); first.leave(); host.leave() }
@@ -462,6 +515,10 @@ final class UnifiedRoomTests: XCTestCase {
         XCTAssertNotNil(host.snapshot?.watchableRound)
         XCTAssertEqual(host.snapshot?.roomID, ad.id)
         XCTAssertEqual(host.localAdvertisement?.record["game"], setup.unifiedTitle)
+        host.listener.cancel()
+        host.listenerChanged(.failed)
+        XCTAssertTrue(host.canRetry)
+        XCTAssertEqual(host.status, .hosting) // Computer turns require an active host.
         for (index, human) in [first, second].enumerated() {
             try await until { human.snapshot?.canAct == true }
             try human.submitBoardMove(XCTUnwrap(host.hostRoom?.game.round.computerMove()))
@@ -873,6 +930,41 @@ final class UnifiedRoomTests: XCTestCase {
             XCTAssertEqual(try reader.savedHost()?.id, room.id)
         }
     }
+
+    #if os(visionOS)
+    @MainActor
+    func testLiveRoomCanBeSavedAndResumedDuringDiscoveryFailure() async throws {
+        let recovery = NearbyHostRecovery(storage: Storage(), rulesVersion: "1")
+        let host = GroupSession.forGroups(recovery: recovery), guest = GroupSession.forGroups()
+        let restored = GroupSession.forGroups(recovery: recovery), returning = GroupSession.forGroups()
+        defer { returning.leave(); restored.leave(); guest.leave(); host.leave() }
+        let setup = GroupSetup(.gomoku)
+        let token = UUID()
+        try host.host(.gathering(setup.round, host: "Lin"), name: "Lin", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        let ad = try XCTUnwrap(host.localAdvertisement)
+        try guest.join(ad, name: "Kai", token: token)
+        try await until { guest.status == .joined }
+        try host.startUnified(setup: setup, members: [0, 1], expected: XCTUnwrap(host.hostRoom))
+        try await until { guest.snapshot?.phase == .playing }
+        host.listener.cancel()
+        host.listenerChanged(.failed)
+        try host.submitBoardMove(.gomoku(.place(.init(row: 7, column: 7))))
+        try await until { guest.snapshot?.canAct == true }
+        try guest.submitBoardMove(.gomoku(.place(.init(row: 7, column: 8))))
+        try await until { host.snapshot?.game?.position?.moveCount == 2 && !guest.pendingAction }
+        try host.saveAndSuspendHost()
+        XCTAssertFalse(host.isHost)
+        XCTAssertEqual(try restored.savedHost()?.id, ad.id)
+        try restored.restoreHost(advertise: false)
+        try await until { restored.localAdvertisement != nil }
+        XCTAssertEqual(restored.snapshot?.phase, .paused)
+        try returning.join(XCTUnwrap(restored.localAdvertisement), name: "Kai", token: token)
+        try await until { returning.snapshot?.phase == .playing }
+        XCTAssertEqual(returning.snapshot?.game?.position?.moveCount, 2)
+        XCTAssertEqual(restored.snapshot?.canAct, true)
+    }
+    #endif
 
     @MainActor
     func testSpectatingHostCanRetrySavingWithoutAcceptingTheFailedMove() async throws {

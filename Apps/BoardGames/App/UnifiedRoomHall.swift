@@ -133,6 +133,9 @@ struct UnifiedRoomHall: View {
                     .id(watching)
             } else {
                 hall
+                    // A host who sits out still relays every move between the seated guests.
+                    .modifier(LiveTableDisplay(playing: session.isHost &&
+                        LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
                     #if os(visionOS)
                     .frame(maxWidth: 1190, maxHeight: 814)
                     .glassBackgroundEffect(in: .rect(cornerRadius: 46))

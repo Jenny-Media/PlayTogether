@@ -201,6 +201,27 @@ final class NearbyCardTests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoveryFailureKeepsCardsLiveUntilAPlayerDisconnects() async throws {
+        let host = CardSession.forCards(), guest = CardSession.forCards()
+        defer { guest.leave(); host.leave() }
+        let room = try CardMatch.room(host: "A", humanCount: 2, computerName: "CPU")
+        try host.host(room, name: "A", advertise: false)
+        try await until { host.localAdvertisement != nil }
+        try guest.join(XCTUnwrap(host.localAdvertisement), name: "B", token: UUID())
+        try await until { guest.status == .joined }
+        try host.start()
+        try await until { guest.snapshot?.phase == .playing }
+        host.listener.cancel()
+        host.listenerChanged(.failed)
+        XCTAssertTrue(host.canRetry)
+        XCTAssertTrue(try XCTUnwrap(host.snapshot?.game).isLive(in: host))
+        XCTAssertTrue(try XCTUnwrap(guest.snapshot?.game).isLive(in: guest))
+        guest.background()
+        try await until { host.snapshot?.phase == .paused }
+        XCTAssertFalse(try XCTUnwrap(host.snapshot?.game).isLive(in: host))
+    }
+
+    @MainActor
     func testTwoPeopleTwoComputersRejectStaleDecisionAndFinish() async throws {
         try await playHand(humanCount: 2)
     }

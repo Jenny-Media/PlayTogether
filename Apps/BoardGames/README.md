@@ -117,6 +117,8 @@ privacy settings.
 
 On iPhone, iPad and Vision Pro, an active table keeps the display awake
 while playing or watching a live round, including the other player's turn.
+A host managing a live round from the room screen stays awake even when
+two guests are playing and the host has not opened Watch.
 Normal auto-lock resumes when the last active table closes, pauses, loses
 its connection, finishes or leaves the foreground.
 
