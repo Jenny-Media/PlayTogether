@@ -27,7 +27,7 @@
     ],
     [
       "Compras",
-      "Apple procesa los pagos. La app verifica las compras con StoreKit y conserva en el llavero del dispositivo el estado del acceso, las fechas de prueba y un identificador de la transacción de prueba. Así puede reconocer una prueba o compra anterior. No recibimos los datos de tu tarjeta. Los registros del llavero pueden conservarse al eliminar la app."
+      "Apple procesa los pagos. No recibimos los datos de tu tarjeta. La app verifica las compras con StoreKit y guarda en el llavero del dispositivo el estado del acceso, las fechas de prueba y el identificador de la transacción de prueba. También guarda el identificador de la transacción original y la fecha de inicio de cada prueba en las preferencias locales de la app, junto a las prácticas guardadas. Este historial conserva la fecha original aunque termine la prueba o cambies de cuenta de Apple. Al eliminar la app se borran sus preferencias, pero pueden quedar registros en el llavero."
     ],
     [
       "Sitio web y asistencia",
@@ -90,11 +90,11 @@
     ],
     [
       "¿Dónde cambio las reglas?",
-      "Antes de empezar, el anfitrión puede abrir Juego y jugadores y elegir Reglas personalizadas. Al cambiar de juego se recuperan las reglas estándar. Para practicar, usa Reglas y puntuación en Inicio. Las manos guardadas conservan las reglas originales."
+      "Antes de la primera mano, el anfitrión puede abrir Juego y jugadores y elegir Reglas personalizadas. Cambiar de juego restablece las reglas estándar. Una vez iniciada la partida, crea otra sala para cambiar las reglas, incluso si estás esperando la revancha. Para practicar, abre Reglas y puntuación en Inicio. Si tienes una mano guardada en ese juego, termínala antes de cambiar las reglas."
     ],
     [
       "¿Cómo recupero mi asiento?",
-      "Vuelve a entrar con el mismo dispositivo antes de que el anfitrión libere tu plaza. El anfitrión puede recuperar la última sala desde Inicio. Si otra persona ocupa tu asiento, recibirá tus cartas restantes."
+      "Pide al anfitrión que reserve tu plaza y vuelve a entrar con el mismo dispositivo para conservar las puntuaciones de todos. Si la app se reinicia, el anfitrión puede recuperar la última sala desde Inicio. Liberar una plaza o sustituir a un jugador pone a cero las puntuaciones de todos. Durante una mano, quien entra recibe las cartas restantes y el turno de esa plaza. Si hay una sustitución mientras esperas la revancha, empieza otra serie con las mismas reglas. En Guan Dan, se reparten cartas nuevas, se reinician los niveles y no hay tributo."
     ],
     [
       "¿Cómo restauro una compra?",

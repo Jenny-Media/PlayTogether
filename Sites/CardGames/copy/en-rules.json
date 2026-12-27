@@ -4,7 +4,12 @@
     "name": "Big Two",
     "seats": "4",
     "play": [
-      "Each player gets 13 cards. The first play must include the 3♦. Ranks run from 3 to 2, with ties broken by suit in the order ♦ < ♣ < ♥ < ♠. Play a single, pair, triple or five-card combination. Three passes in a row clear the table."
+      "Each player gets 13 cards. The first play must include the 3♦. Ranks run from 3 to 2, with ties broken by suit in the order ♦ < ♣ < ♥ < ♠. Play a single, pair, triple or five-card combination. Three passes in a row clear the table.",
+      "Beat the previous play with the same number of cards. From lowest to highest, five-card hands are straight, flush, full house, four of a kind plus one card, and straight flush.",
+      "You can play again after passing. When three players pass in a row, the last player to play cards leads with any valid combination.",
+      "The first player to run out of cards wins. Everyone else loses 1 point per card left, doubled for 8 to 12 cards and tripled for 13. The winner earns all those points.",
+      "The same group keeps its scores across hands and reconnects. Releasing or replacing a player resets everyone’s totals, keeping the current hand.",
+      "Tap a card to select or deselect it. Drag one card or a selected group to the table to play. You can also select cards and tap Play. Use the Sort menu to move a single card. Hint only selects cards."
     ],
     "switches": [
       [
@@ -20,7 +25,9 @@
     "seats": "3",
     "play": [
       "Start with 17 cards. Bid 1–3 or pass. The highest bidder takes three extra cards and faces both farmers. All passes trigger a redeal.",
-      "Singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, planes with singles or pairs, and quads with two singles or two pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much."
+      "Singles, pairs, triples, triples with a single or a pair, straights, consecutive pairs, planes with singles or pairs, and quads with two singles or two pairs. Bombs, rockets and springs double the score. The landlord pays or earns twice as much.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
     ],
     "switches": [
       [
@@ -37,6 +44,8 @@
     "play": [
       "Deal 16 each. Keep only the ♠2 among twos and remove ♠A. Open with ♠3. Beat a play if possible. If the next player has one card, lead your highest single when playing one.",
       "Play singles, pairs, triples, triples with two, runs of 5+, consecutive pairs or triples and quads with three. Bombs beat regular plays. A full hand costs double.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers.",
       "The first player out wins all points lost by the others. Each card left costs 1 point. The room rule determines whether a lone card counts."
     ],
     "switches": [
@@ -59,6 +68,9 @@
     "play": [
       "Two decks. Sit opposite your partner. Heart level cards can stand for any non-joker. The first finisher’s team advances 1–3 levels based on the partner’s place.",
       "Singles, pairs, triples, full houses, five-card straights, three pairs or two triples in sequence. Straight flush beats a five-card bomb, six beats that, four jokers beat all. Tribute is automatic unless blocked by both big jokers.",
+      "Start at 2. Each new hand uses the level of the team that finished first last hand. Level cards rank below the jokers and above all other cards. The rest rank from 2, A, K down to 3, skipping the level. A heart of the active level can replace any non-joker.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Runs cannot include jokers. Twos can appear only in A2345, AA 22 33 or AAA 222. If the wild hearts allow several plays, tap Play to choose the combination and rank.",
       "If the first finisher’s partner finishes second, third or fourth, the winning team advances 3, 2 or 1 levels respectively. Each winner gains that many points and each opponent loses the same amount. Levels stop at ace. When a team already at ace wins, both teams reset to 2."
     ],
     "switches": [
@@ -93,6 +105,10 @@
     "play": [
       "Two decks and opposite partners. The dealer chooses trump and buries eight cards. Challengers take over at 80 points.",
       "Lead a single, a pair or consecutive pairs of one suit (a tractor). Fives score 5 points. Tens and kings score 10 each.",
+      "Start at level 2. Each hand uses the dealer’s team level. The chosen suit, all cards of that level in every suit and both jokers count as trump.",
+      "The big joker beats the small joker, followed by the level card in the chosen suit, then the other level cards (tied). The remaining trumps and each side suit rank from A down to 2, skipping the level.",
+      "Play as many cards as the leader. All trumps form one suit. Follow the led suit. If you’re short, play all you have in that suit and fill with other cards. If you have none, you can win with trumps of the same shape.",
+      "Against a pair, you must play a pair in the led suit if you can. Against a tractor, match its full length in that suit if possible. Otherwise play as many pairs in that suit as you can.",
       "Defenders advance 3 levels if the challengers score 0, 2 levels for 1–39 and 1 level for 40–79. At 80 the challengers take over and gain a level per full 40 above 80. Each player wins or loses the number of levels gained, with a minimum of 1 point."
     ],
     "switches": [
@@ -109,7 +125,9 @@
     "seats": "3–6",
     "play": [
       "Finish early to rank higher. Next hand, last gives first their highest card and receives the lowest in return.",
-      "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Both jokers together form the highest bomb and beat any four of a kind. Places are two points apart. Scores sum to zero. Last place leads the next hand."
+      "Singles, pairs, triples, full houses, straights, consecutive pairs or triples and bombs. Both jokers together form the highest bomb and beat any four of a kind. Places are two points apart. Scores sum to zero. Last place leads the next hand.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
     ],
     "switches": [
       [
@@ -126,6 +144,8 @@
     "play": [
       "Two decks and opposite partners. Make 5-10-K bombs and capture points. The first team out takes the remaining points.",
       "Play singles, pairs, triples, full houses, straights and runs of pairs or triples. Bombs rank from mixed 5-10-K to suited 5-10-K, four or more alike and four jokers.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers.",
       "Each 5 is worth 5 points. Tens and kings are worth 10 each. Each player scores their team’s total minus 100."
     ],
     "switches": [
@@ -142,7 +162,9 @@
     "seats": "4–5",
     "play": [
       "The ♥10 and ♦10 holders are secret partners. Holding both means playing alone. First team out wins.",
-      "Singles, pairs, triples, runs and four-card bombs. A red ten is the highest single. Both red tens beat bombs. Gain or lose one point per opponent."
+      "Singles, pairs, triples, runs and four-card bombs. A red ten is the highest single. Both red tens beat bombs. Gain or lose one point per opponent.",
+      "Beat the same shape and length or play a stronger bomb. Lead freely after everyone else passes.",
+      "Straights and runs of pairs or triples cannot include twos or jokers."
     ],
     "switches": [
       [

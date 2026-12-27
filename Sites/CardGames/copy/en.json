@@ -27,7 +27,7 @@
     ],
     [
       "Purchases",
-      "Apple processes payments. The app checks purchases with StoreKit and caches access status, trial dates and a trial transaction identifier in the device keychain. This lets the app recognize an existing trial or unlock. We do not receive your card details. Keychain records may survive app removal."
+      "Apple processes payments. We don’t receive your card details. The app uses StoreKit to verify purchases and caches access status, trial dates and the trial transaction ID in the device keychain. It also saves each trial’s original transaction ID and start date in app preferences alongside practice saves. This history preserves the original start date even after a trial ends or you switch Apple Accounts. Deleting the app removes its preferences. Keychain records may remain."
     ],
     [
       "Website and support",
@@ -90,11 +90,11 @@
     ],
     [
       "How do I change the rules?",
-      "In a waiting room, the host opens Game and players, then Custom rules. Switching games restores standard rules. For practice, use Rules and scoring on the home screen. Saved hands keep their original rules."
+      "Before the first hand, the host can open Game and players, then Custom rules. Switching games restores the standard rules. Once play begins, start a new room to change the rules, even if you’re waiting for a rematch. For practice, open Rules and scoring on Home. If that game has an unfinished hand, finish it first to make the rules editable."
     ],
     [
       "How can I get my seat back?",
-      "Use the same device and rejoin before the host releases your seat. A host can reopen the last hosted game from Home. If someone takes over a released seat they inherit its remaining cards."
+      "Ask the host to keep your seat reserved. Rejoin on the same device to keep everyone’s scores. If the host app restarts, the host can reopen the last room from Home. Releasing a seat or replacing a player resets the scores for everyone. During a hand, the replacement takes the remaining cards and turn. A replacement in a waiting rematch starts a new series under the same rules. In Guan Dan, that means a fresh deal with levels reset and no tribute."
     ],
     [
       "How do I restore access?",

@@ -81,8 +81,20 @@ mkdirSync('public',{recursive:true})
 cpSync('assets','public/assets',{recursive:true})
 writeFileSync("public/assets/hand.svg",(await import("./illustration.mjs")).default)
 const files=new Map()
+// A standalone deployment has only the snapshots, not the Swift sources.
+// Reject truncated rules even if the games and their switches still exist.
+const playCounts = {
+  'big-two':6, landlord:4, runFast:5, guandan:6, thirteen:3,
+  tractor:7, shangyou:4, fiftyK:5, redTen:4, goldenFlower:3
+}
 for(const c of locales){
-  assert.equal(c.games.length,10)
+  assert.deepEqual(c.games.map(g=>g.id),Object.keys(playCounts),c.lang+' game order')
+  for(const game of c.games){
+    const label=c.lang+' '+game.id+' rules'
+    assert.equal(game.play.length,playCounts[game.id],label)
+    assert(game.play.every(text=>text.trim()),label)
+    assert.equal(new Set(game.play).size,game.play.length,label)
+  }
   assert.equal(c.games.reduce((n,g)=>n+g.switches.length,0),11)
   for(const page of pages){
     const url=route(c.lang,page), text=html(c,page)

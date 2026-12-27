@@ -4,11 +4,14 @@ The existing Mahjong pages stay at their current addresses. Board Games
 uses [board.jenny.media](https://board.jenny.media/). The deployed
 [site sources](../Sites/BoardGames/README.md) and the
 [release checklist](BoardGamesRelease.md) track its four language editions.
+Card Games uses [cards.jenny.media](https://cards.jenny.media/). Check its
+[site sources](../Sites/CardGames/README.md) and
+[store preparation guide](CardGamesStoreDraft.md) for the localized URLs.
 
 | App | Support | Privacy | Verification |
 | --- | --- | --- | --- |
 | Board Games | [Help](https://board.jenny.media/support/) | [Privacy](https://board.jenny.media/privacy/) | Live in four languages on 2026-12-20 |
-| Card Games | `/cards/support/` | `/cards/privacy/` | Pending |
+| Card Games | [Help](https://cards.jenny.media/support/) | [Privacy](https://cards.jenny.media/privacy/) | Live in four languages on 2026-12-27 |
 
 For each path, use the base page for Simplified Chinese and append
 `zh-hant/`, `en/` and `es/` for the other languages. Both Spanish
@@ -51,9 +54,11 @@ reanudar primero la partida guardada.
   room seat and a player in the current match. When replacing a player
   in Junqi, check the army and nickname before approving. A replacement
   can see the position assigned to that player.
-- For Card Games explain that a replacement inherits the remaining
-  hand and starts a new scoring series. A returning player using their
-  own reservation keeps the existing series.
+- For Card Games, verify that the recovery FAQ distinguishes a reserved
+  seat (scores preserved) from release or replacement (scores reset for
+  everyone). A live replacement inherits the remaining cards and turn.
+  Check a waiting rematch in Guan Dan for a fresh deal without prior levels
+  or tribute. Confirm the FAQ explains when room and practice rules are locked.
 - In each app show where to reopen a practice save and restore that
   app's purchase. Confirm prices and trial terms against the approved
   catalog. Ask support reporters for the app, build, devices, OS,
@@ -64,4 +69,6 @@ reanudar primero la partida guardada.
   which players see each nickname and move, what stays on the host and
   guest devices, how camera access works, and how purchase state and
   support requests are handled. Include seat recovery, release and
-  replacement. Check the final declarations against those observations.
+  replacement. For Card Games, check both the keychain cache and the
+  per-transaction trial history in app preferences. Check the final
+  declarations against those observations.
