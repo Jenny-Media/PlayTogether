@@ -280,6 +280,12 @@ struct CardRules: View {
                     }
                 } else {
                     Section("玩法") { Text(game.details).accessibilityIdentifier("card-details") }
+                    if game.variant == .guandan {
+                        Section("级牌") {
+                            Text("首局打 2，以后按上局头游所在队的级别打。级牌仅次于大小王，高于其余普通牌。其余牌从 2、A 到 3 递减，跳过级牌。红桃级牌可代替任意非王牌。")
+                                .accessibilityIdentifier("guandan-level-rules")
+                        }
+                    }
                     if game.variant == .tractor {
                         Section("主牌") {
                             Text("首局打 2，以后打庄家队的级别。主牌包括庄家选的花色、所有花色的级牌和大小王。")

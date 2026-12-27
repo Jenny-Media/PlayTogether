@@ -41,8 +41,9 @@ scan the QR, enter the code or choose a nearby table. Check the advertised
 game, seat counts and each custom setting before joining. **Rules and scoring**
 opens the complete active rules from the preview, lobby or table. If the host
 changes the setup during preview, Join shows the updated settings for
-confirmation. Another change closes that confirmation. A stale join returns
-to the latest preview if a seat is available. If the room is full or the
+confirmation. Another change closes that confirmation. Tapping Join on an
+outdated listing returns to the latest preview if a seat is open or reserved
+for that guest, even after relaunch. If the room is full or the
 remaining seats are reserved for others, the guest sees the rejection.
 
 A guest can reconnect automatically while their seat is reserved. After

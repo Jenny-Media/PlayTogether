@@ -106,6 +106,34 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "升級" } }
       }
     },
+    "级牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Level cards" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas de nivel" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "級牌" } }
+      }
+    },
+    "级牌 %@ · 百搭 ♥%@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Level %@ · Wild ♥%@" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Nivel %@ · Carta libre ♥%@" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "級牌 %@ · 百搭 ♥%@" } }
+      }
+    },
+    "首局打 2，以后按上局头游所在队的级别打。级牌仅次于大小王，高于其余普通牌。其余牌从 2、A 到 3 递减，跳过级牌。红桃级牌可代替任意非王牌。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Start at 2. Each new hand uses the level of the team that finished first last hand. Level cards rank below the jokers and above all other cards. The rest rank from 2, A, K down to 3, skipping the level. A heart of the active level can replace any non-joker." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Se empieza en el 2. Cada mano usa el nivel del equipo que terminó primero en la anterior. Solo los comodines superan a las cartas de nivel. Las demás van de 2, A, K hasta 3, sin contar el nivel. El corazón de ese nivel puede sustituir cualquier carta salvo los comodines." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "首局打 2，以後按上局頭游所在隊的級別打。級牌僅次於大小王，高於其餘普通牌。其餘牌從 2、A 到 3 遞減，跳過級牌。紅心級牌可代替任意非王牌。" } }
+      }
+    },
+    "头游的队友获第二、第三或第四名时，胜方分别升 3、2 或 1 级。胜方每人加相应分数，负方每人扣同样分数。最高升到 A，已在 A 级的队伍获胜后双方重回 2。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "If the first finisher’s partner finishes second, third or fourth, the winning team advances 3, 2 or 1 levels respectively. Each winner gains that many points and each opponent loses the same amount. Levels stop at ace. When a team already at ace wins, both teams reset to 2." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si la pareja de quien termina primero queda en segundo, tercer o cuarto lugar, el equipo ganador sube 3, 2 o 1 niveles, respectivamente. Cada ganador suma esos puntos y cada rival pierde la misma cantidad. El as es el nivel máximo. Si gana un equipo que ya está en el as, ambos vuelven al 2." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "頭游的隊友獲第二、第三或第四名時，勝方分別升 3、2 或 1 級。勝方每人加相應分數，負方每人扣同樣分數。最高升到 A，已在 A 級的隊伍獲勝後雙方重回 2。" } }
+      }
+    },
     "掼蛋": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Guan Dan" } },

@@ -61,6 +61,45 @@ final class RuleTests: XCTestCase {
         }
     }
 
+    func testGuanDanFindsWildcardBombAgainstASingleBeforePassing() throws {
+        for rules in Variant.guandan.rulesets {
+            var table = try Deal(.guandan, seats: 4, rules: rules).table
+            // Seed 169, move 80. Passing lets seat 1 lead their last card.
+            table.counts = [5, 1, 5, 1]
+            table.lead = Play(seat: 1, cards: [1])
+            table.passed = [2, 3]
+            let player = PlayerView(table: table, seat: 0, hand: [2, 69, 28, 14, 27])
+            let bomb = [2, 69, 28, 27]
+            XCTAssertEqual(player.suggestion(), .play(bomb))
+            XCTAssertEqual(player.declarations(for: bomb), [Combination(.bomb, 3, 8)])
+            XCTAssertTrue(player.accepts(.play(bomb)))
+            XCTAssertEqual(table.suggestion([2, 69, 14, 27, 81]), [2, 69, 27, 81])
+        }
+    }
+
+    func testGuanDanCompletesRunsAndFullHousesWithWilds() throws {
+        let cases: [(lead: [Int], hand: [Int], shape: Combination.Shape)] = [
+            ([12, 66, 79], [32, 90, 103, 104, 105, 39, 81, 52, 107], .bomb),
+            ([34, 35, 49, 91, 79], [84, 46, 102, 78, 38, 26, 80, 14, 81, 40], .straight),
+            ([5, 44, 98, 4, 17], [97, 99, 74, 87, 62, 21, 23, 80, 1, 27], .attached),
+            ([2, 15, 3, 16, 4, 17], [5, 18, 6, 19, 27, 81, 52], .pairs),
+            ([2, 15, 28, 3, 16, 29], [4, 17, 5, 18, 27, 81, 52], .triples)
+        ]
+        for rules in Variant.guandan.rulesets {
+            var table = try Deal(.guandan, seats: 4, rules: rules).table
+            for example in cases {
+                table.lead = Play(seat: 3, cards: example.lead)
+                let player = PlayerView(table: table, seat: 0, hand: example.hand)
+                guard case .play(let cards) = player.suggestion() else {
+                    XCTFail("Missed reply to \(example.lead)")
+                    continue
+                }
+                XCTAssertTrue(player.accepts(.play(cards)))
+                XCTAssertEqual(table.resolve(cards, goingOut: false)?.shape, example.shape)
+            }
+        }
+    }
+
     func testAllPassDealsAgainWithoutScoring() throws {
         var deal = try Deal(.landlord, seats: 3, seed: 4)
         let first = deal.hands
@@ -105,7 +144,7 @@ final class RuleTests: XCTestCase {
     }
 
     func testGuanDanLastLevelCardKeepsItsRankAfterPromotion() throws {
-        var game = try Deal(.guandan, seats: 4, seed: 5, rules: .higherTribute)
+        var game = try Deal(.guandan, seats: 4, seed: 37, rules: .higherTribute)
         while !game.table.finished {
             let seat = game.table.turn
             try game.apply(XCTUnwrap(game.view(for: seat).suggestion()), by: seat)

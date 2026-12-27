@@ -89,7 +89,7 @@ struct FamilyTable: View {
                 ArrangementView {
                     shared.clipped()
                 } secondary: {
-                    personal.clipped()
+                    if !t.finished { personal.clipped() }
                 }.arrangementViewStyle(.split)
             } else { layout(proxy.size) }
             #else
@@ -194,7 +194,17 @@ struct FamilyTable: View {
         }
         if [.guandan, .tractor].contains(t.variant) {
             let level = t.levels.map { $0 == 14 ? "A" : ($0 == 13 ? "K" : ($0 == 12 ? "Q" : ($0 == 11 ? "J" : String($0)))) }
-            Text(verbatim: "A · \(level[0])    B · \(level[1])    ♛ \(name(t.dealer))")
+            let teams = Text(verbatim: "A · \(level[0])    B · \(level[1])    ♛ \(name(t.dealer))")
+            if t.variant == .guandan && !t.finished {
+                let activeRank = level[t.dealer % 2]
+                let wild = Text("级牌 \(activeRank) · 百搭 ♥\(activeRank)")
+                    .font(.subheadline.bold()).foregroundStyle(gold)
+                    .accessibilityIdentifier("guandan-active-level")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { teams; wild }
+                    VStack(spacing: 4) { teams; wild }
+                }
+            } else { teams }
             if t.variant == .tractor && t.stage != .trump && suits.indices.contains(t.trump) {
                 let title = GameLanguage.text("主牌") + " "
                 Text(verbatim: title + suits[t.trump].symbol)

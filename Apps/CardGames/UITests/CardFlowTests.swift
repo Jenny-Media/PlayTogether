@@ -309,6 +309,30 @@ final class CardFlowTests: XCTestCase {
         XCTAssertFalse(bid.exists)
     }
 
+    func testGuanDanLevelAndScoring() {
+        for (language, level, reset) in [("zh-Hans", "上局头游所在队", "双方重回 2"),
+                                         ("zh-Hant", "上局頭游所在隊", "雙方重回 2"),
+                                         ("en", "team that finished first", "both teams reset to 2"),
+                                         ("es", "equipo que terminó primero", "ambos vuelven al 2")] {
+            let app = launch(language)
+            app.buttons["card-choose"].tap()
+            app.buttons["game-guandan"].tap()
+            app.buttons["card-practice"].tap()
+            let active = app.staticTexts["guandan-active-level"]
+            XCTAssertTrue(active.waitForExistence(timeout: 6))
+            XCTAssertTrue(active.label.contains("♥2"), active.label)
+            app.buttons["card-rules"].tap()
+            XCTAssertTrue(app.buttons["card-close-rules"].waitForExistence(timeout: 5))
+            for (id, detail) in [("guandan-level-rules", level), ("card-scoring", reset)] {
+                let text = app.staticTexts[id]
+                for _ in 0..<3 where !text.exists || !text.isHittable { app.swipeUp() }
+                XCTAssertTrue(text.label.contains(detail), text.label)
+                capture("\(id)-\(language)")
+            }
+            app.terminate()
+        }
+    }
+
     func testGuanDanWildcardLeadOffersDistinctPlays() throws {
         #if DEBUG && targetEnvironment(simulator)
         let app = launch(arguments: ["--wildcard-lead"])
@@ -359,6 +383,47 @@ final class CardFlowTests: XCTestCase {
             capture("scoring-" + title)
             close.tap()
         }
+    }
+
+    func testBlindComparisonKeepsPrivateCardsHiddenAfterSettlement() {
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        if #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
+            let angle = hinge.angle
+            let orientation = XCUIDevice.shared.orientation
+            addTeardownBlock { @MainActor in
+                XCUIDevice.shared.orientation = orientation
+                XCUIDevice.shared.hinge?.angle = angle
+            }
+            hinge.angle = .pi
+        }
+        #endif
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        let title = app.buttons["game-goldenFlower"]
+        XCTAssertTrue(app.buttons["game-landlord"].waitForExistence(timeout: 5))
+        for _ in 0..<4 where !title.exists || !title.isHittable { app.swipeUp() }
+        title.tap()
+        app.segmentedControls.firstMatch.buttons["2 players"].tap()
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.buttons["flower-peek"].waitForExistence(timeout: 6))
+        XCTAssertEqual(hand(in: app).count, 0)
+        app.buttons["Compare"].tap()
+        app.buttons["Computer 1"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["card-rematch"].waitForExistence(timeout: 6))
+        XCTAssertEqual(hand(in: app).count, 0)
+        capture("flower-flat-result")
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        if #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
+            hinge.angle = .pi / 2
+            let turn = app.staticTexts["family-turn"]
+            let folded = expectation(for: NSPredicate { _, _ in
+                turn.exists && turn.frame.maxX < app.frame.midX
+            }, evaluatedWith: app)
+            wait(for: [folded], timeout: 8)
+            XCTAssertEqual(hand(in: app).count, 0)
+            capture("flower-fold-result")
+        }
+        #endif
     }
 
     func testGoldenFlowerNamesAtAccessibilitySize() {

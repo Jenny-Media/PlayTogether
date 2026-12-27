@@ -47,6 +47,7 @@ struct CardTitle: Identifiable, Hashable, Sendable {
 
     var scoring: LocalizedStringKey? {
         switch variant {
+        case .guandan: "头游的队友获第二、第三或第四名时，胜方分别升 3、2 或 1 级。胜方每人加相应分数，负方每人扣同样分数。最高升到 A，已在 A 级的队伍获胜后双方重回 2。"
         case .runFast: "先出完者获胜。其余玩家每张余牌扣 1 分，剩一张按本房规则计分。赢家获得所有扣分。"
         case .thirteen: "所有人确认摆牌后，公开每人的三道牌。每道平局不计分。"
         case .tractor: "闲家得 0 分，庄家队升 3 级。得 1–39 分升 2 级，40–79 分升 1 级。闲家得 80 分起换庄，每多满 40 分升 1 级。每人按升幅赢或输分，至少 1 分。"

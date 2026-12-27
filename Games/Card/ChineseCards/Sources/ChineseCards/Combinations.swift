@@ -194,6 +194,73 @@ extension Table {
         return nil
     }
 
+    /// Fill the missing ranks of the lead shape and of bombs. Keep the actual
+    /// card IDs so the same resolver used for manual play decides what beats the lead.
+    private func guanDanReplies(_ hand: [Int], to lead: Combination, count: Int, offer: ([Int]) -> Void) {
+        let wilds = hand.filter { $0.hearts && $0.rank == levelRank }
+        let groups = Dictionary(grouping: hand.filter { !wilds.contains($0) }, by: \.rank)
+        let ranks = groups.keys.sorted()
+
+        func complete(_ cards: [Int], size: Int) {
+            let missing = size - cards.count
+            guard missing <= wilds.count else { return }
+            offer(cards + wilds.prefix(missing))
+        }
+
+        if !wilds.isEmpty {
+            switch lead.shape {
+            case .set where count == 2 || count == 3:
+                for rank in ranks where rank < 16 && groups[rank]!.count < count {
+                    complete(groups[rank]!, size: count)
+                }
+            case .attached:
+                for rank in ranks where rank < 16 {
+                    let triple = groups[rank]!.prefix(3)
+                    guard triple.count + wilds.count >= 3 else { continue }
+                    for other in ranks where other != rank {
+                        let pair = groups[other]!.prefix(2)
+                        // A pair of real jokers is allowed, but wilds cannot stand in for one.
+                        guard other < 16 || pair.count == 2 else { continue }
+                        complete(Array(triple + pair), size: 5)
+                    }
+                }
+            default: break
+            }
+            // A bomb can answer any shape, including a single. Larger bombs
+            // can also be needed to beat an existing bomb of the same rank.
+            for rank in ranks where rank < 16 {
+                let cards = groups[rank]!
+                for extra in 1...wilds.count where cards.count + extra >= 4 {
+                    offer(cards + wilds.prefix(extra))
+                }
+            }
+        }
+
+        func runs(width: Int, length: Int, suited: Bool = false) {
+            // The only low runs are A2345, AA2233 and AAA222.
+            let low = [14, 15] + Array(3..<(length + 1))
+            let sequences = [low] + (3...(15 - length)).map { Array($0..<($0 + length)) }
+            for sequence in sequences {
+                if suited {
+                    for suit in 0..<4 {
+                        let cards = sequence.compactMap { rank in groups[rank]?.first { $0.suit == suit } }
+                        complete(cards, size: length)
+                    }
+                } else {
+                    let cards = sequence.flatMap { (groups[$0] ?? []).prefix(width) }
+                    complete(cards, size: width * length)
+                }
+            }
+        }
+        switch lead.shape {
+        case .straight: runs(width: 1, length: 5)
+        case .pairs: runs(width: 2, length: 3)
+        case .triples: runs(width: 3, length: 2)
+        default: break
+        }
+        if lead.tier <= 11 { runs(width: 1, length: 5, suited: true) }
+    }
+
     /// Generate representative groups and runs, not the power set of a 27-card hand.
     func suggestion(_ hand: [Int]) -> [Int]? {
         if variant == .runFast && lead != nil { return runFastReply(hand) }
@@ -203,7 +270,7 @@ extension Table {
         var best: [Int]?
         var priority: (Int, Int, Int)?
         func offer(_ choice: [Int]) {
-            guard !choice.isEmpty, legalClimb(choice, in: hand),
+            guard !choice.isEmpty, variant != .runFast || legalClimb(choice, in: hand),
                   let shape = resolve(choice, goingOut: choice.count == hand.count) else { return }
             let key = (shape.tier, -choice.count, shape.power)
             if priority == nil || key < priority! { best = choice; priority = key }
@@ -221,20 +288,6 @@ extension Table {
                 }
                 if variant == .runFast {
                     offer(Array(group.prefix(3) + hand.filter { $0.rank != rank }.prefix(2)))
-                }
-            }
-        }
-        // Prefer natural replies. Before spending a bomb or passing, try completing
-        // a pair or triple with one or both heart level cards.
-        if variant == .guandan, let lead, opening?.shape == .set, (2...3).contains(lead.cards.count),
-           priority?.0 != 0 {
-            let wilds = hand.filter { $0.hearts && $0.rank == levelRank }
-            if !wilds.isEmpty {
-                for rank in keys where rank < 16 {
-                    let naturals = groups[rank]!.filter { !wilds.contains($0) }
-                    let needed = lead.cards.count - naturals.count
-                    guard !naturals.isEmpty, needed > 0, needed <= wilds.count else { continue }
-                    offer(naturals + wilds.prefix(needed))
                 }
             }
         }
@@ -264,6 +317,10 @@ extension Table {
                     }
                 }
             }
+        }
+        // Prefer an ordinary natural reply before using wilds or spending a bomb.
+        if variant == .guandan, let lead, let opening, priority?.0 != 0 {
+            guanDanReplies(hand, to: opening, count: lead.cards.count, offer: offer)
         }
         return best
     }

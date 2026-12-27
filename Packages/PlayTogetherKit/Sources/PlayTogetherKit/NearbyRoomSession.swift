@@ -47,7 +47,7 @@ private enum GuestRequest<Move: Codable & Sendable>: Codable {
     case wish(RoomWish, epoch: UUID)
     case confirmRules(UUID)
     case join(game: String, name: String, token: UUID, features: Set<String>?, supportedGames: Set<String>?,
-              membership: UUID?, reservationOnly: Bool?, returningToTable: Bool?)
+              membership: UUID?, reservationOnly: Bool?, returningToTable: Bool?, previewPending: Bool?)
     case move(RoomAction<Move>)
     case leave
 }
@@ -429,9 +429,11 @@ public final class NearbyRoomSession<Game: RoomGame> {
             // This lookup cannot claim a seat or subscribe to future game updates.
             peer.send(Reply.reservation(room.reservation(for: token).map { room.seats[$0] }))
             peer.finishSending()
-        case .join(let game, let name, let token, let features, let supportedGames, let membership, let reservationOnly, let returningToTable):
+        case .join(let game, let name, let token, let features, let supportedGames, let membership,
+                   let reservationOnly, let returningToTable, let previewPending):
             guard let admission = hostRoom?.admission else { peer.close(); return }
             let current = hosting?.record["game"]
+            let reviewsRules = features?.contains(Self.ruleReviewFeature) == true
             do {
                 let games = supportedGameIDs.intersection((supportedGames ?? []).union([game]))
                 guard let current, games.contains(current), games.contains(game),
@@ -441,8 +443,8 @@ public final class NearbyRoomSession<Game: RoomGame> {
                 }
                 capabilities[peer.id] = Capabilities(features: features ?? [], games: games)
                 try commitHost { room in
-                    // A compatible returning player can still have the previous
-                    // round's advertisement. New players must preview the current one.
+                    // Only a previously seated session can resume a changed table.
+                    // Tapping Join binds even a saved seat to the setup on screen.
                     let previous = room.seats
                     if membership != nil || reservationOnly == true {
                         // A retry may have missed the very first snapshot. It must never create a new person.
@@ -455,14 +457,16 @@ public final class NearbyRoomSession<Game: RoomGame> {
                             throw NearbyRoomError.joinRejected
                         }
                     }
-                    if room.wasReleased(token), features?.contains(Self.ruleReviewFeature) != true {
+                    if room.wasReleased(token), !reviewsRules {
                         // A legacy retry can carry a rediscovered title. Require the
                         // host to approve it even when the lobby has a free seat.
                         throw RoomError.unavailableSeat
                     }
                     let seat = try room.join(name: name, token: token, connection: peer.id)
-                    guard game == current || previous[seat].status == .disconnected,
-                          room.ruleReview?.seats.contains(seat) != true || features?.contains(Self.ruleReviewFeature) == true else {
+                    let resume = previous[seat].status == .disconnected &&
+                        (!reviewsRules || (returningToTable == true && previewPending != true))
+                    guard game == current || resume,
+                          room.ruleReview?.seats.contains(seat) != true || reviewsRules else {
                         throw NearbyRoomError.joinRejected
                     }
                 }
@@ -481,11 +485,12 @@ public final class NearbyRoomSession<Game: RoomGame> {
                 peer.accepted()
                 peer.send(Reply.awaitingApproval(number: lastRequestNumber))
             } catch {
-                // Rediscover only when reviewing the table can lead to a new
-                // seat. A full or returning-only room must keep the rejection visible.
-                let offerPreview = features?.contains(Self.ruleReviewFeature) == true &&
+                // A returning-only room can still accept this particular guest.
+                // Don't loop back to the preview if someone else owns the seat.
+                let canReturn = admission == .returning && hostRoom?.reservation(for: token) != nil
+                let offerPreview = reviewsRules &&
                     (game != current || returningToTable == true) &&
-                    (admission == .open || admission == .replacement)
+                    (admission == .open || admission == .replacement || canReturn)
                 disconnected(peer)
                 peer.send((error as? RoomError) == .alreadyConnected ? Reply.busy :
                             Reply.rejectedJoin(offerPreview: offerPreview ? true : nil))
@@ -759,11 +764,15 @@ public final class NearbyRoomSession<Game: RoomGame> {
             // Older Big Two hosts reject reservationOnly outside unified rooms,
             // so use the separate optional field they can ignore.
             let returningToTable = retry && !unified && features.contains(Self.ruleReviewFeature)
+            // A busy connection or lost first reply retries a manual Join.
+            // It must both keep the reservation guard and match the original preview.
+            let previewPending = returningToTable && snapshot == nil
             if peer.send(Request.join(game: game, name: saved.name, token: saved.token,
                                       features: features.isEmpty ? nil : features,
                                       supportedGames: supportedGameIDs.count > 1 ? supportedGameIDs : nil,
                                       membership: member, reservationOnly: retry && unified ? true : nil,
-                                      returningToTable: returningToTable ? true : nil)) {
+                                      returningToTable: returningToTable ? true : nil,
+                                      previewPending: previewPending ? true : nil)) {
                 reservation?.sentJoin = true
             }
         }

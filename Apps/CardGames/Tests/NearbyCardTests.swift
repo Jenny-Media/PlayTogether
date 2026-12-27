@@ -580,6 +580,54 @@ final class NearbyCardTests: XCTestCase {
     }
 
     @MainActor
+    func testManualReturnRequiresCurrentPreviewEvenWithAReservedSeat() async throws {
+        for people in [3, 2] {
+            let host = CardSession.forCards(), first = CardSession.forCards(), manual = CardSession.forCards()
+            defer { manual.leave(); first.leave(); host.leave() }
+            let room = try CardMatch.room(host: "Host", humanCount: 4, computerName: "CPU")
+            try host.host(room, name: "Host", advertise: false)
+            try await until { host.localAdvertisement != nil }
+            let old = try XCTUnwrap(host.localAdvertisement)
+            let token = UUID()
+            try first.join(old, name: "Guest", token: token)
+            try await until { first.status == .joined }
+            let setup = TableSetup(game: CardTitle(.runFast), seats: 3, people: people, rules: .fullWingsCountLast)
+            try host.configureFixedLobby(CardMatch(setup: setup), expected: XCTUnwrap(host.hostRoom),
+                                         computers: people == 2 ? ["CPU"] : [])
+            try await until { first.snapshot?.ruleReview != nil }
+            try first.confirmRules(XCTUnwrap(first.snapshot?.ruleReview?.id))
+            try await until { host.snapshot?.ruleReview == nil && first.snapshot?.ruleReview == nil }
+            first.background()
+            try await until { host.snapshot?.seats[1].status == .disconnected }
+
+            // A live session keeps its seat even though it first discovered Big Two.
+            first.foreground()
+            try await until { first.status == .joined }
+            XCTAssertEqual(first.snapshot?.lobbyTitle, setup.advertisement)
+            first.background()
+            try await until { host.snapshot?.seats[1].status == .disconnected }
+            XCTAssertEqual(host.localAdvertisement?.admission, people == 2 ? .returning : .open)
+
+            try manual.join(old, name: "Guest", token: token)
+            if people == 2 {
+                // Drop the first rejection so the transport retries the same preview.
+                var missed = false
+                try XCTUnwrap(manual.guest).received = { _, _ in missed = true }
+                try await until { missed }
+            }
+            try await until { manual.status == .failed || manual.status == .joined }
+            XCTAssertEqual(manual.error, .joinRejected)
+            XCTAssertEqual(manual.rejectedRoomID, room.id)
+            XCTAssertNil(manual.snapshot)
+            XCTAssertEqual(host.snapshot?.seats[1].status, .disconnected)
+            try manual.join(XCTUnwrap(host.localAdvertisement), name: "Guest", token: token)
+            try await until { manual.status == .joined }
+            XCTAssertEqual(manual.snapshot?.viewer, 1)
+            XCTAssertEqual(manual.snapshot?.lobbyTitle, setup.advertisement)
+        }
+    }
+
+    @MainActor
     func testReleasedGuestMustReviewAgainBeforeTakingAnOpenSeat() async throws {
         for rediscover in [false, true] {
             let host = CardSession.forCards(), guest = CardSession.forCards()

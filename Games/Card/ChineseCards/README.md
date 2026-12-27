@@ -58,15 +58,19 @@ then rank. The app lists additional legal shapes in each game’s rules.
   card per triple. Four can carry three. Each card left costs one point except a lone
   card costs nothing and a full hand costs double.
 - [Guan Dan](https://www.pagat.com/climbing/guan_dan.html) uses opposite
-  partners and two decks with jokers. Start at 2. Heart level cards can
-  substitute for non-jokers. Runs are five singles, three pairs or two
+  partners and two decks with jokers. Start at 2. The team that finished
+  first sets the next hand's level. Its rank beats all ordinary cards
+  and loses to either joker. Heart level cards can substitute for
+  non-jokers. Runs are five singles, three pairs or two
   triples. Low runs include A2345, AA 22 33 and AAA 222. When wildcards
   give a selection more than one legal meaning, tap Play and pick the
   combination and rank. The host checks the choice and shows it to all
   players until the lead clears. A straight flush beats a five-card bomb
   but loses to six.
-  Four jokers win outright. First out advances their side by 3, 2 or 1
-  according to the partner’s place. A win at ace resets the levels.
+  Four jokers win outright. The winning team advances 3, 2 or 1 levels
+  when the first finisher's partner places second, third or fourth.
+  Each winner gains that many points and each opponent loses the same
+  amount. Levels stop at ace. Winning at ace resets both teams to 2.
   Last gives the strongest eligible card to first and receives the lowest.
   On a one-two finish, the higher-numbered losing seat gives to first
   and leads. The other opponent gives to second. Both big jokers on the
