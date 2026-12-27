@@ -3,7 +3,7 @@ export default {
   name: 'Juegos de mesa en compañía', short: 'Juegos de mesa', apps: 'Más apps de Jenny Media (en inglés)',
   nav: ['Inicio', 'Reglas', 'Ayuda', 'Privacidad'], skip: 'Ir al contenido',
   tagline: ['Una mesa.', 'Seis juegos.'],
-  intro: 'Comparte una pantalla o juega por wifi. Hasta seis personas pueden seguir en la sala aunque cambien de juego o de jugadores. Si prefieres practicar a solas, cada juego tiene tres niveles.',
+  intro: 'Comparte una pantalla o activa el wifi para jugar en dispositivos separados. No hace falta conectarse a una red. Hasta seis personas pueden seguir en la sala aunque cambien de juego o de jugadores. Si prefieres practicar a solas, cada juego tiene tres niveles.',
   screenshot: 'Los seis juegos y los botones Crear sala y Unirse a una sala en un iPhone',
   games: 'Elige un juego', guide: 'Ver las reglas', help: 'Unirme a una partida', players: 'jugadores',
   accessTitle: '¿Quién necesita la versión completa?',
@@ -41,7 +41,8 @@ export default {
       'Para enrocar, mueve el rey dos casillas hacia la torre. Ninguno de los dos puede haberse movido. El camino debe estar libre y ninguna casilla del recorrido del rey, incluida la de salida, puede estar amenazada. La triple repetición y la regla de las cincuenta jugadas producen tablas automáticas.']
   ],
   supportTitle: 'Ayuda para jugar',
-  supportIntro: 'Abre Juegos de mesa en ambos dispositivos. Activa el wifi y permite el acceso a la red local. Solo quien crea la partida necesita la versión completa.',
+  wifi: ['Mantén el wifi activado durante toda la partida.', 'Pueden jugar juntos aunque los dispositivos no estén conectados a una red wifi.'],
+  supportIntro: 'En cada dispositivo, permite que Juegos de mesa acceda a la red local. Solo el anfitrión necesita la versión completa.',
   joinTitle: 'Empezar una partida cercana',
   join: [
     ['Crear sala', 'Toca Crear sala en el inicio. Se abre con el último juego que organizaste o con Gomoku la primera vez. Comparte el código, el QR o la invitación. Usa Cambiar de juego para ajustar las reglas mientras se unen tus amigos.'],
@@ -50,7 +51,7 @@ export default {
   ],
   questions: [
     ['¿Cómo cambiamos de juego o de jugadores?', 'Al terminar, quien creó la sala puede elegir Volver a jugar, Cambiar jugadores o Cambiar de juego. Elige a los jugadores que necesita la siguiente partida. Los demás pueden esperar en la sala, pedir turno, descansar o sugerir otro juego. Una tercera persona puede entrar y tocar Ver partida para retroceder y volver al directo. Los rangos privados de Junqi siguen ocultos.'],
-    ['¿Por qué no aparece la sala?', 'Usen la misma versión y la misma red wifi. En los ajustes del dispositivo, abre Privacidad y seguridad → Red local y permite el acceso al juego. Vuelve a Unirse a una sala.'],
+    ['¿Por qué no aparece la sala?', 'Acerquen los dispositivos y comprueben que el wifi esté activado y que todos usen la misma versión de la app. En los ajustes del dispositivo, abre Privacidad y seguridad → Red local y permite el acceso al juego. Vuelve a Unirse a una sala.'],
     ['¿Qué pasa si alguien se desconecta?', 'Conserva su lugar. Si la app del anfitrión se reinicia, debe tocar la sala guardada en el inicio. Los demás vuelven a entrar desde sus dispositivos originales. Para ceder el lugar, vuelve a conectarte antes de salir.'],
     ['¿Por qué una sala con cinco personas aparece llena?', 'Quien se desconecta conserva su puesto. Si un jugador abandona una sala llena durante la partida, su plaza puede quedar bloqueada hasta que el anfitrión toque Terminar ronda. La sala sigue abierta y la partida termina sin resultado.'],
     ['¿Cómo creo otra sala?', 'Cada dispositivo guarda una sala como anfitrión. Toca Crear sala para volver a la anterior, cancelar o confirmar Cerrar sala y crear otra. Al reemplazarla, nadie podrá recuperar la sala anterior. Para seguir juntos, vuelve a la sala y elige Cambiar de juego. Primero termina la partida en curso. Para borrar la partida gratis desde el inicio, abre Opciones de sala, toca Descartar la partida y confirma.'],

@@ -52,10 +52,16 @@ function footer(t) {
     <small>© 2026 Jenny Media LLC</small>
   </div></footer>`
 }
-function title(t, heading, intro) {
+function wifiNote(t, formatted = false) {
+  const [keepOn, together] = t.wifi
+  const gap = t.lang.startsWith('zh') ? '' : ' '
+  return formatted ? escape(keepOn) + gap + '<strong>' + escape(together) + '</strong>' : t.wifi.join(gap)
+}
+function title(t, heading, intro, lead = '') {
   return `<div class="intro">
     <a class="label" href="${route(t.lang)}">${t.name}</a>
     <h1>${heading}</h1>
+    ${lead ? '<p>' + lead + '</p>' : ''}
     <p>${escape(intro)}</p>
   </div>`
 }
@@ -123,7 +129,7 @@ function rules(t) {
   }).join('\n')}`
 }
 function support(t) {
-  return `<div id="nearby">${title(t,t.supportTitle,t.supportIntro)}
+  return `<div id="nearby">${title(t,t.supportTitle,t.supportIntro,wifiNote(t,true))}
     ${trio(t.joinTitle,t.join,true)}
   </div>
   <div class="answers">
@@ -141,7 +147,7 @@ function privacy(t) {
 }
 function html(t, page, i) {
   const pageTitle = i === 0 ? t.name : [null,t.ruleTitle,t.supportTitle,t.privacyTitle][i]+' · '+t.name
-  const desc = escape([t.intro,t.ruleIntro,t.supportIntro,t.privacyIntro][i])
+  const desc = escape([t.intro,t.ruleIntro,wifiNote(t),t.privacyIntro][i])
   const url = origin + route(t.lang,page)
   return `<!doctype html>
 <html lang="${t.lang}">

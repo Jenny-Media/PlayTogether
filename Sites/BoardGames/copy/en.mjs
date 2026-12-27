@@ -3,7 +3,7 @@ export default {
   name: 'Board Games · Play Together', short: 'Board Games', apps: 'More Jenny Media apps',
   nav: ['Home', 'Rules', 'Support', 'Privacy'], skip: 'Skip to content',
   tagline: ['One table.', 'Six games.'],
-  intro: 'Pass one device around or play over Wi-Fi. Up to six friends can stay in the room as you switch games and swap players. On your own, try three practice levels in each game.',
+  intro: 'Pass one device around or turn on Wi-Fi to play on separate devices. You don’t have to join a network. Up to six friends can stay in the room as you switch games and swap players. On your own, try three practice levels in each game.',
   screenshot: 'The six games and the Create Room and Join Room buttons on an iPhone',
   games: 'Choose a game', guide: 'Read the rules', help: 'Join a game', players: 'players',
   accessTitle: 'Who needs full access?',
@@ -41,7 +41,8 @@ export default {
       'To castle, move the king two squares toward an unmoved rook. The king must also be unmoved, the path empty, and the king’s start, crossing and destination squares safe. Threefold repetition and the fifty-move rule draw automatically.']
   ],
   supportTitle: 'Help at the table',
-  supportIntro: 'Open Board Games on both devices. Turn on Wi-Fi and allow Local Network access. Only the host needs full access.',
+  wifi: ['Keep Wi-Fi turned on throughout the game.', 'Whether you’re connected to a Wi-Fi network or not, you can play together.'],
+  supportIntro: 'Allow Local Network access for Board Games on each device. Only the host needs full access.',
   joinTitle: 'Start a nearby game',
   join: [
     ['Host', 'Tap Create Room on Home. The room opens with your last hosted game, or Gomoku the first time. Share the code, QR code or invitation. Use Change Game to choose rules while friends join.'],
@@ -50,7 +51,7 @@ export default {
   ],
   questions: [
     ['How do we switch games or players?', 'After a game the host can choose Play Again, Change Players or Change Game. Choose as many players as the next game needs. Everyone else can wait in the room, request the next round, take a break or suggest a game. A third friend can join a game in progress and tap Watch Game to rewind and return to live play. Private Junqi ranks stay hidden.'],
-    ['Why can’t I see the room?', 'Use the same version on both devices and connect to the same Wi-Fi network. In the device’s Settings → Privacy & Security → Local Network, allow Board Games. Return to Join Room.'],
+    ['Why can’t I see the room?', 'Keep the devices close together with Wi-Fi on and use the same app version. In the device’s Settings → Privacy & Security → Local Network, allow Board Games. Return to Join Room.'],
     ['What if someone disconnects?', 'Keep their seat. If the host app restarted, the host taps the saved room on Home. Guests rejoin on their original devices. To give up a seat, reconnect before leaving.'],
     ['Why does a room with five people look full?', 'A disconnected player’s seat stays reserved. If an active player leaves a full room, their place can stay unavailable until the host chooses End round. This ends the game without a score and keeps the room open.'],
     ['How do I start a different room?', 'Each host device saves one room. Tap Create Room to return, cancel or confirm End Room and Create New. Replacing it prevents everyone from resuming the old room. To stay together, return to the room and choose Change Game. End any unfinished round first. To clear a save for free, open Room Options on its Home card, choose Discard saved game and confirm.'],
