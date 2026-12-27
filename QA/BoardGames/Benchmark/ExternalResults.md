@@ -1,5 +1,7 @@
 # External benchmark results
 
+The [Go Expert follow-up](GoExpert.md) supersedes the Go Expert results below.
+
 December 27, 2026. The [local reference runner](External.md) played **6,912 games** across 12 configurations using the Swift game libraries at `608ad89`, compiled in release mode with Apple Swift 6.4.4 on arm64 macOS. The same four levels played the same openings in both seats within each configuration. All runs skipped 14,336 distinct openings. The 32-pair samples use the first 32 openings of the corresponding 128-pair samples.
 
 ## Swift score in percent

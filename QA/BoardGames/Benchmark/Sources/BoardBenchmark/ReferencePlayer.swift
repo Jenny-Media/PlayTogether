@@ -53,9 +53,11 @@ final class ReferencePlayer {
             name = id
         case .katago:
             guard let network = options.network else { throw Failure("Expected Go network") }
+            // The search seed alone leaves the network free to choose a new symmetry per evaluation.
             let config = "logAllGTPCommunication=false,logSearchInfo=false,numSearchThreads=1,maxVisits=\(options.budget),"
                 + "allowResignation=false,ponderingEnabled=false,logToStderr=false,rules=tromp-taylor,"
-                + "nnCacheSizePowerOfTwo=16,startupPrintMessageToStderr=false,searchRandSeed=BoardBenchmark"
+                + "nnCacheSizePowerOfTwo=16,startupPrintMessageToStderr=false,searchRandSeed=BoardBenchmark,"
+                + "nnRandomize=false,nnRandSeed=BoardBenchmark"
             pipe = try EngineProcess(options.binary, arguments: [
                 "gtp", "-model", network.path, "-config", "/dev/null", "-override-config", config
             ])

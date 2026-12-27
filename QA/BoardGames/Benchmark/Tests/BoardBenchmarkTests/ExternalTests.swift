@@ -108,6 +108,7 @@ final class ExternalTests: XCTestCase {
 
     func testGTPForwardsHistoryOnceAndResets() throws {
         try fixture("""
+        case "$*" in *nnRandomize=false*nnRandSeed=BoardBenchmark*) ;; *) exit 1 ;; esac
         while read -r cmd; do
           echo "$cmd" >> "$0.commands"
           case "$cmd" in

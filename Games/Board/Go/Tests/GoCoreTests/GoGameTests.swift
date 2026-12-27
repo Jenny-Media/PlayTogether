@@ -33,6 +33,35 @@ final class GoGameTests: XCTestCase {
         XCTAssertEqual(try restored(game).computerMove(difficulty: .expert), .place(33))
     }
 
+    func testExpertReinforcesBeforeAtari() throws {
+        let game = try position([46, 52, 16, 19, 20, 51, 10, 28, 37])
+        // White's chain at 19 and 28 has three liberties. Extending at 29
+        // opens a fourth before Black can press it against the edge.
+        XCTAssertEqual(game.computerMove(difficulty: .expert), .place(29))
+        XCTAssertEqual(try restored(game).computerMove(difficulty: .expert), .place(29))
+    }
+
+    func testExpertPassesInsteadOfInvadingTwoPointEyes() throws {
+        // Two unbroken columns separate the sides. Black has three two-point
+        // eyes on the left edge. White has the rest of the board.
+        var points = (0..<9).flatMap { [$0 * 9 + 1, $0 * 9 + 2] }
+        points += [18, 3, 45, 30, 72]
+        var game = try position(points)
+        XCTAssertEqual(game.computerMove(difficulty: .expert), .pass)
+        XCTAssertTrue(game.play(.place(0), by: .white))
+        XCTAssertTrue(game.play(.place(9), by: .black))
+        XCTAssertEqual(game.lastCaptures, [0])
+    }
+
+    func testExpertStillTakesKoWithOneLiberty() throws {
+        var game = try position([1, 2, 9, 12, 19, 20, 80, 10])
+        let move = try XCTUnwrap(game.computerMove(difficulty: .expert))
+        XCTAssertEqual(move, .place(11))
+        XCTAssertTrue(game.play(move, by: .black))
+        XCTAssertEqual(game.lastCaptures, [10])
+        XCTAssertFalse(game.canPlace(10))
+    }
+
     func testEasyAvoidsAnUnnecessarySelfAtari() throws {
         // The tempting central contact at 40 leaves only one liberty.
         let game = try position([0, 31, 8, 39, 80, 41])

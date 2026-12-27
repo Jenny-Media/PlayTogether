@@ -1,5 +1,7 @@
 # Four-level practice benchmark
 
+The [Go Expert follow-up](GoExpert.md) supersedes the Go Expert results below.
+
 All six games use the same offline Swift policies in practice and in this benchmark. Each game offers Easy, Medium, Hard and Expert. The target for every adjacent step is 60–75% of available points for the higher level, including both endpoints.
 
 The [six-player follow-up](StarSix.md) supersedes the Expert result for that mode. The original comparison below remains the baseline.

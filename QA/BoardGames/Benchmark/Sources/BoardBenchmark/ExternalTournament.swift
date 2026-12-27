@@ -41,6 +41,7 @@ struct ExternalReport: Codable {
     let threads, pairs, skip: Int
     let nodes, visits: Int?
     let skill: Double?
+    let nnRandomize: Bool?
     let scores: [ExternalScore]
 }
 
@@ -93,7 +94,7 @@ extension ExternalOptions {
         let report = ExternalReport(game: game, engine: engine, name: player.name, binarySHA256: binaryHash,
                                     networkSHA256: networkHash, threads: 1, pairs: pairs, skip: skip,
                                     nodes: game.isGo ? nil : budget, visits: game.isGo ? budget : nil,
-                                    skill: skill, scores: scores)
+                                    skill: skill, nnRandomize: game.isGo ? false : nil, scores: scores)
         if let output {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted]

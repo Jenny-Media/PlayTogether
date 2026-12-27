@@ -25,7 +25,7 @@ done
 "$bench" external report "$out"/*/ > "$out/scores.csv"
 ```
 
-Use `--level expert` to select one level. All four are included by default. For a fast compatibility check, use `--pairs 1 --skip 0`. The default sample is 32 pairs at offset zero. The default search budgets are 1,000 nodes or four visits. Supply the explicit settings above to reproduce the first runs.
+Use `--level expert` to select one level. All four are included by default. For a fast compatibility check, use `--pairs 1 --skip 0`. The default sample is 32 pairs at offset zero. The default search budgets are 1,000 nodes or four visits. Use the explicit settings above for the initial budgets and sample sizes.
 
 ## Tested builds
 
@@ -37,6 +37,8 @@ Use `--level expert` to select one level. All four are included by default. For 
 | [KataGo 1.19.0](https://github.com/lightvector/KataGo/tree/v1.19.0) | Release build with Eigen 3.4.0 on CPU. The runner supplies GTP configuration, positional superko, area scoring, no suicide and 7.5 komi. It disables pondering and resignation. Both sides accept the app's score after two passes, with no manual dead-stone edits. |
 
 Use the same binary and search settings to compare revisions. Every engine uses one search thread and resets at the game boundary. Both UCI engines use 16 MiB hash and skill 20 by default. Search budgets are engine-specific requests and can be exceeded. Reduced skill can randomize decisions. Fixing the openings does not guarantee identical results.
+
+The [Go Expert follow-up](GoExpert.md) fixed the neural network orientation for KataGo. The runner now disables random board symmetries and sets both the search and network seeds to `BoardBenchmark`. Look for `nnRandomize=false` in the JSON or CSV when comparing runs. Older reports omit this setting and used the engine default. Rerun the baseline with the same settings as the candidate.
 
 ## Weights and distribution
 

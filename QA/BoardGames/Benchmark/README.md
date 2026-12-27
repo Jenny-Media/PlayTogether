@@ -2,7 +2,7 @@
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
-The optional [external benchmark](External.md) plays all four levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. The reference runs start at offset 14,336. Use a fresh range such as 16,384 for new acceptance checks.
+The optional [external benchmark](External.md) plays all four levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See the [Go Expert comparison](GoExpert.md) for the current Go results. Use a fresh range such as 22,528 for new acceptance checks.
 
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
@@ -10,7 +10,7 @@ swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --gam
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --check
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --match expert --pairs 128 --check --check-target
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games go9,star2 --match hard --pairs 32
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --skip 16384 --pairs 256 --output /tmp/board-holdout --check --max-go-gap 15
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --skip 22528 --pairs 256 --output /tmp/board-holdout --check --max-go-gap 15
 ```
 
 The default run uses 128 distinct starts per game and plays 4,608 games across 18 matchups. Use the two-pair command for a quick smoke test. See [four-level calibration](AllExpert.md) and the [six-player Chinese Checkers update](StarSix.md) for measurements and limitations. Earlier runs cover [Chess and Xiangqi Expert](Expert.md), [color and difficulty calibration](Calibration.md) and the [original baseline](Results.md).

@@ -13,24 +13,27 @@ extension GoGame {
         let regions = score.territory
         // Black must overcome komi. Contact is urgent on 9×9, but a
         // premature fight on the larger boards can cost open territory.
-        let contact: Int
+        let blackContact: Int
         switch (difficulty, size) {
-        case (.easy, _): contact = 3
-        case (.medium, .nine): contact = 21
-        case (.medium, .thirteen): contact = 9
+        case (.easy, _): blackContact = 3
+        case (.medium, .nine): blackContact = 21
+        case (.medium, .thirteen): blackContact = 9
         case (.medium, .nineteen):
             // Once space is scarce, leave some room for connections.
-            contact = moves.count < stones.count / 2 ? 3 : 2
-        case (.hard, .nine), (.expert, .nine): contact = 19
+            blackContact = moves.count < stones.count / 2 ? 3 : 2
+        case (.hard, .nine): blackContact = 19
         case (.hard, .thirteen):
-            contact = moves.count < stones.count / 4 ? 15 : 14
-        case (.hard, .nineteen): contact = 8
-        case (.expert, .thirteen): contact = 24
-        case (.expert, .nineteen): contact = 17
+            blackContact = moves.count < stones.count / 4 ? 15 : 14
+        case (.hard, .nineteen): blackContact = 8
+        case (.expert, .nine): blackContact = 16
+        case (.expert, .thirteen): blackContact = 19
+        case (.expert, .nineteen): blackContact = 15
         }
+        let whiteContact = difficulty == .expert ? (n == 13 ? 12 : 6) : 3
+        let contact = side == .black ? blackContact : whiteContact
         let expansion = n == 9 ? 4 : (n == 13 ? 5 : (side == .black ? 3 : 2))
         let rescue = n == 9 ? 24 : (n == 13 ? 5 : 4)
-        let atari = difficulty == .expert && n == 9 ? 72 : 45
+        let reinforcement = side == .black ? (n == 13 ? 8 : 5) : 2
 
         // Index each chain once per decision. A non-capturing placement simply
         // joins adjacent friends and removes one liberty from each opponent.
@@ -74,6 +77,9 @@ extension GoGame {
                 }
                 liberties.remove(p)
                 guard !liberties.isEmpty else { continue }
+                // Avoid offering the whole joined chain on the next turn.
+                // Captures are evaluated separately because they can open liberties.
+                if difficulty == .expert && liberties.count == 1 { continue }
             } else {
                 // Captures can open liberties along the whole merged chain.
                 guard let result = placement(p, by: side) else { continue }
@@ -92,7 +98,7 @@ extension GoGame {
             let line = n == 9 ? 2 : 3
             let corner = abs(min(p / n, n - 1 - p / n) - line) + abs(min(p % n, n - 1 - p % n) - line)
             var weight = captures * 500 + min(edge, line) * 3 - corner
-            weight += enemies.count * (side == .black ? contact : 3)
+            weight += enemies.count * contact
 
             if difficulty == .easy {
                 if liberties.count == 1 { weight -= 100 }
@@ -118,8 +124,11 @@ extension GoGame {
                     let old = chains[id]
                     if old.liberties.count == 1 && liberties.count > 1 {
                         weight += 240 * old.size
-                    } else if difficulty == .expert && old.liberties.count == 2 && liberties.count >= 4 {
-                        weight += rescue * min(4, old.size)
+                    } else if difficulty == .expert && liberties.count >= 4 {
+                        // Reinforce before a forcing attack. Cap the bonus so a large
+                        // chain does not outweigh an immediate capture elsewhere.
+                        if old.liberties.count == 2 { weight += rescue * min(4, old.size) }
+                        if old.liberties.count == 3 { weight += reinforcement * min(6, old.size) }
                     }
                 }
                 for id in opponents {
@@ -128,7 +137,7 @@ extension GoGame {
                     if advanced && remaining == 2 && liberties.count >= 3 {
                         weight += 10 + min(6, enemy.size)
                     }
-                    if remaining == 1 { weight += atari * enemy.size }
+                    if remaining == 1 { weight += 45 * enemy.size }
                 }
                 weight += min(liberties.count, 5) * 3
                 if liberties.count == 1 { weight -= 200 * groupSize }

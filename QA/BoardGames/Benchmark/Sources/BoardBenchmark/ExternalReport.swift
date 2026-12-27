@@ -10,7 +10,7 @@ extension ExternalReport {
     static func csv(_ directories: [String]) throws -> String {
         guard !directories.isEmpty else { throw Failure("Supply at least one run folder") }
         var rows = ["game,engine,binarySHA256,networkSHA256,nodes,visits,skill,skip,pairs,level,wins,draws,losses,"
-                    + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms"]
+                    + "scorePct,lower95Pct,upper95Pct,firstPct,secondPct,meanGoMargin,nativeP95ms,engineP95ms,nnRandomize"]
         for directory in directories {
             let root = URL(fileURLWithPath: directory, isDirectory: true)
             let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
@@ -83,7 +83,8 @@ extension ExternalReport {
             let counts = [score.level.rawValue, String(score.wins), String(score.draws), String(score.losses)]
             let percentages = [score.score, score.lower95, score.upper95, score.firstScore, score.secondScore]
                 .map { String(format: "%.3f", 100 * $0) }
-            let details = [margin.map { String($0) } ?? "", String(score.nativeP95ms), String(score.engineP95ms)]
+            let details = [margin.map { String($0) } ?? "", String(score.nativeP95ms), String(score.engineP95ms),
+                           nnRandomize.map { String($0) } ?? ""]
             return (prefix + counts + percentages + details).joined(separator: ",")
         }
         guard lines.next() == nil else { throw Failure("Extra replays after last pair") }
