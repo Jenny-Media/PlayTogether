@@ -26,8 +26,9 @@ relative to the project and gives its folder the stable name `Mahjong`.
 | --- | --- | --- | --- |
 | [mj.jenny.media](https://mj.jenny.media/) | fuzhou-mahjong | `website/` | Confirm the ignored build step still compares the website tree using GitHub repository ID 1463210372. |
 | [board.jenny.media](https://board.jenny.media/) | jenny-board-games | `Sites/BoardGames/` | Check root-directory change detection and the production branch. |
+| [cards.jenny.media](https://cards.jenny.media/) | jenny-card-games | `Sites/CardGames/` | Manual Vercel deployment. Verify generated pages and assets against production. |
 
-After the rename both projects still linked to GitHub ID `1463210372` on
+After the rename both original projects still linked to GitHub ID `1463210372` on
 `main` with their original roots. Vercel still displayed the old repository
 name. Both aliases retained their production deployments. The 132 Mahjong
 pages at `2c20e23` and 16 Board Games pages at `f99eb92` matched the HTML

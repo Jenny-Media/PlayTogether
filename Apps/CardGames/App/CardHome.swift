@@ -6,7 +6,22 @@ extension Color {
     static let tableGreen = Color(red: 0.04, green: 0.37, blue: 0.29)
 }
 
+enum CardWebsite: String, CaseIterable {
+    case support, privacy
+
+    func url(for language: GameLanguage) -> URL {
+        let suffix = switch language {
+        case .simplified: ""
+        case .traditional: "zh-hant/"
+        case .english: "en/"
+        case .spanish: "es/"
+        }
+        return URL(string: "https://cards.jenny.media/\(rawValue)/\(suffix)")!
+    }
+}
+
 struct CardHome: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var selected: CardTitle
     @Binding var seats: Int
@@ -193,6 +208,18 @@ struct CardHome: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("card-rules")
+            Divider().overlay(.white.opacity(0.2))
+            let language = GameLanguage(rawValue: locale.identifier) ?? GameLanguage.current
+            layout {
+                Link("帮助与支持", destination: CardWebsite.support.url(for: language))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("card-support")
+                Link("隐私政策", destination: CardWebsite.privacy.url(for: language))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("card-privacy")
+            }
+            .font(.footnote.weight(.medium))
+            .tint(.white.opacity(0.88))
         }
     }
 

@@ -54,6 +54,9 @@ final class CardFlowTests: XCTestCase {
         for (language, label) in [("en", "Join Room"), ("es", "Unirse a sala"), ("zh-Hant", "加入房間")] {
             let app = launch(language)
             XCTAssertTrue(app.buttons["card-nearby"].label.contains(label))
+            for id in ["card-support", "card-privacy"] {
+                XCTAssertTrue(app.descendants(matching: .any)[id].exists)
+            }
             capture("cards-home-\(language)")
             app.terminate()
         }

@@ -1,0 +1,172 @@
+[
+  {
+    "id": "big-two",
+    "name": "Big Two",
+    "seats": "4",
+    "play": [
+      "Cada jugador recibe 13 cartas. La primera jugada debe incluir el 3♦. Las cartas van del 3 al 2 y los empates se resuelven por palo en el orden ♦ < ♣ < ♥ < ♠. Juega una carta, una pareja, un trío o una combinación de cinco cartas. Tras tres pases seguidos se abre otra ronda."
+    ],
+    "switches": [
+      [
+        "Permitir A2345",
+        "A2345 es la escalera más baja, también de color. Solo esta escalera admite el 2.",
+        "El as solo vale alto en escaleras. No se admite el 2."
+      ]
+    ]
+  },
+  {
+    "id": "landlord",
+    "name": "Dou Dizhu",
+    "seats": "3",
+    "play": [
+      "Empieza con 17 cartas. Puja de 1 a 3 o pasa. Quien gane la puja recibe tres cartas y se enfrenta a los dos campesinos. Si todos pasan, se reparte de nuevo.",
+      "Cartas sueltas, parejas, tríos, tríos con una carta o una pareja, escaleras, parejas consecutivas, aviones con cartas sueltas o parejas y póquer con dos cartas o dos parejas. Bombas, cohetes y victorias sin respuesta duplican los puntos. El terrateniente paga o gana el doble."
+    ],
+    "switches": [
+      [
+        "Dos cartas distintas con póquer",
+        "El póquer con dos cartas sueltas no admite una pareja ni ambos comodines. Vale 6666 + 78, pero no 6666 + 77.",
+        "El póquer con dos cartas sueltas admite una pareja o ambos comodines."
+      ]
+    ]
+  },
+  {
+    "id": "runFast",
+    "name": "Corre rápido",
+    "seats": "3",
+    "play": [
+      "Reparte 16 cartas. Conserva solo el 2♠ y quita el A♠. Abre con el 3♠ y supera la jugada si puedes. Si al siguiente le queda una carta, juega tu carta más alta al salir con una sola.",
+      "Juega cartas, parejas, tríos, tríos con dos, escaleras de 5 o más, parejas o tríos seguidos y póquer con tres. Las bombas superan jugadas normales. Una mano completa cuesta el doble.",
+      "Quien se queda sin cartas primero gana todos los puntos que pierden los demás. Cada carta restante cuesta 1 punto. La regla de la sala determina si se cuenta la última carta."
+    ],
+    "switches": [
+      [
+        "Sin trío más una al cerrar",
+        "No se puede cerrar con un trío más una carta ni con un avión con una carta por trío.",
+        "Para cerrar, un trío o cada trío de un avión puede llevar una sola carta."
+      ],
+      [
+        "Contar la última carta",
+        "Quedarse con una carta cuesta 1 punto.",
+        "Quedarse con una carta no cuesta puntos."
+      ]
+    ]
+  },
+  {
+    "id": "guandan",
+    "name": "Guan Dan",
+    "seats": "4",
+    "play": [
+      "Dos barajas y parejas enfrentadas. El nivel de corazones sustituye a cualquier carta salvo comodines. El equipo que termina primero sube de 1 a 3 niveles según el puesto de su pareja.",
+      "Cartas, parejas, tríos, full, escaleras de cinco y series de tres parejas o dos tríos. La escalera de color supera la bomba de cinco, pero pierde con seis. Cuatro comodines ganan siempre. Los dos comodines mayores evitan el tributo automático.",
+      "Si la pareja de quien termina primero queda en segundo, tercer o cuarto lugar, el equipo ganador sube 3, 2 o 1 niveles, respectivamente. Cada ganador suma esos puntos y cada rival pierde la misma cantidad. El as es el nivel máximo. Si gana un equipo que ya está en el as, ambos vuelven al 2."
+    ],
+    "switches": [
+      [
+        "Sale el tributo más alto",
+        "Si pierden ambos compañeros, quien dé el tributo mayor al ganador sale primero. En empate sale el asiento con número más alto.",
+        "En derrota doble, el perdedor con mayor número de asiento tributa al ganador y sale, salvo exención."
+      ]
+    ]
+  },
+  {
+    "id": "thirteen",
+    "name": "Póquer chino",
+    "seats": "2–4",
+    "play": [
+      "Elige 13 cartas en orden para filas de 3, 5 y 5. Cada fila debe ser igual o más fuerte que la anterior.",
+      "Toca las cartas en orden y vuelve a tocarlas para quitarlas. La primera fila admite carta alta, pareja o trío. Compara cada fila con cada rival. Gana un punto por fila.",
+      "Cuando todos confirman, se muestran las tres filas de cada mano. Los empates no puntúan."
+    ],
+    "switches": [
+      [
+        "Sin bono por barrida",
+        "Ganar las tres filas a un rival da 3 puntos.",
+        "Ganar las tres filas a un rival da 6 puntos."
+      ]
+    ]
+  },
+  {
+    "id": "tractor",
+    "name": "Tractor",
+    "seats": "4",
+    "play": [
+      "Dos barajas y parejas enfrentadas. Quien reparte elige el triunfo y aparta ocho cartas. Los rivales pasan a repartir con 80 puntos.",
+      "Sal con una carta, una pareja o parejas consecutivas del mismo palo (un tractor). Cada 5 vale 5 puntos. Cada 10 y cada K valen 10.",
+      "Los defensores suben 3 niveles si los rivales suman 0 puntos, 2 con 1–39 y 1 con 40–79. Con 80 los rivales toman el mando y suben un nivel por cada 40 puntos adicionales completos. Cada jugador gana o pierde tantos puntos como niveles, con un mínimo de 1."
+    ],
+    "switches": [
+      [
+        "Fondo siempre al doble",
+        "Si los atacantes ganan la última baza, el fondo vale el doble, incluso con pareja.",
+        "Si los atacantes ganan la última baza, el fondo se multiplica por el doble de cartas de salida. Una carta da 2× y una pareja 4×."
+      ]
+    ]
+  },
+  {
+    "id": "shangyou",
+    "name": "Zheng Shangyou",
+    "seats": "3–6",
+    "play": [
+      "Termina pronto para subir de puesto. En la siguiente mano el último da su carta mayor al primero y recibe la menor.",
+      "Cartas, parejas, tríos, full, escaleras, parejas o tríos seguidos y bombas. Los dos comodines juntos forman la bomba más alta y superan a cualquier póquer. Dos puntos separan cada puesto. La suma es cero. Quien quede en último lugar abre la siguiente mano."
+    ],
+    "switches": [
+      [
+        "Sin tributo",
+        "No se intercambian cartas de tributo en la próxima mano.",
+        "En la siguiente mano, el último da su carta más alta al primero y recibe la más baja."
+      ]
+    ]
+  },
+  {
+    "id": "fiftyK",
+    "name": "Cinco, diez y rey",
+    "seats": "4",
+    "play": [
+      "Dos barajas y parejas enfrentadas. Forma bombas de 5-10-K y captura puntos. La primera pareja en terminar gana los puntos restantes.",
+      "Juega cartas, parejas, tríos, full, escaleras y series de parejas o tríos. Las bombas van de 5-10-K mixto a 5-10-K del mismo palo, cuatro o más iguales y cuatro comodines.",
+      "Cada 5 vale 5 puntos. Los dieces y reyes valen 10 cada uno. Cada jugador suma el total de su equipo menos 100."
+    ],
+    "switches": [
+      [
+        "Igualar los 5–10–K del mismo palo",
+        "Los 5–10–K de un solo palo empatan entre sí y ganan a los mixtos.",
+        "Los 5–10–K de un solo palo se ordenan ♦ < ♣ < ♥ < ♠."
+      ]
+    ]
+  },
+  {
+    "id": "redTen",
+    "name": "Dieces rojos",
+    "seats": "4–5",
+    "play": [
+      "Quienes tengan el 10♥ y el 10♦ son aliados secretos. Si tienes ambos juegas en solitario. Gana el primer equipo sin cartas.",
+      "Cartas, parejas, tríos, series y bombas de cuatro. El diez rojo es la carta más alta. Ambos dieces rojos vencen las bombas. Gana o pierde un punto por rival."
+    ],
+    "switches": [
+      [
+        "Mostrar equipos al repartir",
+        "Se marca a quienes tengan dieces rojos desde el reparto. Las manos son privadas.",
+        "No se revela al inicio quién tiene dieces rojos."
+      ]
+    ]
+  },
+  {
+    "id": "goldenFlower",
+    "name": "Flor dorada",
+    "seats": "2–6",
+    "play": [
+      "Tres cartas por persona. Solo puntos, sin dinero ni premios. Juega a ciegas, mira, sube, compara o retírate.",
+      "Cada uno aporta un punto, base máxima de cinco. Mirar duplica el coste y comparar vuelve a duplicarlo. En empate pierde quien reta. De mayor a menor, trío, escalera de color, color, escalera, pareja y carta alta. A-2-3 es la escalera más baja y, si las tres cartas son del mismo palo, la escalera de color más baja.",
+      "El último jugador gana sin mostrar cartas. Al llegar al límite de turnos, se revelan las manos restantes. Gana la mejor mano y, si hay empate, el asiento de menor número. El ganador recibe el fondo y cada jugador descuenta su aportación."
+    ],
+    "switches": [
+      [
+        "Ronda corta",
+        "Límite de 3 turnos por jugador inicial en total. Igualar, subir, comparar y retirarse cuentan. Mirar no cuenta.",
+        "Límite de 6 turnos por jugador inicial en total. Igualar, subir, comparar y retirarse cuentan. Mirar no cuenta."
+      ]
+    ]
+  }
+]

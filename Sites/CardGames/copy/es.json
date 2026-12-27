@@ -1,0 +1,113 @@
+{
+  "lang": "es",
+  "language": "Español",
+  "skip": "Ir al contenido",
+  "nav": [
+    "Inicio",
+    "Reglas",
+    "Ayuda",
+    "Privacidad"
+  ],
+  "privacy": [
+    [
+      "En tu dispositivo",
+      "Guardamos en tu dispositivo el idioma, apodo, prácticas, preferencias de reglas y cupo diario. Al eliminar la app se borran sus datos locales, pero los registros del llavero pueden permanecer."
+    ],
+    [
+      "Salas cercanas",
+      "El dispositivo anfitrión anuncia en la red local el identificador de sala, apodo, clave pública, ajustes y disponibilidad. Al solicitar una plaza, compartes tu apodo y un identificador de asiento con el anfitrión. Usa un apodo que quieras compartir."
+    ],
+    [
+      "Cartas y recuperación",
+      "El anfitrión gestiona el reparto completo y guarda una copia de recuperación en el llavero. Los invitados conservan registros recientes para volver a entrar. Se ven apodos, jugadas públicas y puntuaciones. Algunos juegos muestran las manos al final. Quien sustituya a otra persona verá las cartas de su asiento. El anfitrión puede descartar la sala guardada."
+    ],
+    [
+      "Invitaciones y permisos",
+      "La app usa la red local para buscar partidas y unirse a ellas. Si lo permites, la cámara lee el QR de invitación en tu dispositivo. La app no guarda ni envía esas imágenes. Puedes escribir el código de cuatro caracteres o cambiar los permisos en Ajustes. Cuando compartes un enlace, el servicio elegido recibe la invitación a la sala."
+    ],
+    [
+      "Compras",
+      "Apple procesa los pagos. La app verifica las compras con StoreKit y conserva en el llavero del dispositivo el estado del acceso, las fechas de prueba y un identificador de la transacción de prueba. Así puede reconocer una prueba o compra anterior. No recibimos los datos de tu tarjeta. Los registros del llavero pueden conservarse al eliminar la app."
+    ],
+    [
+      "Sitio web y asistencia",
+      "Esta web no usa scripts de análisis ni cookies de rastreo. Nuestro proveedor de alojamiento, Vercel, procesa datos de conexión como tu dirección IP para servir y proteger estas páginas. Si nos escribes por correo, recibimos tu dirección, mensaje y archivos adjuntos. Los usamos para responder y resolver el problema y los conservamos solo mientras sea necesario para prestar asistencia o cumplir obligaciones legales."
+    ],
+    [
+      "Tus opciones",
+      "Puedes cambiar tu apodo y revocar los permisos de cámara y red local. Escríbenos para consultar, corregir o eliminar los correos de soporte. No podemos borrar de forma remota datos guardados en el dispositivo de otra persona."
+    ]
+  ],
+  "name": "Juegos de cartas",
+  "title": [
+    "Diez juegos.",
+    "Una mesa."
+  ],
+  "intro": "Juega a Dou Dizhu, Corre rápido y ocho juegos más con tus amigos en la misma red wifi. La computadora puede ocupar los asientos libres o jugar contigo cuando quieras practicar.",
+  "featured": "Ver los juegos",
+  "start": "Cómo jugar",
+  "platform": "Próximamente en iPhone y iPad",
+  "choose": "¿A qué jugamos?",
+  "all": "Todas las reglas",
+  "players": "jugadores",
+  "play": "Prepara la mesa",
+  "screen": "Pantalla inicial de Juegos de cartas con Big Two, Crear sala, Unirse a sala y Contra la computadora.",
+  "steps": [
+    [
+      "Elige un juego",
+      "Toca el nombre bajo las cartas. En los juegos con distintas opciones de aforo, elige el total de asientos."
+    ],
+    [
+      "Prepara la sala",
+      "Con la versión completa, toca Crear sala. En Juego y jugadores, ajusta las plazas y las reglas. Comparte el código QR o la clave de cuatro caracteres."
+    ],
+    [
+      "Revisa las reglas y entra",
+      "Toca Unirse a sala, revisa las reglas y entra gratis. Si el anfitrión cambia las reglas, todos deben confirmarlas antes de jugar."
+    ]
+  ],
+  "price": "Acceso y precios",
+  "free": "Gratis",
+  "limited": "Empieza dos manos de práctica al día entre todos los juegos. Reanudar una mano, entrar en salas cercanas y volver a conectarte es gratis.",
+  "paid": "Versión completa",
+  "unlimited": "Crea salas y practica sin límites. Si cumples los requisitos, puedes probar la versión completa durante 14 días sin cobro automático o desbloquearla para siempre con un solo pago. Consulta el precio local en la app.",
+  "online": "Puedes jugar en la misma red wifi sin internet. Necesitas internet para iniciar la prueba, comprar o restaurar compras.",
+  "rules": "Reglas y puntuación",
+  "variant": "Reglas personalizadas",
+  "normal": "Reglas estándar",
+  "how": "Elige un juego para consultar las reglas y sus variantes. Las plazas incluyen a los jugadores controlados por la computadora. Puedes guardar reglas de práctica para cada juego.",
+  "points": "Los puntos solo sirven para llevar la cuenta. No se compran, transfieren ni canjean por dinero o premios.",
+  "support": "Ayuda y soporte",
+  "contact": "Contacto",
+  "faq": [
+    [
+      "¿Por qué no aparece la sala?",
+      "Conecta ambos dispositivos a la misma red wifi y permite el acceso a la red local en Ajustes. El anfitrión debe mantener abierta la sala. Algunas redes para invitados aíslan los dispositivos. Prueba con otra red compartida."
+    ],
+    [
+      "¿Puedo entrar sin usar la cámara?",
+      "Sí. Toca Unirse a sala e introduce la clave de cuatro caracteres o elige la sala en la lista. Solo necesitas la cámara para escanear el QR."
+    ],
+    [
+      "¿Dónde cambio las reglas?",
+      "Antes de empezar, el anfitrión puede abrir Juego y jugadores y elegir Reglas personalizadas. Al cambiar de juego se recuperan las reglas estándar. Para practicar, usa Reglas y puntuación en Inicio. Las manos guardadas conservan las reglas originales."
+    ],
+    [
+      "¿Cómo recupero mi asiento?",
+      "Vuelve a entrar con el mismo dispositivo antes de que el anfitrión libere tu plaza. El anfitrión puede recuperar la última sala desde Inicio. Si otra persona ocupa tu asiento, recibirá tus cartas restantes."
+    ],
+    [
+      "¿Cómo restauro una compra?",
+      "Conéctate a internet con la cuenta de Apple de la compra. Abre Versión completa y toca Restaurar compras. Restaurar la prueba no cambia la fecha de inicio."
+    ],
+    [
+      "¿Por qué no aparece el precio?",
+      "Comprueba la conexión y que se permitan las compras en la app. Vuelve a cargar el precio en Versión completa. Ambas ofertas necesitan el precio del App Store."
+    ]
+  ],
+  "emailHelp": "Indica el juego, modelo de dispositivo, versión del sistema y qué ocurrió. Omite códigos de invitación, cartas privadas y datos de pago.",
+  "policy": "Política de privacidad",
+  "privacyIntro": "Jenny Media LLC ofrece Juegos de cartas. Puedes jugar sin registrarte. No operamos un servidor de juego, no rastreamos a los jugadores con fines publicitarios ni vendemos datos personales.",
+  "date": "Actualizada el 27 de diciembre de 2026",
+  "languageLabel": "Idioma"
+}

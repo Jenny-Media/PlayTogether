@@ -1,14 +1,30 @@
-# Big Two · Play Together — local drafts for #71
+# Card Games store preparation
 
-These are proposed App Store and tester texts for Card Games. Nothing has
-been submitted. Names and access terms are provisional. The copy describes
-intended behavior. Live trial, purchase, restore and physical-device checks
-remain pending.
+## December 27, 2026
 
-| Card Games link | Status for all five locales |
-| --- | --- |
-| Support URL | Pending |
-| Privacy policy URL | Pending |
+The [website](../Sites/CardGames/README.md) covers all ten games. The app
+links to localized support and privacy pages from Home. Build 1 predates
+these links. Use the same Spanish pages for both Spanish store locales.
+
+| Locale | Support | Privacy |
+| --- | --- | --- |
+| zh-Hans | [Help](https://cards.jenny.media/support/) | [Privacy](https://cards.jenny.media/privacy/) |
+| zh-Hant | [Help](https://cards.jenny.media/support/zh-hant/) | [Privacy](https://cards.jenny.media/privacy/zh-hant/) |
+| en-US | [Help](https://cards.jenny.media/support/en/) | [Privacy](https://cards.jenny.media/privacy/en/) |
+| es-MX, es-ES | [Help](https://cards.jenny.media/support/es/) | [Privacy](https://cards.jenny.media/privacy/es/) |
+
+App Store Connect has two draft non-consumables. Each has five localizations,
+review notes and a screenshot from the local StoreKit purchase screen.
+Their US base prices are $0 for `media.jenny.CardGames.trial14` and $4.99
+for `media.jenny.CardGames.lifetime`. Both exclude China mainland and Vietnam.
+Confirm the catalog, trial, purchase and restore in TestFlight before review.
+Check app availability and age ratings separately, including the points-only
+Golden Flower rules. The products and app have not been submitted.
+
+## Historical Big Two drafts for #71
+
+These drafts predate the other nine games. Replace them before using
+them for the full collection.
 
 The access paragraph belongs at the end of each listing description. The
 tester paragraph is for a separate test invitation.
