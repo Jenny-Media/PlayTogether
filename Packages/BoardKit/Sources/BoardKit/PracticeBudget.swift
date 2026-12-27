@@ -22,14 +22,14 @@ public struct PracticeBudget: Sendable {
         #endif
     }
 
-    init(thermalState: ProcessInfo.ThermalState, lowPower: Bool) {
+    init(thermalState: ProcessInfo.ThermalState, lowPower: Bool, start: ContinuousClock.Instant = .now) {
         switch thermalState {
         case .critical: divisor = 8
         case .serious: divisor = 4
         default: divisor = lowPower ? 2 : 1
         }
         heatLimited = thermalState == .serious || thermalState == .critical
-        end = .now.advanced(by: .milliseconds(8_000 / divisor))
+        end = start.advanced(by: .milliseconds(8_000 / divisor))
     }
 
     public func limit(_ work: Int) -> Int { max(1, work / divisor) }

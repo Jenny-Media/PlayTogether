@@ -116,9 +116,9 @@ private final class GoNode {
 }
 
 extension GoGame {
-    func searchMove() -> GoMove? {
-        let budget = PracticeBudget()
-        guard !budget.shouldStop else { return nil }
+    func searchMove(budget: PracticeBudget = PracticeBudget()) -> GoMove? {
+        // Match the fallback below when time runs out before the first visit.
+        guard !budget.shouldStop else { return Task.isCancelled ? nil : .pass }
         guard let network = GoNetwork.shared else { return computerMove(difficulty: .expert) }
         let root = GoNode(self, history: LadderHistory(self, budget: budget))
         let visits: Int
@@ -147,9 +147,8 @@ extension GoGame {
     /// A second pass starts scoring. If that loses on the unmarked board,
     /// allow a capture or a safe move to close a trapped group's liberties.
     /// Never remove stones by assumption or start a new invasion here.
-    func replyToPass(_ side: GoSide) -> GoMove? {
-        let budget = PracticeBudget()
-        guard !budget.shouldStop else { return nil }
+    func replyToPass(_ side: GoSide, budget: PracticeBudget = PracticeBudget()) -> GoMove? {
+        guard !budget.shouldStop else { return Task.isCancelled ? nil : .pass }
         guard score.winner != side, playCount < stones.count * 2,
               let network = GoNetwork.shared else { return .pass }
         let prediction = network.predict(self, side: side)

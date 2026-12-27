@@ -1,9 +1,34 @@
-import BoardKit
+@testable import BoardKit
 import Foundation
 @testable import GoCore
 import XCTest
 
 final class GoGameTests: XCTestCase {
+    func testCancelledUltimateDoesNotPass() async {
+        let decisions = await Task.detached {
+            var game = GoGame()
+            withUnsafeCurrentTask { $0?.cancel() }
+            let first = game.computerMove(difficulty: .ultimate)
+            _ = game.play(.pass, by: .black)
+            return [first, game.computerMove(difficulty: .ultimate)]
+        }.value
+        XCTAssertEqual(decisions, [nil, nil])
+    }
+
+    func testUltimateStillRepliesWhenTheBudgetHasAlreadyExpired() throws {
+        let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+        var game = GoGame()
+        XCTAssertTrue(game.play(.place(40), by: .black))
+        let move = try XCTUnwrap(game.searchMove(budget: expired))
+        XCTAssertTrue(game.play(move, by: .white))
+
+        var passed = GoGame()
+        XCTAssertTrue(passed.play(.pass, by: .black))
+        let reply = try XCTUnwrap(passed.replyToPass(.white, budget: expired))
+        XCTAssertTrue(passed.play(reply, by: .white))
+        XCTAssertTrue(passed.scoring)
+    }
+
     func testNetworkMatchesEmptyBoardReference() throws {
         let network = try XCTUnwrap(GoNetwork.shared)
         let result = network.predict(GoGame(), side: .black)

@@ -4,8 +4,7 @@ extension JunqiView {
     /// Evaluate hidden deployments from legal public evidence only. Unknown
     /// pieces never acquire a sampled true identity. Weight competing battle
     /// outcomes by the remaining possibilities at the point of contact.
-    func coveredMove(for seat: Int) -> JunqiMove? {
-        let budget = PracticeBudget()
+    func coveredMove(for seat: Int, budget: PracticeBudget = PracticeBudget()) -> JunqiMove? {
         let geometry = board, width = geometry.columns
         let options = possibleRanks()
         // Four-arm boards offer two routes to a flag and a teammate to
@@ -18,7 +17,7 @@ extension JunqiView {
         let goals = rivals.filter { options[$0].contains(.flag) }
         let flags = goals.filter { options[$0] == [.flag] }
         let guards = geometry.points.filter { point in
-            pieces[point]?.owner.map { $0 % 2 == seat % 2 } == true && pieces[point]?.rank == .flag
+            pieces[point]?.owner.map { $0 % 2 == seat % 2 } == true && options[point] == [.flag]
         }
         func distance(_ p: Int, to points: [Int]) -> Int {
             points.map { abs(p / width - $0 / width) + abs(p % width - $0 % width) }.min() ?? 20
@@ -36,14 +35,35 @@ extension JunqiView {
                 intruders.insert(p)
             }
         }
+        // In a duel, losing our last mobile unit loses on the opponent's
+        // reply. They must still have a move, or we win by immobilizing them
+        // first. Check only mobility guaranteed by the public history.
+        func hasCertainReply(from: Int, to: Int, removesDefender: Bool) -> Bool {
+            var position = pieces
+            position[from] = nil
+            if removesDefender { position[to] = nil }
+            for p in rivals where p != to && !options[p].isEmpty && options[p].allSatisfy(\.mobile) {
+                let rank: JunqiRank = options[p].allSatisfy { $0 == .engineer } ? .engineer : .platoon
+                position[p] = JunqiPiece(owner: 1 - seat, rank: rank)
+                if !geometry.targets(from: p, for: 1 - seat, pieces: position).isEmpty { return true }
+            }
+            return false
+        }
+
+        let movers = geometry.points.filter { p in
+            pieces[p]?.owner == seat && pieces[p]?.rank?.mobile == true && !geometry.headquarters.contains(p)
+        }
+        let lastMover = !team && movers.count == 1 && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
         var best: JunqiMove?
+        var forcedLoss: JunqiMove?
         var top = Int.min
-        for from in geometry.points where pieces[from]?.owner == seat {
-            if budget.shouldStop { return Task.isCancelled ? nil : best }
+        for from in movers {
             guard let rank = pieces[from]?.rank else { continue }
             let before = distance(from, to: goals)
             for to in geometry.targets(from: from, for: seat, pieces: pieces) {
                 let action = JunqiMove.move(from: from, to: to)
+                // A deadline needs a legal fallback even before the first evaluation.
+                if budget.shouldStop { return Task.isCancelled ? nil : (best ?? action) }
                 if flags.contains(to) { return action }
                 let after = distance(to, to: goals)
                 let progress = before - after
@@ -56,6 +76,12 @@ extension JunqiView {
                     case .bothRemoved: exchange += enemy.material - rank.material; stops += 1
                     case .defenderWins: exchange -= rank.material
                     }
+                }
+                if lastMover, !defenders.contains(.flag),
+                   (!defenders.isEmpty && wins == 0) || geometry.headquarters.contains(to),
+                   hasCertainReply(from: from, to: to, removesDefender: stops == defenders.count) {
+                    forcedLoss = action
+                    continue
                 }
                 let count = max(1, defenders.count)
                 let survival = defenders.isEmpty ? 100 : wins * 100 / count
@@ -108,6 +134,6 @@ extension JunqiView {
                 if value > top { top = value; best = action }
             }
         }
-        return best
+        return Task.isCancelled ? nil : (best ?? forcedLoss)
     }
 }

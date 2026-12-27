@@ -22,8 +22,15 @@ extension JunqiView {
             return owner % 2 != seat % 2 && pieces[point]?.rank == .flag
         }
         var certainFlags = Set<Int>()
+        let partner = (seat + 2) % 4
+        var partnerFlags = [Int]()
         if expert && variant != .flip && variant != .open {
             let locations = flagCandidates()
+            // A failed attack on one headquarters can identify the partner's
+            // flag even though Team Hidden still masks its rank.
+            if seatCount == 4 && locations[partner].count == 1 {
+                partnerFlags = locations[partner]
+            }
             goals = []
             for owner in locations.indices where owner % 2 != seat % 2 {
                 goals += locations[owner]
@@ -58,7 +65,8 @@ extension JunqiView {
         if advanced {
             // A covered piece next to our flag may be able to take it.
             let ownFlags = geometry.points.filter {
-                pieces[$0]?.rank == .flag && pieces[$0]?.owner.map { $0 % 2 == seat % 2 } == true
+                (pieces[$0]?.rank == .flag && pieces[$0]?.owner.map { $0 % 2 == seat % 2 } == true)
+                    || partnerFlags.contains($0)
             }
             for link in geometry.links {
                 if ownFlags.contains(link.from) { flagAttackers.insert(link.to) }
@@ -79,7 +87,6 @@ extension JunqiView {
             }
         }
         // In Team Open we can avoid blocking the visible partner's advance.
-        let partner = (seat + 2) % 4
         var partnerMoves = Set<Int>()
         if expert && variant == .teamOpen {
             for origin in geometry.points where pieces[origin]?.owner == partner {
@@ -88,9 +95,6 @@ extension JunqiView {
                 partnerMoves.formUnion(moves.filter { distance($0) < distance(origin) })
             }
         }
-        let partnerFlags = expert && variant == .teamOpen ? geometry.points.filter {
-            pieces[$0]?.owner == partner && pieces[$0]?.rank == .flag
-        } : []
         let exposedFlag = expert && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
         var best: JunqiMove?
         var score = Int.min
@@ -220,7 +224,7 @@ extension JunqiView {
                         if rank == .engineer && after <= 3 { value += 45 }
                         if after == 1 { value += 75 }
                         if progress > 0 { value += rank.strength * 4 }
-                        // A move next to our partner's visible flag can guard its approach.
+                        // A move next to our partner's known flag can guard its approach.
                         if partnerFlags.contains(where: { distanceToFlag in
                             abs(distanceToFlag / geometry.columns - target / geometry.columns)
                                 + abs(distanceToFlag % geometry.columns - target % geometry.columns) == 1
