@@ -143,6 +143,29 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try ExternalReport.checkGo([first, save(.go9, skip: 16, total: 16)]))
     }
 
+    func testGoReportRejectsInvalidSettingsButAllowsHistoricalSymmetryDefaults() throws {
+        let run = try save(.go9, skip: 0, total: 32)
+        let file = URL(fileURLWithPath: run).appendingPathComponent("scores.json")
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let changes: [[String: Any]] = [
+            ["networkSHA256": "old,archive"], ["networkSHA256": NSNull()],
+            ["networkSHA256": try XCTUnwrap(ExternalOptions.networkHash(for: .chess))],
+            ["threads": 2], ["visits": 0], ["visits": 100_001], ["nodes": 100],
+            ["skill": 20], ["nnRandomize": true], ["nnRandomize": NSNull()]
+        ]
+        for change in changes {
+            let altered = original.merging(change) { _, new in new }
+            try JSONSerialization.data(withJSONObject: altered).write(to: file)
+            XCTAssertThrowsError(try ExternalReport.csv([run]), "\(change)")
+            XCTAssertThrowsError(try ExternalReport.checkGo([run]), "\(change)")
+        }
+        var legacy = original
+        for key in ["nnRandomize", "nativeSHA256", "replaySHA256"] { legacy[key] = nil }
+        try JSONSerialization.data(withJSONObject: legacy).write(to: file)
+        XCTAssertTrue(try ExternalReport.csv([run], allowLegacy: true).contains("legacy-unverified"))
+        XCTAssertThrowsError(try ExternalReport.checkGo([run], allowLegacy: true))
+    }
+
     func testLegacyRunsRequireExplicitSingleFolderInspection() throws {
         let old = try save(.go9, skip: 0, total: 32, native: nil)
         let more = try save(.go9, skip: 32, total: 16, native: nil)
@@ -225,7 +248,8 @@ final class ExternalTests: XCTestCase {
             let report = ExternalReport(game: mode, engine: mode == .gomoku ? .rapfi : .fairy, name: "fixture",
                                         binarySHA256: String(repeating: "d", count: 64), networkSHA256: nil,
                                         threads: 1, pairs: 1, skip: 0,
-                                        nodes: 100, visits: nil, skill: nil, nnRandomize: nil, scores: [score],
+                                        nodes: 100, visits: nil, skill: mode == .gomoku ? nil : 20,
+                                        nnRandomize: nil, scores: [score],
                                         nativeSHA256: String(repeating: "a", count: 64),
                                         replaySHA256: ExternalOptions.checksum(log))
             try encoder.encode(report).write(to: output.appendingPathComponent("scores.json"))
@@ -424,6 +448,23 @@ final class ExternalTests: XCTestCase {
         XCTAssertThrowsError(try config.run())
         let csv = try ExternalReport.csv([output.path])
         XCTAssertEqual(csv.split(separator: "\n").count, config.levels.count + 1)
+        for row in csv.split(separator: "\n") {
+            XCTAssertEqual(row.split(separator: ",", omittingEmptySubsequences: false).count, 24)
+        }
+        let report = output.appendingPathComponent("scores.json")
+        let saved = try Data(contentsOf: report)
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        let changes: [[String: Any]] = [
+            ["networkSHA256": "missing,network"], ["networkSHA256": ExternalOptions.goNetworkHash],
+            ["threads": 24], ["nodes": 0], ["nodes": 10_000_001], ["nodes": NSNull(), "visits": 10],
+            ["skill": 0], ["nnRandomize": false]
+        ]
+        for change in changes {
+            let altered = original.merging(change) { _, new in new }
+            try JSONSerialization.data(withJSONObject: altered).write(to: report)
+            XCTAssertThrowsError(try ExternalReport.csv([output.path]), "\(change)")
+        }
+        try saved.write(to: report)
         let url = output.appendingPathComponent("replays.jsonl")
         let log = try String(contentsOf: url, encoding: .utf8)
         let rows = log.split(separator: "\n")

@@ -36,11 +36,26 @@ extension ExternalReport {
         return runs
     }
 
+    // A report must describe a configuration that the runner can produce.
+    // Older KataGo archives predate the fixed symmetry setting.
+    private var validProfile: Bool {
+        guard engine.supports(game), threads == 1, engine.accepts(skill: skill) else { return false }
+        if engine == .katago {
+            return nodes == nil && engine.budgetRange.contains(visits ?? 0)
+                && networkSHA256 == ExternalOptions.goNetworkHash
+                && (nnRandomize == false || (nativeSHA256 == nil && nnRandomize == nil))
+        }
+        guard visits == nil, nnRandomize == nil, engine.budgetRange.contains(nodes ?? 0) else { return false }
+        guard let networkSHA256 else { return true }
+        return engine == .fairy && networkSHA256 == ExternalOptions.networkHash(for: game)
+    }
+
     private static func load(_ directory: String) throws -> (Self, URL) {
         let root = URL(fileURLWithPath: directory, isDirectory: true)
         let data = try Data(contentsOf: root.appendingPathComponent("scores.json"))
         let report = try JSONDecoder().decode(Self.self, from: data)
-        guard report.engine.supports(report.game), ExternalOptions.pairRange.contains(report.pairs),
+        guard report.validProfile else { throw Failure("Invalid opponent settings in \(directory)") }
+        guard ExternalOptions.pairRange.contains(report.pairs),
               ExternalOptions.skipRange.contains(report.skip), !report.scores.isEmpty,
               Set(report.scores.map(\.level)).count == report.scores.count else { throw Failure("Invalid report") }
         return (report, root.appendingPathComponent("replays.jsonl"))

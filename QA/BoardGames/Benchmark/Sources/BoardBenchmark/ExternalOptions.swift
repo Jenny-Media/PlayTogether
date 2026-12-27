@@ -5,6 +5,18 @@ import Foundation
 enum ReferenceEngine: String, Codable {
     case fairy, stockfish, rapfi, katago
 
+    var budgetRange: ClosedRange<Int> { self == .katago ? 1...100_000 : 1...10_000_000 }
+
+    func accepts(skill: Double?) -> Bool {
+        switch self {
+        case .stockfish, .fairy:
+            guard let skill, (0...20).contains(skill) else { return false }
+            return self == .fairy || skill.rounded() == skill
+        case .rapfi, .katago:
+            return skill == nil
+        }
+    }
+
     func supports(_ mode: Mode) -> Bool {
         switch self {
         case .fairy: mode == .chess || mode == .xiangqi
@@ -69,10 +81,11 @@ struct ExternalOptions {
         else { throw Failure("Invalid level") }
         pairs = try number("pairs", 32, Self.pairRange)
         skip = try number("skip", 0, Self.skipRange)
-        budget = try reference == .katago ? number("visits", 4, 1...100_000) : number("nodes", 1000, 1...10_000_000)
+        budget = try reference == .katago ? number("visits", 4, reference.budgetRange)
+            : number("nodes", 1000, reference.budgetRange)
         if reference == .fairy || reference == .stockfish {
-            guard let value = Double(take("skill") ?? "20"), (0...20).contains(value),
-                  reference == .fairy || value.rounded() == value else { throw Failure("Invalid UCI skill") }
+            guard let value = Double(take("skill") ?? "20"), reference.accepts(skill: value)
+            else { throw Failure("Invalid UCI skill") }
             skill = value
         } else { skill = nil }
         if reference == .fairy || reference == .katago {
@@ -92,17 +105,19 @@ struct ExternalOptions {
 
     static let goNetworkHash = "f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d"
 
+    static func networkHash(for game: Mode) -> String? {
+        switch game {
+        case .chess: "3475407dc19973ea44467678634cce023d620e419770c111cc8937fe6689ec87"
+        case .xiangqi: "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"
+        case .go9, .go13, .go19: goNetworkHash
+        default: nil
+        }
+    }
+
     func verifiedNetwork() throws -> String? {
         guard let network else { return nil }
         let hash = try Self.checksum(network)
-        let expected: String
-        switch game {
-        case .chess: expected = "3475407dc19973ea44467678634cce023d620e419770c111cc8937fe6689ec87"
-        case .xiangqi: expected = "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"
-        case .go9, .go13, .go19: expected = Self.goNetworkHash
-        default: throw Failure("Unexpected network")
-        }
-        guard hash == expected else { throw Failure("Unrecognized \(game.rawValue) network SHA-256 \(hash)") }
+        guard hash == Self.networkHash(for: game) else { throw Failure("Unrecognized \(game.rawValue) network SHA-256 \(hash)") }
         return hash
     }
 }
