@@ -23,7 +23,7 @@ extension GoGame {
                 if (1...3).contains(liberties) { planes[point * 22 + liberties + 2] = 1 }
             }
         }
-        if lastCaptures.count == 1, let ko = lastCaptures.first, !canPlace(ko) {
+        for ko in superkoPoints(for: side) {
             planes[ko * 22 + 6] = 1
         }
         for (age, move) in moves.reversed().prefix(5).enumerated() {

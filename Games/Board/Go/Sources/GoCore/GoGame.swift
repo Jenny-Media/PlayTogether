@@ -79,6 +79,24 @@ public struct GoGame: Equatable, Codable, Sendable {
     }
 
     func placement(_ p: Int, by side: GoSide) -> (board: [GoSide?], captured: Set<Int>)? {
+        guard let result = placementBeforeSuperko(p, by: side), !seen.contains(result.board) else { return nil }
+        return result
+    }
+
+    /// A repeated board must have had a stone at the candidate point before.
+    /// Include older captures even if a pass or scoring reset cleared lastCaptures.
+    func superkoPoints(for side: GoSide) -> Set<Int> {
+        var checked = Set<Int>()
+        var banned = Set<Int>()
+        for case .place(let point) in moves where stones[point] == nil && checked.insert(point).inserted {
+            if let result = placementBeforeSuperko(point, by: side), seen.contains(result.board) {
+                banned.insert(point)
+            }
+        }
+        return banned
+    }
+
+    private func placementBeforeSuperko(_ p: Int, by side: GoSide) -> (board: [GoSide?], captured: Set<Int>)? {
         guard stones.indices.contains(p), stones[p] == nil else { return nil }
         var placed = stones
         placed[p] = side
@@ -90,9 +108,8 @@ public struct GoGame: Equatable, Codable, Sendable {
                 for cell in enemy.group { placed[cell] = nil }
             }
         }
-        // Test suicide after removing captures. Superko applies to placements only.
-        guard !seen.contains(placed),
-              !captured.isEmpty || chain(p, on: placed).boundary.contains(where: { placed[$0] == nil })
+        // Test suicide after removing captures.
+        guard !captured.isEmpty || chain(p, on: placed).boundary.contains(where: { placed[$0] == nil })
         else { return nil }
         return (placed, captured)
     }

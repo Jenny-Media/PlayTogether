@@ -77,8 +77,18 @@ extension JunqiView {
                 if after == 1 { advance += team ? 1800 : 1000 }
                 if approach == 1 { advance += 200 }
                 if progress > 0 { advance += rank.strength * (team ? 5 : 6) }
-                if !geometry.camps.contains(to) {
-                    let risk = reach[to].map { enemy in
+                if !geometry.camps.contains(to) && survival > 0 {
+                    // A rival cannot attack its own occupied square. After a
+                    // successful capture the victim is gone and the origin may
+                    // have opened a rail. Only use ranks possible in this view.
+                    let threats = defenders.isEmpty ? reach[to] : rivals.filter { enemy in
+                        guard enemy != to, let owner = projected[enemy]?.owner,
+                              options[enemy].contains(where: { $0.mobile }) else { return false }
+                        var hypothesis = projected
+                        hypothesis[enemy] = JunqiPiece(owner: owner, rank: .platoon)
+                        return geometry.targets(from: enemy, for: owner, pieces: hypothesis).contains(to)
+                    }
+                    let risk = threats.map { enemy in
                         let attackers = options[enemy].filter { $0.mobile }
                         let dangerous = attackers.count { JunqiBattle.resolve($0, against: rank) == .attackerWins }
                         return rank.material * dangerous / max(1, attackers.count)

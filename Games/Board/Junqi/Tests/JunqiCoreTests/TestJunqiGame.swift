@@ -271,6 +271,35 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(view.replay(at: 0)).possibleRanks(), before.possibleRanks())
     }
 
+    func testUltimateRecognizesARecaptureOnAnOccupiedSquare() throws {
+        // Benchmark deal 1, after eleven moves. The defender's brigade at
+        // 31 can take the regiment on 32 only after the capture from 27.
+        var game = JunqiGame(variant: .hidden, startingSeat: 0)
+        XCTAssertTrue(game.play(.deploy([
+            .engineer, .division, .company, .flag, .battalion, .engineer, .mine, .mine, .army, .mine,
+            .regiment, .bomb, .division, .company, .company, .regiment, .bomb, .platoon, .brigade,
+            .commander, .platoon, .brigade, .battalion, .engineer, .platoon
+        ]), by: 0))
+        XCTAssertTrue(game.play(.deploy([
+            .platoon, .flag, .mine, .platoon, .bomb, .company, .mine, .battalion, .mine, .bomb,
+            .regiment, .battalion, .engineer, .army, .company, .brigade, .brigade, .division,
+            .commander, .division, .company, .platoon, .regiment, .engineer, .engineer
+        ]), by: 1))
+        for (from, to) in [(50,46), (10,11), (55,50), (12,17), (39,38), (28,23),
+                           (53,48), (22,21), (37,36), (18,13), (47,42)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = game.view(for: 1)
+        XCTAssertNil(view.pieces[31]?.rank)
+        let capture = JunqiMove.move(from: 27, to: 32)
+        let decision = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        XCTAssertNotEqual(decision, capture)
+        XCTAssertTrue(game.play(capture, by: 1))
+        XCTAssertEqual(game.view(for: 1).pieces[32]?.rank, .regiment)
+        XCTAssertTrue(game.play(.move(from: 31, to: 32), by: 0))
+        XCTAssertEqual(game.view(for: 0).pieces[32]?.rank, .brigade)
+    }
+
     func testUnseenDifferencesCannotChangeViewOrAutomatedDecision() throws {
         let first = duel(.hidden, target: .platoon)
         let second = duel(.hidden, target: .commander)

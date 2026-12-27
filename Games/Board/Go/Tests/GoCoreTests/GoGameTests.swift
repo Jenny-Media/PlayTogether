@@ -17,6 +17,38 @@ final class GoGameTests: XCTestCase {
         XCTAssertThrowsError(try GoNetwork(Data()))
     }
 
+    private func networkBans(_ game: GoGame) throws -> [Int] {
+        let budget = PracticeBudget()
+        let (planes, _) = game.networkInputs(for: try XCTUnwrap(game.turn), ladders: GoLadders(game, budget: budget),
+                                            history: LadderHistory(game, budget: budget))
+        return game.stones.indices.filter { planes[$0 * 22 + 6] != 0 }
+    }
+
+    func testNetworkExcludesSuicideFromSuperko() throws {
+        let game = try position([12, 70, 35, 76, 9, 0, 1])
+        XCTAssertFalse(game.canPlace(0))
+        XCTAssertEqual(try networkBans(game), [])
+        // KataGo raw inference with the bundled ten-block network and symmetry 0.
+        let prediction = try XCTUnwrap(GoNetwork.shared).predict(game, side: .white)
+        XCTAssertEqual(prediction.lead, 5.375, accuracy: 0.002)
+    }
+
+    func testNetworkKeepsSuperkoThroughScoringAndRestoration() throws {
+        var game = try position([1, 2, 9, 12, 19, 20, 80, 10, 11])
+        XCTAssertEqual(try networkBans(game), [10])
+        for move in [GoMove.pass, .pass, .resume] {
+            XCTAssertTrue(game.play(move, by: try XCTUnwrap(game.turn)))
+        }
+        game = try restored(game)
+        XCTAssertTrue(game.lastCaptures.isEmpty)
+        XCTAssertFalse(game.canPlace(10))
+        XCTAssertEqual(try networkBans(game), [10])
+        XCTAssertTrue(game.play(.place(71), by: .white))
+        XCTAssertTrue(game.play(.place(72), by: .black))
+        XCTAssertTrue(game.canPlace(10))
+        XCTAssertEqual(try networkBans(game), [])
+    }
+
     func testWhiteNetworkPredictionWithHistoryAndLegalMask() throws {
         var game = GoGame(size: .thirteen)
         for point in [120, 48, 43] {

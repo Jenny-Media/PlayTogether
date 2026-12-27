@@ -1,5 +1,5 @@
 import Foundation
-import GomokuCore
+@testable import GomokuCore
 import XCTest
 
 final class GomokuGameTests: XCTestCase {
@@ -18,6 +18,20 @@ final class GomokuGameTests: XCTestCase {
 
     private func restored(_ game: GomokuGame) throws -> GomokuGame {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
+    }
+
+    func testUltimateKeepsTheOnlyDefenseWhenSearchStopsEarly() throws {
+        let moves = [34, 6, 39, 9, 41, 10, 77, 15, 78, 18, 81, 19, 98, 198, 99, 30, 101, 51,
+                     102, 68, 14, 70, 196, 72, 192, 110, 184, 111, 186, 114, 188, 216, 151,
+                     150, 136, 203, 59, 107, 177, 160, 133, 179, 22]
+        let game = replay(moves.map { point($0 / 15, $0 % 15) })
+        XCTAssertEqual(game.turn, .white)
+        // White must fill the gap between 98–99 and 101–102. Even the
+        // serious thermal allowance can expire before the first depth.
+        for limit in [1, 30_000, 60_000, 240_000] {
+            var search = GomokuSearch(game, nodeLimit: limit)
+            XCTAssertEqual(search.choose(for: .white), point(6, 10), "Node cap \(limit)")
+        }
     }
 
     func testUltimateWhiteBlocksTheLowerEndOfTheFile() throws {

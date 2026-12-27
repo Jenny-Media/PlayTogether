@@ -92,9 +92,9 @@ struct GomokuSearch {
         return value ^ (value >> 31)
     }
 
-    init(_ game: GomokuGame) {
+    init(_ game: GomokuGame, nodeLimit: Int = .max) {
         defending = game.turn == .white
-        remaining = budget.limit(defending ? 240_000 : 90_000)
+        remaining = min(nodeLimit, budget.limit(defending ? 240_000 : 90_000))
         for (ply, point) in game.moves.enumerated() {
             update(point.index!, ply.isMultiple(of: 2), 1)
         }
@@ -179,6 +179,9 @@ struct GomokuSearch {
         }
         var best = alpha
         if let block {
+            // A forcing line can exhaust even the first iteration. Preserve
+            // the only defense before searching any of its continuations.
+            if ply == 0 { root = block }
             moves = [(block, 0)]
         } else if let fork {
             if ply == 0 { root = fork }
