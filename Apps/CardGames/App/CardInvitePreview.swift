@@ -11,6 +11,7 @@ struct CardInvitePreview: View {
     let id: UUID
     let endsRoom: Bool
     let accept: () -> Void
+    @State private var rules: TableSetup?
     @State private var search = CardSession.forCards()
     @State private var lookup = InvitationLookup<NearbyService.Advertisement>()
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +28,9 @@ struct CardInvitePreview: View {
                             Text(cardLobbyLabel(hint)).font(.headline)
                         }
                         Text(room.cardSetup.summary).font(.headline)
-                        Text(TableSetup.rules)
+                        Text(room.cardSetup.overview)
+                        CardRuleChanges(setup: room.cardSetup)
+                        Button("查看玩法与计分") { rules = room.cardSetup }
                     } else if lookup.state == .unavailable || search.error == .unavailable {
                         Text("未找到这局牌，请确认房主仍在附近。")
                         Button("重新查找", action: begin)
@@ -51,6 +54,8 @@ struct CardInvitePreview: View {
             .navigationTitle("收到邀请")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .sheet(item: $rules) { CardRules(setup: $0) }
+        .onChange(of: lookup.destination(in: search.rooms)?.cardSetup) { rules = nil }
         .onAppear(perform: begin)
         .onChange(of: search.rooms.map(\.id)) { resolve() }
         .onChange(of: phase) {
@@ -71,7 +76,7 @@ struct CardInvitePreview: View {
     private var canSwitch: Bool {
         guard phase == .active, search.status == .browsing, search.error == nil,
               let room = lookup.destination(in: search.rooms), room.id == id else { return false }
-        return NearbySeatHistory.card.canSwitch(to: room)
+        return CardReservation.canSwitch(to: room)
     }
 
     private func begin() {

@@ -17,8 +17,8 @@ public enum BigTwoRules {
         cards.sorted { $0.strength < $1.strength }
     }
 
-    public static func kind(of cards: [PlayingCard]) -> BigTwoKind? {
-        BigTwoPlay(cards, by: 0)?.kind
+    public static func kind(of cards: [PlayingCard], lowAce: Bool = false) -> BigTwoKind? {
+        BigTwoPlay(cards, by: 0, lowAce: lowAce)?.kind
     }
 
     static func scoreChanges(counts: [Int]) -> [Int] {
@@ -42,14 +42,14 @@ public struct BigTwoPlay: Sendable, Equatable {
     public let kind: BigTwoKind
     private let strength: [Int]
 
-    public init?(_ cards: [PlayingCard], by seat: Int) {
+    public init?(_ cards: [PlayingCard], by seat: Int, lowAce: Bool = false) {
         guard (0..<4).contains(seat), [1, 2, 3, 5].contains(cards.count),
               Set(cards).count == cards.count else { return nil }
-        self.init(sorted: BigTwoRules.sorted(cards), seat: seat)
+        self.init(sorted: BigTwoRules.sorted(cards), seat: seat, lowAce: lowAce)
     }
 
     // Also used when enumerating distinct subsets from a sorted hand.
-    init?(sorted cards: [PlayingCard], seat: Int) {
+    init?(sorted cards: [PlayingCard], seat: Int, lowAce: Bool = false) {
         guard let first = cards.first, let high = cards.last else { return nil }
         self.seat = seat
         self.cards = cards
@@ -64,9 +64,11 @@ public struct BigTwoPlay: Sendable, Equatable {
         case 5:
             let flush = cards.allSatisfy { $0.suit == first.suit }
             let straight = high.rank != .two && (1...4).allSatisfy { cards[$0].order == first.order + $0 }
-            if straight {
+            // In Big Two's sorted order the low wheel is 3, 4, 5, A, 2.
+            let wheel = lowAce && cards.map(\.rank) == [.three, .four, .five, .ace, .two]
+            if straight || wheel {
                 kind = flush ? .straightFlush : .straight
-                strength = [flush ? 4 : 0, high.strength]
+                strength = [flush ? 4 : 0, wheel ? cards[2].strength : high.strength]
             } else if flush {
                 kind = .flush
                 strength = [1] + cards.reversed().map(\.order) + [high.suit.rawValue]

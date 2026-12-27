@@ -25,8 +25,12 @@ The order in which a player taps cards has no effect.
 
 Play the same number of cards as the current lead and beat it. The five-card
 combinations increase in strength from straight to straight flush in the
-order above. A flush beats any straight. Twos never form part of a straight.
-An ace only counts high. A full house with three 9s beats one with three 8s
+order above. A flush beats any straight. Under standard rules, aces count
+high and twos cannot form part of a straight. The optional A2345 rule
+adds just that sequence as the lowest straight and straight flush.
+The five breaks suit ties. No other sequence can contain a two.
+
+A full house with three 9s beats one with three 8s
 even if the latter includes two 2s. A four-card play is never legal.
 
 ## Passing and scoring

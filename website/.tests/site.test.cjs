@@ -1,6 +1,6 @@
 // With Playwright and its Chromium browser installed, serve the site in one terminal:
 //   python3 -m http.server 8000 --bind 127.0.0.1 --directory website
-// In another, run: node --test website/.tests/site.test.cjs
+// In another, run: node --test website/.tests/*.test.cjs
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');

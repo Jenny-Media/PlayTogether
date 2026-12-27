@@ -13,7 +13,7 @@ applies the following automatic conditions. Both require `BoardGamesCI`.
 Check the PR revision before merging. Wait for the automatic archive after
 merge to avoid duplicate uploads. Verify the processed build in TestFlight.
 Promote that same build to the external group separately after device testing.
-Mahjong remains manual. Card Games has no Cloud workflow.
+Mahjong and Card Games remain manual.
 
 Both workflows use the same 15 positive file rules, verified after saving.
 One match is sufficient, including in a mixed change.
@@ -31,6 +31,24 @@ When adding inputs such as package resources, update both Cloud filters and
 `QA/check_cloud_routes.py` together. Run its `--self-test` and
 [check the diff](#check-one-change). The script predicts routing locally.
 Always check Cloud and TestFlight separately for actual outcomes.
+
+## Card Games manual distribution
+
+Run the full `CardGamesCI` scheme locally before merging changes that
+affect Card Games. Pull requests and pushes to `main` do not start Card
+Games builds. Shared changes can still start the Board Games workflows.
+
+1. When an internal build is needed, verify the tested revision on `main`
+   and manually start [CardGames - TestFlight](https://appstoreconnect.apple.com/teams/69a6de81-5b05-47e3-e053-5b8c7c11a4d1/xcode-cloud/products/9da84561-e34d-4b16-87b2-f5ec7ccb560a/workflows/4DE63933-6193-466E-9E69-DEE2012F1908).
+   Use this workflow instead of the separate Internal TestFlight Build preset.
+2. The workflow archives `CardGames` for iOS from `PlayTogether.xcworkspace`
+   with **App Store Connect** distribution preparation. Its only post-action
+   distributes the archive to **Internal Testers** for `media.jenny.CardGames`.
+3. Check the source revision, processed version and build number in
+   [TestFlight](https://appstoreconnect.apple.com/apps/6852812547/testflight).
+   Verify internal availability and that the build has no internal-only
+   restriction. External testing and App Store submission each need separate
+   approval. Select that same build for each when approved.
 
 ## Manual starts
 
@@ -66,7 +84,7 @@ in its own branch and both Board Games workflows on `PlayTogether.xcworkspace`.
 Verify the new revision with manual CI only. TestFlight requires an
 explicit release decision.
 
-Keep Card Games manual when configured. For #73 we ran BoardGames - CI on the
+For #73 we ran BoardGames - CI on the
 final revision and tested Card Games locally. Mahjong run 85 covered the
 same Mahjong build and test inputs at `c663808`. A release workflow can distribute even
 when started manually. Keep Mahjong at 1.6.0. After integration verify that

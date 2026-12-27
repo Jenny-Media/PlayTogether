@@ -12,6 +12,8 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
     private let parseInvite: @MainActor (URL) -> UUID?
     private let roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)?
     private let previewBeforeJoining: Bool
+    private let inviteFirst: Bool
+    private let seatLabels: [String]
     private let waitingLabel: LocalizedStringKey?
     private let host: (@MainActor () throws -> Void)?
     private let authorizeStart: @MainActor () -> Bool
@@ -32,6 +34,8 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 parseInvite: @escaping @MainActor (URL) -> UUID?,
                 roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)? = nil,
                 previewBeforeJoining: Bool = false,
+                inviteFirst: Bool = false,
+                seatLabels: [String] = [],
                 waitingLabel: LocalizedStringKey? = nil,
                 host: (@MainActor () throws -> Void)?,
                 authorizeStart: @escaping @MainActor () -> Bool,
@@ -45,6 +49,8 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         self.parseInvite = parseInvite
         self.roomDetails = roomDetails
         self.previewBeforeJoining = previewBeforeJoining
+        self.inviteFirst = inviteFirst
+        self.seatLabels = seatLabels
         self.waitingLabel = waitingLabel
         self.host = host
         self.authorizeStart = authorizeStart
@@ -54,6 +60,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
 
     public var body: some View {
         List {
+            if inviteFirst, session.isHost, let snapshot = session.snapshot {
+                invitationSection(snapshot)
+            }
             header
             if let snapshot = session.snapshot {
                 waitingRoom(snapshot)
@@ -218,6 +227,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
             }
         }
         .disabled(room.admission == .full)
+        .accessibilityIdentifier(invitation == room.id ? "nearby-join-preview" : "nearby-room-" + room.id.uuidString)
     }
 
     private func joinRoom(_ room: NearbyService.Advertisement) {
@@ -229,7 +239,8 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         }
         do {
             try join(room)
-            invitation = nil
+            // A preview may need a final settings check before the app starts connecting.
+            if session.status != .browsing { invitation = nil }
             message = nil
         } catch { message = .joinFailed }
     }
@@ -238,7 +249,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
         Section(labels(.players)) {
             ForEach(snapshot.seats) { seat in
                 HStack {
-                    if let name = seat.name { Text(verbatim: name) } else { Text(labels(.emptySeat)) }
+                    if let name = seat.name {
+                        Text(verbatim: seatLabels.indices.contains(seat.id) ? seatLabels[seat.id] : name)
+                    } else { Text(labels(.emptySeat)) }
                     Spacer()
                     if let waitingLabel, snapshot.waitingSeats?.contains(seat.id) == true {
                         Text(waitingLabel).font(.caption).foregroundStyle(.secondary)
@@ -247,7 +260,9 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                     if seat.id == snapshot.viewer { Text(labels(.you)).foregroundStyle(.secondary) }
                 }
                 .accessibilityElement(children: .combine)
-                if session.isHost && seat.status == .disconnected {
+                if session.isHost && (seat.status == .disconnected ||
+                    (seat.status == .open && !session.replacementRequests.isEmpty &&
+                     seat.id == snapshot.seats.first(where: { $0.status == .open })?.id)) {
                     NearbySeatControls(session: session, seatID: seat.id, labels: labels)
                 }
             }
@@ -257,7 +272,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                     guard authorizeStart() else { return }
                     do { try session.start() } catch { message = .startFailed }
                 }
-                .disabled(session.status != .hosting || snapshot.seats.contains { seat in
+                .disabled(session.status != .hosting || snapshot.ruleReview != nil || snapshot.seats.contains { seat in
                     (seat.status == .open || seat.status == .disconnected) &&
                         session.hostRoom?.game.requiresPlayer(at: seat.id) != false
                 })
@@ -266,8 +281,25 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 Text(labels(.waitingForHost))
             }
         }
-        if session.isHost {
-            Section(labels(.invite)) {
+        if session.isHost && !inviteFirst { invitationSection(snapshot) }
+    }
+
+    @ViewBuilder private func invitationSection(_ snapshot: RoomSnapshot<Game.View>) -> some View {
+        Section(labels(.invite)) {
+            if inviteFirst, !typeSize.isAccessibilitySize, let url = inviteURL(snapshot.roomID) {
+                HStack(spacing: 12) {
+                    InvitationQRCode(url: url, labels: labels).frame(maxWidth: 156)
+                    VStack(spacing: 12) {
+                        Text(verbatim: NearbyService.shortCode(for: snapshot.roomID))
+                            .font(.largeTitle.monospaced().bold())
+                            .textSelection(.enabled)
+                            .speechSpellsOutCharacters()
+                            .accessibilityIdentifier("nearby-room-code")
+                        ShareLink(item: url) { Label(labels(.share), systemImage: "square.and.arrow.up") }
+                            .buttonStyle(.bordered).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity)
+                }
+            } else {
                 VStack(spacing: 12) {
                     Text(verbatim: NearbyService.shortCode(for: snapshot.roomID))
                         .font(.largeTitle.monospaced().bold())

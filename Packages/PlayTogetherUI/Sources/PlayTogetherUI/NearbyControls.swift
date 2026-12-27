@@ -69,8 +69,8 @@ public struct NearbySeatControls<Game: RoomGame>: View {
                     } message: {
                         Text(verbatim: identity)
                     }
-            } else if seat.status == .open && room.phase == .paused {
-                Text(labels(.inviteCode(NearbyService.shortCode(for: room.roomID))))
+            } else if seat.status == .open && (room.phase == .paused || room.phase == .lobby) {
+                if room.phase == .paused { Text(labels(.inviteCode(NearbyService.shortCode(for: room.roomID)))) }
                 VStack(spacing: 6) {
                     ForEach(session.replacementRequests) { request in
                         VStack(spacing: 2) {

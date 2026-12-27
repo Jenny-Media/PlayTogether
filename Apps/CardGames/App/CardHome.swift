@@ -8,7 +8,15 @@ extension Color {
 
 struct CardHome: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Binding var selected: CardTitle
+    @Binding var seats: Int
+    let access: CardAccess
+    let create: () -> Void
+    let resumeHost: (() -> Void)?
     let resuming: Bool
+    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
+    @State private var editingName = false
+    @State private var choosing = false
     let nearby: () -> Void
     let practice: () -> Void
     let purchase: () -> Void
@@ -24,7 +32,7 @@ struct CardHome: View {
             let inset: CGFloat = wide ? 24 : 20
             let contentWidth = max(1, min(wide ? 980 : 480, size.width - 2 * inset))
             ScrollView {
-                VStack(spacing: wide ? 10 : 22) {
+                VStack(spacing: wide ? 10 : 14) {
                     header
                     if wide {
                         HStack(spacing: 30) {
@@ -51,6 +59,40 @@ struct CardHome: View {
                     .ignoresSafeArea()
             }
         }
+        .preferredColorScheme(.dark)
+    }
+
+    private var chooser: some View {
+        NavigationStack {
+            List(CardTitle.all) { game in
+                Button {
+                    selected = game
+                    seats = game.seats
+                    choosing = false
+                } label: {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(verbatim: game.name).font(.headline)
+                                if access.practice(for: game).resuming {
+                                    Image(systemName: "clock.arrow.circlepath").accessibilityLabel("继续上次的牌局")
+                                }
+                            }
+                            Text(game.summary).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if selected == game { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }.padding(.vertical, 5).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("game-" + game.id)
+                .accessibilityAddTraits(selected == game ? .isSelected : [])
+            }
+            .navigationTitle("选择玩法")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { choosing = false } }
+            }
+        }
     }
 
     private var header: some View {
@@ -58,6 +100,15 @@ struct CardHome: View {
             Image(systemName: "suit.club.fill").foregroundStyle(gold).accessibilityHidden(true)
             Text("同桌纸牌").font(.headline).foregroundStyle(.white)
             Spacer(minLength: 0)
+            Button { editingName = true } label: {
+                Label("你的昵称", systemImage: "person.crop.circle").labelStyle(.iconOnly).font(.title2)
+                    .frame(minWidth: 38, minHeight: 44)
+            }
+            .tint(.white)
+            .alert("你的昵称", isPresented: $editingName) {
+                TextField("牌友", text: $nickname)
+                Button("确定") { nickname = CardNickname.clean(nickname) }
+            }
             GameLanguageButton().tint(.white)
             Button(action: purchase) {
                 Text("完整版")
@@ -72,22 +123,30 @@ struct CardHome: View {
     }
 
     private func hero(width: CGFloat, compact: Bool) -> some View {
-        let faceWidth = min(width * 0.285, compact ? 74 : 138)
+        let faceWidth = min(width * 0.26, compact ? 65 : 102)
         return VStack(spacing: compact ? 7 : 14) {
             fan(width: faceWidth)
-            Text("大老二")
-                .font(.system(.largeTitle, design: .serif, weight: .black))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 12) {
-                Image(systemName: "suit.diamond.fill").font(.caption)
-                Text("4 人 · 52 张牌").font(.subheadline.weight(.semibold))
-                Image(systemName: "suit.diamond.fill").font(.caption)
+            Button { choosing = true } label: {
+                HStack(spacing: 10) {
+                    Text(verbatim: selected.name).font(.system(.largeTitle, design: .serif, weight: .black))
+                    Image(systemName: "chevron.up.chevron.down").font(.headline).foregroundStyle(gold)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 6)
+                .background(.white.opacity(0.09), in: Capsule())
             }
-            .foregroundStyle(gold)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("4 人 · 52 张牌")
+            .foregroundStyle(.white)
+            .accessibilityIdentifier("card-choose")
+            .accessibilityHint("选择玩法")
+            .sheet(isPresented: $choosing) { chooser }
+            if selected.range.count > 1 {
+                Picker("座位数", selection: $seats) {
+                    ForEach(selected.range, id: \.self) { n in Text("\(n) 人").tag(n) }
+                }
+                .pickerStyle(.segmented).environment(\.colorScheme, .dark)
+                .frame(maxWidth: 340)
+            } else {
+                Text("\(seats) 人").font(.subheadline.bold()).foregroundStyle(gold)
+            }
         }
         .frame(width: width)
     }
@@ -112,11 +171,22 @@ struct CardHome: View {
 
     private var actions: some View {
         VStack(spacing: 12) {
-            option("电脑陪练", detail: resuming ? "继续上次的牌局" : "与三位电脑牌友对局",
+            if let resumeHost {
+                Button(action: resumeHost) {
+                    Label("上次创建的牌局", systemImage: "clock.arrow.circlepath")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }.foregroundStyle(gold).accessibilityIdentifier("card-recovery")
+            }
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                roomButton("创建房间", symbol: "plus", primary: true, id: "card-create", action: create)
+                roomButton("加入房间", symbol: "person.2.fill", primary: false, id: "card-nearby", action: nearby)
+            }
+            Text("加入和重新连接免费。部分玩法会在结算时亮牌。")
+                .font(.footnote).foregroundStyle(.white.opacity(0.82)).multilineTextAlignment(.center)
+            option("电脑陪练", detail: resuming ? "继续上次的牌局" : "与电脑牌友练习",
                    symbol: resuming ? "play.fill" : "suit.spade.fill",
-                   primary: true, id: "card-practice", action: practice)
-            option("附近牌局", detail: "邀请牌友，或免费加入", symbol: "person.3.fill",
-                   primary: false, id: "card-nearby", action: nearby)
+                   primary: false, id: "card-practice", action: practice)
             Button(action: rules) {
                 Label("查看玩法与计分", systemImage: "book")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(minHeight: 44)
@@ -124,6 +194,18 @@ struct CardHome: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("card-rules")
         }
+    }
+
+    private func roomButton(_ title: LocalizedStringKey, symbol: String, primary: Bool,
+                            id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.headline).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 54).padding(.horizontal, 5)
+                .foregroundStyle(primary ? darkInk : .white)
+                .background((primary ? gold : .white.opacity(0.13)).gradient, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain).accessibilityIdentifier(id)
     }
 
     private func option(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String,
@@ -156,26 +238,83 @@ struct CardHome: View {
     }
 }
 
+extension CardTitle {
+    var practiceKey: String { "card.practice.rules." + id }
+
+    @MainActor func practiceSetup(seats: Int) -> TableSetup {
+        let saved = CardTestRun.defaults.string(forKey: practiceKey)
+        let rules = rulesets.first { $0.rawValue == saved } ?? .standard
+        return TableSetup(game: self, seats: seats, people: 1, rules: rules)
+    }
+}
+
 struct CardRules: View {
+    @State var setup: TableSetup
+    var practice = false
+    private var game: CardTitle { setup.game }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
-                Section("开局") { Text(TableSetup.rules) }
-                Section("牌型") {
-                    Text("跟牌必须张数相同且更大。五张牌从小到大为顺子、同花、葫芦、四带一、同花顺。顺子中 A 只能作大牌，2 不参与。")
-                    Text("不出后仍可跟牌。三家连续不出，最后出牌的人可以重新选择牌型。")
+                if practice {
+                    CardRuleEditor(setup: $setup, practice: true)
+                        .onChange(of: setup.rules) { CardTestRun.defaults.set(setup.rules.rawValue, forKey: game.practiceKey) }
+                } else {
+                    Section {
+                        CardRuleChanges(setup: setup, includeDefaults: true)
+                    }
                 }
-                Section("计分") {
-                    Text("先出完手牌的人获胜。其余玩家每张余牌扣 1 分，剩 8 到 12 张时翻倍，剩 13 张时计三倍。赢家获得这些分数。")
-                    Text("原班人马续局或重连时保留总分。释放或更换座位时，所有人从当前手牌重新计分。")
-                }
-                Section("理牌") {
-                    Text("轻点手牌选择或取消。拖动一张牌或已选牌组到桌上即可出牌，也可以选好后点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
+                Section("开局") { Text(setup.overview) }
+                if game.variant == nil {
+                    Section("牌型") {
+                        Text("跟牌必须张数相同且更大。五张牌从小到大为顺子、同花、葫芦、四带一、同花顺。")
+                        Text("不出后仍可跟牌。三家连续不出，最后出牌的人可以重新选择牌型。")
+                    }
+                    Section("计分") {
+                        Text("先出完手牌的人获胜。其余玩家每张余牌扣 1 分，剩 8 到 12 张时翻倍，剩 13 张时计三倍。赢家获得这些分数。")
+                        Text("原班人马续局或重连时保留总分。释放或更换座位时，所有人从当前手牌重新计分。")
+                    }
+                    Section("理牌") {
+                        Text("轻点手牌选择或取消。拖动一张牌或已选牌组到桌上即可出牌，也可以选好后点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
+                    }
+                } else {
+                    Section("玩法") { Text(game.details).accessibilityIdentifier("card-details") }
+                    if game.variant == .guandan {
+                        Section("级牌") {
+                            Text("首局打 2，以后按上局头游所在队的级别打。级牌仅次于大小王，高于其余普通牌。其余牌从 2、A 到 3 递减，跳过级牌。红桃级牌可代替任意非王牌。")
+                                .accessibilityIdentifier("guandan-level-rules")
+                        }
+                    }
+                    if game.variant == .tractor {
+                        Section("主牌") {
+                            Text("首局打 2，以后打庄家队的级别。主牌包括庄家选的花色、所有花色的级牌和大小王。")
+                                .accessibilityIdentifier("tractor-trump")
+                            Text("大王最大，其次是小王、主花色级牌、其他花色级牌（同大），再到其余主牌。普通牌从 A 到 2 递减，跳过级牌。")
+                        }
+                        Section("跟牌") {
+                            Text("跟足首家张数。主牌算一门。必须先跟同门，不够时全跟，再用其他牌补足。缺门时，可用同牌型的主牌毙牌。")
+                            Text("领对子时，有同门对子必须跟。领拖拉机时，有同门等长拖拉机必须跟，否则尽量多跟同门对子。")
+                                .accessibilityIdentifier("tractor-follow")
+                        }
+                    } else if let variant = game.variant, ![.goldenFlower, .thirteen].contains(variant) {
+                        Section("跟牌") {
+                            Text("按相同牌型和张数压过上家，或用更大的炸弹。其他人都不出时可重新领出。")
+                            if variant == .guandan {
+                                Text("顺子、连对和连三不能用王。2 只可用于 A2345、AA 22 33 或 AAA 222。红桃级牌有多种出法时，点“出牌”选择牌型和点数。")
+                            } else {
+                                Text("顺子、连对和连三都不能用 2 或王。")
+                            }
+                        }
+                    }
+                    if let scoring = game.scoring {
+                        Section("计分") {
+                            Text(scoring).accessibilityIdentifier("card-scoring")
+                        }
+                    }
                 }
             }
-            .navigationTitle("大老二")
+            .navigationTitle(game.name)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("关闭") { dismiss() }.accessibilityIdentifier("card-close-rules")
