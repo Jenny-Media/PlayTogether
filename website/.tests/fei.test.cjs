@@ -1,0 +1,69 @@
+// Serve website/ as described in site.test.cjs. No external requests are needed.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = '/rules/malaysian-three-player/';
+const baseURL = 'http://127.0.0.1:' + (process.env.SITE_PORT || 8000);
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+for (const [prefix, directory, lang] of [
+  ['en/', 'en', 'en'], ['', 'zh', 'zh-CN'], ['zh-hant/', 'tw', 'zh-TW'], ['es/', 'en', 'en']
+]) {
+  test('Fei choices, printed explanations and localized setup links for ' + (prefix || 'zh-Hans'), async t => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: {width: 320, height: 800} });
+    t.after(() => page.close());
+    page.setDefaultTimeout(4000);
+    await page.route('**/*', route => route.request().url().startsWith(baseURL + '/') ? route.continue() : route.abort());
+    await page.goto(root + prefix);
+    const sample = page.locator('#examples');
+    const keep = sample.locator('#keep-result');
+    const offer = sample.locator('#offer-result');
+    assert.deepEqual(await page.locator('.tile-set dd').allTextContents(), ['× 36', '× 28', '× 16', '× 4']);
+    assert.equal(await page.locator('a[href="#examples"]').innerText(), await sample.locator('h2').innerText());
+    assert.equal(await keep.isVisible(), true);
+    assert.equal(await offer.isVisible(), false);
+    await sample.locator('input[value=keep]').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await sample.locator('input[value=offer]').isChecked(), true);
+    assert.equal(await keep.isVisible(), false);
+    assert.equal(await offer.isVisible(), true);
+    assert.ok(await offer.locator('.tile-back').isVisible());
+    await page.emulateMedia({ forcedColors: 'active' });
+    await sample.locator('label').first().click();
+    assert.ok(await keep.isVisible());
+    assert.ok(await keep.locator('.tile-dots').isVisible());
+    assert.equal(await offer.isVisible(), false);
+    const links = sample.locator('.fei-setup a');
+    const base = 'https://jenny.media/' + directory + '/apps/';
+    assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => [a.href, a.hreflang])), [
+      [base + 'tools/mahjong-game-night-planner/', lang],
+      [base + 'guides/play-mahjong-nearby-without-internet/', lang],
+    ]);
+    if (prefix === 'es/') assert.ok((await links.allTextContents()).every(text => text.includes('(en inglés)')));
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+    await page.emulateMedia({media: 'print'});
+    assert.ok(await keep.isVisible() && await offer.isVisible());
+    assert.equal(await sample.locator('.fei-options').isVisible(), false);
+  });
+}
+
+test('the Malaysian pilot keeps canonical dates and excludes reference-only variants', () => {
+  const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const sitemap = read('sitemap.xml');
+  for (const suffix of ['', 'en/', 'es/', 'zh-hant/']) {
+    const canonical = 'https://mj.jenny.media' + root + suffix;
+    assert.ok(sitemap.includes('<loc>' + canonical + '</loc><lastmod>'));
+    assert.ok(read(root + suffix + 'index.html').includes('rel="canonical" href="' + canonical + '"'));
+    for (const variant of ['american', 'wright-patterson']) {
+      assert.doesNotMatch(read('rules/' + variant + '/' + suffix + 'index.html'), /fei\.css|mahjong-game-night-planner/);
+    }
+  }
+});
