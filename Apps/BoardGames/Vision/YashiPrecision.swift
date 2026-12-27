@@ -34,6 +34,7 @@ enum YashiFocus: Equatable {
 
 struct YashiPicker: View {
     @Binding var focus: YashiFocus
+    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         VStack(spacing: 6) {
@@ -43,6 +44,7 @@ struct YashiPicker: View {
                         let index = row * 3 + column
                         Button { focus = .detail(index) } label: {
                             Image(systemName: "plus.magnifyingglass").font(.title)
+                                .rotationEffect(.degrees(-bearing))
                                 .padding(12).background(.black.opacity(0.58), in: Circle())
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background(.black.opacity(0.075), in: .rect(cornerRadius: 14))
@@ -105,6 +107,7 @@ private struct YashiRegionView: View {
     let legal: (BoardPoint) -> Bool
     let select: (BoardPoint) -> Void
     @Environment(\.scenePhase) private var phase
+    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         GeometryReader { proxy in
@@ -141,7 +144,7 @@ private struct YashiRegionView: View {
                             Image(systemName: "xmark").font(.system(size: grid.step * 0.5, weight: .bold))
                                 .foregroundStyle(.red)
                                 .offset(x: center.x - b.midX, y: center.y - b.midY)
-                                .offset(z: grid.step * 0.44)
+                                .offset(z: grid.step * 0.31)
                                 .accessibilityHidden(true).allowsHitTesting(false)
                         }
                     }
@@ -167,8 +170,14 @@ private struct YashiRegionView: View {
                 let p = region.point(at: i * region.count + i)
                 let row = Text(verbatim: String(p.row + 1)).font(.system(size: step * 0.225)).foregroundStyle(ink)
                 let column = Text(verbatim: String(p.column + 1)).font(.system(size: step * 0.225)).foregroundStyle(ink)
-                context.draw(row, at: CGPoint(x: step * 0.185, y: pos))
-                context.draw(column, at: CGPoint(x: pos, y: step * 0.185))
+                var side = context
+                side.translateBy(x: step * 0.185, y: pos)
+                side.rotate(by: .degrees(-bearing))
+                side.draw(row, at: .zero)
+                var top = context
+                top.translateBy(x: pos, y: step * 0.185)
+                top.rotate(by: .degrees(-bearing))
+                top.draw(column, at: .zero)
                 // Lines continue to the edge on sides where the board continues.
                 lines.move(to: .init(x: region.column == 0 ? grid.inset : step * 0.33, y: pos))
                 lines.addLine(to: .init(x: size.width - (region.column + region.count == region.side ? grid.inset : 0), y: pos))

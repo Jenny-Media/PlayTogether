@@ -109,13 +109,16 @@ struct BoardSpectator: View {
     @Environment(\.scenePhase) private var phase
     @State private var roundUI = RoundPresentation()
     @State private var review: Int?
+    #if os(visionOS)
+    @State private var tableView = YashiPose.spectator
+    #endif
 
     private var finished: Bool { session.snapshot?.phase == .finished }
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
 
     var body: some View {
         #if os(visionOS)
-        YashiTable(title: position.title, watching: true, aspect: position.boardAspect) {
+        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView) {
             board
         } header: {
             HStack(spacing: 16) {

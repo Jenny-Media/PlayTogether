@@ -18,15 +18,16 @@ struct YashiShelfButton: View {
             VStack(spacing: 4) {
                 YashiPreview(setup: GroupSetup(game, players: 6, variant: .teamHidden, goSize: .thirteen), shelf: true)
                     .frame(height: height)
-                Text(game.name).font(.system(.title, design: .serif, weight: .medium))
+                Text(game.name)
+                    .font(.system(height < 145 ? .title3 : .title, design: .serif, weight: .semibold))
                     .lineLimit(2).minimumScaleFactor(0.8)
                     .offset(z: shelfDepth)
             }
             .padding(.vertical, 14).frame(maxWidth: .infinity)
             .background(alignment: .bottom) {
                 let plinth = RoundedRectangle(cornerRadius: 32, style: .continuous)
-                plinth.fill(selected ? Color.mint.opacity(0.29) : .black.opacity(0.12))
-                    .frame(height: height * 0.46 + 64)
+                plinth.fill(selected ? Color.mint.opacity(0.29) : .black.opacity(0.20))
+                    .frame(height: height * 0.39 + 64)
                     .glassBackgroundEffect(in: plinth)
                     .overlay {
                         plinth.strokeBorder(selected ? Color.mint : .white.opacity(0.22), lineWidth: selected ? 3 : 1.5)
@@ -63,16 +64,16 @@ struct YashiPreview: View {
             case .star: 0.875
             default: 1
             }
-            let h = max(1, min(proxy.size.width / aspect, proxy.size.height) * (shelf ? 0.84 : 0.695))
+            let h = max(1, min(proxy.size.width / aspect, proxy.size.height) * 0.84)
             let size = CGSize(width: h * aspect, height: h)
             // A modal sheet has a finite distance from the window. Put
             // the preview back on the glass while that space is occupied.
             Group {
                 surface(size)
-                    .rotation3DEffect(.degrees(covered ? 0 : (shelf ? 39 : 32)), axis: (x: 1, y: 0, z: 0))
+                    .rotation3DEffect(.degrees(covered ? 0 : (shelf ? 43 : 46)), axis: (x: 1, y: 0, z: 0))
                     .scaleEffect(covered ? 0.81 : 1)
-                    .offset(z: covered ? 0 : h * (shelf ? 0.405 : 0.337))
-                    .offset(y: h * (shelf ? shelfAdjustment : -0.044))
+                    .offset(z: covered ? 0 : h * (shelf ? 0.415 : 0.405))
+                    .offset(y: h * (shelf ? shelfAdjustment : -0.070))
                     .opacity(covered ? 0.38 : 1)
             }
             .frame(width: size.width, height: size.height)
@@ -95,7 +96,7 @@ struct YashiPreview: View {
             let n = setup.title == .go ? setup.goSize.rawValue : 15
             let grid = BoardGrid(rows: n, columns: n, style: .intersections, size: size)
             let cluster = setup.title == .go
-                ? [11, 12, 21, 22, 32, 71, 61, 67, 66, 76, 57, 16, 26]
+                ? [11, 12, 21, 22, 32, 71, 61, 67, 66, 76, 57, 16, 26, 27, 17, 35, 20, 62, 52, 65]
                 : [44, 54, 55, 35, 46, 64, 33, 45, 22, 34, 57]
             let pieces = cluster.enumerated().map { index, location in
                 let p = BoardPoint(row: location / 10 + n / 2 - 4, column: location % 10 + n / 2 - 4)

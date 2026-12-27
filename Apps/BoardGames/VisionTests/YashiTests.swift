@@ -29,6 +29,124 @@ final class YashiTests: XCTestCase {
         XCTAssertTrue(study.shouldClose)
     }
 
+    @MainActor
+    func testLeavingStudyRestoresEachWindowEvenIfSceneHasAlreadyGone() {
+        let study = YashiStudy()
+        let desks = [YashiDeskModel(), YashiDeskModel()]
+        study.visible = true
+        for desk in desks {
+            let mount = YashiMount()
+            mount.window = desk
+            study.gameTables[UUID()] = mount
+            desk.isEnabled = false
+        }
+        study.leaveStudy()
+        XCTAssertFalse(study.visible)
+        XCTAssertTrue(desks.allSatisfy { $0.isEnabled })
+        XCTAssertEqual(study.gameTables.count, 2)
+    }
+
+    @MainActor
+    func testTiltedDragTracksMotionInBothDirectionsAndOnSurface() {
+        for (angle, bearing, point, dz, expected) in [
+            (32.0, 90.0, CGPoint(x: -191.055, y: -272.50), 129.539, CGPoint(x: -272.0, y: -272.50)),
+            (47.0, 0.0, CGPoint(x: 411.5, y: 201.025), -196.271, CGPoint(x: 411.5, y: 411.5))
+        ] {
+            let plane = BoardDragPlane(pitch: angle, bearing: bearing)
+            let projected = plane.project(point, depthChange: dz)
+            XCTAssertEqual(projected.x, expected.x, accuracy: 0.05)
+            XCTAssertEqual(projected.y, expected.y, accuracy: 0.05)
+            XCTAssertEqual(plane.project(point, depthChange: 0), point)
+        }
+    }
+
+    @MainActor
+    func testDiagonalDragAtObliqueBearings() {
+        for pitch in [27.0, 37, 47, 51] {
+            let angle = pitch * .pi / 180
+            for bearing in stride(from: -180, through: 180, by: 5) {
+                let turn = Double(bearing) * .pi / 180
+                let plane = BoardDragPlane(pitch: pitch, bearing: Double(bearing))
+                let point = CGPoint(x: -188, y: 315)
+                // Rotate into desk coordinates, project the motion into the
+                // window and resolve the resulting 3D vector back into local space.
+                let across = point.x * cos(turn) - point.y * sin(turn)
+                let down = (point.x * sin(turn) + point.y * cos(turn)) * cos(angle)
+                let local = CGPoint(x: across * cos(turn) + down * cos(angle) * sin(turn),
+                                    y: -across * sin(turn) + down * cos(angle) * cos(turn))
+                let result = plane.project(local, depthChange: -down * sin(angle))
+                XCTAssertEqual(result.x, point.x, accuracy: 0.001)
+                XCTAssertEqual(result.y, point.y, accuracy: 0.001)
+            }
+        }
+    }
+
+    @MainActor
+    func testUndersideMeetsTableForEveryGame() {
+        let variants: [(BoardTitle, CGFloat, YashiOutline?)] = [
+            (.go, 1, nil), (.gomoku, 1, nil), (.chess, 1, nil), (.xiangqi, 9.6 / 10.6, nil),
+            (.star, 0.875, .star), (.junqi, 1, .cross), (.junqi, 0.76, nil)
+        ]
+        let layer = YashiModelLayer()
+        for (title, aspect, outline) in variants {
+            let layout = YashiLayout(size, pose: .spectator, title: title, aspect: aspect, covered: false)
+            let margin = title == .chess ? layout.span * 0.32 / 8.64 : 0
+            let interior = CGSize(width: layout.span * aspect - 2 * margin, height: layout.span - 2 * margin)
+            layer.display([], in: interior, margin: margin, outline: outline)
+            let bottom = layer.visualBounds(relativeTo: layer).min.z
+            XCTAssertEqual(bottom, -Float(layout.inset), accuracy: 0.01, title.rawValue)
+        }
+    }
+
+    @MainActor
+    func testTableBoundsAtAllBearings() {
+        for size in [CGSize(width: 780, height: 490), CGSize(width: 1510, height: 904)] {
+            for degrees in 27...51 {
+                let pitch = Double(degrees)
+                for bearing in -180...180 {
+                    let pose = YashiPose(pitch: pitch, yaw: Double(bearing), zoom: 1)
+                    let layout = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: false)
+                    let theta = pose.yaw * .pi / 180
+                    let x = layout.bowlX, y = layout.bowlY, r = layout.bowlWidth * 0.5
+                    let half = layout.span * 0.5
+                    // Transform either bowl into board space and find the nearest edge or corner.
+                    let dx = max(0, abs(x * cos(theta) + y * sin(theta)) - half)
+                    let dy = max(0, abs(y * cos(theta) - x * sin(theta)) - half)
+                    XCTAssertGreaterThan(hypot(dx, dy), r)
+                    XCTAssertLessThan(x + r, layout.deskWidth * 0.5)
+                    XCTAssertLessThan(y + r + abs(layout.deskCenter), layout.deskDepth * 0.5)
+                    let radius = half * (abs(sin(theta)) + abs(cos(theta)))
+                    XCTAssertLessThan(radius + abs(layout.deskCenter), layout.deskDepth * 0.5)
+                    XCTAssertLessThan(radius * cos(pitch * .pi / 180), layout.extent * 0.397)
+                    XCTAssertLessThanOrEqual(layout.deskWidth, size.width)
+                    var small = pose
+                    small.zoom = 0.75
+                    let smaller = YashiLayout(size, pose: small, title: .go, aspect: 1, covered: false)
+                    XCTAssertGreaterThan(layout.span, smaller.span)
+                    XCTAssertEqual(smaller.bowlX, x)
+                    XCTAssertEqual(smaller.deskWidth, layout.deskWidth)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testTableViewResetsAndHidesDecorationsBehindModal() {
+        var pose = YashiPose.spectator
+        for _ in 0..<4 { pose.turn() }
+        XCTAssertEqual(pose, .spectator)
+        let covered = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: true)
+        XCTAssertEqual(covered.turn, 0)
+        XCTAssertEqual(covered.angle, 0)
+        XCTAssertFalse(covered.bowls)
+        for title in [BoardTitle.go, .gomoku, .junqi, .star, .chess, .xiangqi] {
+            let layout = YashiLayout(size, pose: pose, title: title, aspect: 1, covered: false)
+            XCTAssertEqual(layout.bowls, title == .go || title == .gomoku)
+            XCTAssertEqual(layout.turn, pose.yaw)
+            XCTAssertEqual(layout.angle, title == .chess ? 37 : pose.pitch)
+        }
+    }
+
     private let size = CGSize(width: 600, height: 600)
 
     @MainActor

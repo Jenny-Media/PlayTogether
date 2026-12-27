@@ -41,7 +41,7 @@ import XCTest
         tap("yashi-reset", in: app)
         tap("yashi-size", in: app)
         tap("yashi-angle", in: app)
-        XCTAssertEqual(app.buttons["yashi-angle"].value as? String, "42°")
+        XCTAssertEqual(app.buttons["yashi-angle"].value as? String, "32°")
         tap("yashi-rotate", in: app)
         XCTAssertFalse(app.buttons["point-5-5"].isEnabled)
         tap("yashi-reset", in: app)
@@ -63,6 +63,10 @@ import XCTest
             tap("setup-start", in: app)
             XCTAssertTrue(app.buttons[point].waitForExistence(timeout: 10), title)
             XCTAssertTrue(app.buttons[point].isHittable, title)
+            tap("yashi-inspect", in: app)
+            tap("yashi-rotate", in: app)
+            tap("yashi-inspect", in: app)
+            XCTAssertTrue(app.buttons[point].isHittable, title)
             switch title {
             case "chess":
                 tap("chess-point-6-4", in: app)
@@ -73,8 +77,11 @@ import XCTest
             case "junqi":
                 app.buttons[point].press(forDuration: 0.65)
             case "star":
+                // Empty sockets become accessible destinations only after selection.
                 tap(point, in: app)
-                tap("star-point--4-4", in: app)
+                XCTAssertTrue(app.buttons["star-point--4-4"].waitForExistence(timeout: 5))
+                app.buttons[point].press(forDuration: 0.4, thenDragTo: app.buttons["star-point--4-4"],
+                                         withVelocity: .slow, thenHoldForDuration: 0.3)
             default:
                 tap(point, in: app)
             }
@@ -84,6 +91,139 @@ import XCTest
         }
         tap("yashi-environment", in: app)
         XCTAssertTrue(environment.wait(for: \.label, toEqual: "雅室", timeout: 10))
+    }
+
+    func testRevealingAfterTurningArmyBoard() {
+        let app = launch("junqi")
+        let tile = app.buttons["jq-point-30"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 15))
+        tap("yashi-environment", in: app)
+        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        tap("yashi-inspect", in: app)
+        tap("yashi-rotate", in: app)
+        tap("yashi-inspect", in: app)
+        let history = app.buttons["review-board"]
+        let original = tile.value as? String
+        XCTAssertTrue(original?.contains("暗子") == true)
+        XCTAssertFalse(history.isEnabled)
+        tile.tap()
+        XCTAssertFalse(history.isEnabled)
+        XCTAssertEqual(tile.value as? String, original)
+        let neighbor = app.buttons["jq-point-31"]
+        let adjacentValue = neighbor.value as? String
+        XCTAssertTrue(adjacentValue?.contains("暗子") == true)
+        tile.press(forDuration: 0.5, thenDragTo: neighbor, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertFalse(history.isEnabled)
+        XCTAssertEqual(tile.value as? String, original)
+        tile.press(forDuration: 0.7)
+        XCTAssertTrue(history.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        // The last-move suffix alone changes the value. Check the rank visibility too.
+        XCTAssertTrue((tile.value as? String)?.contains("暗子") == false)
+        XCTAssertEqual(neighbor.value as? String, adjacentValue)
+    }
+
+    func testAdjustedGoBoardKeepsItsPositionAndTargets() {
+        let app = launch("dense")
+        tap("yashi-environment", in: app)
+        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        let a = app.buttons["go-point-1-17"]
+        let neighbour = app.buttons["go-point-1-16"]
+        let corner = app.buttons["go-point-0-0"]
+        let opposite = app.buttons["go-point-0-18"]
+        XCTAssertTrue(a.waitForExistence(timeout: 10))
+        let start = a.frame
+        tap("yashi-inspect", in: app)
+        XCTAssertFalse(a.isEnabled)
+        tap("yashi-size", in: app)
+        tap("yashi-angle", in: app)
+        tap("yashi-rotate", in: app)
+        tap("yashi-inspect", in: app)
+        XCTAssertTrue(a.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        let adjusted = a.frame
+        XCTAssertNotEqual(start, adjusted)
+        XCTAssertGreaterThan(abs(corner.frame.midY - opposite.frame.midY), abs(corner.frame.midX - opposite.frame.midX))
+        XCTAssertTrue(a.isHittable)
+        a.tap()
+        XCTAssertTrue(a.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        XCTAssertTrue(neighbour.isEnabled)
+        tap("yashi-focus", in: app)
+        tap("sector-2", in: app)
+        tap("precision-1-18", in: app)
+        XCTAssertTrue(app.buttons["go-point-1-18"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["go-point-1-18"].isEnabled)
+        XCTAssertTrue(neighbour.isEnabled)
+        tap("go-pass", in: app)
+        tap("go-pass", in: app)
+        XCTAssertTrue(app.buttons["go-accept"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["yashi-inspect"].exists)
+        XCTAssertEqual(a.frame.midX, adjusted.midX, accuracy: 2)
+        XCTAssertEqual(a.frame.midY, adjusted.midY, accuracy: 2)
+        let adjacent = app.buttons["go-point-1-18"]
+        for stone in [a, adjacent] {
+            XCTAssertTrue(stone.isEnabled)
+            stone.tap()
+            XCTAssertTrue(stone.wait(for: \.isSelected, toEqual: true, timeout: 3))
+            XCTAssertFalse(neighbour.isEnabled)
+            stone.tap()
+            XCTAssertTrue(stone.wait(for: \.isSelected, toEqual: false, timeout: 3))
+        }
+        tap("go-resume", in: app)
+        XCTAssertTrue(app.buttons["go-pass"].waitForExistence(timeout: 5))
+        XCTAssertEqual(a.frame.midX, adjusted.midX, accuracy: 2)
+        XCTAssertEqual(a.frame.midY, adjusted.midY, accuracy: 2)
+        XCTAssertFalse(a.isEnabled)
+        XCTAssertTrue(neighbour.isEnabled)
+    }
+
+    func testSlidersAndAdjustedGoDrag() {
+        let app = launch("dense")
+        let origin = app.buttons["go-point-17-17"]
+        let target = app.buttons["go-point-8-8"]
+        XCTAssertTrue(origin.waitForExistence(timeout: 15))
+        tap("move-mode", in: app)
+        tap("move-mode-confirm", in: app)
+        tap("yashi-inspect", in: app)
+        tap("yashi-angle", in: app)
+        tap("yashi-rotate", in: app)
+        tap("yashi-inspect", in: app)
+        XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        origin.press(forDuration: 0.45, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(target.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(origin.isSelected)
+        tap("confirm-move", in: app)
+        XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: false, timeout: 4))
+        XCTAssertTrue(origin.isEnabled)
+        XCTAssertTrue(app.buttons["go-point-8-9"].isEnabled)
+        tap("yashi-inspect", in: app)
+        // visionOS does not export scrubber endpoints. Drive the three
+        // controls by dragging toward their adjacent buttons.
+        for (id, button) in [("yashi-zoom", "yashi-size"), ("yashi-tilt", "yashi-rotate"),
+                             ("yashi-bearing", "yashi-reset")] {
+            let slider = app.sliders[id]
+            XCTAssertTrue(slider.waitForExistence(timeout: 5))
+            let value = slider.value as? String
+            slider.press(forDuration: 0.45, thenDragTo: app.buttons[button], withVelocity: .slow, thenHoldForDuration: 0.4)
+            XCTAssertNotEqual(slider.value as? String, value, id)
+        }
+        tap("yashi-inspect", in: app)
+        let edge = app.buttons["go-point-17-1"]
+        let far = app.buttons["go-point-3-15"]
+        edge.press(forDuration: 0.45, thenDragTo: far, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(far.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        tap("confirm-move", in: app)
+        XCTAssertTrue(far.wait(for: \.isEnabled, toEqual: false, timeout: 4))
+        XCTAssertTrue(edge.isEnabled)
+        tap("yashi-inspect", in: app)
+        tap("yashi-reset", in: app)
+        tap("yashi-inspect", in: app)
+        for (from, to) in [("3-3","14-14"), ("15-2","2-13"), ("10-2","10-16")] {
+            let start = app.buttons["go-point-" + from], end = app.buttons["go-point-" + to]
+            start.press(forDuration: 0.45, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.4)
+            XCTAssertTrue(end.wait(for: \.isSelected, toEqual: true, timeout: 4), to)
+            XCTAssertFalse(start.isSelected)
+            tap("confirm-move", in: app)
+            XCTAssertTrue(end.wait(for: \.isEnabled, toEqual: false, timeout: 4))
+        }
     }
 
     func testNineteenLinePlacementAndZoom() {
@@ -123,7 +263,10 @@ import XCTest
             XCTAssertTrue(point.waitForExistence(timeout: 5))
             XCTAssertEqual(point.isSelected, !marked)
         }
-        tap("go-resume", in: app)
+        tap("go-accept", in: app)
+        XCTAssertFalse(app.staticTexts["go-outcome"].exists)
+        tap("go-accept", in: app)
+        XCTAssertTrue(app.staticTexts["go-outcome"].waitForExistence(timeout: 5))
     }
 
     func testSpectatorScrubsAndReturnsToLive() {
@@ -142,15 +285,23 @@ import XCTest
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["watch-live"].isEnabled)
         XCTAssertTrue(app.buttons["watch-next"].isEnabled)
+        let corner = app.buttons["go-point-1-11"]
+        let before = corner.frame
         tap("watch-adjust", in: app)
         tap("yashi-reset", in: app)
         tap("yashi-angle", in: app)
         tap("yashi-rotate", in: app)
         tap("watch-done", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
+        let adjusted = corner.frame
+        XCTAssertNotEqual(before, adjusted)
+        XCTAssertFalse(corner.isEnabled)
         tap("watch-live", in: app)
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["watch-next"].isEnabled)
+        XCTAssertEqual(corner.frame.midX, adjusted.midX, accuracy: 2)
+        XCTAssertEqual(corner.frame.midY, adjusted.midY, accuracy: 2)
+        XCTAssertFalse(corner.isEnabled)
         tap("yashi-environment", in: app)
         tap("watch-roster", in: app)
         tap("watch-dismiss", in: app)
@@ -174,6 +325,12 @@ import XCTest
         XCTAssertTrue(point.isEnabled)
         XCTAssertEqual(point.frame.midX, center.midX, accuracy: 1.0)
         XCTAssertEqual(point.frame.midY, center.midY, accuracy: 1.0)
+        tap("yashi-inspect", in: app)
+        tap("yashi-angle", in: app)
+        tap("yashi-rotate", in: app)
+        tap("yashi-inspect", in: app)
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(point.isEnabled)
         confirm.tap()
         XCTAssertTrue(point.wait(for: \.isEnabled, toEqual: false, timeout: 5))
         tap("go-pass", in: app)

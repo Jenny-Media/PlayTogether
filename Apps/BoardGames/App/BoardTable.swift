@@ -40,6 +40,7 @@ struct BoardTable: View {
     @State private var roundUI = RoundPresentation()
     #if os(visionOS)
     @State private var showingRecord = false
+    @State private var tableView = YashiPose()
     #endif
     @State private var roomDetails = false
     @State private var chooseNext = false
@@ -933,7 +934,7 @@ struct BoardTable: View {
 #if os(visionOS)
 private extension BoardTable {
     var spatialNeedsPanel: Bool {
-        deploying || scoringGo || finished || proposal != nil || saveFailed || moveFailed ||
+        deploying || finished || proposal != nil || saveFailed || moveFailed ||
         !connected || (online && nearby.canRetry) || nearby.error == .moveRejected || textSize.isAccessibilitySize
     }
 
@@ -986,7 +987,7 @@ private extension BoardTable {
     }
 
     var spatialPlay: some View {
-        YashiTable(title: title, watching: false, aspect: aspect) {
+        YashiTable(title: title, watching: false, aspect: aspect, pose: $tableView) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
@@ -1001,7 +1002,15 @@ private extension BoardTable {
                 }
                 .accessibilityIdentifier("match-leave").tint(.white.opacity(0.16)).yashiPill()
                 HStack(spacing: 20) {
-                    if title == .star || title == .junqi {
+                    if case .go(let match) = position, scoringGo {
+                        GoStatus(game: match.board)
+                        Group {
+                            if online && nearby.pendingAction { Text("正在确认落子…") }
+                            else if computerTurn { Text("电脑思考中…") }
+                            else if online && !canPlay { Text("等待对方落子") }
+                            else { Text(goHint(match.board)) }
+                        }.font(.title3).lineLimit(2)
+                    } else if title == .star || title == .junqi {
                         Text(title.name).font(.headline)
                         if let activeSeat {
                             HStack {
@@ -1049,7 +1058,13 @@ private extension BoardTable {
         } tools: {
             if canMagnify { magnify }
             roundUndo.labelStyle(.iconOnly).disabled(pending != nil || (online && nearby.pendingAction))
-            if case .go = position {
+            if scoringGo {
+                Button("确认计分") { play(.go(.play(.accept))) }
+                    .buttonStyle(.borderedProminent).tint(Color.jade)
+                    .accessibilityIdentifier("go-accept").disabled(!canPlay)
+                Button("继续对弈") { play(.go(.play(.resume))) }
+                    .accessibilityIdentifier("go-resume").disabled(!canPlay)
+            } else if case .go = position {
                 Button("停一手") { play(.go(.play(.pass))) }
                     .accessibilityIdentifier("go-pass").disabled(!canPlay || pending != nil)
             } else if case .star(let match) = position, !computerTurn && !hasConfirmation {
@@ -1061,7 +1076,7 @@ private extension BoardTable {
             if hasConfirmation {
                 confirmation().frame(width: 310).tint(Color.jade)
             }
-            moveMenu
+            if !scoringGo { moveMenu }
             Menu {
                 Button {
                     cancelMove()

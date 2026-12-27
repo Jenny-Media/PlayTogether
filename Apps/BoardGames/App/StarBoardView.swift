@@ -44,6 +44,9 @@ struct StarBoardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @Namespace private var boardSpace
+    #if os(visionOS)
+    @Environment(\.boardDragPlane) private var dragPlane
+    #endif
     @GestureState private var drag: Drag? = nil
 
     private struct Drag {
@@ -151,6 +154,9 @@ struct StarBoardView: View {
 
     private func dragPiece(_ point: StarPoint, grid: StarBoard) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named(boardSpace))
+            #if os(visionOS)
+            .map { [dragPlane] in dragPlane.sample($0) }
+            #endif
             .updating($drag) { value, state, _ in
                 if state == nil {
                     state = Drag(origin: point, routes: StarRoutes(from: point, in: game), location: value.location)
@@ -360,6 +366,9 @@ struct StarSurface: View {
     let orientation: Int
     let game: StarGame
     let showsCampNumbers: Bool
+    #if os(visionOS)
+    @Environment(\.yashiBearing) private var bearing
+    #endif
 
     var body: some View {
         let step = grid.step
@@ -416,7 +425,14 @@ struct StarSurface: View {
                         let label = Text(verbatim: String(camp + 1))
                             .font(.system(size: step * 0.57, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
+                        #if os(visionOS)
+                        var number = context
+                        number.translateBy(x: center.x, y: center.y)
+                        number.rotate(by: .degrees(-bearing))
+                        number.draw(label, at: .zero)
+                        #else
                         context.draw(label, at: center)
+                        #endif
                     }
 
                     context.stroke(connections, with: .color(ink.opacity(0.43)), lineWidth: step * 0.037)
@@ -472,8 +488,14 @@ struct StarSurface: View {
     /// Place each seal in the open wood just beside its camp's second row.
     private func marker(_ camp: Int, size: CGSize) -> CGPoint {
         let angle = CGFloat(camp + orientation % 6) * .pi / 3
+        #if os(visionOS)
+        // Leave clearance for the raised marbles at the rear of a tilted board.
+        let x = 2.86 * cos(angle) - 5.35 * sin(angle)
+        let y = 2.86 * sin(angle) + 5.35 * cos(angle)
+        #else
         let x = 2.2 * cos(angle) - 5.35 * sin(angle)
         let y = 2.2 * sin(angle) + 5.35 * cos(angle)
+        #endif
         return CGPoint(x: size.width / 2 + x * grid.step, y: size.height / 2 + y * grid.step)
     }
 }

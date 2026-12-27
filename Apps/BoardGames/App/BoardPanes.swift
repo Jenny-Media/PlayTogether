@@ -137,16 +137,17 @@ struct BoardLists<Main: View, Details: View>: View {
     var body: some View {
         #if os(visionOS)
         GeometryReader { proxy in
-            if proxy.size.width < 850 {
+            if proxy.size.width < 850 || proxy.size.height < 480 {
                 List { main(); details() }
             } else if let lobby {
-                HStack(spacing: 22) {
-                    VStack {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
                         YashiPreview(setup: lobby)
-                        Text(lobby.summary).font(.title2)
+                            .frame(height: min(435, proxy.size.height * 0.60))
+                        List { main() }
                     }
-                    .padding(32)
-                    List { main(); details() }.frame(width: proxy.size.width * 0.53)
+                    Divider().padding(.vertical, 20)
+                    List { details() }.frame(width: proxy.size.width * 0.50)
                 }
             } else {
                 HStack {

@@ -151,7 +151,11 @@ import SwiftUI
         if let map = walnutMap {
             walnut.baseColor = .init(tint: UIColor(white: 0.82, alpha: 1), texture: .init(map))
         }
+        walnut.specular = 0.16
+        walnut.clearcoat = 0.08
         let root = ModelEntity(mesh: vessel, materials: [walnut])
+        let foot = turned([(0,0),(0.30,0),(0.323,0.028),(0.334,0.062)], sides: 56)
+        root.addChild(ModelEntity(mesh: foot, materials: [finish(.init(white: 0.092,alpha: 1), roughness: 0.85)]))
         root.addChild(ModelEntity(mesh: band, materials: [finish(gold, roughness: 0.32, metal: true)]))
         var stones = [Transform]()
         // Stagger the rings so stones nest against the ones beneath them.
@@ -204,9 +208,13 @@ struct YashiBowl: View {
         GeometryReader { frame in
             let width = frame.size.width
             ZStack {
-                Ellipse().fill(.black.opacity(0.68)).blur(radius: width * 0.075)
-                    .frame(width: width, height: width * 0.94)
-                    .offset(x: width * 0.066, y: width * 0.085)
+                Ellipse()
+                    .fill(.radialGradient(colors: [.black.opacity(0.87), .black.opacity(0.72),
+                                                   .black.opacity(0.32), .clear],
+                                          center: .center, startRadius: width * 0.12, endRadius: width * 0.65))
+                    .frame(width: width * 1.3, height: width * 1.3)
+                    .offset(x: width * 0.052, y: width * 0.056)
+                    .offset(z: 1.8)
                 RealityView { content in
                     content.add(YashiCraft.bowl(black: black))
                     content.add(YashiCraft.windowLight())
@@ -214,8 +222,9 @@ struct YashiBowl: View {
                     let scale = Float(metrics.convert(width, to: .meters))
                     content.entities.first(where: { $0 is ModelEntity })?.scale = .init(repeating: scale)
                 }
-                .offset(z: width * 0.012)
             }
+            // Keep the larger penumbra from shifting the bowl's center.
+            .frame(width: width, height: width)
         }
         .accessibilityHidden(true).allowsHitTesting(false)
     }
@@ -270,60 +279,103 @@ struct YashiContactShadows: View {
     }
 }
 
-struct YashiEdge: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let side = proxy.size.height
-            let depth = side * 0.044
-            let radius = side * 0.036
-            let tone = [Color(red: 0.24, green: 0.12, blue: 0.06),
-                        Color(red: 0.54, green: 0.30, blue: 0.15),
-                        Color(red: 0.30, green: 0.15, blue: 0.065)]
-            ZStack {
-                ForEach([-1.0, 1.0], id: \.self) { sign in
-                    Capsule().fill(LinearGradient(colors: tone, startPoint: .leading, endPoint: .trailing))
-                        .frame(width: depth * 1.56, height: depth)
-                        .offset(x: proxy.size.width * 0.405 * sign, y: side / 2 + depth * 0.82)
-                }
-                RoundedRectangle(cornerRadius: radius)
-                    .fill(LinearGradient(colors: tone, startPoint: .leading, endPoint: .trailing))
-                    .offset(y: depth)
-                RoundedRectangle(cornerRadius: radius)
-                    .fill(Color(red: 0.44, green: 0.22, blue: 0.092)).offset(y: depth * 0.56)
-                RoundedRectangle(cornerRadius: radius)
-                    .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.30, blue: 0.14),
-                                                  Color(red: 0.76, green: 0.46, blue: 0.21),
-                                                  Color(red: 0.47, green: 0.24, blue: 0.10)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .offset(y: depth * 0.46)
-            }.padding(.horizontal, side * 0.019).shadow(color: .black.opacity(0.32), radius: depth * 0.42, y: depth * 0.20)
-        }.accessibilityHidden(true).allowsHitTesting(false)
+/// The tabletop origin is its top face. All sizes in this model are relative
+/// to the side of a Go board. Furniture and input share one parent transform.
+@MainActor final class YashiDeskModel: Entity {
+    // A broad band of sunlight and the shadows of the eaves fall on the
+    // wood. Keep the mask local to the desk when the viewer moves a window.
+    private static let sunlight: TextureResource? = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: .init(width: 1536, height: 768), format: format).image { image in
+            let c = image.cgContext
+            let space = CGColorSpaceCreateDeviceRGB()
+            let dark = UIColor(red: 0.17, green: 0.08, blue: 0.03, alpha: 0.27)
+            let bright = UIColor(red: 1, green: 0.84, blue: 0.60, alpha: 0.30)
+            let glow = bright.withAlphaComponent(0.16)
+            let mid = bright.withAlphaComponent(0.065)
+            let bands = [mid, glow, bright, mid, dark, glow, mid, glow, bright, glow, mid]
+            if let rays = CGGradient(colorsSpace: space, colors: bands.map(\.cgColor) as CFArray,
+                                     locations: [0, 0.13, 0.19, 0.28, 0.33, 0.41, 0.58, 0.70, 0.77, 0.85, 1]) {
+                c.drawLinearGradient(rays, start: .init(x: 96,y: -150), end: .init(x: 1410,y: 850), options: [.drawsBeforeStartLocation,.drawsAfterEndLocation])
+            }
+        }
+        guard let cg = image.cgImage else { return nil }
+        return try? TextureResource(image: cg, options: .init(semantic: .color))
+    }()
+
+    private static let lightMesh = MeshResource.generatePlane(width: 0.975, height: 0.96, cornerRadius: 0.024)
+    private static let legMesh = MeshResource.generateBox(size: [0.065,0.097,0.15], cornerRadius: 0.017)
+    private static let ringMesh = MeshResource.generateBox(size: [0.066,0.099,0.008], cornerRadius: 0.003)
+    private let top = Entity()
+    private let supports = Entity()
+    let walnut: PhysicallyBasedMaterial
+    private let brass = YashiCraft.finish(UIColor(red: 0.75, green: 0.54, blue: 0.25, alpha: 1), roughness: 0.37, metal: true)
+
+    required init() {
+        var oak = YashiCraft.finish(.init(white: 1, alpha: 1), roughness: 0.56)
+        if let map = YashiCraft.walnutMap { oak.baseColor.texture = .init(map) }
+        oak.specular = 0.15
+        oak.clearcoat = 0.06
+        walnut = oak
+        super.init()
+        addChild(top)
+        addChild(supports)
+        let brown = YashiCraft.finish(.init(red: 0.26, green: 0.135, blue: 0.075, alpha: 1), roughness: 0.44)
+        let rails: [(Float, Float, Float, Float, PhysicallyBasedMaterial)] = [
+            (1,1,0.060,0.0,walnut),
+            (0.992,0.988,0.010,-0.060,brass),
+            (0.995,0.990,0.020,-0.070,brown),
+            (0.973,0.954,0.056,-0.090,walnut)
+        ]
+        for (w,d,h,z,material) in rails {
+            let lip = ModelEntity(mesh: .generateBox(size: [w,d,h], cornerRadius: min(0.021,h * 0.45)),
+                                  materials: [material])
+            lip.position.z = z - h / 2
+            top.addChild(lip)
+        }
+        if let sun = Self.sunlight {
+            var lit = UnlitMaterial(applyPostProcessToneMap: false)
+            lit.color = .init(tint: .white, texture: .init(sun))
+            lit.blending = .transparent(opacity: 0.30)
+            let patch = ModelEntity(mesh: Self.lightMesh, materials: [lit])
+            patch.position.z = 0.0008
+            top.addChild(patch)
+        }
+        for x: Float in [-0.435,0.435] {
+            for y: Float in [-0.405,0.405] {
+                let leg = ModelEntity(mesh: Self.legMesh, materials: [walnut])
+                leg.position = [x,y,-0.20]
+                supports.addChild(leg)
+                let trim = ModelEntity(mesh: Self.ringMesh, materials: [brass])
+                trim.position = [x,y,-0.253]
+                supports.addChild(trim)
+            }
+        }
+    }
+
+    func fit(width: Float, depth: Float, unit: Float) {
+        scale = .init(repeating: unit)
+        top.scale = [width,depth,1]
+        supports.scale = top.scale
     }
 }
 
-/// A portable tray belongs to the movable board. The room desk remains
-/// anchored in world space when a viewer rearranges or resizes the window.
-struct YashiTray: View {
+struct YashiDesk: View {
+    let unit: CGFloat
+    let width, depth: CGFloat
+    let mount: YashiMount
+    @Environment(\.physicalMetrics) private var metrics
+
     var body: some View {
-        GeometryReader { proxy in
-            let d = proxy.size.height
-            let edge = RoundedRectangle(cornerRadius: d * 0.049, style: .continuous)
-            ZStack {
-                edge.fill(Color(red: 0.17, green: 0.075, blue: 0.047))
-                    .offset(y: d * 0.009)
-                Image(uiImage: YashiCraft.walnut).resizable()
-                    .saturation(0.78)
-                    .overlay {
-                        LinearGradient(colors: [.white.opacity(0.15), .clear, .black.opacity(0.32)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                    }
-                    .clipShape(edge)
-                edge.strokeBorder(.black.opacity(0.42), lineWidth: d * 0.014)
-                edge.inset(by: d * 0.014).strokeBorder(Color(red: 0.85, green: 0.66, blue: 0.40), lineWidth: 1.4)
-                RoundedRectangle(cornerRadius: d * 0.032)
-                    .fill(.black.opacity(0.64)).frame(width: d * 0.91, height: d * 0.91)
-                    .blur(radius: d * 0.031).offset(x: d * 0.013, y: d * 0.024)
-            }
+        RealityView { content in
+            content.add(YashiDeskModel())
+            content.add(YashiCraft.windowLight())
+        } update: { content in
+            guard unit > 0, let desk = content.entities.compactMap({ $0 as? YashiDeskModel }).first else { return }
+            mount.window = desk
+            desk.fit(width: Float(width / unit), depth: Float(depth / unit),
+                     unit: Float(metrics.convert(unit, to: .meters)))
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }

@@ -277,7 +277,7 @@ struct YashiRelief: View {
             cut = outline
         }
         slab.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
-                      Float(min(size.width, size.height) * 0.081)]
+                      Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
         for model in dense.values { model.removeFromParent() }
         dense.removeAll(keepingCapacity: true)
         var groups = [Bool: [Transform]]()

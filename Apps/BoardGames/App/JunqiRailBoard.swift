@@ -1,3 +1,6 @@
+#if os(visionOS)
+import BoardKit
+#endif
 import JunqiCore
 import PlayTogetherUI
 import SwiftUI
@@ -11,6 +14,9 @@ struct JunqiRailBoard: View {
     var drop: ((Int, Int) -> Void)? = nil
     let tap: (Int) -> Void
     @Namespace private var boardSpace
+    #if os(visionOS)
+    @Environment(\.boardDragPlane) private var dragPlane
+    #endif
     @State private var press: JunqiPress?
     @State private var ready = false
     @GestureState private var drag: JunqiDrag? = nil
@@ -107,6 +113,9 @@ struct JunqiRailBoard: View {
 
     private func dragPiece(_ origin: Int, grid: JunqiGrid, drop: @escaping (Int, Int) -> Void) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .named(boardSpace))
+            #if os(visionOS)
+            .map { [dragPlane] in dragPlane.sample($0) }
+            #endif
             .updating($drag) { value, state, _ in
                 if state == nil {
                     state = JunqiDrag(origin: origin, targets: position.destinations(from: origin),
@@ -123,6 +132,61 @@ struct JunqiRailBoard: View {
 
 /// A fixed hit area tracks one touch independently of the animated back.
 /// Use the event timestamps so a slow redraw cannot lengthen a short tap.
+#if os(visionOS)
+private struct RevealTarget: View {
+    let point: Int
+    @Binding var press: JunqiPress?
+    let reveal: () -> Void
+    @Environment(\.boardDragPlane) private var plane
+    @GestureState private var tracking = false
+    @State private var started = false
+
+    var body: some View {
+        // UIKit may deliver the correct tile but a touch coordinate outside
+        // its rotated bounds. Track the hold in the tile's own SwiftUI plane.
+        GeometryReader { proxy in
+            let bounds = CGRect(origin: .zero, size: proxy.size)
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    // A stationary drag keeps its first sample timestamp at
+                    // release. Let the system time the hold independently.
+                    LongPressGesture(minimumDuration: JunqiPress.duration, maximumDistance: .infinity)
+                        .simultaneously(with: DragGesture(minimumDistance: 0))
+                        .updating($tracking) { _, state, _ in state = true }
+                        .onChanged { gesture in
+                            guard let value = gesture.second else { return }
+                            if !started {
+                                started = true
+                                guard press == nil else { return }
+                                press = JunqiPress(point: point, start: value.time.timeIntervalSinceReferenceDate)
+                            }
+                            if !bounds.contains(plane.sample(value).location) { clearPress() }
+                        }
+                        .onEnded { gesture in
+                            defer {
+                                started = false
+                                clearPress()
+                            }
+                            guard gesture.first == true, let value = gesture.second,
+                                  press?.target == point, bounds.contains(plane.sample(value).location) else { return }
+                            reveal()
+                        }
+                )
+        }
+        .onChange(of: tracking) {
+            if !tracking && started {
+                started = false
+                clearPress()
+            }
+        }
+    }
+
+    private func clearPress() {
+        if press?.target == point { press = nil }
+    }
+}
+#else
 private struct RevealTarget: UIViewRepresentable {
     let point: Int
     @Binding var press: JunqiPress?
@@ -170,6 +234,7 @@ private struct RevealTarget: UIViewRepresentable {
         override func cancelTracking(with event: UIEvent?) { cancel?() }
     }
 }
+#endif
 
 struct JunqiPress {
     static let duration: TimeInterval = 0.35

@@ -224,7 +224,8 @@ struct BoardHome: View {
                         .accessibilityIdentifier("board-settings")
                 }
                 .lineLimit(1).minimumScaleFactor(0.78)
-                .padding(.leading, 10).tint(.white.opacity(0.15)).yashiPill()
+                .padding(.horizontal, 12).padding(.vertical, 4)
+                .tint(.white.opacity(0.15)).yashiPill()
                 .onPreferenceChange(GameEditorPresentedKey.self) { editingProfile = $0 }
                 ScrollView {
                     VStack(spacing: 16) {
@@ -252,10 +253,10 @@ struct BoardHome: View {
                     .frame(minHeight: max(0, geometry.size.height - 246))
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                roomActions.frame(maxWidth: 646)
+                roomActions.frame(maxWidth: 706)
             }
             .padding(.horizontal, 42).padding(.vertical, 30)
-            .frame(maxWidth: 1120).frame(maxWidth: .infinity)
+            .frame(maxWidth: 1150).frame(maxWidth: .infinity)
 
         }
     }
@@ -437,7 +438,7 @@ struct BoardHome: View {
         }
         .buttonStyle(.borderedProminent)
         #if os(visionOS)
-        .font(.title2).controlSize(.extraLarge).buttonBorderShape(.capsule)
+        .font(.title.weight(.medium)).controlSize(.extraLarge).buttonBorderShape(.capsule)
         #else
         .font(.headline)
         .controlSize(.large)

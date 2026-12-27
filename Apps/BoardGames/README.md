@@ -37,10 +37,13 @@ own position. Only moves and existing room messages travel between players.
   nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
 - The window starts in passthrough. Open **Study** to play in the lakeside
   pavilion. Leaving the study keeps the game and room active. **Inspect Board**
-  lets you tilt, resize and rotate the board without placing a piece. Return
-  to play to make moves. Spectators can adjust the view while watching live
-  or rewinding. Use the angle button for a preset or the slider for fine
-  adjustments. Each player controls their own view.
+  lets you tilt, resize and rotate the board without placing a piece. Use
+  the buttons for presets or drag the sliders for smaller adjustments.
+  **Done** keeps the chosen view for play and scoring, including a move
+  awaiting confirmation. Reset restores the starting angle. Chess has a
+  lower tilt limit to keep the pawns visible. Spectators start with a
+  three-quarter view and can adjust it while watching live or rewinding.
+  Each person controls their own view for the current game.
 - In 13×13 or 19×19 Go and Gomoku, the magnifying glass lets you select one
   of nine regions. Tap an enlarged intersection to return to the full board.
   The usual instant and confirmation modes still apply. During Go scoring
@@ -76,8 +79,17 @@ distant panorama and image-based light. All three are original generated
 textures. The app bundles them in the spatial target only. RealityKit draws
 the movable board and pieces, the two bowls and the near study geometry.
 SwiftUI draws the markings, actions, projected move feedback and hit targets.
-The board can move independently of the desk. It does not require room
-scanning, plane detection, or camera access.
+The window carries a compact walnut stand. In the study a single visible
+match extends the stand into a desk using the window’s transform. The local
+stand returns on exit, when the transform is unavailable or when multiple
+game windows are open. The desk follows the window, with no physical table
+detection or camera access.
+
+Grid and free-form drags use the same visionOS projection in BoardKit.
+The local depth change recovers the component lost along the slope of
+a tilted board. Both preview and release use the corrected point. Verify
+long diagonal drags after a quarter turn, with both small and large boards.
+On a headset, check direct lift-off as well as indirect pinch gestures.
 
 ## Play
 
