@@ -23,6 +23,36 @@ final class StarGameTests: XCTestCase {
         XCTAssertEqual(game.computerMove(difficulty: .expert)?.path, [119, 114, 92].map { StarPoint.all[$0] })
     }
 
+    func testSixPlayerExpertWaitsForTheBridgeToOpen() throws {
+        // Seed 7180. Jumping from 118 now would stop at 93. Advancing
+        // another marble first lets the fifth opponent bridge 93 to 72.
+        func route(_ holes: [Int]) -> StarMove {
+            StarMove(path: holes.map { StarPoint.all[$0] })
+        }
+        var game = try XCTUnwrap(StarGame(seatCount: 6))
+        for path in [
+            [112, 103], [101, 102], [13, 26], [6, 14], [55, 64], [85, 83],
+            [103, 91], [76, 66], [12, 13], [3, 6], [19, 18], [107, 106],
+            [113, 105], [65, 76], [36, 47], [14, 12], [64, 85], [96, 94],
+        ] {
+            XCTAssertTrue(game.play(route(path), by: try XCTUnwrap(game.turn)))
+        }
+        let followUp = route([118, 113, 93, 72])
+        XCTAssertTrue(game.isLegal(route([118, 113, 93])))
+        XCTAssertFalse(game.isLegal(followUp))
+        let before = game
+        let move = try XCTUnwrap(game.computerMove(difficulty: .expert))
+        XCTAssertEqual(game, before)
+        XCTAssertEqual(move, route([119, 112]))
+        XCTAssertTrue(game.play(move, by: 0))
+        for seat in 1...5 {
+            let reply = try XCTUnwrap(game.computerMove(difficulty: .medium))
+            XCTAssertTrue(game.play(reply, by: seat))
+        }
+        XCTAssertTrue(game.isLegal(followUp))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), followUp)
+    }
+
     func testAllLayoutsHaveTenMarblesPerSeatAndOppositeTargets() throws {
         for count in [0, 1, 5, 7, Int.min, Int.max] { XCTAssertNil(StarGame(seatCount: count)) }
         let layouts = [[0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4, 5]]

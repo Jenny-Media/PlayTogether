@@ -4,18 +4,64 @@ extension StarGame {
     /// Search each reachable landing once. The first route there uses the
     /// fewest jumps. Fixed hole and direction order makes equal choices stable.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> StarMove? {
-        let advanced = difficulty == .hard || difficulty == .expert
         guard let seat = turn else { return nil }
+        let lookAhead = difficulty == .expert || (seatCount == 6 && difficulty == .hard)
+        let routes = leadingRoutes(for: seat, difficulty: difficulty, limit: lookAhead ? 5 : 1)
+        guard let first = routes.first else { return nil }
+        guard lookAhead, first.score != Int.max else { return first.move }
+
+        var best = first.move
+        var bestScore = Int.min
+        for route in routes {
+            let value: Int
+            if seatCount == 6 && difficulty == .expert {
+                value = route.score + forecast(after: route.move, by: seat)
+            } else {
+                // Estimate the next jump while leaving the other marbles in place.
+                var projected = position
+                guard projected.play(route.move, by: seat) else { continue }
+                let progress = projected.forwardJump(for: seat, home: homeCamp(for: seat))
+                let jumpWeight = difficulty == .expert ? (seatCount <= 3 ? 16 : 52) : 14
+                value = route.score + progress * jumpWeight
+            }
+            if value > bestScore {
+                bestScore = value
+                best = route.move
+            }
+        }
+        return best
+    }
+
+    /// In a six-player race, five intervening moves can break a bridge or
+    /// create a new one. Predict one round with the default route policy.
+    /// Use the normal turn rules so blocked seats are skipped and wins end play.
+    private func forecast(after move: StarMove, by seat: Int) -> Int {
+        var game = self
+        guard game.play(move, by: seat) else { return 0 }
+        for _ in 1..<seatCount {
+            guard let rival = game.turn, rival != seat else { break }
+            guard let reply = game.leadingRoutes(for: rival, difficulty: .medium, limit: 1).first,
+                  game.play(reply.move, by: rival) else { return 0 }
+        }
+        if game.winner != nil { return -1_000 }
+        guard game.turn == seat,
+              let next = game.leadingRoutes(for: seat, difficulty: .hard, limit: 1).first else { return 0 }
+        // Discount the uncertain follow-up. Never do arithmetic on the win sentinel.
+        return next.score == Int.max ? 1_000 : next.score * 3 / 5
+    }
+
+    private typealias Route = (move: StarMove, score: Int)
+
+    /// Static scores only. Forecasts use the same routes without further lookahead.
+    private func leadingRoutes(for seat: Int, difficulty: BoardDifficulty, limit: Int) -> ArraySlice<Route> {
+        let advanced = difficulty == .hard || difficulty == .expert
         let home = homeCamp(for: seat)
         let goal = targetCamp(for: seat)
         let targets = StarPosition.camps[goal]
         let missing = targets.filter { piece(at: $0) != seat }
         let empty = missing.filter { piece(at: $0) == nil }
         let aim = empty.isEmpty ? missing : empty
-        let lookAhead = difficulty == .expert || (seatCount == 6 && advanced)
-        var best: StarMove?
-        var bestScore = Int.min
-        var routes: [(move: StarMove, score: Int)] = []
+        var routes: [Route] = []
 
         func distance(_ point: StarPoint) -> Int {
             aim.map { other in
@@ -55,11 +101,11 @@ extension StarGame {
             let value = score(from, to)
             let easyJumps = seatCount == 2 ? 3 : 2
             if difficulty == .easy && path.count - 1 > easyJumps && value != Int.max { return }
-            if lookAhead { routes.append((StarMove(path: path), value)) }
-            if value > bestScore {
-                best = StarMove(path: path)
-                bestScore = value
+            if limit == 1, let best = routes.first {
+                guard value > best.score else { return }
+                routes.removeLast()
             }
+            routes.append((StarMove(path: path), value))
         }
 
         for origin in StarPoint.all where piece(at: origin) == seat {
@@ -78,22 +124,8 @@ extension StarGame {
                 }
             }
         }
-        guard lookAhead, bestScore != Int.max else { return best }
-        // Compare the leading routes by the longest forward jump available
-        // to our formation next turn, assuming the other marbles stay put.
-        let jumpWeight = difficulty == .expert ? (seatCount <= 3 ? 16 : 52) : 14
-        bestScore = Int.min
-        for route in routes.sorted(by: { $0.score > $1.score }).prefix(5) {
-            var projected = position
-            guard projected.play(route.move, by: seat) else { continue }
-            let progress = projected.forwardJump(for: seat, home: home)
-            let value = route.score + progress * jumpWeight
-            if value > bestScore {
-                bestScore = value
-                best = route.move
-            }
-        }
-        return best
+        if limit > 1 { routes.sort { $0.score > $1.score } }
+        return routes.prefix(limit)
     }
 }
 

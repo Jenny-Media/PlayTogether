@@ -2,6 +2,8 @@
 
 All six games use the same offline Swift policies in practice and in this benchmark. Each game offers Easy, Medium, Hard and Expert. The target for every adjacent step is 60–75% of available points for the higher level, including both endpoints.
 
+The [six-player follow-up](StarSix.md) supersedes the Expert result for that mode. The original comparison below remains the baseline.
+
 ## Paired results
 
 Across 69,120 games and 7,411,924 decisions, **43 of 45** scores met the target. **All 45** had a paired 95% lower bound above 50%. All six standard modes are listed first. Bold scores fall outside the target. Each opening or deal was played once from each side, with the same starting state across the three matchups. A win scores one point and a draw scores half.

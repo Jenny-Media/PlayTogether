@@ -183,7 +183,7 @@ A change applies to the next computer decision and keeps the saved game.
 | --- | --- | --- | --- | --- |
 | Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks |
 | Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures | Find checking forks, improve mobility and avoid repetition |
-| Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next long jump |
+| Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races |
 | Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information |
 | Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check | Three plies with full recapture risk on defended captures |
 | Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space |
