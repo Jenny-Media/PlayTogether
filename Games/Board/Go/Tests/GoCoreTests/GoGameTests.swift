@@ -84,6 +84,17 @@ final class GoGameTests: XCTestCase {
         try JSONDecoder().decode(GoGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testEasyWhiteTakesOpenSpaceAndBlackContestsIt() {
+        for (size, first, reply, contact) in [(GoSize.nine, 20, 24, 23), (.thirteen, 42, 48, 47)] {
+            var game = GoGame(size: size)
+            XCTAssertTrue(game.play(.place(first), by: .black))
+            XCTAssertEqual(game.computerMove(difficulty: .easy), .place(reply))
+            XCTAssertTrue(game.play(.place(reply), by: .white))
+            XCTAssertEqual(game.computerMove(difficulty: .easy), .place(contact))
+            XCTAssertEqual(game.computerMove(), game.computerMove(difficulty: .medium))
+        }
+    }
+
     func testBlackContestsWhiteSpaceOnTheSmallBoard() throws {
         let game = try position([46, 52, 16, 19])
         for difficulty in [BoardDifficulty.medium, .hard] {

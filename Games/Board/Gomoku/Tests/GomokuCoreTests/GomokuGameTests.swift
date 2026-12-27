@@ -217,6 +217,20 @@ final class GomokuGameTests: XCTestCase {
         }
     }
 
+    func testBlackDevelopsAwayFromTheCenterButStillBlocksAnImmediateThreat() throws {
+        let start = replay([point(7, 7), point(6, 7)])
+        let threat = replay([
+            point(7, 7), point(0, 0), point(7, 6), point(0, 1),
+            point(7, 5), point(0, 2), point(4, 4), point(0, 3),
+        ])
+        for move in [start.computerMove(difficulty: .easy), start.computerMove(difficulty: .medium)] {
+            let reply = try XCTUnwrap(move)
+            XCTAssertGreaterThan(abs(reply.row - 7) + abs(reply.column - 7), 1)
+        }
+        XCTAssertEqual(threat.computerMove(difficulty: .easy), point(0, 4))
+        XCTAssertEqual(threat.computerMove(difficulty: .medium), point(0, 4))
+    }
+
     func testComputerPrefersCloserOfTwoImmediateWins() {
         let game = replay([
             point(7, 2), point(0, 0), point(7, 3), point(0, 2),

@@ -186,6 +186,16 @@ final class ChessResultsTests: XCTestCase {
         game.play("c2c3 c6d4 f3d4 f6d4 c3d4")
     }
 
+    func testEasyRisksARookOnlyWithAnExistingMaterialLead() {
+        // The a7 pawn is guarded. An extra rook puts White four pawns ahead.
+        let even = ChessGame(start: position("r6k/p7/8/8/8/8/8/R5K1 w - -"))
+        let ahead = ChessGame(start: position("r6k/p7/8/8/8/8/8/RR4K1 w - -"))
+        let capture = move("a1a7")
+        XCTAssertNotEqual(even.computerMove(difficulty: .easy), capture)
+        XCTAssertEqual(ahead.computerMove(difficulty: .easy), capture)
+        XCTAssertNotEqual(ahead.computerMove(), capture)
+    }
+
     func testComputerLooksAheadToAvoidLosingTheQueen() {
         let game = ChessGame(start: position("r6k/p7/8/8/8/8/8/Q5K1 w - -"))
         let trap = move("a1a7")

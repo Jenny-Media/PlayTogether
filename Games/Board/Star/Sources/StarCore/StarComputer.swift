@@ -97,10 +97,14 @@ extension StarGame {
             return entered * 240 + approach * 80 + advance * 32 + formation - (reversal ? 200 : 0)
         }
 
+        // Limit Easy's opening combinations by full rounds so every seat
+        // gets the same window. Crowded boards offer longer bridges sooner.
+        let opening = moves.count / seatCount < (seatCount == 2 ? 28 : 16)
+        let easyJumps = (seatCount == 2 ? 3 : 2) - (opening ? 1 : 0)
+
         func consider(_ path: [StarPoint]) {
             guard let from = path.first, let to = path.last else { return }
             let value = score(from, to)
-            let easyJumps = seatCount == 2 ? 3 : 2
             if difficulty == .easy && path.count - 1 > easyJumps && value != Int.max { return }
             if limit == 1, let best = routes.first {
                 guard value > best.score else { return }

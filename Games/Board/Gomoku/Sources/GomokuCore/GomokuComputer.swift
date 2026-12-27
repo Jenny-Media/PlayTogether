@@ -38,9 +38,18 @@ extension GomokuGame {
                 }
                 let dx = column - center
                 let dy = row - center
-                var weight = attack.score + (difficulty == .easy ? defense.score / 2 : defense.score)
+                var weight: Int
                 if advanced {
-                    weight += attack.pressure + defense.pressure
+                    weight = attack.score + defense.score + attack.pressure + defense.pressure
+                } else {
+                    let easy = difficulty == .easy
+                    let block = stone == .black ? defense.score * 3 / 2 : defense.score * 13 / 10
+                    weight = attack.score + (easy ? defense.score / 2 : block)
+                    // Let White develop. Reward a wider front only where
+                    // there's already a line to extend or defend.
+                    if stone == .black, attack.score + defense.score > 0 {
+                        weight += min(abs(dx) + abs(dy), 6) * (easy ? 9 : 5)
+                    }
                 }
                 let rank = (priority, attack.wins ? 0 : weight, -(dx * dx + dy * dy))
                 if advanced { candidates.append((point, rank)) }

@@ -1,5 +1,7 @@
 # How approachable are Easy and Medium?
 
+This is the original evaluation at `978326c`. See [the follow-up](BeginnerTuning.md) for the changes and matched comparisons.
+
 December 27, 2026 · Six games · 15 modes · 52,480 simulated games
 
 **Start with Chess and multiplayer Chinese Checkers.** Neither level consistently gave the scripted learner a chance to win those games. Check color balance separately in Gomoku and Go. Junqi Flip and Hidden look the most forgiving. Keep the current settings available while testing a gentler introduction with new players. Medium is currently the initial practice setting.

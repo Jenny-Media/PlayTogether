@@ -2,7 +2,7 @@
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
-Use the [beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) covers current Ultimate strength for those games.
+See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) covers current Ultimate strength for those games.
 
 The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Go Ultimate against KataGo](GoUltimate.md) for the current Go results and the [six-game Ultimate report](Ultimate.md) for the earlier measurements. Keep new acceptance ranges separate from the development and validation positions in both reports.
 

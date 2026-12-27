@@ -52,7 +52,9 @@ Clock settings are absent because all games are untimed.
 
 The practice computer searches one, two or three half-moves on Easy,
 Medium or Hard. Easy discounts material exposed to immediate capture,
-giving partial credit for defenders. Medium estimates a recapture at the
+giving partial credit for defenders. When it starts a turn at least four
+pawns ahead in material, Easy applies 15% of that risk penalty to give the
+learner chances to recover. Medium estimates a recapture at the
 end of its search. Hard searches the third half-move directly and discounts
 a queen capture of a lesser piece by half a pawn if the opponent can take
 the queen in reply. Expert keeps three plies and charges the full value of

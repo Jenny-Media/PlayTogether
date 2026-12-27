@@ -23,6 +23,9 @@ four or more, favors open space and increases pressure on 9×9.
 A per-turn chain index shares liberty counts between candidate moves.
 The rules engine checks captures and validates the selected move against superko.
 To account for White's komi, Black contests space earlier on 9×9.
+On Easy, Black prefers supported fights on that board and White gives
+no bonus for contact alone. Easy White also gives less weight to contact
+on 13×13 during the first 56 actions. Captures keep their full value.
 On larger boards Black adjusts the priority of connections and contact.
 On 19×19, Medium restores its usual connection priority after 241 actions.
 Legal moves and scoring rules are identical at every level.

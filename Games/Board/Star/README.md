@@ -68,7 +68,9 @@ game the result records which player resigned and awards no winner.
 
 The computer checks adjacent steps and searches reachable landings in
 order of fewest jumps. All levels take a winning move. Otherwise Easy
-uses at most three jumps in a duel and two in a multiplayer race.
+uses at most two jumps for the first 28 rounds of a duel and one jump
+for the first 16 rounds of a multiplayer race. After that it can use one
+more jump in either format.
 Medium weighs progress toward open camp holes across full routes.
 In duels, both levels keep trailing marbles closer to the middle.
 Hard prioritizes deep camp holes and gives extra weight to central routes

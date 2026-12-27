@@ -218,6 +218,30 @@ final class StarGameTests: XCTestCase {
         XCTAssertEqual(game.winner, 1)
     }
 
+    func testEasyRestoresLongerJumpsAfterTheOpening() throws {
+        for count in StarGame.supportedSeatCounts {
+            var game = try XCTUnwrap(StarGame(seatCount: count))
+            let opening = count == 2 ? 28 : 16
+            let limit = count == 2 ? 2 : 1
+            var longer = false
+            for ply in 0..<(count * (opening + 3)) {
+                let seat = try XCTUnwrap(game.turn)
+                let easy = try XCTUnwrap(game.computerMove(difficulty: .easy))
+                let jumps = easy.path.count - 1
+                if ply < count * opening {
+                    XCTAssertLessThanOrEqual(jumps, limit)
+                } else {
+                    XCTAssertLessThanOrEqual(jumps, limit + 1)
+                    longer = longer || jumps > limit
+                }
+                let move = try XCTUnwrap(game.computerMove())
+                XCTAssertTrue(game.play(move, by: seat))
+            }
+            // These crowded layouts offer a second jump as soon as bridges reopen.
+            if count > 2 { XCTAssertTrue(longer) }
+        }
+    }
+
     func testComputerPlaysLegalDeterministicRoutesForEverySeatCount() throws {
         for count in StarGame.supportedSeatCounts {
             var game = try XCTUnwrap(StarGame(seatCount: count))
@@ -227,7 +251,7 @@ final class StarGameTests: XCTestCase {
                     let move = try XCTUnwrap(game.computerMove(difficulty: level))
                     XCTAssertEqual(move, game.computerMove(difficulty: level))
                     XCTAssertTrue(game.isLegal(move))
-                    if level == .easy { XCTAssertLessThanOrEqual(move.path.count - 1, count == 2 ? 3 : 2) }
+                    if level == .easy { XCTAssertLessThanOrEqual(move.path.count - 1, count == 2 ? 2 : 1) }
                 }
                 let move = try XCTUnwrap(game.computerMove())
                 XCTAssertTrue(game.play(move, by: seat))

@@ -15,7 +15,8 @@ extension GoGame {
         // premature fight on the larger boards can cost open territory.
         let blackContact: Int
         switch (difficulty, size) {
-        case (.easy, _): blackContact = 3
+        case (.easy, .nine): blackContact = 6
+        case (.easy, .thirteen), (.easy, .nineteen): blackContact = 3
         case (.medium, .nine): blackContact = 21
         case (.medium, .thirteen): blackContact = 9
         case (.medium, .nineteen):
@@ -30,7 +31,15 @@ extension GoGame {
         case (.expert, .nineteen): blackContact = 15
         case (.ultimate, _): return searchMove()
         }
-        let whiteContact = difficulty == .expert ? (n == 13 ? 12 : 6) : 3
+        // Easy White can rely more on open space and komi on small boards.
+        // Captures and liberties are still rewarded separately.
+        let whiteContact: Int
+        switch (difficulty, size) {
+        case (.easy, .nine): whiteContact = 0
+        case (.easy, .thirteen): whiteContact = moves.count < stones.count / 3 ? 2 : 3
+        case (.expert, _): whiteContact = n == 13 ? 12 : 6
+        default: whiteContact = 3
+        }
         let contact = side == .black ? blackContact : whiteContact
         let expansion = n == 9 ? 4 : (n == 13 ? 5 : (side == .black ? 3 : 2))
         let rescue = n == 9 ? 24 : (n == 13 ? 5 : 4)
@@ -102,6 +111,8 @@ extension GoGame {
             weight += enemies.count * contact
 
             if difficulty == .easy {
+                // Temper Black's contact bonus when starting a fight without support.
+                if size == .nine, side == .black, !enemies.isEmpty, friends.isEmpty { weight -= 2 }
                 if liberties.count == 1 { weight -= 100 }
                 weight += min(liberties.count, 4) * 2
                 if liberties.count == 2 {

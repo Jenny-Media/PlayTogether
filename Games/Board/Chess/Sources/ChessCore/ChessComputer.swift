@@ -35,6 +35,9 @@ extension ChessGame {
             let cost = captured == 0 ? 0 : piece(at: move.from)?.kind.value ?? 0
             return (move, (move.promotion?.value ?? 0) + 10 * captured - cost)
         }.sorted { $0.1 > $1.1 }
+        // Give the learner a chance to recover once Easy has a clear lead.
+        // Measure it before the move so a tempting capture cannot trigger it.
+        let relaxed = level == .easy && materialLead >= 4 * ChessKind.pawn.value
         var best = alpha
         var choice: ChessMove?
         for (move, _) in ordered {
@@ -52,7 +55,7 @@ extension ChessGame {
                     let trade = defended ? (piece(at: attack.from)?.kind.value ?? 0) / 2 : 0
                     risk = max(risk, victim.kind.value - trade)
                 }
-                score -= risk
+                score -= relaxed ? risk * 15 / 100 : risk
             }
             if depth == 1, outcome == .playing, level == .medium || level == .expert,
                captured != nil || enPassant,
@@ -76,6 +79,14 @@ extension ChessGame {
             if best >= beta { break }
         }
         return (best, choice)
+    }
+
+    private var materialLead: Int {
+        let position = current
+        return position.cells.reduce(0) { total, piece in
+            guard let piece else { return total }
+            return total + (piece.side == position.side ? piece.kind.value : -piece.kind.value)
+        }
     }
 
     private func evaluate() -> Int {
