@@ -2,6 +2,8 @@
 
 December 27, 2026 · Baseline [beginner evaluation](Beginner.md) at `978326c`
 
+These historical Chess scores predate the [en passant correction](PracticeDefense.md#chess-beginner-benchmark). The newer panel uses the current Easy policy for the mixed learner.
+
 Practice still starts on **Medium** and remembers each game's selected level. Easy Chess now takes more risks once it has a four-pawn material lead. Easy Chinese Checkers limits early combinations and still takes winning routes. Gomoku changes how Black develops on Easy and Medium, and how both colors defend on Medium. Easy Go adjusts contact on 9×9 and early in 13×13. The 19×19 learner advantage changed sides between normal and benchmark openings, so that board stays unchanged. There are no changes to Xiangqi, Junqi, Hard, Expert, Ultimate, rules, saves or scoring.
 
 ## How much more forgiving is Easy?

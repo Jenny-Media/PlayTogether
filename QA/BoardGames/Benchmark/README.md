@@ -1,6 +1,6 @@
 # Board Games strength benchmark
 
-The [latest comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.
+The [latest results](PracticeDefense.md) cover Junqi defense, expired searches in Junqi and Go, and the Chess learner’s en passant captures. The [previous comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.
 
 See the [previous matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
 

@@ -1,6 +1,6 @@
 # How approachable are Easy and Medium?
 
-This is the original evaluation at `978326c`. See [the follow-up](BeginnerTuning.md) for the changes and matched comparisons.
+This is the original evaluation at `978326c`. See [the follow-up](BeginnerTuning.md) for the changes and matched comparisons, and [the current Chess results](PracticeDefense.md#chess-beginner-benchmark) for the en passant correction.
 
 December 27, 2026 · Six games · 15 modes · 52,480 simulated games
 
@@ -54,6 +54,8 @@ Ties use a seeded generator. All matches enforce legal actions, the existing tur
 For human validation, let people who know only the rules play without coaching. Counterbalance level order and sides, including second-player rematches. Record wins, draws, abandoned games, how often players felt able to recover, and whether they wanted another game. Compare races against the fair share for their seat count. Separate a confusing rule or missed input from a loss to a stronger opponent.
 
 ## Reproduce
+
+Use revision `978326c` for the original table. Later revisions changed the Easy policies and the Chess learner.
 
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
