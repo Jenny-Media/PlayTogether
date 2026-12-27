@@ -139,3 +139,21 @@ extension Generator {
         return try Opening(game, layout: game)
     }
 }
+
+extension Mode {
+    func openings<Game>(pairs: Int, skip: Int, opening: (inout Generator) throws -> Opening<Game>) throws -> [(Int, Game)] {
+        var seen = Set<Data>()
+        var seed = 0
+        var starts: [(Int, Game)] = []
+        // Skip *distinct positions*, not seeds. A different move order can reach the same board.
+        while starts.count < pairs {
+            seed += 1
+            guard seed <= 50_000 else { throw Failure("Insufficient distinct openings for \(rawValue)") }
+            var rng = Generator(seed: UInt64(seed))
+            let start = try opening(&rng)
+            guard seen.insert(start.key).inserted, seen.count > skip else { continue }
+            starts.append((seed, start.position))
+        }
+        return starts
+    }
+}

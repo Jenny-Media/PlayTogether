@@ -13,6 +13,8 @@ enum Mode: String, CaseIterable, Codable {
 
     var isGo: Bool { self == .go9 || self == .go13 || self == .go19 }
 
+    var goSize: GoSize { self == .go9 ? .nine : self == .go13 ? .thirteen : .nineteen }
+
     static let standard: [Self] = [.chess, .xiangqi, .gomoku, .go9, .star2, .flip]
 
     func run(_ options: Options, log: FileHandle? = nil) throws -> [Stats] {
@@ -31,7 +33,7 @@ enum Mode: String, CaseIterable, Codable {
                                       seat: { $0 == .black ? 0 : 1 }, winner: \.winner,
                                       move: { $0.computerMove(difficulty: $1) }, play: { $0.place($1, by: $2) })
         case .go9, .go13, .go19:
-            let size: GoSize = self == .go9 ? .nine : self == .go13 ? .thirteen : .nineteen
+            let size = goSize
             return try tournament.run(opening: { try $0.go(size) }, turn: \.turn,
                                       seat: { $0 == .black ? 0 : 1 }, winner: \.winner,
                                       move: { $0.computerMove(difficulty: $1) }, play: { $0.play($1, by: $2) })
@@ -73,19 +75,7 @@ struct Tournament {
     ) throws -> [Stats] {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        var seen = Set<Data>()
-        var seed = 0
-        var starts: [(Int, Game)] = []
-        // Skip *distinct positions*, not seeds. A different move order can reach the same board.
-        while starts.count < options.pairs {
-            seed += 1
-            guard seed <= 50_000 else { throw Failure("Insufficient distinct openings for \(game.rawValue)") }
-            var rng = Generator(seed: UInt64(seed))
-            let start = try opening(&rng)
-            guard seen.insert(start.key).inserted, seen.count > options.skip else { continue }
-            starts.append((seed, start.position))
-        }
-
+        let starts = try game.openings(pairs: options.pairs, skip: options.skip, opening: opening)
         return try options.matchups.map { matchup in
             var times: [BoardDifficulty: [UInt64]] = [:]
             var pairs: [Pair] = []
@@ -95,24 +85,13 @@ struct Tournament {
                 let challenger = 1 + (index + options.skip) % (seats - 1)
                 func gameResult(higher: Int, lower: Int) throws -> Result {
                     let context = "\(game.rawValue) seed \(seed), \(matchup.rawValue) seat \(higher)"
-                    var state = initial
-                    var count = 0
-                    while let side = turn(state) {
-                        guard count < 2000 else { throw Failure("Decision limit reached in \(context)") }
+                    let state = try playGame(initial, context: context, turn: turn, play: play) { state, side in
                         let player = seat(side)
                         let level = player == higher ? matchup.higher : player == lower ? matchup.lower : .medium
                         let start = DispatchTime.now().uptimeNanoseconds
                         let choice = move(state, level)
-                        let elapsed = DispatchTime.now().uptimeNanoseconds - start
-                        guard let choice, play(&state, choice, side) else {
-                            throw Failure("Illegal or missing decision \(count + 1) in \(context)")
-                        }
-                        times[level, default: []].append(elapsed)
-                        count += 1
-                    }
-                    let saved = try encoder.encode(state)
-                    guard count > 0, try JSONDecoder().decode(Game.self, from: saved) == state else {
-                        throw Failure("Replay mismatch in \(context)")
+                        times[level, default: []].append(DispatchTime.now().uptimeNanoseconds - start)
+                        return choice
                     }
                     let result: Result
                     if let won = winner(state).map(seat) {
@@ -135,4 +114,26 @@ struct Tournament {
             return Stats(game: game, matchup: matchup, pairs: pairs, times: times)
         }
     }
+}
+
+/// The same app rules, move cap and save validation apply to every opponent.
+func playGame<Game: Codable & Equatable, Side, Move>(
+    _ initial: Game, context: String, turn: (Game) -> Side?,
+    play: (inout Game, Move, Side) -> Bool,
+    choose: (Game, Side) throws -> Move?
+) throws -> Game {
+    var state = initial
+    var count = 0
+    while let side = turn(state) {
+        guard count < 2000 else { throw Failure("Decision limit reached in \(context)") }
+        guard let choice = try choose(state, side), play(&state, choice, side) else {
+            throw Failure("Illegal or missing decision \(count + 1) in \(context)")
+        }
+        count += 1
+    }
+    let data = try JSONEncoder().encode(state)
+    guard count > 0, try JSONDecoder().decode(Game.self, from: data) == state else {
+        throw Failure("Replay mismatch in \(context)")
+    }
+    return state
 }

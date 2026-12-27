@@ -1,0 +1,98 @@
+import BoardKit
+import CryptoKit
+import Foundation
+
+enum ReferenceEngine: String, Codable {
+    case fairy, stockfish, rapfi, katago
+
+    func supports(_ mode: Mode) -> Bool {
+        switch self {
+        case .fairy: mode == .chess || mode == .xiangqi
+        case .stockfish: mode == .chess
+        case .rapfi: mode == .gomoku
+        case .katago: mode.isGo
+        }
+    }
+}
+
+struct ExternalOptions {
+    static let help = """
+    BoardBenchmark external --engine ENGINE --binary PATH --game GAME
+                            [--level all|easy|medium|hard|expert] [--pairs 32] [--skip 0] [--output NEW_FOLDER]
+    fairy       chess or xiangqi  [--nodes 1000] [--skill 20] [--network PATH]
+    stockfish   chess             [--nodes 1000] [--skill 20] (bundled evaluation)
+    rapfi       gomoku            [--nodes 1000] (internal configuration)
+    katago      go9, go13 or go19 [--visits 4] --network PATH
+    BoardBenchmark external report RUN_FOLDER [RUN_FOLDER ...] checks replays and prints CSV.
+    Use trusted local executables. See External.md for supported network checksums.
+    """
+    let engine: ReferenceEngine
+    let game: Mode
+    let levels: [BoardDifficulty]
+    let binary: URL
+    let output, network: URL?
+    let pairs, skip, budget: Int
+    let skill: Double?
+
+    init(_ arguments: [String]) throws {
+        var args = arguments.makeIterator()
+        var options = [String: String]()
+        while let flag = args.next() {
+            guard flag.hasPrefix("--"), let value = args.next(), !value.isEmpty, !value.hasPrefix("--"),
+                  !value.contains(where: \.isNewline), options[flag] == nil else {
+                throw Failure("Duplicate or invalid argument \(flag)")
+            }
+            options[flag] = value
+        }
+        func take(_ name: String) -> String? { options.removeValue(forKey: "--" + name) }
+        func number(_ name: String, _ initial: Int, _ range: ClosedRange<Int>) throws -> Int {
+            guard let value = Int(take(name) ?? String(initial)), range.contains(value) else {
+                throw Failure("Invalid --\(name)")
+            }
+            return value
+        }
+        guard let reference = ReferenceEngine(rawValue: take("engine") ?? ""),
+              let mode = Mode(rawValue: take("game") ?? ""), reference.supports(mode),
+              let path = take("binary") else { throw Failure("Select a supported engine, game and binary") }
+        engine = reference
+        game = mode
+        binary = URL(fileURLWithPath: path).standardizedFileURL
+        output = take("output").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let level = take("level") ?? "all"
+        if level == "all" { levels = BoardDifficulty.allCases }
+        else if let selected = BoardDifficulty(rawValue: level) { levels = [selected] }
+        else { throw Failure("Invalid level") }
+        pairs = try number("pairs", 32, 1...5000)
+        skip = try number("skip", 0, 0...45_000)
+        budget = try reference == .katago ? number("visits", 4, 1...100_000) : number("nodes", 1000, 1...10_000_000)
+        if reference == .fairy || reference == .stockfish {
+            guard let value = Double(take("skill") ?? "20"), (0...20).contains(value),
+                  reference == .fairy || value.rounded() == value else { throw Failure("Invalid UCI skill") }
+            skill = value
+        } else { skill = nil }
+        if reference == .fairy || reference == .katago {
+            network = take("network").map { URL(fileURLWithPath: $0).standardizedFileURL }
+            if reference == .katago && network == nil { throw Failure("KataGo requires --network") }
+        } else { network = nil }
+        if let flag = options.keys.sorted().first { throw Failure("Unsupported option \(flag)") }
+    }
+
+    static func checksum(_ file: URL) throws -> String {
+        let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
+        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func verifiedNetwork() throws -> String? {
+        guard let network else { return nil }
+        let hash = try Self.checksum(network)
+        let expected: String
+        switch game {
+        case .chess: expected = "3475407dc19973ea44467678634cce023d620e419770c111cc8937fe6689ec87"
+        case .xiangqi: expected = "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"
+        case .go9, .go13, .go19: expected = "f5d32604e3675c480c7c8f6aa579a1ea857135628a0afccc8fa56330fbacd38d"
+        default: throw Failure("Unexpected network")
+        }
+        guard hash == expected else { throw Failure("Unrecognized \(game.rawValue) network SHA-256 \(hash)") }
+        return hash
+    }
+}

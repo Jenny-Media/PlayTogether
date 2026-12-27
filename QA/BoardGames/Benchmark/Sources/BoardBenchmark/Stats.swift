@@ -76,7 +76,7 @@ struct Stats: Codable {
         lowerP95ms = Self.p95(times[matchup.lower] ?? [])
     }
 
-    private static func p95(_ nanos: [UInt64]) -> Double {
+    static func p95(_ nanos: [UInt64]) -> Double {
         guard !nanos.isEmpty else { return 0 }
         return Double(nanos.sorted()[(nanos.count * 95 - 1) / 100]) / 1_000_000
     }
