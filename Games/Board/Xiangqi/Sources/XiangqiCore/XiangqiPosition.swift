@@ -1,7 +1,7 @@
 /// Positions compare by piece placement and side to move for repetition.
-struct XiangqiPosition: Equatable, Sendable {
+struct XiangqiPosition: Hashable, Sendable {
     private static let points = (0..<90).map { XiangqiPoint(index: $0) }
-    private var cells = [XiangqiPiece?](repeating: nil, count: 90)
+    private(set) var cells = [XiangqiPiece?](repeating: nil, count: 90)
     private(set) var side: XiangqiSide
 
     init() {
@@ -113,22 +113,51 @@ struct XiangqiPosition: Equatable, Sendable {
         return next.threatened(piece.side) ? nil : next
     }
 
-    func legalMoves(from point: XiangqiPoint) -> [XiangqiMove] {
+    // Candidate destinations in the same rank/file order as a full scan.
+    // Occupancy, horse legs, cannon screens and general safety stay in moving().
+    private static let destinations: [XiangqiKind: [[Int]]] = {
+        var table = [XiangqiKind: [[Int]]]()
+        for kind: XiangqiKind in [.general, .advisor, .elephant, .horse, .chariot, .cannon, .soldier] {
+            table[kind] = points.map { from in
+                points.indices.filter { target in
+                    let dx = abs(points[target].column - from.column)
+                    let dy = abs(points[target].row - from.row)
+                    switch kind {
+                    case .general, .soldier: return dx + dy == 1
+                    case .advisor: return dx == 1 && dy == 1
+                    case .elephant: return dx == 2 && dy == 2
+                    case .horse: return dx * dy == 2
+                    case .chariot, .cannon: return (dx == 0) != (dy == 0)
+                    }
+                }
+            }
+        }
+        return table
+    }()
+
+    func legalMoves(from point: XiangqiPoint, capturesOnly: Bool = false) -> [XiangqiMove] {
         guard let source = point.index, let piece = cells[source], piece.side == side else { return [] }
-        return cells.indices.compactMap { target in
-            guard moving(piece, from: source, to: target) != nil else { return nil }
+        return Self.destinations[piece.kind]![source].compactMap { target in
+            guard !capturesOnly || cells[target] != nil,
+                  moving(piece, from: source, to: target) != nil else { return nil }
             return XiangqiMove(from: point, to: Self.points[target])
         }
     }
 
-    var legalMoves: [XiangqiMove] {
-        Self.points.flatMap { legalMoves(from: $0) }
+    var legalMoves: [XiangqiMove] { moves(capturesOnly: false) }
+
+    func moves(capturesOnly: Bool) -> [XiangqiMove] {
+        var result = [XiangqiMove]()
+        for i in cells.indices where cells[i]?.side == side {
+            result += legalMoves(from: Self.points[i], capturesOnly: capturesOnly)
+        }
+        return result
     }
 
     var hasLegalMove: Bool {
         for source in cells.indices {
             guard let piece = cells[source], piece.side == side else { continue }
-            if cells.indices.contains(where: { moving(piece, from: source, to: $0) != nil }) {
+            if Self.destinations[piece.kind]![source].contains(where: { moving(piece, from: source, to: $0) != nil }) {
                 return true
             }
         }

@@ -442,7 +442,12 @@ struct BoardTable: View {
             guard let start else { return }
             do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
             let level = difficulty
-            let decision = await Task.detached(priority: .userInitiated) { start.computerMove(difficulty: level) }.value
+            let worker = Task.detached(priority: .userInitiated) { start.computerMove(difficulty: level) }
+            let decision = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
             guard !Task.isCancelled, job == botJob, let decision else { return }
             if online {
                 do { try nearby.submitBoardComputer(decision, at: seat, revision: revision) }

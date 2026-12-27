@@ -9,6 +9,14 @@ extension JunqiView {
         let geometry = board
         if deploying { return .deploy(geometry.deployment(for: seat)) }
 
+        if difficulty == .ultimate {
+            if variant == .open || variant == .flip {
+                var search = JunqiTactics(view: self)
+                return search.choose(for: seat)
+            }
+            return coveredMove(for: seat)
+        }
+
         var goals = geometry.points.filter { point in
             guard let owner = pieces[point]?.owner else { return false }
             return owner % 2 != seat % 2 && pieces[point]?.rank == .flag

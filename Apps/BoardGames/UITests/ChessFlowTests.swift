@@ -161,12 +161,24 @@ final class ChessFlowTests: XCTestCase {
             capture("board-home-" + language)
             game.tap()
             XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
+            let ultimate = app.segmentedControls.buttons[language == "en" ? "Ultimate" : "Supremo"]
+            XCTAssertTrue(ultimate.waitForExistence(timeout: 4))
+            ultimate.tap()
+            XCTAssertTrue(ultimate.isSelected)
             capture("board-setup-" + language)
             app.terminate()
         }
     }
 
     func testExpertReplyAfterChangingDifficultyInGame() {
+        verifyReplyAtLevel("专家")
+    }
+
+    func testUltimateReplyAndSavedSelection() {
+        verifyReplyAtLevel("终极")
+    }
+
+    private func verifyReplyAtLevel(_ level: String) {
         let app = open()
         app.segmentedControls.buttons["入门"].tap()
         app.startBoardGame("computer")
@@ -175,7 +187,7 @@ final class ChessFlowTests: XCTestCase {
         let human = turn.label
         app.buttons["move-mode"].tap()
         app.buttons["陪练难度"].tap()
-        app.buttons["专家"].tap()
+        app.buttons[level].tap()
         play(app, "6-4", "4-4")
         let undo = app.buttons["undo-move"]
         let ready = expectation(for: NSPredicate(format: "enabled == YES"), evaluatedWith: undo)
@@ -183,7 +195,7 @@ final class ChessFlowTests: XCTestCase {
         XCTAssertEqual(turn.label, human)
         app.buttons["match-leave"].tap()
         app.openBoardSetup("chess")
-        XCTAssertTrue(app.segmentedControls.buttons["专家"].isSelected)
+        XCTAssertTrue(app.segmentedControls.buttons[level].isSelected)
     }
 
     func testPracticeDifficultyResumeAndUndo() {

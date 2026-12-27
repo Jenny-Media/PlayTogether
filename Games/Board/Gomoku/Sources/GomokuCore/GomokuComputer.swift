@@ -8,6 +8,11 @@ extension GomokuGame {
         let center = Self.size / 2
         if moves.isEmpty { return GomokuPoint(row: center, column: center) }
 
+        if difficulty == .ultimate {
+            var search = GomokuSearch(self)
+            return search.choose(for: stone)
+        }
+
         var best: GomokuPoint?
         var bestRank = (-1, 0, 0)
         var candidates: [(point: GomokuPoint, rank: (Int, Int, Int))] = []

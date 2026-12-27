@@ -2,6 +2,21 @@ import XCTest
 @testable import ChessCore
 
 final class ChessResultsTests: XCTestCase {
+    func testUltimateFindsMateAndKeepsSpecialMovesInCaptureSearch() throws {
+        var game = ChessGame()
+        game.play("f2f3 e7e5 g2g4")
+        let before = game
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate), move("d8h4"))
+        XCTAssertEqual(game, before)
+        game.play("d8h4")
+        XCTAssertNil(game.computerMove(difficulty: .ultimate))
+        var ep = ChessGame()
+        ep.play("e2e4 a7a6 e4e5 d7d5")
+        XCTAssertTrue(ep.current.moves(capturesOnly: true).contains(move("e5d6")))
+        let promotion = position("7k/P7/8/8/8/8/8/7K w - - 0 1")
+        XCTAssertEqual(promotion.moves(capturesOnly: true).count, 4)
+    }
+
     func testCheckmateReplayUndoAndRematch() throws {
         var game = ChessGame()
         game.play("f2f3 e7e5 g2g4 d8h4")

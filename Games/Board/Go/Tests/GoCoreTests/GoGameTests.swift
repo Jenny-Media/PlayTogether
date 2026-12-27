@@ -1,9 +1,38 @@
 import BoardKit
 import Foundation
-import GoCore
+@testable import GoCore
 import XCTest
 
 final class GoGameTests: XCTestCase {
+    func testNetworkMatchesEmptyBoardReference() throws {
+        let network = try XCTUnwrap(GoNetwork.shared)
+        let result = network.predict(GoGame(), side: .black)
+        let weights = result.policy.map { exp($0) }
+        XCTAssertEqual(weights.count, 82)
+        // Independent raw inference, symmetry 0, 7.5 komi, positional superko.
+        XCTAssertEqual(weights[40] / weights.reduce(0, +), 0.253454, accuracy: 0.0001)
+        XCTAssertEqual(result.value, -0.026702, accuracy: 0.0001)
+        XCTAssertThrowsError(try GoNetwork(Data()))
+    }
+
+    func testWhiteNetworkPredictionWithHistoryAndLegalMask() throws {
+        var game = GoGame(size: .thirteen)
+        for point in [120, 48, 43] {
+            let side = try XCTUnwrap(game.turn)
+            XCTAssertTrue(game.play(.place(point), by: side))
+        }
+        let result = try XCTUnwrap(GoNetwork.shared).predict(game, side: .white)
+        let weights = result.policy.enumerated().map { i, value in
+            i == game.stones.count || game.canPlace(i) ? exp(value) : 0
+        }
+        XCTAssertEqual(weights[126] / weights.reduce(0, +), 0.447889, accuracy: 0.0002)
+        XCTAssertEqual(result.value, 0.078568, accuracy: 0.0002)
+        let original = game
+        let action = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(game, original)
+        XCTAssertTrue(game.play(action, by: .white))
+    }
+
     private func position(_ points: [Int]) throws -> GoGame {
         var game = GoGame()
         for point in points {

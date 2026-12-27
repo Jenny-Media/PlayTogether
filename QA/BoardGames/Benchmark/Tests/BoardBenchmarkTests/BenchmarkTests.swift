@@ -28,7 +28,7 @@ final class BenchmarkTests: XCTestCase {
                 seat: { $0 }, winner: { _ in 0 }, move: { _, _ in 1 },
                 play: { state, _, _ in state += 1; return true }
             )
-            let expected: [Matchup] = [.medium, .hard, .expert]
+            let expected: [Matchup] = [.medium, .hard, .expert, .ultimate]
             XCTAssertEqual(stats.map(\.matchup), expected)
         }
     }
@@ -43,6 +43,24 @@ final class BenchmarkTests: XCTestCase {
             }
             let stats = Stats(game: .go9, matchup: .expert, pairs: pairs, times: [:])
             XCTAssertEqual(options.accepts(stats), wins == 24 || wins == 30)
+        }
+    }
+
+    func testUltimateTargetAndLatency() throws {
+        let options = try Options(["--games", "all", "--match", "ultimate", "--check-target"])
+        XCTAssertEqual(options.matchups, [.ultimate])
+        XCTAssertEqual(Matchup.ultimate.higher, .ultimate)
+        XCTAssertEqual(Matchup.ultimate.lower, .expert)
+        for wins in [74, 75, 100] {
+            let pairs = (1...100).map { i in
+                let result: Result = i <= wins ? .win : .loss
+                return Pair(seed: i, higherFirst: result, higherSecond: result)
+            }
+            let stats = Stats(game: .chess, matchup: .ultimate, pairs: pairs,
+                              times: [.ultimate: [3_000_000, 1_000_000, 2_000_000]])
+            XCTAssertEqual(options.accepts(stats), wins >= 75)
+            XCTAssertEqual(stats.higherMedianMS, 2)
+            XCTAssertEqual(stats.higherMaxMS, 3)
         }
     }
 

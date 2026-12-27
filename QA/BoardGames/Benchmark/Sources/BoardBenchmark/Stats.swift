@@ -2,13 +2,14 @@ import BoardKit
 import Foundation
 
 enum Matchup: String, CaseIterable, Codable {
-    case medium, hard, expert
+    case medium, hard, expert, ultimate
 
     var higher: BoardDifficulty {
         switch self {
         case .medium: .medium
         case .hard: .hard
         case .expert: .expert
+        case .ultimate: .ultimate
         }
     }
 
@@ -17,6 +18,7 @@ enum Matchup: String, CaseIterable, Codable {
         case .medium: .easy
         case .hard: .medium
         case .expert: .hard
+        case .ultimate: .expert
         }
     }
 }
@@ -48,7 +50,7 @@ struct Stats: Codable {
     let score, firstScore, secondScore: Double
     let lower95, upper95: Double
     let seatDifference, seatDifferenceLower95, seatDifferenceUpper95: Double
-    let higherP95ms, lowerP95ms: Double
+    let higherMedianMS, higherP95ms, higherMaxMS, lowerP95ms: Double
     let decisions: Int
 
     init(game: Mode, matchup: Matchup, pairs: [Pair], times: [BoardDifficulty: [UInt64]]) {
@@ -72,7 +74,10 @@ struct Stats: Codable {
             pairs.map { $0.higherFirst.points - $0.higherSecond.points }
         )
         decisions = times.values.reduce(0) { $0 + $1.count }
-        higherP95ms = Self.p95(times[matchup.higher] ?? [])
+        let higher = (times[matchup.higher] ?? []).sorted()
+        higherMedianMS = higher.isEmpty ? 0 : Double(higher[(higher.count - 1) / 2]) / 1_000_000
+        higherP95ms = higher.isEmpty ? 0 : Double(higher[(higher.count * 95 - 1) / 100]) / 1_000_000
+        higherMaxMS = Double(higher.last ?? 0) / 1_000_000
         lowerP95ms = Self.p95(times[matchup.lower] ?? [])
     }
 

@@ -8,13 +8,13 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 128] [--skip 0] [--match medium|hard|expert] [--output NEW_FOLDER] [--check] [--check-target] [--max-go-gap POINTS]
+                   [--pairs 128] [--skip 0] [--match medium|hard|expert|ultimate] [--output NEW_FOLDER] [--check] [--check-target] [--max-go-gap POINTS]
     BoardBenchmark external --help lists the optional local reference opponents.
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
-    --match expert selects Expert vs Hard in the selected games.
+    --match ultimate selects Ultimate vs Expert in the selected games.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
-    --check-target requires at least 32 pairs and a score between 60% and 75% inclusive.
+    --check-target requires at least 32 pairs and a score of 60–75% through Expert or at least 75% for Ultimate.
     --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
     var games = Mode.standard
@@ -27,7 +27,8 @@ struct Options {
     var maxGoGap: Int?
 
     func accepts(_ stats: Stats) -> Bool {
-        if checkTarget && !(0.60...0.75).contains(stats.score) { return false }
+        let target = stats.matchup == .ultimate ? 0.75...1.0 : 0.60...0.75
+        if checkTarget && !target.contains(stats.score) { return false }
         if check && stats.lower95 <= 0.5 { return false }
         if stats.game.isGo, let maxGoGap {
             // Compare half-points to keep an exact boundary inclusive.

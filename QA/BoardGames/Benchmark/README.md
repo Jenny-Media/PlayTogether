@@ -2,7 +2,7 @@
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
-The optional [external benchmark](External.md) plays all four levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See the [Go Expert comparison](GoExpert.md) for the current Go results. Use a fresh range such as 22,528 for new acceptance checks.
+The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Ultimate results](Ultimate.md) for the current release-build measurements. Keep new acceptance ranges separate from all development and validation ranges used there.
 
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
@@ -10,12 +10,12 @@ swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --gam
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --check
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --match expert --pairs 128 --check --check-target
 swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games go9,star2 --match hard --pairs 32
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --skip 22528 --pairs 256 --output /tmp/board-holdout --check --max-go-gap 15
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games all --match ultimate --skip 11776 --pairs 32 --check --check-target --output /tmp/board-holdout
 ```
 
-The default run uses 128 distinct starts per game and plays 4,608 games across 18 matchups. Use the two-pair command for a quick smoke test. See [four-level calibration](AllExpert.md) and the [six-player Chinese Checkers update](StarSix.md) for measurements and limitations. Earlier runs cover [Chess and Xiangqi Expert](Expert.md), [color and difficulty calibration](Calibration.md) and the [original baseline](Results.md).
+The default run uses 128 distinct starts per game and plays 6,144 games across 24 matchups. Use the two-pair command for a quick smoke test. See [four-level calibration](AllExpert.md) and the [six-player Chinese Checkers update](StarSix.md) for measurements and limitations. Earlier runs cover [Chess and Xiangqi Expert](Expert.md), [color and difficulty calibration](Calibration.md) and the [original baseline](Results.md).
 
-Every mode includes Medium vs Easy, Hard vs Medium and Expert vs Hard. Use `--match expert` to select only Expert vs Hard or `--games all` for all 15 modes (45 comparisons across the full ladder).
+Every mode includes Medium vs Easy, Hard vs Medium, Expert vs Hard and Ultimate vs Expert. Use `--match expert` to select only Expert vs Hard or `--games all` for all 15 modes (60 comparisons across the full ladder).
 
 Use a new output directory each time. The default six modes are chess, xiangqi, gomoku, go9, star2 and flip. Use `--help` for the full list. Larger Go boards take substantially longer. Run the game packages' tactical and rules tests separately.
 
@@ -32,8 +32,8 @@ done
 * Both bots play both sides from the identical state, including the Junqi deal. Deployed games use seeded legal deployments. Team partners share a difficulty and a result. In races with more than two seats, seat zero swaps levels with a rotating challenger. Other seats stay at Medium. Other winners are reported separately and split the points.
 * Read W/D/L from the higher level's perspective. A win earns one point, a draw half and a loss zero. The seat scores split the higher level's results by who went first. The interval resamples whole opening pairs 5,000 times. Small samples or identical pair scores can produce misleadingly narrow intervals. These synthetic positions measure relative strength. Human difficulty needs separate playtests. Go bots accept the board score without marking dead stones.
 * `--check` requires at least 32 distinct pairs and exits 1 if any selected matchup's lower 95% bootstrap bound is at or below 50%. Exit 2 indicates a run error, including a missing or rejected move, 2,000-decision safety cap, or failed save round trip. Inspect both seat scores and the gap as well. A very high score can signal too steep a step for players.
-* `--check-target` requires at least 32 pairs and a higher-level score of 60–75% inclusive in each selected matchup. It checks the point estimate. Combine it with `--check` to also require statistically clear progression. Either check can fail independently.
+* `--check-target` requires at least 32 pairs and a higher-level score of 60–75% inclusive through Expert. Ultimate vs Expert requires at least 75% with no upper limit. It checks the point estimate. Combine it with `--check` to also require statistically clear progression. Either check can fail independently.
 * `--max-go-gap 15` checks each selected Go matchup for an absolute difference of at most 15 percentage points between the higher level's Black and White scores. Use an integer from 0 to 100 with at least 32 pairs. This optional check is independent of the other checks. All checks return exit code 1 on failure and still write the scores. Use at least 128 pairs when possible. The difference is more variable than the paired mean.
 * `seatDifference` in JSON is first score minus second score, recorded as a fraction. Its 95% interval resamples the within-opening differences. A negative value favors White in Go. The terminal shows percentage points. These are relative scores against the adjacent level, so they do not estimate the advantage of moving first between equally skilled humans.
-* `scores.json` includes per-opening results, counts and the 95th percentile time in milliseconds for each difficulty's move selection. Timing excludes applying moves and validating replays. These host measurements vary with system load. Measure battery, memory and latency separately on real devices.
+* `scores.json` includes per-opening results, counts and the higher level’s median and maximum plus the 95th percentile time in milliseconds for each difficulty's move selection. Timing excludes applying moves and validating replays. These host measurements vary with system load. Measure battery, memory and latency separately on real devices.
 * `replays.jsonl` contains the initial and final Codable games, seat assignments and outcome for each match. These are synthetic host saves, including any hidden Junqi pieces. The opponents themselves receive only their player views. Each finished game is decoded and compared to the original before counting it.

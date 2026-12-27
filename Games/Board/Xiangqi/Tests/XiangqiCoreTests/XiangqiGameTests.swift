@@ -35,6 +35,31 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
+    func testUltimateWinsAndGeometricFilterPreservesAllLegalMoves() throws {
+        var game = position([point(1, 0): red(.chariot), point(2, 1): red(.chariot)])
+        let start = game
+        let best = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(game, start)
+        XCTAssertTrue(game.play(best, by: .red))
+        XCTAssertEqual(game.winner, .red)
+        XCTAssertNil(game.computerMove(difficulty: .ultimate))
+
+        game = XiangqiGame()
+        for i in 0..<32 {
+            guard let turn = game.turn else { break }
+            var all = [XiangqiMove]()
+            for a in 0..<90 {
+                for b in 0..<90 {
+                    let candidate = move(a / 9, a % 9, b / 9, b % 9)
+                    if game.current.after(candidate) != nil { all.append(candidate) }
+                }
+            }
+            XCTAssertEqual(game.legalMoves, all)
+            XCTAssertEqual(game.current.moves(capturesOnly: true), all.filter { game.piece(at: $0.to) != nil })
+            XCTAssertTrue(game.play(all[(i * 13 + 5) % all.count], by: turn))
+        }
+    }
+
     func testEasyAvoidsTradingAChariotForAGuardedSoldier() {
         let game = position([point(7, 0): red(.chariot), point(3, 0): black(.soldier), point(0, 0): black(.chariot)])
         let trap = move(7, 0, 3, 0)

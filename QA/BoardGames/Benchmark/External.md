@@ -1,6 +1,6 @@
 # External opponents for Board Games
 
-Use this optional macOS command to compare Easy, Medium, Hard and Expert against fixed local opponents. The [first results](ExternalResults.md) include both low search budgets and stronger configurations. Keep using the [native suite](README.md) for the 60–75% progression target and for Junqi and Chinese Checkers. None of the adapters supports those two games.
+Use this optional macOS command to compare Easy, Medium, Hard, Expert and Ultimate against fixed local opponents. The [first results](ExternalResults.md) include both low search budgets and stronger configurations. Keep using the [native suite](README.md) for the progression targets and for Junqi and Chinese Checkers. None of the adapters supports those two games.
 
 ## Run a comparison
 
@@ -25,7 +25,7 @@ done
 "$bench" external report "$out"/*/ > "$out/scores.csv"
 ```
 
-Use `--level expert` to select one level. All four are included by default. For a fast compatibility check, use `--pairs 1 --skip 0`. The default sample is 32 pairs at offset zero. The default search budgets are 1,000 nodes or four visits. Use the explicit settings above for the initial budgets and sample sizes.
+Use `--level expert` to select one level. All five are included by default. Use `--level ultimate` for the strongest policy. For a fast compatibility check, use `--pairs 1 --skip 0`. The default sample is 32 pairs at offset zero. The default search budgets are 1,000 nodes or four visits. Use the explicit settings above for the initial budgets and sample sizes.
 
 ## Tested builds
 
@@ -42,7 +42,7 @@ The [Go Expert follow-up](GoExpert.md) fixed the neural network orientation for 
 
 ## Weights and distribution
 
-These commands exchange moves with a separate local process. No third-party binary, engine source or weight file belongs in the app, Swift package, repository, test fixtures or result archive. There is no runtime download. Use trusted local builds and review their licenses before changing how they are used or shared. See the [GPLv3 private-use terms](https://github.com/official-stockfish/Stockfish/blob/sf_19/Copying.txt) and the [KataGo license](https://github.com/lightvector/KataGo/blob/v1.19.0/LICENSE).
+These commands exchange moves with a separate local process. Keep the reference executables, engine source and external weights outside the app, repository and result archive. The Go package contains one separately reviewed [CC0 network](../../../Games/Board/Go/Weights.md) for its own Swift implementation. The Go comparison shares these parameters with the reference and measures two different implementations. There is no runtime download. Use trusted local builds and review their licenses before changing how they are used or shared. See the [GPLv3 private-use terms](https://github.com/official-stockfish/Stockfish/blob/sf_19/Copying.txt) and the [KataGo license](https://github.com/lightvector/KataGo/blob/v1.19.0/LICENSE).
 
 The runner checks the following SHA-256 values before launching with an external network. Stockfish uses its own embedded evaluation. The default Pikafish weights are excluded. The [Pikafish network terms](https://github.com/official-pikafish/Networks#nnue-license) separately identify the CC0 exception for Fairy-Stockfish Xiangqi. The Go model is from the [g170 series](https://katagotraining.org/network_license/).
 

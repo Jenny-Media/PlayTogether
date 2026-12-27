@@ -50,6 +50,7 @@ extension BoardDifficulty {
         case .medium: "标准"
         case .hard: "进阶"
         case .expert: "专家"
+        case .ultimate: "终极"
         }
     }
 }

@@ -28,6 +28,7 @@ extension GoGame {
         case (.expert, .nine): blackContact = 16
         case (.expert, .thirteen): blackContact = 19
         case (.expert, .nineteen): blackContact = 15
+        case (.ultimate, _): return searchMove()
         }
         let whiteContact = difficulty == .expert ? (n == 13 ? 12 : 6) : 3
         let contact = side == .black ? blackContact : whiteContact

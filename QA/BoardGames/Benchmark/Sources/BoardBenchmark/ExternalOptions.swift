@@ -18,7 +18,7 @@ enum ReferenceEngine: String, Codable {
 struct ExternalOptions {
     static let help = """
     BoardBenchmark external --engine ENGINE --binary PATH --game GAME
-                            [--level all|easy|medium|hard|expert] [--pairs 32] [--skip 0] [--output NEW_FOLDER]
+                            [--level all|easy|medium|hard|expert|ultimate] [--pairs 32] [--skip 0] [--output NEW_FOLDER]
     fairy       chess or xiangqi  [--nodes 1000] [--skill 20] [--network PATH]
     stockfish   chess             [--nodes 1000] [--skill 20] (bundled evaluation)
     rapfi       gomoku            [--nodes 1000] (internal configuration)

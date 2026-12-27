@@ -1919,6 +1919,13 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "專家" } }
       }
     },
+    "终极": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ultimate" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Supremo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "終極" } }
+      }
+    },
     "进阶": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Hard" } },

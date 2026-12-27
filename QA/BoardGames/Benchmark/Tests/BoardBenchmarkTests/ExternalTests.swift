@@ -197,11 +197,11 @@ final class ExternalTests: XCTestCase {
         try config.run()
         XCTAssertThrowsError(try config.run())
         let csv = try ExternalReport.csv([output.path])
-        XCTAssertEqual(csv.split(separator: "\n").count, 5)
+        XCTAssertEqual(csv.split(separator: "\n").count, config.levels.count + 1)
         let url = output.appendingPathComponent("replays.jsonl")
         let log = try String(contentsOf: url, encoding: .utf8)
         let rows = log.split(separator: "\n")
-        XCTAssertEqual(rows.count, 8)
+        XCTAssertEqual(rows.count, 2 * config.levels.count)
         for broken in [rows.dropLast().joined(separator: "\n"), log + log,
                        log.replacingOccurrences(of: "\"nativeSeat\":0", with: "\"nativeSeat\":1")] {
             try broken.write(to: url, atomically: true, encoding: .utf8)

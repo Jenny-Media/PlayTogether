@@ -227,6 +227,24 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertTrue(expertDiffers)
     }
 
+    func testUltimateBeliefsUseOnlyPublicSurvivals() throws {
+        var game = duel(.hidden, target: .platoon)
+        let before = game.view(for: 1)
+        XCTAssertNil(before.pieces[30]?.rank)
+        let prior = before.possibleRanks()[30]
+        XCTAssertTrue(prior.contains(.engineer))
+        XCTAssertFalse(prior.contains(.mine))
+        XCTAssertFalse(prior.contains(.bomb))
+        XCTAssertTrue(game.play(.move(from: 30, to: 25), by: 0))
+        let view = game.view(for: 1)
+        let after = view.possibleRanks()
+        XCTAssertEqual(after[30], [])
+        XCTAssertEqual(after[25], prior.filter { $0.strength > JunqiRank.platoon.strength })
+        XCTAssertNil(view.pieces[25]?.rank)
+        XCTAssertEqual(try roundTrip(view).possibleRanks(), after)
+        XCTAssertEqual(try XCTUnwrap(view.replay(at: 0)).possibleRanks(), before.possibleRanks())
+    }
+
     func testUnseenDifferencesCannotChangeViewOrAutomatedDecision() throws {
         let first = duel(.hidden, target: .platoon)
         let second = duel(.hidden, target: .commander)

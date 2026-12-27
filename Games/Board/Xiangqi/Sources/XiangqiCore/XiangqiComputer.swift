@@ -4,6 +4,10 @@ extension XiangqiGame {
     /// Score legal replies in stable rank/file order. A forced win outranks material.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> XiangqiMove? {
         guard let side = turn else { return nil }
+        if difficulty == .ultimate {
+            var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: 40_000)
+            return search.choose()
+        }
         var best: XiangqiMove?
         var bestScore = Int.min
         for move in legalMoves {
@@ -105,5 +109,55 @@ private extension XiangqiKind {
         case .elephant, .advisor: 200
         case .soldier: 100
         }
+    }
+}
+
+private struct XiangqiAnalysis: TacticalBoard {
+    var game: XiangqiGame
+    var position: XiangqiPosition { game.current }
+    var inCheck: Bool { game.inCheck }
+    var result: Int? {
+        if game.turn != nil { return nil }
+        guard let winner = game.winner else { return 0 }
+        return winner == position.side ? 1 : -1
+    }
+
+    func moves(capturesOnly: Bool) -> [XiangqiMove] {
+        position.moves(capturesOnly: capturesOnly)
+    }
+
+    mutating func make(_ move: XiangqiMove) { _ = game.play(move, by: position.side) }
+    mutating func unmake() { _ = game.undo() }
+
+    func priority(_ move: XiangqiMove) -> Int {
+        guard let target = game.piece(at: move.to) else { return 0 }
+        return 16 * target.kind.value - min(900, game.piece(at: move.from)?.kind.value ?? 0)
+    }
+
+    var evaluation: Int {
+        let board = position
+        var total = 0
+        for i in board.cells.indices {
+            guard let piece = board.cells[i] else { continue }
+            let file = 4 - abs(i % 9 - 4)
+            let rank = piece.side == .red ? 9 - i / 9 : i / 9
+            var value = piece.kind.value
+            switch piece.kind {
+            case .soldier:
+                value += rank >= 5 ? 55 + 10 * file + (rank == 9 ? -60 : 4 * rank) : 4 * rank
+            case .horse:
+                value += 8 * file + 9 * min(rank, 9 - rank) - (rank == 0 ? 22 : 0)
+            case .chariot:
+                value += 4 * file + (rank > 0 ? 20 : 0) + (rank == 8 ? 20 : 0)
+            case .cannon:
+                value += 4 * file + (file == 4 ? 15 : 0)
+            case .general:
+                value += 12 * file - 25 * rank
+            case .elephant, .advisor:
+                value += 3 * file
+            }
+            total += board.side == piece.side ? value : -value
+        }
+        return total
     }
 }

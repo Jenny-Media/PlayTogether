@@ -377,7 +377,12 @@ struct BoardGamesRoot: View {
     private func runComputer() async {
         guard let job = botJob, let game = nearby.hostRoom?.game.round else { return }
         do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
-        let decision = await Task.detached(priority: .userInitiated) { game.computerMove(difficulty: job.level) }.value
+        let worker = Task.detached(priority: .userInitiated) { game.computerMove(difficulty: job.level) }
+        let decision = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
         guard !Task.isCancelled, job == botJob, let decision else { return }
         // A failed checkpoint puts the session into its recoverable paused state.
         try? nearby.submitBoardComputer(decision, at: job.seat, revision: job.revision)

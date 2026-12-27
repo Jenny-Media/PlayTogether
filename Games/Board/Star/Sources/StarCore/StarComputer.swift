@@ -5,6 +5,7 @@ extension StarGame {
     /// fewest jumps. Fixed hole and direction order makes equal choices stable.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> StarMove? {
         guard let seat = turn else { return nil }
+        if difficulty == .ultimate { return race(for: seat) }
         let lookAhead = difficulty == .expert || (seatCount == 6 && difficulty == .hard)
         let routes = leadingRoutes(for: seat, difficulty: difficulty, limit: lookAhead ? 5 : 1)
         guard let first = routes.first else { return nil }
@@ -142,6 +143,79 @@ private extension StarPosition {
                     pending.append(next)
                 }
             }
+        }
+        return best
+    }
+}
+
+private extension StarGame {
+    /// Infer which opponents tend to plan ahead solely from public
+    /// moves. Model the most frequent deviation from a direct approach.
+    private func planner(against seat: Int) -> Int? {
+        let start = max(0, moves.count - 4 * seatCount)
+        var past = replay(through: start)
+        var deviations = [Int](repeating: 0, count: seatCount)
+        for move in moves.dropFirst(start) {
+            guard let player = past.turn else { break }
+            if player != seat, let predicted = past.leadingRoutes(for: player, difficulty: .medium, limit: 1).first,
+               predicted.move != move { deviations[player] += 1 }
+            guard past.play(move, by: player) else { break }
+        }
+        guard let rival = deviations.indices.max(by: { deviations[$0] < deviations[$1] }),
+              deviations[rival] >= 2 else { return nil }
+        return rival
+    }
+
+    /// Project complete rotations, retaining several possible plans into
+    /// the next round. Never assume that a bridge survives the other turns.
+    func race(for seat: Int) -> StarMove? {
+        let budget = PracticeBudget()
+        let rivalPlanner = seatCount == 6 ? planner(against: seat) : nil
+        var plans = [(game: StarGame, first: StarMove?, score: Int)]()
+        plans.append((self, nil, 0))
+        var best: StarMove?
+        for round in 0..<budget.limit(seatCount == 6 ? 4 : 3) {
+            var next = [(game: StarGame, first: StarMove?, score: Int)]()
+            let discount = seatCount == 6 ? [100, 84, 64, 44][round] : [100, 72, 48][round]
+            for plan in plans {
+                let width = budget.limit(round == 0 ? (seatCount == 6 ? 16 : 12) : 5)
+                let routes = plan.game.leadingRoutes(for: seat, difficulty: .hard, limit: width)
+                for route in routes {
+                    if budget.shouldStop { return Task.isCancelled ? nil : best ?? routes.first?.move }
+                    let first = plan.first ?? route.move
+                    if route.score == Int.max { return first }
+                    var game = plan.game
+                    guard game.play(route.move, by: seat) else { continue }
+                    var gain = route.score
+                    var biggestReply = 0
+                    for _ in 1..<seatCount {
+                        guard let rival = game.turn, rival != seat else { break }
+                        let policy: BoardDifficulty = seatCount == 2 ? .hard : .medium
+                        guard let reply = game.leadingRoutes(for: rival, difficulty: policy, limit: 1).first else { break }
+                        var move = reply.move
+                        if rival == rivalPlanner && round < 3 && !budget.shouldStop {
+                            move = game.computerMove(difficulty: .expert) ?? move
+                        }
+                        if rival == rivalPlanner, let from = move.path.first, let to = move.path.last {
+                            let home = homeCamp(for: rival)
+                            let advance = from.rotated(by: -home).r - to.rotated(by: -home).r
+                            gain -= 40 * advance
+                        }
+                        guard game.play(move, by: rival) else { break }
+                        biggestReply = max(biggestReply, min(2000, reply.score))
+                    }
+                    if game.winner != nil {
+                        gain = -20_000
+                    } else {
+                        gain -= seatCount == 2 ? biggestReply * 3 / 4 : biggestReply / 6
+                    }
+                    next.append((game, first, plan.score + gain * discount))
+                }
+            }
+            next.sort { $0.score > $1.score }
+            guard let leader = next.first else { break }
+            best = leader.first
+            plans = Array(next.lazy.filter { $0.game.turn == seat }.prefix(budget.limit(8)))
         }
         return best
     }

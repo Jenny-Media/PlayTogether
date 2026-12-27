@@ -1,0 +1,95 @@
+import BoardKit
+
+extension JunqiView {
+    /// Evaluate hidden deployments from legal public evidence only. Unknown
+    /// pieces never acquire a sampled true identity. Weight competing battle
+    /// outcomes by the remaining possibilities at the point of contact.
+    func coveredMove(for seat: Int) -> JunqiMove? {
+        let budget = PracticeBudget()
+        let geometry = board, width = geometry.columns
+        let options = possibleRanks()
+        // Four-arm boards offer two routes to a flag and a teammate to
+        // defend. Favor direct threats over incidental exchanges there.
+        let team = seatCount == 4
+        let rivals = geometry.points.filter { point in
+            guard let owner = pieces[point]?.owner else { return false }
+            return owner % 2 != seat % 2
+        }
+        let flags = rivals.filter { pieces[$0]?.rank == .flag }
+        let goals = flags.isEmpty ? rivals.filter { options[$0].contains(.flag) } : flags
+        let guards = geometry.points.filter { point in
+            pieces[point]?.owner.map { $0 % 2 == seat % 2 } == true && pieces[point]?.rank == .flag
+        }
+        func distance(_ p: Int, to points: [Int]) -> Int {
+            points.map { abs(p / width - $0 / width) + abs(p % width - $0 % width) }.min() ?? 20
+        }
+
+        // An enemy can threaten along straight rails even without being an
+        // engineer. Unrevealed ranks in headquarters are immobile.
+        var reach = [[Int]](repeating: [], count: pieces.count)
+        for p in rivals {
+            guard let owner = pieces[p]?.owner, options[p].contains(where: { $0.mobile }) else { continue }
+            var hypothesis = pieces
+            hypothesis[p] = JunqiPiece(owner: owner, rank: .platoon)
+            for q in geometry.targets(from: p, for: owner, pieces: hypothesis) { reach[q].append(p) }
+        }
+        let intruders = Set(guards.flatMap { reach[$0] })
+        var best: JunqiMove?
+        var top = Int.min
+        for from in geometry.points where pieces[from]?.owner == seat {
+            if budget.shouldStop { return Task.isCancelled ? nil : best }
+            guard let rank = pieces[from]?.rank else { continue }
+            let before = distance(from, to: goals)
+            for to in geometry.targets(from: from, for: seat, pieces: pieces) {
+                let action = JunqiMove.move(from: from, to: to)
+                if flags.contains(to) { return action }
+                let after = distance(to, to: goals)
+                let progress = before - after
+                let defenders = options[to]
+                var wins = 0, stops = 0, exchange = 0
+                for enemy in defenders {
+                    switch JunqiBattle.resolve(rank, against: enemy) {
+                    case .flagCaptured: exchange += 30_000; stops += 1
+                    case .attackerWins: exchange += enemy.material; wins += 1; stops += 1
+                    case .bothRemoved: exchange += enemy.material - rank.material; stops += 1
+                    case .defenderWins: exchange -= rank.material
+                    }
+                }
+                let count = max(1, defenders.count)
+                let survival = defenders.isEmpty ? 100 : wins * 100 / count
+                var value = (team ? 6 : 12) * exchange / count / 10
+                if !defenders.isEmpty { value -= team ? 180 : 30 }
+                if goals.contains(to) { value += 5_000 }
+                if intruders.contains(to) { value += 4_000 * stops / count }
+                if distance(to, to: guards) <= 2 && !defenders.isEmpty { value += (team ? 1400 : 800) * stops / count }
+                if geometry.headquarters.contains(to) && !goals.contains(to) { value -= rank.material }
+
+                var projected = pieces
+                projected[from] = nil
+                projected[to] = pieces[from]
+                let follow = geometry.targets(from: to, for: seat, pieces: projected)
+                let approach = follow.map { distance($0, to: goals) }.min() ?? after
+                var advance = team ? 20 * (after - approach) - 30 * after
+                    : 5 * progress - 12 * after + 35 * (after - approach)
+                if rank == .engineer { advance += (team ? 90 : 140) * progress }
+                if geometry.camps.contains(to) { advance += team ? 80 : 140 }
+                if approach == 0 { advance += team ? 2000 : 900 }
+                if after == 1 { advance += team ? 1800 : 1000 }
+                if approach == 1 { advance += 200 }
+                if progress > 0 { advance += rank.strength * (team ? 5 : 6) }
+                if !geometry.camps.contains(to) {
+                    let risk = reach[to].map { enemy in
+                        let attackers = options[enemy].filter { $0.mobile }
+                        let dangerous = attackers.count { JunqiBattle.resolve($0, against: rank) == .attackerWins }
+                        return rank.material * dangerous / max(1, attackers.count)
+                    }.max() ?? 0
+                    advance -= risk * (team ? 8 : 7) / 10
+                }
+                value += advance * max(team ? 70 : 90, survival) / 100
+                if reversedRecentMove(from: from, to: to) { value -= team ? 160 : 180 }
+                if value > top { top = value; best = action }
+            }
+        }
+        return best
+    }
+}

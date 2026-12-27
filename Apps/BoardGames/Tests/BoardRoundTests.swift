@@ -13,7 +13,7 @@ final class BoardRoundTests: XCTestCase {
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {
         XCTAssertEqual(BoardTitle.chess.difficultyKey, "chess.difficulty")
         XCTAssertEqual(Set(BoardTitle.allCases.map(\.difficultyKey)).count, BoardTitle.allCases.count)
-        XCTAssertEqual(BoardDifficulty.allCases, [.easy, .medium, .hard, .expert])
+        XCTAssertEqual(BoardDifficulty.allCases, [.easy, .medium, .hard, .expert, .ultimate])
         for title in BoardTitle.allCases {
             for level in BoardDifficulty.allCases {
                 var game = title.newRound()

@@ -13,6 +13,20 @@ final class StarGameTests: XCTestCase {
         try JSONDecoder().decode(StarGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testUltimateUsesLegalRoutesWithoutChangingSavedGame() throws {
+        for seats in StarGame.supportedSeatCounts {
+            var game = try XCTUnwrap(StarGame(seatCount: seats))
+            for _ in 0..<seats {
+                let next = try XCTUnwrap(game.computerMove(difficulty: .medium))
+                XCTAssertTrue(game.play(next, by: try XCTUnwrap(game.turn)))
+            }
+            let before = try saved(game)
+            let route = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+            XCTAssertTrue(game.isLegal(route))
+            XCTAssertEqual(game, before)
+        }
+    }
+
     func testExpertPrefersARouteThatLeavesALongerForwardJump() throws {
         var game = StarGame()
         for route in [[111, 103], [6, 15], [115, 111], [15, 28], [114, 105], [9, 17]] {

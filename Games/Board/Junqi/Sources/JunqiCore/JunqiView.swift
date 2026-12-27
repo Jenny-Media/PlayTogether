@@ -210,3 +210,49 @@ extension JunqiView {
         }
     }
 }
+
+extension JunqiView {
+    /// Track possibilities from this player's masked opening and public
+    /// events. Surviving a battle rules out ranks that could not survive it.
+    /// Retain duplicates so ranks with several pieces keep their frequency.
+    func possibleRanks() -> [[JunqiRank]] {
+        let geometry = board
+        var options = [[JunqiRank]](repeating: [], count: pieces.count)
+        for point in geometry.points {
+            guard let piece = opening[point], let owner = piece.owner else { continue }
+            if let known = piece.rank {
+                options[point] = [known]
+                continue
+            }
+            let home = geometry.home(for: owner)
+            options[point] = JunqiRank.armySet.filter { rank in
+                switch rank {
+                case .flag: geometry.headquarters.contains(point)
+                case .mine: home.prefix(10).contains(point)
+                case .bomb: !home.suffix(5).contains(point)
+                default: true
+                }
+            }
+        }
+        for step in history {
+            guard case .moved(let from, let to, let battle) = step.event else { continue }
+            let moving = options[from].filter(\.mobile)
+            let defender = options[to]
+            options[from] = []
+            switch battle {
+            case .attackerWins:
+                options[to] = moving.filter { rank in
+                    defender.contains { JunqiBattle.resolve(rank, against: $0) == .attackerWins }
+                }
+            case .defenderWins:
+                options[to] = defender.filter { rank in
+                    moving.contains { JunqiBattle.resolve($0, against: rank) == .defenderWins }
+                }
+            case .bothRemoved: options[to] = []
+            default: options[to] = moving
+            }
+            for point in step.flags { options[point] = [.flag] }
+        }
+        return options
+    }
+}
