@@ -2,9 +2,11 @@
 
 December 27, 2026 · Swift Release · arm64 macOS
 
-All three win-rate targets passed on the original and held-out openings against the same two-visit KataGo profile. The held-out set gives the better estimate for new games.
+All three win-rate targets passed on both opening sets against the same two-visit KataGo profile. The second set was held out from Ultimate tuning but had already appeared in the [Expert color check](GoExpert.md#equal-level-color-check).
 
-| Board | Target | Previous, original | New, original | Previous, fresh | New, fresh |
+The [later input correction](UltimateCorrections.md#go) reran these openings. The [subsequent validation](ReviewFollowup.md#go) used a third set checked against the available replay archive.
+
+| Board | Target | Previous, original | New, original | Previous, second | New, second |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 9×9 | 75% | 27/64 (42.2%) | 58/64 (90.6%) | 21/64 (32.8%) | 64/64 (100%) |
 | 13×13 | 65% | 14/64 (21.9%) | 59/64 (92.2%) | 18/64 (28.1%) | 62/64 (96.9%) |
@@ -13,19 +15,19 @@ All three win-rate targets passed on the original and held-out openings against 
 | Board and opening set | New 95% interval | Wins as Black / White out of 32 each | Mean point margin, previous → new |
 | --- | ---: | ---: | ---: |
 | 9×9 original | 82.8–96.9% | 29 / 29 | −5.6 → +9.4 |
-| 9×9 fresh | 100–100% | 32 / 32 | −8.9 → +7.4 |
+| 9×9 second | 100–100% | 32 / 32 | −8.9 → +7.4 |
 | 13×13 original | 85.9–98.4% | 28 / 31 | −28.3 → +14.5 |
-| 13×13 fresh | 92.2–100% | 32 / 30 | −19.7 → +15.0 |
+| 13×13 second | 92.2–100% | 32 / 30 | −19.7 → +15.0 |
 | 19×19 original | 100–100% | 32 / 32 | −59.8 → +32.9 |
-| 19×19 fresh | 81.2–95.3% | 25 / 32 | −52.4 → +30.3 |
+| 19×19 second | 81.2–95.3% | 25 / 32 | −52.4 → +30.3 |
 
-All seven 19×19 losses were as Black on fresh openings. Its 78.1% win rate in that seat still beat the 60% target. The 21.9 percentage point color gap on this set warrants monitoring. Across both sets the gap was 10.9 points.
+All seven 19×19 losses were as Black on the second set. Its 78.1% win rate in that seat still beat the 60% target. The 21.9 percentage point color gap on this set warrants monitoring. Across both sets the gap was 10.9 points.
 
 ## Effect of playing on after a pass
 
 Ultimate continued after an opponent pass in 57 of 384 games. Replaying the unmarked area score confirmed it was behind each time it declined a pass. It won 50 of those games. An immediate pass in those positions would have ended the game with a loss under these benchmark rules.
 
-| Board | Continued, original + fresh | Won after continuing | Longest consecutive replies to passes |
+| Board | Continued, original + second | Won after continuing | Longest consecutive replies to passes |
 | --- | ---: | ---: | ---: |
 | 9×9 | 23 | 21 | 4 |
 | 13×13 | 19 | 16 | 10 |
@@ -49,7 +51,7 @@ A regression test replays opening seed 21212 on 9×9. Black trailed by 3½ point
 
 ## Comparison design
 
-For each opening set and size, both players took both colors from 32 distinct four-stone openings. We rebuilt the previous Ultimate at `4e95db5`. All 192 previous games at offset 16,384 reproduced the original replay files byte for byte. The second set at offset 20,000 had no overlapping layouts and was held out from tuning. Both builds played both sets, totaling 768 games. The win targets apply separately to each board size. There were no draws.
+For each opening set and size, both players took both colors from 32 distinct four-stone openings. We rebuilt the previous Ultimate at `4e95db5`. All 192 previous games at offset 16,384 reproduced the original replay files byte for byte. The second set at offsets 20,000–20,031 was disjoint from the first. All 32 layouts per size were repeats from the Expert comparison at offsets 19,968–20,223 with the same generator. Both builds played both sets, totaling 768 games. The win targets apply separately to each board size. There were no draws.
 
 The opponent was the same KataGo 1.19.0 Eigen CPU executable, one thread, two visits, six-block network, fixed symmetry and both seeds set to `BoardBenchmark`. There was no resignation or pondering. Rules were area scoring, positional superko, no suicide and 7½ komi. We checked the hashes against the [original benchmark](Ultimate.md) artifacts.
 

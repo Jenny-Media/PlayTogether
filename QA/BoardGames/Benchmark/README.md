@@ -1,12 +1,14 @@
 # Board Games strength benchmark
 
-See the [Ultimate corrections and matched results](UltimateCorrections.md) for Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
+See the [latest results](ReviewFollowup.md) for Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [previous results](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
+
+Go Ultimate comparisons require the native weights in `GoCore_GoCore.bundle` beside the executable. Both the native and external runners check the model checksum and load the evaluator before playing. Missing or invalid weights produce exit code 2 without creating a result folder. Lower levels and offline report verification remain available without the weights.
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
 See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) covers current Ultimate strength for those games.
 
-The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Go Ultimate against KataGo](GoUltimate.md) for the current Go results and the [six-game Ultimate report](Ultimate.md) for the earlier measurements. Keep new acceptance ranges separate from the development and validation positions in both reports.
+The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Go Ultimate against KataGo](GoUltimate.md) and the [six-game Ultimate report](Ultimate.md) for earlier measurements. Keep new acceptance ranges separate from the development and validation positions in these reports.
 
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
@@ -37,6 +39,8 @@ The commands above are repeatable checks. For a matched comparison, use the same
 For a fresh validation, reserve an unused range **for each mode** before tuning. Record the mode, generator revision, `--skip`, `--pairs` and purpose. Check earlier reports and local runs, including development trials and external matches. A run uses the zero-based offsets from `skip` through `skip + pairs - 1`. With the same generator, an interval overlaps a previous run if they share even one offset. If the generator changed, compare the actual layouts.
 
 For example, [the first external comparison](ExternalResults.md) already used 14,336–14,463 in Chess, Xiangqi and Gomoku and 14,336–14,367 on each Go size. Higher offsets also appear in [Go Expert](GoExpert.md), [Ultimate](Ultimate.md), [Go Ultimate](GoUltimate.md) and the [defense follow-up](Defense.md). Reusing these ranges is useful for regression checks. Label the results as repeats.
+
+All three Go sizes have also used offsets 26,624–26,655 in the [latest validation](ReviewFollowup.md#go). Reserve a different range for the next independent check.
 
 `--skip` counts distinct layouts. Different move orders reaching the same board count once. The generator stops with an error if 50,000 seeds do not yield enough distinct positions. Beginner runs with `--from-start` vary learner seeds on the normal starting board.
 

@@ -8,6 +8,8 @@ Build from the repository root with Swift 6. The package and tests require no en
 
 These examples reuse the [original opening sets](ExternalResults.md). For new validation, [reserve unused openings for each mode](README.md#choosing-openings) and change the offsets below.
 
+For Go Ultimate, including the default five-level run, keep the native `GoCore_GoCore.bundle` beside `BoardBenchmark`. The runner checks those weights separately from the six-block network passed to KataGo.
+
 ```sh
 swift test -c release --package-path QA/BoardGames/Benchmark
 bench=QA/BoardGames/Benchmark/.build/release/BoardBenchmark

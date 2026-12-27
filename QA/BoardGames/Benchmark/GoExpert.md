@@ -48,21 +48,38 @@ None of the point-margin changes is conclusive. The native improvement does not 
 
 ## Reproduction
 
-Run from the repository root. The native command pools all openings in each mode before applying its checks. The recorded run split larger modes into consecutive ranges for runtime and recomputed scores and intervals from the pooled pairs.
+These measurements used the four-level runner at `03b839c`. From the repository root, prepare two temporary copies of that revision. Replace only the baseline selector. The earlier selector predates Ultimate and cannot be compiled against the five-level BoardKit.
 
 ```sh
-swift test -c release --package-path Games/Board/Go
-swift test -c release --package-path QA/BoardGames/Benchmark
-bench=QA/BoardGames/Benchmark/.build/release/BoardBenchmark
-out=$(mktemp -d) || exit 1
-"$bench" --games go9,go13,go19 --match expert --skip 18432 --pairs 1024 \
-  --check --check-target --max-go-gap 15 --output "$out/native"
-
-for game in go9 go13 go19; do
-  "$bench" external --game "$game" --engine katago --binary "$katago" --network "$go_net" \
-    --visits 2 --level expert --skip 16384 --pairs 64 --output "$out/$game"
+set -eu
+work=$(mktemp -d)
+for revision in baseline candidate; do
+  mkdir "$work/$revision"
+  git archive 03b839c Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+    tar -x -C "$work/$revision"
 done
-"$bench" external report "$out"/go*/ > "$out/external.csv"
+selector=Games/Board/Go/Sources/GoCore/GoComputer.swift
+git show "6f3640c:$selector" > "$work/baseline/$selector"
 ```
 
-For a comparable external baseline, use the same benchmark sources and restore only `Games/Board/Go/Sources/GoCore/GoComputer.swift` from `6f3640c` in a separate checkout before building. Keep engine and network hashes identical. Earlier reports without the symmetry setting used a different evaluation configuration.
+Set `katago` and `go_net` to absolute paths for the same [reference engine and weights](External.md) in both runs. Earlier reports without the symmetry setting used a different evaluation configuration. The native command pools the openings in each mode. The recorded run combined consecutive batches and recomputed scores and intervals from the pooled pairs.
+
+```sh
+for revision in baseline candidate; do
+  (
+    cd "$work/$revision"
+    swift test -c release --package-path QA/BoardGames/Benchmark
+    bench=QA/BoardGames/Benchmark/.build/release/BoardBenchmark
+    if [ "$revision" = candidate ]; then
+      swift test -c release --package-path Games/Board/Go
+      "$bench" --games go9,go13,go19 --match expert --skip 18432 --pairs 1024 \
+        --check --check-target --max-go-gap 15 --output native
+    fi
+    for game in go9 go13 go19; do
+      "$bench" external --game "$game" --engine katago --binary "$katago" --network "$go_net" \
+        --visits 2 --level expert --skip 16384 --pairs 64 --output "$game"
+    done
+    "$bench" external report go9 go13 go19 > external.csv
+  )
+done
+```
