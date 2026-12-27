@@ -99,8 +99,11 @@ extension JunqiView {
                     // Keep this exposure separate from the future route bonus.
                     value -= risk * (team ? 8 : 7) / 10
                 }
-                // Only a surviving attacker can use the projected route.
-                value += advance * survival / 100
+                // Only survivors can use the route. In team play a failed
+                // attack makes no progress, so retain the original distance
+                // cost instead of rewarding the loss of a distant piece.
+                let stalled = team ? -30 * before : 0
+                value += (advance * survival + stalled * (100 - survival)) / 100
                 if reversedRecentMove(from: from, to: to) { value -= team ? 160 : 180 }
                 if value > top { top = value; best = action }
             }

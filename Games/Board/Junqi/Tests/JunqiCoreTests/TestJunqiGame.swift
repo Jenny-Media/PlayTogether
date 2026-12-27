@@ -325,6 +325,26 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertNotEqual(try XCTUnwrap(view.computerMove(difficulty: .ultimate)), .move(from: 54, to: 34))
     }
 
+    func testTeamHiddenDoesNotTreatLosingADistantPieceAsProgress() throws {
+        var random = Repeatable(seed: 13)
+        var game = JunqiGame(variant: .teamHidden, using: &random)
+        let board = JunqiBoard(variant: .teamHidden)
+        for seat in 0..<4 {
+            XCTAssertTrue(game.play(.deploy(board.deployment(for: seat, using: &random)), by: seat))
+        }
+        for (from, to) in [(193,211), (122,123), (93,193), (148,131), (197,213), (107,112),
+                           (42,59), (147,146), (264,247), (123,107), (59,75), (146,214)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = try roundTrip(game.view(for: 0))
+        XCTAssertEqual(view.pieces[213]?.rank, .platoon)
+        XCTAssertNil(view.pieces[214]?.rank)
+        let defenders = view.possibleRanks()[214]
+        XCTAssertFalse(defenders.isEmpty)
+        XCTAssertTrue(defenders.allSatisfy { JunqiBattle.resolve(.platoon, against: $0) == .defenderWins })
+        XCTAssertNotEqual(try XCTUnwrap(view.computerMove(difficulty: .ultimate)), .move(from: 213, to: 214))
+    }
+
     private func firstHiddenDeal() -> JunqiGame {
         var game = JunqiGame(variant: .hidden, startingSeat: 0)
         XCTAssertTrue(game.play(.deploy([
