@@ -77,37 +77,76 @@ struct YashiEnvironmentButton: View {
     @Environment(\.dismissImmersiveSpace) private var dismiss
     @State private var failed = false
 
-    var body: some View {
-        Button {
-            guard !study.transitioning else { return }
-            study.transitioning = true
-            Task { @MainActor in
-                defer { study.transitioning = false }
-                if study.visible {
-                    await dismiss()
-                } else {
-                    switch await open(id: YashiStudy.spaceID) {
-                    case .opened, .userCancelled: break
-                    default: failed = true
-                    }
+    var segmented = false
+
+    private func toggle() {
+        guard !study.transitioning else { return }
+        study.transitioning = true
+        Task { @MainActor in
+            defer { study.transitioning = false }
+            if study.visible {
+                await dismiss()
+            } else {
+                switch await open(id: YashiStudy.spaceID) {
+                case .opened, .userCancelled: break
+                default: failed = true
                 }
             }
-        } label: {
-            Label {
-                if study.visible { Text("退出雅室", tableName: "Yashi") }
-                else { Text("雅室", tableName: "Yashi") }
-            } icon: { Image(systemName: study.visible ? "visionpro" : "mountain.2") }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if segmented {
+                HStack(spacing: 2) {
+                    segment(false)
+                    segment(true)
+                }
+            } else {
+                Button(action: toggle) {
+                    Label {
+                        if study.visible { Text("退出雅室", tableName: "Yashi") }
+                        else { Text("雅室", tableName: "Yashi") }
+                    } icon: { Image(systemName: study.visible ? "visionpro" : "mountain.2") }
+                }
+                .accessibilityIdentifier("yashi-environment")
+            }
         }
         .disabled(study.transitioning)
-        .accessibilityIdentifier("yashi-environment")
         .alert(Text("无法打开雅室", tableName: "Yashi"), isPresented: $failed) { Button("关闭") {} }
     }
+    private func segment(_ immersive: Bool) -> some View {
+        let active = study.visible == immersive
+        return Button { if !active { toggle() } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: immersive ? "mountain.2" : "visionpro")
+                if immersive { Text("雅室", tableName: "Yashi") }
+                else { Text("透视", tableName: "Yashi") }
+            }
+            .font(.headline)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 54)
+            .background(.white.opacity(active ? 0.25 : 0), in: Capsule())
+            .overlay { Capsule().strokeBorder(.white.opacity(active ? 0.7 : 0)) }
+            .contentShape(.interaction, Capsule())
+            .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityLabel(immersive ? Text("雅室", tableName: "Yashi") : Text("透视", tableName: "Yashi"))
+        .accessibilityHint(!immersive && !active ? Text("退出雅室", tableName: "Yashi") : Text(verbatim: ""))
+        .accessibilityIdentifier(active ? "yashi-active-environment" : "yashi-environment")
+    }
+
 }
 
 /// A reference to the rendered desk, never to a board, player, or match.
 /// While entering the study the window desk stays visible until conversion succeeds.
 @MainActor final class YashiMount {
     weak var window: YashiDeskModel?
+    let studio: Bool
+
+    init(studio: Bool = false) { self.studio = studio }
 }
 
 /// Windows have finite bounds. In the study we can extend the same desk
@@ -117,13 +156,13 @@ struct YashiEnvironmentButton: View {
     private weak var source: YashiDeskModel?
     private var lastPose: simd_float4x4?
     private let extended = YashiDeskModel()
+    private lazy var cup = YashiInterior.cup(wood: extended.walnut)
 
     required init() {
         super.init()
         extended.fit(width: 4.95, depth: 1.84, unit: 1)
         extended.position.y = -0.33
         addChild(extended)
-        let cup = YashiInterior.cup(wood: extended.walnut)
         cup.position = [1.029,0.044,0.001]
         cup.scale = .init(repeating: 1.21)
         addChild(cup)
@@ -131,13 +170,14 @@ struct YashiEnvironmentButton: View {
     }
 
     func update(_ mounts: [UUID:YashiMount]) {
-        guard mounts.count == 1, let window = mounts.values.first?.window, window.scene != nil,
+        guard mounts.count == 1, let mount = mounts.values.first, let window = mount.window, window.scene != nil,
               let pose = window.transformMatrix(relativeTo: .immersiveSpace) else {
             detach()
             return
         }
         if source !== window {
             detach()
+            cup.position.x = mount.studio ? 1.56 : 1.029
             source = window
             window.isEnabled = false
         }

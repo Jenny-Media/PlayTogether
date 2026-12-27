@@ -1,0 +1,402 @@
+import BoardKit
+import GoCore
+import RealityKit
+import StarCore
+import SwiftUI
+
+/// Keep exactly one live display. The rail and the commands observe the chosen
+/// title immediately. Only the decorative hinge waits to exchange its pieces.
+@MainActor final class YashiDisplay {
+    let root = Entity()
+    private(set) var current: YashiCase?
+    private var locale: Locale?
+
+    func show(_ title: BoardTitle, locale: Locale, animate: Bool) async {
+        guard !Task.isCancelled else { return }
+        if let current, current.game == title, self.locale == locale {
+            current.setOpen(true, animated: animate)
+            return
+        }
+        let exchange = current != nil && animate
+        if exchange {
+            current?.setOpen(false, animated: true)
+            do { try await Task.sleep(for: .milliseconds(155)) } catch { return }
+        }
+        guard !Task.isCancelled else { return }
+        let next = YashiCase(title, locale: locale)
+        current?.base.removeFromParent()
+        current = next
+        self.locale = locale
+        if exchange { next.setOpen(false, animated: false) }
+        root.addChild(next.base)
+        if exchange { next.setOpen(true, animated: true) }
+    }
+}
+
+private struct YashiCaseStage: View {
+    let title: BoardTitle
+    let span: CGFloat
+    let shifted: Bool
+    let covered: Bool
+    @Environment(\.physicalMetrics) private var metrics
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(YashiStudy.self) private var study
+    @State private var mount = YashiMount(studio: true)
+    @State private var id = UUID()
+    @State private var display = YashiDisplay()
+
+    private struct Selection: Equatable {
+        let game: BoardTitle
+        let locale: Locale
+        let reduced: Bool
+    }
+
+    var body: some View {
+        ZStack {
+            YashiDesk(unit: span, width: span * 2.36, depth: span * 1.48, mount: mount)
+                .frame(width: span * 2.36, height: span * 1.48)
+                .offset(y: span * 0.355)
+                .onAppear { study.gameTables[id] = mount }
+                .onDisappear {
+                    mount.window?.isEnabled = true
+                    study.gameTables.removeValue(forKey: id)
+                }
+            ZStack {
+                RoundedRectangle(cornerRadius: span * 0.052)
+                    .fill(.black.opacity(0.53))
+                    .frame(width: span * 1.075, height: span * 0.54)
+                    .blur(radius: span * 0.033)
+                    .offset(x: span * 0.028, y: span * 0.02)
+                    .offset(z: 0.5)
+                RealityView { content in
+                    content.add(display.root)
+                    content.add(YashiCraft.windowLight())
+                } update: { _ in
+                    let scale = Float(metrics.convert(span, to: .meters))
+                    display.root.scale = [scale * 1.065, scale, scale]
+                }
+                .frame(width: span, height: span)
+                .task(id: Selection(game: title, locale: locale, reduced: reduceMotion)) {
+                    await display.show(title, locale: locale, animate: !reduceMotion && !covered)
+                }
+            }
+            .offset(x: shifted ? -span * 0.67 : 0)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: shifted)
+        }
+        .frame(width: span, height: span)
+        .rotation3DEffect(.degrees(48), axis: (x: 1, y: 0, z: 0))
+        .offset(z: span * 0.22)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: View {
+    @Binding var title: BoardTitle
+    @Binding var setup: Bool
+    let hasResume: Bool
+    @ViewBuilder var header: () -> Header
+    @ViewBuilder var options: () -> Options
+    @ViewBuilder var resume: () -> Resume
+    @ViewBuilder var actions: () -> Actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.yashiCovered) private var covered
+    @State private var editingOptions = false
+
+    private var blocked: Bool { covered || editingOptions }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let h = min(proxy.size.height, proxy.size.width * 0.81, 1060)
+            let width = min(proxy.size.width - 50, h * 1.33)
+            let span = h * 0.423
+            let railTop = h * 0.628
+            let footerDepth = blocked ? 0 : span * 0.97
+            ZStack(alignment: .top) {
+                if !blocked {
+                    YashiCaseStage(title: title, span: span, shifted: setup, covered: blocked)
+                        .position(x: proxy.size.width / 2, y: h * 0.543)
+                }
+                header().frame(height: 78).offset(y: max(0, h * 0.079 - 39))
+                if setup {
+                    options()
+                        .frame(width: min(width * 0.46, 540), height: railTop - max(120, h * 0.185) - 20)
+                        .position(x: proxy.size.width / 2 + width * 0.245, y: (railTop + max(120, h * 0.185) - 20) / 2)
+                        .offset(z: blocked ? 0 : span * 0.47)
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                        .onPreferenceChange(YashiSetupCovered.self) { editingOptions = $0 }
+                        .onDisappear { editingOptions = false }
+                } else {
+                    Button {
+                        setup = true
+                    } label: {
+                        Color.white.opacity(0.001)
+                            .frame(width: span * 1.08, height: span * 0.87)
+                            .contentShape(.interaction, .rect(cornerRadius: 38))
+                            .contentShape(.hoverEffect, .rect(cornerRadius: 38))
+                            .hoverEffect()
+                    }
+                    .buttonStyle(.plain)
+                    .position(x: proxy.size.width / 2, y: h * 0.438)
+                    .offset(z: blocked ? 0 : span * 0.54)
+                    .accessibilityLabel(Text(title.name))
+                    .accessibilityHint("对局设置")
+                    .accessibilityIdentifier("yashi-open-case")
+                }
+                YashiRail(title: title, height: h * 0.128, open: setup) { game in
+                    if title == game { setup = true } else { title = game }
+                }
+                .frame(width: min(width * 0.745, 966))
+                .offset(y: railTop - h * 0.023).offset(z: footerDepth)
+                actions()
+                    .frame(width: h * 0.685, height: min(78, h * 0.082))
+                    .offset(y: h * 0.752)
+                    .offset(z: footerDepth)
+                if hasResume && !setup {
+                    ScrollView {
+                        resume().frame(maxWidth: .infinity)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(width: width * 0.29, height: h * 0.39)
+                    .position(x: proxy.size.width / 2 - width * 0.327, y: h * 0.405)
+                    .offset(z: blocked ? 0 : span * 0.41)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.26), value: setup)
+            .frame(width: proxy.size.width, height: h, alignment: .top)
+            .frame(maxHeight: .infinity)
+        }
+    }
+}
+
+struct YashiSetupCovered: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = nextValue() || value
+    }
+}
+
+private struct YashiRail: View {
+    let title: BoardTitle
+    let height: CGFloat
+    let open: Bool
+    let pick: (BoardTitle) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var rail
+    static let games: [BoardTitle] = [.gomoku, .go, .star, .xiangqi, .chess, .junqi]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.games, id: \.self) { game in
+                let selected = game == title
+                Button {
+                    pick(game)
+                } label: {
+                    VStack(spacing: 2) {
+                        YashiTokenIcon(game: game)
+                            .frame(height: height * 0.5)
+                            .shadow(color: .black.opacity(0.52), radius: 5, y: 4)
+                        Text(game.name)
+                            .font(.system(size: min(28, height * 0.18), weight: .semibold, design: .serif))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 7)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(.interaction, .rect(cornerRadius: 28))
+                    .contentShape(.hoverEffect, .rect(cornerRadius: 28))
+                    .hoverEffect()
+                }
+                .buttonStyle(.plain)
+                .background {
+                    if selected {
+                        let shape = RoundedRectangle(cornerRadius: height * 0.22)
+                        shape.fill(
+                            .linearGradient(
+                                colors: [
+                                    Color(red: 0.28, green: 0.51, blue: 0.36), Color(red: 0.067, green: 0.21, blue: 0.14),
+                                ],
+                                startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
+                        .overlay {
+                            shape.strokeBorder(.white.opacity(0.32), lineWidth: 7)
+                                .blur(radius: 7).clipShape(shape)
+                        }
+                        .overlay { shape.strokeBorder(Color(red: 0.83, green: 1, blue: 0.82), lineWidth: 2.5) }
+                        .matchedGeometryEffect(id: "selected", in: rail)
+                    }
+                }
+                .accessibilityLabel(Text(game.name))
+                .accessibilityHint(selected && !open ? Text("对局设置") : Text("选择棋类"))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("choose-" + game.rawValue)
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.26), value: title)
+        .padding(height * 0.069)
+        .frame(height: height)
+        .background(.black.opacity(0.25), in: .rect(cornerRadius: height * 0.4))
+        .glassBackgroundEffect(in: .rect(cornerRadius: height * 0.4))
+        .overlay {
+            RoundedRectangle(cornerRadius: height * 0.4)
+                .strokeBorder(.white.opacity(0.49), lineWidth: 1.8).allowsHitTesting(false)
+        }
+    }
+}
+
+/// Only the small rail emblems use the approved atlas. The open case has
+/// independent meshes, illumination and binocular depth.
+struct YashiTokenIcon: View {
+    let game: BoardTitle
+    static let icons: [BoardTitle: UIImage] = {
+        guard let image = YashiCraft.image("CaseIcons")?.cgImage else { return [:] }
+        let rects: [BoardTitle: CGRect] = [
+            .go: CGRect(x: 538, y: 102, width: 456, height: 391),
+            .star: CGRect(x: 1032, y: 128, width: 454, height: 318),
+            .xiangqi: CGRect(x: 20, y: 589, width: 519, height: 343),
+            .chess: CGRect(x: 585, y: 506, width: 325, height: 456),
+            .junqi: CGRect(x: 998, y: 583, width: 527, height: 338),
+        ]
+        return rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
+    }()
+
+    var body: some View {
+        if game == .gomoku {
+            GeometryReader { proxy in
+                let height = proxy.size.height
+                ForEach(0..<5, id: \.self) { i in
+                    let d = height * (0.441 - CGFloat(i) * 0.025)
+                    Ellipse()
+                        .fill(
+                            .radialGradient(
+                                colors: [.gray, .black, Color(white: 0.15)], center: UnitPoint(x: 0.39, y: 0.25),
+                                startRadius: 0, endRadius: d * 0.59)
+                        )
+                        .frame(width: d, height: d * 0.70)
+                        .overlay { Ellipse().strokeBorder(.white.opacity(0.26), lineWidth: 1) }
+                        .position(
+                            x: proxy.size.width / 2 + CGFloat(i - 2) * height * 0.29,
+                            y: height * (0.81 - CGFloat(i) * 0.157))
+                }
+            }
+        } else if let image = Self.icons[game] {
+            Image(uiImage: image).resizable().scaledToFit()
+        } else {
+            Image(systemName: "square.grid.3x3")
+        }
+    }
+}
+
+struct YashiRoomActions: View {
+    let setup: Bool
+    let create: () -> Void
+    let join: () -> Void
+
+    var body: some View {
+        GeometryReader { frame in
+            HStack(spacing: frame.size.width * 0.035) {
+                room("创建房间", image: "plus", host: true, action: create)
+                room("加入房间", image: "door.left.hand.open", host: false, action: join)
+                    .accessibilityHint("附近房间或邀请码")
+            }
+            .font(.system(size: frame.size.height * 0.412, weight: .semibold, design: .serif))
+        }
+    }
+
+    private func room(
+        _ title: LocalizedStringKey, image: String, host: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: image)
+                .lineLimit(1).minimumScaleFactor(0.66)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    host ? Color(red: 0.08, green: 0.29, blue: 0.19).opacity(0.86) : Color.black.opacity(0.34),
+                    in: Capsule()
+                )
+                .overlay {
+                    Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 8)
+                        .blur(radius: 7).clipShape(Capsule())
+                }
+                .overlay { Capsule().strokeBorder(.white.opacity(0.64), lineWidth: 2) }
+                .contentShape(.interaction, Capsule())
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .glassBackgroundEffect(in: Capsule())
+        .accessibilityIdentifier(host ? "board-create" : (setup ? "setup-join" : "board-join"))
+    }
+}
+
+/// Keep every alternative legible against both light and dark surroundings.
+/// Buttons retain independent targets and selected-state announcements.
+private struct YashiChoices<Value: Hashable>: View {
+    let label: LocalizedStringKey
+    let values: [Value]
+    @Binding var selection: Value
+    let name: (Value) -> Text
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let row = textSize > .xLarge ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 5))
+        row {
+            ForEach(values, id: \.self) { value in
+                let active = value == selection
+                Button {
+                    selection = value
+                } label: {
+                    name(value)
+                        .font(.subheadline.weight(active ? .bold : .medium))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(.white.opacity(active ? 0.2 : 0), in: Capsule())
+                        .contentShape(.interaction, Capsule())
+                        .contentShape(.hoverEffect, Capsule())
+                        .hoverEffect()
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(.black.opacity(0.22), in: .rect(cornerRadius: 26))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct YashiSizeOptions: View {
+    @Binding var goSize: GoSize
+
+    var body: some View {
+        YashiChoices(label: "棋盘大小", values: GoSize.allCases, selection: $goSize) { Text(verbatim: $0.label) }
+            .accessibilityIdentifier("go-size")
+    }
+}
+
+struct YashiPlayerOptions: View {
+    @Binding var players: Int
+
+    var body: some View {
+        YashiChoices(label: "对弈人数", values: Array(StarGame.supportedSeatCounts), selection: $players) { Text("\($0) 人") }
+            .accessibilityIdentifier("player-count")
+    }
+}
+
+struct YashiDifficultyOptions: View {
+    let title: BoardTitle
+    @AppStorage private var difficulty: BoardDifficulty
+
+    init(title: BoardTitle) {
+        self.title = title
+        _difficulty = AppStorage(wrappedValue: .medium, title.difficultyKey)
+    }
+
+    var body: some View {
+        YashiChoices(label: "陪练难度", values: BoardDifficulty.allCases, selection: $difficulty) { Text($0.homeName) }
+            .accessibilityIdentifier(title.rawValue + "-difficulty")
+    }
+}

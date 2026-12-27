@@ -8,13 +8,14 @@ import XCTest
         #endif
     }
 
-    private func launch(_ scene: String? = nil) -> XCUIApplication {
+    private func launch(_ scene: String? = nil, compact: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
         app.launchEnvironment["BOARD_HOST_TEST"] = UUID().uuidString
         if let scene { app.launchEnvironment["YASHI_SCENE"] = scene }
+        if compact { app.launchArguments.append("--compact") }
         app.launch()
         return app
     }
@@ -25,9 +26,52 @@ import XCTest
         button.tap()
     }
 
+    func testCaseSwitchingAndSetupRail() {
+        let app = launch()
+        let go = app.buttons["choose-go"]
+        let open = app.buttons["yashi-open-case"]
+        XCTAssertTrue(open.waitForExistence(timeout: 12))
+        XCTAssertTrue(go.isSelected)
+        let rail = go.frame
+        for title in ["star", "junqi", "chess", "xiangqi", "gomoku", "go"] {
+            let button = app.buttons["choose-" + title]
+            tap("choose-" + title, in: app)
+            XCTAssertTrue(button.isSelected, title)
+            XCTAssertEqual(open.label, button.label)
+            XCTAssertFalse(app.buttons["mode-local"].exists)
+            XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
+        }
+        tap("choose-go", in: app)
+        tap("mode-local", in: app)
+        tap("choose-gomoku", in: app)
+        XCTAssertTrue(app.buttons["mode-local"].isSelected)
+        XCTAssertEqual(go.frame.midY, rail.midY, accuracy: 1)
+        tap("setup-start", in: app)
+        XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 10))
+        tap("match-leave", in: app)
+        // An untouched local round returns directly without a discard prompt.
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["choose-gomoku"].isSelected)
+    }
+
+    func testCompactSetupKeepsSelectedRules() {
+        let app = launch("home", compact: true)
+        tap("choose-junqi", in: app)
+        tap("yashi-open-case", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["junqi-variant"].wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(app.buttons["setup-start"].isHittable)
+        tap("choose-go", in: app)
+        tap("mode-local", in: app)
+        tap("9×9", in: app)
+        tap("setup-start", in: app)
+        XCTAssertTrue(app.buttons["go-point-8-8"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["go-point-9-9"].exists)
+    }
+
     func testHomeGameAndFirstMove() {
         let app = launch()
         tap("choose-gomoku", in: app)
+        tap("yashi-open-case", in: app)
         tap("mode-local", in: app)
         tap("setup-start", in: app)
         for id in ["point-7-7", "point-3-4", "point-12-10"] {
@@ -54,11 +98,12 @@ import XCTest
         let app = launch()
         tap("yashi-environment", in: app)
         let environment = app.buttons["yashi-environment"]
-        XCTAssertTrue(environment.wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        XCTAssertTrue(environment.wait(for: \.label, toEqual: "透视", timeout: 10))
         for (title, point) in [("chess", "chess-point-7-0"), ("xiangqi", "xq-point-9-0"),
                                ("junqi", "jq-point-30"), ("star", "star-point--4-6"),
                                ("go", "go-point-0-0")] {
             tap("choose-" + title, in: app)
+            tap("yashi-open-case", in: app)
             tap("mode-local", in: app)
             tap("setup-start", in: app)
             XCTAssertTrue(app.buttons[point].waitForExistence(timeout: 10), title)
@@ -346,7 +391,7 @@ import XCTest
     func testHomeEditorsReturnToShelf() {
         let app = launch()
         tap("yashi-environment", in: app)
-        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "透视", timeout: 10))
         tap("game-language", in: app)
         tap("language-close", in: app)
         tap("board-nickname", in: app)
@@ -362,10 +407,10 @@ import XCTest
     func testRoomFlowInsideStudy() {
         let app = launch()
         tap("yashi-environment", in: app)
-        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "透视", timeout: 10))
         checkHostRecovery(in: app)
         checkBrowser(in: app)
-        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "退出雅室", timeout: 10))
+        XCTAssertTrue(app.buttons["yashi-environment"].wait(for: \.label, toEqual: "透视", timeout: 10))
     }
 
     private func checkBrowser(in app: XCUIApplication) {
@@ -373,6 +418,7 @@ import XCTest
         XCTAssertTrue(app.textFields["nearby-code"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["nearby-scan"].exists)
         tap("nearby-leave", in: app)
+        tap("choose-chess", in: app)
         tap("choose-chess", in: app)
         tap("mode-nearby", in: app)
         tap("setup-join", in: app)
@@ -404,12 +450,12 @@ import XCTest
     private func checkHostRecovery(in app: XCUIApplication) {
         tap("board-create", in: app)
         tap("room-change-game", in: app)
-        tap("choose-go", in: app)
+        tap("choose-xiangqi", in: app)
         tap("lobby-apply", in: app)
         tap("room-suspend", in: app)
         tap("confirm-suspend-room", in: app)
         XCTAssertTrue(app.buttons["home-resume-room"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["home-resume-room"].label.contains("围棋"))
+        XCTAssertTrue(app.buttons["home-resume-room"].label.contains("中国象棋"))
         tap("home-resume-room", in: app)
         tap("nearby-leave", in: app)
         tap("confirm-end-room", in: app)

@@ -106,7 +106,22 @@ struct BoardGamesRoot: View {
     }()
     @AppStorage("board.lastHostedTitle" + BoardGamesRoot.hostTestSuffix)
     private var lastHostedTitle = BoardTitle.gomoku
+    #if os(visionOS)
+    @State private var selected: BoardTitle = .go
+
+    #if DEBUG && targetEnvironment(simulator)
+    init(access: BoardAccess, initialURL: URL? = nil, preview: BoardTitle? = nil) {
+        self.access = access
+        self.initialURL = initialURL
+        if let preview, BoardAccess.isolatedHostFixture {
+            _selected = State(initialValue: preview)
+            _setup = State(initialValue: ProcessInfo.processInfo.arguments.contains("--show-setup"))
+        }
+    }
+    #endif
+    #else
     @State private var selected: BoardTitle = .gomoku
+    #endif
     @State private var nearby = GroupSession.forGroups(
         recovery: .keychain(
             service: (Bundle.main.bundleIdentifier ?? BoardPolicy.productNamespace) + ".host" + BoardGamesRoot.hostTestSuffix,
@@ -304,7 +319,13 @@ struct BoardGamesRoot: View {
     }
 
     private var defaultHostedRound: BoardRound {
+        #if os(visionOS)
+        let rules = HomeRules(selected, players: players, variant: variant, goSize: goSize,
+                              mode: setup ? preferredMode : .nearby)
+        return GroupSetup(selected, players: rules.players, variant: rules.variant, goSize: rules.goSize).round
+        #else
         GroupSetup(lastHostedTitle, players: players, variant: variant, goSize: goSize).round
+        #endif
     }
 
     private func discardRoom(_ preview: BoardHostSave) {

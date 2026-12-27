@@ -117,148 +117,150 @@ struct BoardHome: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        #if os(visionOS)
+        shelf
+        #else
         if setup {
             HomeGameSetup(title: $title, players: $players, variant: $variant, goSize: $goSize,
                           mode: $mode, access: access, cancel: { setup = false },
                           purchase: purchase, join: { join(.browse(title)) }, launch: launch)
         } else {
-            BoardPanes {
-                #if os(visionOS)
-                yashiHome
-                #else
-                home
-                #endif
-            } first: { fold in
-                BoardPaneScroll { size in
-                    header(wide: true, folded: true)
-                    HomeGameGrid(selection: nil, wide: fold == .tabletop,
-                                 artHeight: fold.tileHeight(in: size)) { choice in
-                        title = choice
-                        setup = true
-                    }
-                }
-            } second: { _ in
-                BoardPaneScroll { _ in
-                    savedRoom
-                    if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
-                        Button { resume(recent) } label: { HomeResumeCard(entry: recent).id(recent.id) }
-                            .buttonStyle(.plain).accessibilityIdentifier("continue-practice")
-                    }
-                    if !access.practiceLibrary.isEmpty {
-                        Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
-                            .frame(minHeight: 44).accessibilityIdentifier("all-practice")
-                    }
-                    HStack {
-                        Text("附近对弈").font(.title2.bold())
-                        Spacer()
-                        BoardNicknameButton()
-                    }
-                    VStack(spacing: 14) {
-                        roomActions
-                        Divider()
-                        #if !os(visionOS)
-                        Button { join(.scan) } label: {
-                            Label("扫描邀请二维码", systemImage: "qrcode.viewfinder")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .accessibilityIdentifier("nearby-scan")
-                        #endif
-                        BoardInviteEntry(code: $inviteCode, editing: $editingCode, find: { join(.code($0)) })
-                            .textFieldStyle(.roundedBorder)
-                    }
-                    .padding(16)
-                    .background(Color.homeTile, in: RoundedRectangle(cornerRadius: 18))
+            shelf
+        }
+        #endif
+    }
+
+    private var shelf: some View {
+        BoardPanes {
+            #if os(visionOS)
+            yashiHome
+            #else
+            home
+            #endif
+        } first: { fold in
+            BoardPaneScroll { size in
+                header(wide: true, folded: true)
+                HomeGameGrid(selection: nil, wide: fold == .tabletop,
+                             artHeight: fold.tileHeight(in: size)) { choice in
+                    title = choice
+                    setup = true
                 }
             }
-                .background(Color.homePaper.ignoresSafeArea())
-                .modifier(BoardInvitePrompt(code: $inviteCode, editing: $editingCode) { join(.code($0)) })
-                .sheet(item: $panel, onDismiss: {
-                    if pendingPurchase {
-                        pendingPurchase = false
-                        purchase()
-                    } else if pendingResumeFailure {
-                        pendingResumeFailure = false
-                        resumeFailed = true
+        } second: { _ in
+            BoardPaneScroll { _ in
+                savedRoom
+                if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
+                    Button { resume(recent) } label: { HomeResumeCard(entry: recent).id(recent.id) }
+                        .buttonStyle(.plain).accessibilityIdentifier("continue-practice")
+                }
+                if !access.practiceLibrary.isEmpty {
+                    Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
+                        .frame(minHeight: 44).accessibilityIdentifier("all-practice")
+                }
+                HStack {
+                    Text("附近对弈").font(.title2.bold())
+                    Spacer()
+                    BoardNicknameButton()
+                }
+                VStack(spacing: 14) {
+                    roomActions
+                    Divider()
+                    #if !os(visionOS)
+                    Button { join(.scan) } label: {
+                        Label("扫描邀请二维码", systemImage: "qrcode.viewfinder")
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                }) { panel in
-                    switch panel {
-                    case .settings:
-                        HomeSettings {
-                            pendingPurchase = true
-                            self.panel = nil
-                        }
-                    case .saves: library
-                    }
+                    .accessibilityIdentifier("nearby-scan")
+                    #endif
+                    BoardInviteEntry(code: $inviteCode, editing: $editingCode, find: { join(.code($0)) })
+                        .textFieldStyle(.roundedBorder)
                 }
-                .onOpenURL { _ in
-                    pendingPurchase = false
-                    pendingResumeFailure = false
-                    panel = nil
-                }
-                .alert("无法继续棋局", isPresented: $resumeFailed) {
-                    Button("关闭", role: .cancel) {}
-                } message: {
-                    Text("存档已变更或暂时不可用，请重新选择。")
-                }
+                .padding(16)
+                .background(Color.homeTile, in: RoundedRectangle(cornerRadius: 18))
+            }
         }
+            .background(Color.homePaper.ignoresSafeArea())
+            .modifier(BoardInvitePrompt(code: $inviteCode, editing: $editingCode) { join(.code($0)) })
+            .sheet(item: $panel, onDismiss: {
+                if pendingPurchase {
+                    pendingPurchase = false
+                    purchase()
+                } else if pendingResumeFailure {
+                    pendingResumeFailure = false
+                    resumeFailed = true
+                }
+            }) { panel in
+                switch panel {
+                case .settings:
+                    HomeSettings {
+                        pendingPurchase = true
+                        self.panel = nil
+                    }
+                case .saves: library
+                }
+            }
+            .onOpenURL { _ in
+                pendingPurchase = false
+                pendingResumeFailure = false
+                panel = nil
+            }
+            .alert("无法继续棋局", isPresented: $resumeFailed) {
+                Button("关闭", role: .cancel) {}
+            } message: {
+                Text("存档已变更或暂时不可用，请重新选择。")
+            }
     }
 
     #if os(visionOS)
     private var yashiHome: some View {
-        GeometryReader { geometry in
-            let reserved: CGFloat = (hostSave.needsReview ? 106 : 0) + (access.practiceLibrary.isEmpty ? 0 : 86)
-            VStack(spacing: 16) {
-                HStack(spacing: 12) {
-                    Text(verbatim: "雅")
-                        .font(.system(size: 28, weight: .medium, design: .serif))
-                        .frame(width: 44, height: 44)
-                        .background(Color(red: 0.63, green: 0.19, blue: 0.11), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityHidden(true)
-                    Text("同桌棋院").font(.system(.largeTitle, design: .serif, weight: .semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Divider().frame(height: 32).padding(.horizontal, 8)
-                    BoardNicknameButton()
-                    YashiEnvironmentButton().labelStyle(.iconOnly)
-                    GameLanguageButton()
-                    Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }
-                        .accessibilityIdentifier("board-settings")
-                }
-                .lineLimit(1).minimumScaleFactor(0.78)
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .tint(.white.opacity(0.15)).yashiPill()
-                .onPreferenceChange(GameEditorPresentedKey.self) { editingProfile = $0 }
-                ScrollView {
-                    VStack(spacing: 16) {
-                        savedRoom
-                        if !access.practiceLibrary.isEmpty {
-                            HStack {
-                                if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
-                                    Button { resume(recent) } label: {
-                                        Label(recent.rules.summary, systemImage: "clock.arrow.circlepath")
-                                    }
-                                    .accessibilityIdentifier("continue-practice")
-                                }
-                                Spacer()
-                                Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
-                                    .accessibilityIdentifier("all-practice")
-                            }
-                        }
-                        HomeGameGrid(selection: nil, wide: true, artHeight: min(285, max(138, (geometry.size.height - 394 - reserved) / 2))) {
-                            title = $0
-                            setup = true
-                        }
-                        .environment(\.yashiCovered, covered || editingProfile || panel != nil || pendingDiscard != nil || resumeFailed)
-                    }
-                    .padding(12)
-                    .frame(minHeight: max(0, geometry.size.height - 246))
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                roomActions.frame(maxWidth: 706)
+        YashiStudio(title: $title, setup: $setup,
+                    hasResume: hostSave.needsReview || !access.practiceLibrary.isEmpty) {
+            HStack(spacing: 12) {
+                Text(verbatim: "雅")
+                    .font(.system(size: 30, weight: .medium, design: .serif))
+                    .frame(width: 46, height: 46)
+                    .background(.linearGradient(colors: [.red,Color(red:0.48,green:0.09,blue:0.05)],
+                                                startPoint:.topLeading,endPoint:.bottomTrailing), in: .rect(cornerRadius:14))
+                    .accessibilityHidden(true)
+                Text("同桌棋院", tableName: "Yashi").font(.system(.largeTitle, design: .serif, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Divider().frame(height: 32).padding(.horizontal, 4)
+                YashiEnvironmentButton(segmented: true)
+                BoardNicknameButton().frame(maxWidth: 116)
+                GameLanguageButton()
+                Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }
+                    .accessibilityIdentifier("board-settings")
             }
-            .padding(.horizontal, 42).padding(.vertical, 30)
-            .frame(maxWidth: 1150).frame(maxWidth: .infinity)
-
+            .lineLimit(1).minimumScaleFactor(0.78)
+            .padding(.horizontal, 12).padding(.vertical, 3)
+            .tint(.white.opacity(0.15)).yashiPill()
+        } options: {
+            HomeGameSetup(title: $title, players: $players, variant: $variant, goSize: $goSize,
+                          mode: $mode, access: access, cancel: { setup = false },
+                          purchase: purchase, join: { join(.browse(title)) }, launch: launch)
+        } resume: {
+            VStack(spacing: 14) {
+                savedRoom
+                if !access.practiceLibrary.isEmpty {
+                    VStack(spacing: 8) {
+                        if let recent = access.practiceLibrary.first(where: { $0.playedAt != nil }) {
+                            Button { resume(recent) } label: {
+                                Label(recent.rules.summary, systemImage: "clock.arrow.circlepath")
+                            }
+                            .accessibilityIdentifier("continue-practice")
+                        }
+                        Button("全部存档 \(access.practiceLibrary.count)") { panel = .saves }
+                            .accessibilityIdentifier("all-practice")
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.79)
+                    .tint(.white.opacity(0.14)).yashiPill()
+                }
+            }
+        } actions: {
+            YashiRoomActions(setup: setup, create: create, join: { join(.browse(setup ? title : nil)) })
         }
+        .onPreferenceChange(GameEditorPresentedKey.self) { editingProfile = $0 }
+        .environment(\.yashiCovered, covered || editingProfile || panel != nil || pendingDiscard != nil || resumeFailed)
     }
     #endif
 

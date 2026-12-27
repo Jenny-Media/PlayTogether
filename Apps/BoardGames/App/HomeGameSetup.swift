@@ -39,36 +39,40 @@ struct HomeGameSetup: View {
         let entry = mode == .computer ? access.practiceEntry(rules) : nil
         BoardPanes {
             #if os(visionOS)
-            HStack(spacing: 25) {
-                VStack(spacing: 16) {
-                    navigation
-                        .padding(.horizontal, 8)
-                        .tint(.white.opacity(0.14))
-                        .yashiPill()
-                    YashiPreview(setup: GroupSetup(rules.title, players: rules.players, variant: rules.variant, goSize: rules.goSize))
-                        .environment(\.yashiCovered, covered || showingRules || replacement != nil || failure)
-                    Menu {
-                        ForEach(BoardTitle.allCases, id: \.self) { game in
-                            Button(game.name) { title = game }
+            if changingFrom == nil {
+                caseOptions(entry)
+            } else {
+                HStack(spacing: 25) {
+                    VStack(spacing: 16) {
+                        navigation
+                            .padding(.horizontal, 8)
+                            .tint(.white.opacity(0.14))
+                            .yashiPill()
+                        YashiPreview(setup: GroupSetup(rules.title, players: rules.players, variant: rules.variant, goSize: rules.goSize))
+                            .environment(\.yashiCovered, covered || showingRules || replacement != nil || failure)
+                        Menu {
+                            ForEach(BoardTitle.allCases, id: \.self) { game in
+                                Button(game.name) { title = game }
+                            }
+                        } label: {
+                            Label("更换游戏", systemImage: "square.grid.2x2")
                         }
-                    } label: {
-                        Label("更换游戏", systemImage: "square.grid.2x2")
+                        .tint(.white.opacity(0.14)).yashiPill()
                     }
-                    .tint(.white.opacity(0.14)).yashiPill()
-                }
-                BoardPaneScroll { _ in
-                    VStack(spacing: 24) {
-                        options(entry).tint(.mint)
-                        actions(entry).controlSize(.large)
+                    BoardPaneScroll { _ in
+                        VStack(spacing: 24) {
+                            options(entry).tint(.mint)
+                            actions(entry).controlSize(.large)
+                        }
+                        .padding(26)
+                        .background(.black.opacity(0.16), in: .rect(cornerRadius: 38))
+                        .glassBackgroundEffect(in: .rect(cornerRadius: 38))
                     }
-                    .padding(26)
-                    .background(.black.opacity(0.16), in: .rect(cornerRadius: 38))
-                    .glassBackgroundEffect(in: .rect(cornerRadius: 38))
+                    .frame(maxWidth: 560)
                 }
-                .frame(maxWidth: 560)
+                .frame(maxWidth: 1280, maxHeight: 790)
+                .padding(34)
             }
-            .frame(maxWidth: 1280, maxHeight: 790)
-            .padding(34)
             #else
             standard(entry)
             #endif
@@ -114,6 +118,72 @@ struct HomeGameSetup: View {
             failure = false
         }
     }
+
+    #if os(visionOS)
+    private func caseOptions(_ entry: HomePractice?) -> some View {
+        ViewThatFits(in: .vertical) {
+            caseContent(entry)
+            if entry == nil && mode != .nearby && textSize <= .xLarge {
+                let proposal = rules
+                VStack(spacing: 6) {
+                    ScrollView { caseContent(nil, pinStart: true) }
+                    Button { start(proposal) } label: {
+                        Label(startLabel(nil), systemImage: "play.fill")
+                            .frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 15))
+                    .accessibilityIdentifier("setup-start")
+                    .tint(Color(red: 0.12, green: 0.39, blue: 0.26))
+                }
+            } else {
+                ScrollView { caseContent(entry) }
+            }
+        }
+        .padding(20)
+        .background(.black.opacity(0.46), in: .rect(cornerRadius: 36))
+        .glassBackgroundEffect(in: .rect(cornerRadius: 36))
+        .tint(.mint)
+        .preference(key: YashiSetupCovered.self, value: showingRules || replacement != nil || failure)
+    }
+
+    private func caseContent(_ entry: HomePractice?, pinStart: Bool = false) -> some View {
+        VStack(spacing: pinStart ? 6 : 12) {
+            HStack {
+                Text(title.name).font(.system(.title, design: .serif, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { showingRules = true } label: { Label("玩法", systemImage: "book").labelStyle(.iconOnly) }
+                    .accessibilityIdentifier("board-rules")
+                Button(action: cancel) { Label("关闭", systemImage: "xmark").labelStyle(.iconOnly) }
+                    .accessibilityIdentifier("setup-cancel")
+            }
+            .tint(.white.opacity(0.17))
+            modes
+            if title == .go {
+                YashiSizeOptions(goSize: $goSize)
+            } else if title == .star {
+                YashiPlayerOptions(players: $players)
+            } else {
+                gameOptions
+            }
+            if mode == .computer {
+                YashiDifficultyOptions(title: title).id(title)
+                if let entry, let moves = entry.moves {
+                    Label("已有存档 · \(Text(entry.rules.summary)) · 第 \(moves) 手", systemImage: "clock.arrow.circlepath")
+                        .font(.subheadline).accessibilityIdentifier("setup-saved")
+                } else if entry != nil {
+                    Text("无法读取陪练存档").font(.subheadline)
+                }
+            }
+            if mode == .nearby {
+                Text("同一房间 · 最多 6 人").font(.subheadline)
+            } else if !pinStart {
+                actions(entry).tint(Color(red: 0.12, green: 0.39, blue: 0.26))
+            }
+        }
+    }
+    #endif
 
     private func standard(_ entry: HomePractice?) -> some View {
         GeometryReader { proxy in

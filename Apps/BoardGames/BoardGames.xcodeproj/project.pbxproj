@@ -68,6 +68,7 @@
 		4550349425B0DAD70C465B1C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86AA33346F113545F991FF74 /* PrivacyInfo.xcprivacy */; };
 		45C366CD99B86013C658A493 /* BoardHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72F11DF2FA49A9EB4D0573A /* BoardHome.swift */; };
 		47142922F403735CB3517DE8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86AA33346F113545F991FF74 /* PrivacyInfo.xcprivacy */; };
+		48EE337F1AC0AF0661277F8A /* YashiCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A6A93A504B1260C8639CCA /* YashiCase.swift */; };
 		4922B9D35D97D5B161E5A036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0360A2E6D34AB6CEFC30A65E /* Assets.xcassets */; };
 		492B1D87D853D392B59C55E1 /* BoardNickname.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419ABEE179BDD9D9050B2BBC /* BoardNickname.swift */; };
 		4AAC4CF4066C870F7102EBA8 /* BoardKit in Frameworks */ = {isa = PBXBuildFile; productRef = DAC74B26806187EDF1C0533A /* BoardKit */; };
@@ -88,7 +89,9 @@
 		56F250E1BF158F5F553E21E2 /* ChessArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9705992C4F20E1598715300 /* ChessArtwork.swift */; };
 		5838CCDE46180CB94705952C /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F3C811508939A155A93F263A /* InfoPlist.xcstrings */; };
 		587D102B4194E18146302DD8 /* BoardPractice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EC45CD396013B054FBB75B /* BoardPractice.swift */; };
+		5A26DD29BE3A28283BC275AC /* YashiStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1224339FA70272294A9DC48D /* YashiStudio.swift */; };
 		5A881E93FA83E1D2F14D04A0 /* BoardPurchaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BB610BD80DE9BCF34E6FEB /* BoardPurchaseView.swift */; };
+		5C54784FAF8D1DCBBD1BD1D0 /* CaseIcons.png in Resources */ = {isa = PBXBuildFile; fileRef = F7A483A0F46ADD552102E81E /* CaseIcons.png */; };
 		5D3A41DB4F99CB574667F5CA /* BoardLobby.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3C9FF1A5A853D641C9201D /* BoardLobby.swift */; };
 		5DB8838AFCF2CB76CDB7A3E3 /* ChessFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB4C37DC377BA0122F57299 /* ChessFlowTests.swift */; };
 		60EF1E134F3B87E68ABA9E6C /* XiangqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E6C0823FFDC8E57E63708EE /* XiangqiCore */; };
@@ -268,6 +271,7 @@
 		0DA4D7494D989BD2E8A1380D /* YashiStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiStoreTests.swift; sourceTree = "<group>"; };
 		0F2F817D5AC4CFB64D5AB198 /* BoardGames.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BoardGames.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0FF30D79AD21E4DAAF38E25F /* ChessStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessStatus.swift; sourceTree = "<group>"; };
+		1224339FA70272294A9DC48D /* YashiStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiStudio.swift; sourceTree = "<group>"; };
 		168E39ADD9FEE9483F5F1460 /* BoardReservationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardReservationTests.swift; sourceTree = "<group>"; };
 		16B593D651D28B2E0E31C3F2 /* JunqiTableContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiTableContent.swift; sourceTree = "<group>"; };
 		16F25467DD595818114393B0 /* BoardKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BoardKit; path = ../../Packages/BoardKit; sourceTree = SOURCE_ROOT; };
@@ -363,7 +367,9 @@
 		F3C811508939A155A93F263A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		F64FFFAB3E5167807EECDA6F /* GroupSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupSetup.swift; sourceTree = "<group>"; };
 		F7602E9741944E9FE71854D8 /* XiangqiStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiStatus.swift; sourceTree = "<group>"; };
+		F7A483A0F46ADD552102E81E /* CaseIcons.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = CaseIcons.png; sourceTree = "<group>"; };
 		F95D2E32D7357DC6E1994B1A /* UnifiedRoomHall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedRoomHall.swift; sourceTree = "<group>"; };
+		F9A6A93A504B1260C8639CCA /* YashiCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiCase.swift; sourceTree = "<group>"; };
 		FA7EC26952FB29C1B05A790D /* ChessSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessSelectionTests.swift; sourceTree = "<group>"; };
 		FB20D6416FE0F75D6EBFFA66 /* JunqiChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JunqiChoice.swift; sourceTree = "<group>"; };
 		FF79D0DAD1CFBC02483E38E3 /* BoardGamesUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BoardGamesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -520,18 +526,21 @@
 		0B525BCE53987A5EA77EF361 /* Vision */ = {
 			isa = PBXGroup;
 			children = (
+				F7A483A0F46ADD552102E81E /* CaseIcons.png */,
 				36DD3A18FB5435DA7AA65D4D /* Kaya.png */,
 				196FF3A044083F49D5D66D5B /* Stillwater.png */,
 				76C892C04260F836C3149C7D /* Vision.xcassets */,
 				20AE9341FD2BF6AB2D4A6860 /* Walnut.png */,
 				76D8B5B5C84AC181D9B154B1 /* Yashi.xcstrings */,
 				D8A223835E04088F6ABB1F2E /* YashiCapture.swift */,
+				F9A6A93A504B1260C8639CCA /* YashiCase.swift */,
 				7C2B19A5C6887BF6176BE5B6 /* YashiCraft.swift */,
 				04282CBDBDAB714B18B1FEF7 /* YashiJoinery.swift */,
 				9DBCC6BC39246799A0ABE424 /* YashiPieces.swift */,
 				506E6A210199A1690BD6C06F /* YashiPositions.swift */,
 				DB03166CC1223463DB974748 /* YashiPrecision.swift */,
 				6C94714EFE66F09EE7A45D31 /* YashiPreview.swift */,
+				1224339FA70272294A9DC48D /* YashiStudio.swift */,
 				6A34D24E4CEA90A6C3F597EB /* YashiStudy.swift */,
 				2544199D7645854F1F687AC9 /* YashiTable.swift */,
 			);
@@ -933,6 +942,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C6BBC79D5BD462E5431A358D /* Assets.xcassets in Resources */,
+				5C54784FAF8D1DCBBD1BD1D0 /* CaseIcons.png in Resources */,
 				3169387732FC3C41BDC5312A /* InfoPlist.xcstrings in Resources */,
 				CB5D4CF28EA81E85A095F52D /* Kaya.png in Resources */,
 				4C3B5B4B97DB84608636C936 /* Localizable.xcstrings in Resources */,
@@ -1087,12 +1097,14 @@
 				9E4A8235948F731E3AA499C8 /* XiangqiReplay.swift in Sources */,
 				2E7FD888281B915260C921CC /* XiangqiStatus.swift in Sources */,
 				2D643693E1AB737EA0171DC0 /* YashiCapture.swift in Sources */,
+				48EE337F1AC0AF0661277F8A /* YashiCase.swift in Sources */,
 				8F4667C123FD6F3DA76EE9FB /* YashiCraft.swift in Sources */,
 				2BF9EA5F658B7A87DCFA380A /* YashiJoinery.swift in Sources */,
 				681A0A7EFE8C9A5AEBE01EE6 /* YashiPieces.swift in Sources */,
 				1E13C055B4A4E1B57FC33064 /* YashiPositions.swift in Sources */,
 				5672A32D01645DC410E7C3FF /* YashiPrecision.swift in Sources */,
 				6C2C38C6E09EA636B934F281 /* YashiPreview.swift in Sources */,
+				5A26DD29BE3A28283BC275AC /* YashiStudio.swift in Sources */,
 				E2A9D231D0B0E0443318297D /* YashiStudy.swift in Sources */,
 				7E6C5152214891F66AE21996 /* YashiTable.swift in Sources */,
 			);

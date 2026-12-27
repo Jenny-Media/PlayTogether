@@ -12,6 +12,50 @@ import XiangqiCore
 
 final class YashiTests: XCTestCase {
     @MainActor
+    func testDisplayOnlyPresentsLastChoice() async throws {
+        let display = YashiDisplay()
+        let locale = Locale(identifier: "zh-Hans")
+        await display.show(.go, locale: locale, animate: false)
+        let first = try XCTUnwrap(display.current)
+        let stale = Task { await display.show(.xiangqi, locale: locale, animate: true) }
+        await Task.yield()
+        stale.cancel()
+        await display.show(.go, locale: locale, animate: false)
+        await stale.value
+        XCTAssertTrue(display.current === first)
+        XCTAssertGreaterThan(abs(first.hinge.orientation.angle), 1.5)
+        let superseded = Task { await display.show(.junqi, locale: locale, animate: true) }
+        await Task.yield()
+        superseded.cancel()
+        await display.show(.star, locale: locale, animate: false)
+        await superseded.value
+        XCTAssertEqual(display.current?.game, .star)
+        XCTAssertEqual(display.root.children.count, 1)
+        XCTAssertNil(first.base.parent)
+    }
+
+    @MainActor
+    func testAllDisplaySetsFitInsideTheirCases() async throws {
+        let display = YashiDisplay()
+        for title in BoardTitle.allCases {
+            await display.show(title, locale: Locale(identifier: "en"), animate: false)
+            let box = try XCTUnwrap(display.current)
+            XCTAssertEqual(box.game, title)
+            XCTAssertFalse(box.contents.children.isEmpty)
+            XCTAssertEqual(display.root.children.count, 1)
+            box.setOpen(false, animated: false)
+            let bounds = box.contents.visualBounds(relativeTo: box.base)
+            XCTAssertLessThanOrEqual(bounds.max.x, 0.46, title.rawValue)
+            XCTAssertGreaterThanOrEqual(bounds.min.x, -0.46, title.rawValue)
+            XCTAssertLessThanOrEqual(bounds.max.y, 0.225, title.rawValue)
+            XCTAssertGreaterThanOrEqual(bounds.min.y, -0.225, title.rawValue)
+            XCTAssertLessThanOrEqual(bounds.max.z, 0.255, title.rawValue)
+            XCTAssertGreaterThanOrEqual(bounds.min.z, 0.046, title.rawValue)
+            if title != .gomoku { XCTAssertNotNil(YashiTokenIcon.icons[title]) }
+        }
+    }
+
+    @MainActor
     func testStudyClosesIfLastWindowDisappearsDuringPresentation() {
         let study = YashiStudy()
         let id = UUID()

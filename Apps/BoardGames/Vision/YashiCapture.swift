@@ -40,7 +40,9 @@ struct YashiCapture: View {
     var body: some View {
         Group {
             if closed || frame == "home" {
-                BoardGamesRoot(access: access)
+                let compact = ProcessInfo.processInfo.arguments.contains("--compact")
+                BoardGamesRoot(access: access, preview: ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)))
+                    .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
             } else if frame == "lineup" {
                 if show {
                     if host.snapshot?.viewerIsPlaying == true {
