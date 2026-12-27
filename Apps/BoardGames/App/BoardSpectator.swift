@@ -181,6 +181,7 @@ struct BoardSpectator: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
+                    if review == nil { HostedHeatNotice(session: session) }
                     if let snapshot = session.snapshot {
                         if session.error == .checkpointFailed {
                             Text("存档操作失败，棋局已暂停。请解锁设备后重试。")

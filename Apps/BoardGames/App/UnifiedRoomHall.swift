@@ -1,3 +1,4 @@
+import BoardKit
 import PlayTogetherAccess
 import PlayTogetherKit
 import PlayTogetherUI
@@ -99,6 +100,26 @@ extension RoomSnapshot where View == GroupPosition {
     }
 }
 
+extension GroupSession {
+    func showsHostedHeatNotice(limited: Bool, level: BoardDifficulty) -> Bool {
+        guard limited, level == .ultimate, status == .hosting, let room = hostRoom,
+              room.phase == .playing, room.game.round.title == .star else { return false }
+        return room.seats.contains { $0.status == .computer }
+    }
+}
+
+struct HostedHeatNotice: View {
+    let session: GroupSession
+    @AppStorage(BoardTitle.star.difficultyKey) private var level = BoardDifficulty.medium
+    @Environment(\.practiceHeatLimited) private var limited
+
+    var body: some View {
+        if session.showsHostedHeatNotice(limited: limited, level: level) {
+            PracticeHeatNotice()
+        }
+    }
+}
+
 struct UnifiedRoomHall: View {
     let session: GroupSession
     let access: BoardAccess
@@ -146,6 +167,7 @@ struct UnifiedRoomHall: View {
                 BoardLists {
                     Section {
                         header(snapshot, state)
+                        HostedHeatNotice(session: session)
                         if session.error == .checkpointFailed {
                             Text("存档操作失败，棋局已暂停。请解锁设备后重试。")
                         }

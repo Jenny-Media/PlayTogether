@@ -14,8 +14,31 @@ struct BoardGamesApp: App {
         WindowGroup {
             GameLanguageHost(.board) { invitation in
                 BoardGamesRoot(access: access, initialURL: invitation)
+                    .modifier(PracticeHeatMonitor())
             }
         }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var practiceHeatLimited = false
+}
+
+/// Thermal pressure belongs to the device running the computer turns.
+/// Keep observing it when a nearby host moves between the table and the hall.
+struct PracticeHeatMonitor: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    @State private var limited = PracticeBudget().heatLimited
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.practiceHeatLimited, limited)
+            .onChange(of: phase, initial: true) {
+                if phase == .active { limited = PracticeBudget().heatLimited }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+                limited = PracticeBudget().heatLimited
+            }
     }
 }
 

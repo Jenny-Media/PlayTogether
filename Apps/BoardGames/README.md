@@ -176,6 +176,7 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 Ultimate uses a separate, bounded search. Go also uses [bundled g170 weights](../../Games/Board/Go/Weights.md).
 During active Ultimate play, a thermometer notice appears on the device running the computer opponent when iOS reports serious or critical heat. Search and time budgets drop to one quarter or one eighth. The selected difficulty stays on Ultimate and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
+In nearby Chinese Checkers with computer seats, the host also sees the warning in the room and while watching live, even when the human players are all guests.
 See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md), the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) and the [Junqi Flip and Gomoku update](../../QA/BoardGames/Benchmark/Defense.md) for results and limitations.
 Practice works offline. Each game remembers its own selection locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The

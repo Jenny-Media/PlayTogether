@@ -30,6 +30,21 @@ struct BoardMoveCue: Equatable {
     }
 }
 
+struct PracticeHeatNotice: View {
+    var body: some View {
+        Label {
+            Text("设备过热，已暂时降低电脑难度。")
+        } icon: {
+            Image(systemName: "thermometer.high").foregroundStyle(.orange)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .background(.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("practice-heat-notice")
+    }
+}
+
 struct BoardTable: View {
     let title: BoardTitle
     let mode: MatchMode
@@ -80,7 +95,7 @@ struct BoardTable: View {
     @State private var selection = XiangqiSelection()
     @State private var chessSelection = ChessSelection()
     @AppStorage private var difficulty: BoardDifficulty
-    @State private var heatLimited = PracticeBudget().heatLimited
+    @Environment(\.practiceHeatLimited) private var heatLimited
     @Binding private var history: BoardHistory?
     @State private var saveFailed = false
     @State private var retryTurn = 0
@@ -378,13 +393,7 @@ struct BoardTable: View {
         }
         .onChange(of: moveMode) { cancelMove() }
         .onChange(of: turn) { cancelMove() }
-        .onChange(of: scenePhase, initial: true) {
-            if scenePhase == .active { heatLimited = PracticeBudget().heatLimited }
-            else { cancelMove() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
-            heatLimited = PracticeBudget().heatLimited
-        }
+        .onChange(of: scenePhase) { if scenePhase != .active { cancelMove() } }
         .onChange(of: nearby.status) { if online && !connected { cancelMove() } }
         .onOpenURL { url in
             if let id = BoardInvite.id(from: url), id != nearby.snapshot?.roomID {
@@ -503,16 +512,7 @@ struct BoardTable: View {
             }
             if heatLimited && controlsComputer && difficulty == .ultimate && connected &&
                 !finished && !scoringGo && !deploying && history == nil {
-                Label {
-                    Text("设备过热，已暂时降低电脑难度。")
-                } icon: {
-                    Image(systemName: "thermometer.high").foregroundStyle(.orange)
-                }
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("practice-heat-notice")
+                PracticeHeatNotice()
             } else if title != .junqi {
                 Text(title.name).font(.subheadline.bold()).foregroundStyle(.secondary)
             }
