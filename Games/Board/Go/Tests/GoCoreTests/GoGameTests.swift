@@ -16,6 +16,15 @@ final class GoGameTests: XCTestCase {
         try JSONDecoder().decode(GoGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testEasyAvoidsAnUnnecessarySelfAtari() throws {
+        // The tempting central contact at 40 leaves only one liberty.
+        let game = try position([0, 31, 8, 39, 80, 41])
+        XCTAssertTrue(game.canPlace(40))
+        let move = try XCTUnwrap(game.computerMove(difficulty: .easy))
+        XCTAssertNotEqual(move, .place(40))
+        XCTAssertNotEqual(move, .pass)
+    }
+
     func testCornerCaptureSuicideAndIllegalTurns() throws {
         let capture = try position([9, 0, 1])
         XCTAssertNil(capture.stones[0])

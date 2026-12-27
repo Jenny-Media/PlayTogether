@@ -16,8 +16,11 @@ the black seat, the ordered placements and any resignation. Decoding replays
 the moves to reconstruct the board and reject illegal histories. Undo reverses
 one placement or resignation. The caller decides when to offer undo.
 
-The computer opens in the center. It takes a win before blocking an immediate
-loss, then looks for moves that create or prevent two winning replies. Equal
-scores favor points closer to the center, then the first point in row order.
+All levels open in the center and take an immediate win. Easy focuses on
+its own lines. Medium also blocks immediate losses and looks for moves
+that create or prevent two winning replies. Hard looks for forcing fours
+up to four attacking moves deep, with a budget of 14 search positions.
+It compares replies to the eight leading candidates in quiet positions.
+Equal initial scores favor the center, then the first point in row order.
 
 Run `swift test` from this directory to test the package.

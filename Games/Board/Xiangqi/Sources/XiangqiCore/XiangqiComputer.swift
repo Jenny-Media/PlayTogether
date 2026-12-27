@@ -17,7 +17,14 @@ extension XiangqiGame {
                 score = 0
             } else {
                 let capture = piece(at: move.to)?.kind.value ?? 0
-                let reply = difficulty == .easy ? 0 : next.exchangeRisk(difficulty)
+                let reply: Int
+                if difficulty == .easy {
+                    // Beginners notice a hanging mover, but can miss threats elsewhere.
+                    reply = next.legalMoves.contains { $0.to == move.to }
+                        ? (piece(at: move.from)?.kind.value ?? 0) / 2 : 0
+                } else {
+                    reply = next.exchangeRisk(difficulty)
+                }
                 let advance = side.forward * (move.to.row - move.from.row)
                 let centrality = abs(move.from.column - 4) - abs(move.to.column - 4)
                 let development = piece(at: move.from)?.kind == .general ? -10 : min(advance, 2) + centrality

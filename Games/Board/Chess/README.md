@@ -50,10 +50,11 @@ includes any resignation or agreement. Undo reverses one action, so an
 agreement or resignation can be reversed separately from the preceding move.
 Clock settings are absent because all games are untimed.
 
-The practice computer searches one, two or three half-moves on easy,
-medium or hard. It favors material and piece activity and checks forced
-results, using the same game history as the players. Difficulty is a
-practice preference and does not affect legal moves.
+The practice computer searches one, two or three half-moves on Easy,
+Medium or Hard. Easy discounts material exposed to immediate capture,
+giving partial credit for defenders. Medium estimates a recapture at the
+end of its search. Hard searches the third half-move directly. All levels
+use the same legal moves, history and game results.
 
 Run `swift test` here. The move generation tests count legal continuations
 through three half-moves in the opening (8,902), Kiwipete (97,862), a

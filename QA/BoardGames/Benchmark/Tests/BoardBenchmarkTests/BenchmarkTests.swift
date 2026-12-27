@@ -47,6 +47,43 @@ final class BenchmarkTests: XCTestCase {
         XCTAssertEqual(Array(full[1].pairs.suffix(2)).map(\.seed), tail[1].pairs.map(\.seed))
     }
 
+    func testLargeGoEndgameFinishesFromBothSeats() throws {
+        // This opening once triggered more than 2,000 decisions as the bots
+        // repeatedly invaded enclosed space in the late game.
+        let options = try Options(["--skip", "1", "--pairs", "1", "--match", "medium"])
+        let stats = try XCTUnwrap(Mode.go19.run(options).first)
+        XCTAssertEqual(stats.pairs.first?.seed, 2)
+        XCTAssertEqual(stats.wins + stats.losses, 2)
+    }
+
+    func testMissingOrRejectedMoveFailsTheTournament() throws {
+        let options = try Options(["--pairs", "1", "--match", "hard"])
+        let tournament = Tournament(game: .star2, options: options, log: nil)
+        for answer in [nil, 1] as [Int?] {
+            XCTAssertThrowsError(try tournament.run(
+                opening: { _ in try Opening(0, layout: 0) }, turn: { _ in 0 }, seat: { $0 },
+                winner: { _ in nil }, move: { _, _ in answer }, play: { _, _, _ in false }
+            )) { error in
+                XCTAssertTrue(String(describing: error).contains("Illegal or missing decision 1"))
+            }
+        }
+    }
+
+    func testPartnersShareDifficultyAndScore() throws {
+        let options = try Options(["--pairs", "1", "--match", "hard"])
+        let tournament = Tournament(game: .teamHidden, options: options, log: nil)
+        var levels: [String] = []
+        let result = try tournament.run(
+            opening: { _ in try Opening(0, layout: 0) },
+            turn: { $0 < 4 ? $0 : nil }, seat: { $0 % 2 }, winner: { _ in 2 },
+            move: { _, level in levels.append(level.rawValue); return 1 },
+            play: { state, step, _ in state += step; return true }
+        )
+        XCTAssertEqual(levels, ["hard", "medium", "hard", "medium", "medium", "hard", "medium", "hard"])
+        XCTAssertEqual(result.first?.firstScore, 1)
+        XCTAssertEqual(result.first?.secondScore, 0)
+    }
+
     func testPairedLogContainsSameOpeningAndExchangedSeats() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

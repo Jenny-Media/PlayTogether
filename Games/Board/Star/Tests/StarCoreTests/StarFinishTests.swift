@@ -43,7 +43,9 @@ final class StarFinishTests: XCTestCase {
                 XCTAssertEqual(game.turn, 0)
                 XCTAssertNil(game.winner)
                 if game.moves.count == 357 {
-                    XCTAssertEqual(game.computerMove()?.path.last, to)
+                    for level in BoardDifficulty.allCases {
+                        XCTAssertEqual(game.computerMove(difficulty: level)?.path.last, to)
+                    }
                 }
                 XCTAssertTrue(game.play(StarMove(path: [from, to]), by: 0))
                 if game.turn != nil {

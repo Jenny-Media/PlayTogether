@@ -169,9 +169,13 @@ final class StarGameTests: XCTestCase {
             var game = try XCTUnwrap(StarGame(seatCount: count))
             for _ in 0..<(count * 3) {
                 let seat = try XCTUnwrap(game.turn)
+                for level in BoardDifficulty.allCases {
+                    let move = try XCTUnwrap(game.computerMove(difficulty: level))
+                    XCTAssertEqual(move, game.computerMove(difficulty: level))
+                    XCTAssertTrue(game.isLegal(move))
+                    if level == .easy { XCTAssertLessThanOrEqual(move.path.count, 3) }
+                }
                 let move = try XCTUnwrap(game.computerMove())
-                XCTAssertEqual(move, game.computerMove())
-                XCTAssertTrue(game.isLegal(move))
                 XCTAssertTrue(game.play(move, by: seat))
                 XCTAssertEqual(game.position.marbles.count, count * 10)
             }

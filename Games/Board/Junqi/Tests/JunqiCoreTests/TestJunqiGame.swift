@@ -40,6 +40,21 @@ final class JunqiGameTests: XCTestCase {
         return game
     }
 
+    func testSaferFlipsAvoidExposingAPieceNextToAnEnemyCommander() throws {
+        let board = JunqiBoard(variant: .flip)
+        let points = board.home(for: 0) + board.home(for: 1)
+        var deck = JunqiGame.flipArmy
+        deck.swapAt(points.firstIndex(of: 0)!, deck.firstIndex(of: .init(owner: 0, rank: .commander))!)
+        var game = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        XCTAssertTrue(game.play(.flip(0), by: 0))
+        for level in [BoardDifficulty.medium, .hard] {
+            let move = try XCTUnwrap(game.view(for: 1).computerMove(difficulty: level))
+            guard case .flip(let target) = move else { return XCTFail("Expected a flip") }
+            XCTAssertTrue(game.view(for: 1).canFlip(target))
+            XCTAssertFalse([1, 5].contains(target))
+        }
+    }
+
     func testFlipGameThroughFlagCaptureAndReplay() throws {
         let board = JunqiBoard(variant: .flip)
         let points = board.home(for: 0) + board.home(for: 1)

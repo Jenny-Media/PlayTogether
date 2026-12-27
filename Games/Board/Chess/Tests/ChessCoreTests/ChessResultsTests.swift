@@ -155,8 +155,7 @@ final class ChessResultsTests: XCTestCase {
     func testComputerLooksAheadToAvoidLosingTheQueen() {
         let game = ChessGame(start: position("r6k/p7/8/8/8/8/8/Q5K1 w - -"))
         let trap = move("a1a7")
-        XCTAssertEqual(game.computerMove(difficulty: .easy), trap)
-        for difficulty in [ChessDifficulty.medium, .hard] {
+        for difficulty in ChessDifficulty.allCases {
             let reply = game.computerMove(difficulty: difficulty)
             XCTAssertNotEqual(reply, trap)
             XCTAssertTrue(game.legalMoves.contains(where: { $0 == reply }))

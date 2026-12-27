@@ -8,14 +8,14 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 64] [--skip 0] [--match medium|hard] [--output NEW_FOLDER] [--check]
+                   [--pairs 128] [--skip 0] [--match medium|hard] [--output NEW_FOLDER] [--check]
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
     """
     var games = Mode.standard
     var matchups = Matchup.allCases
-    var pairs = 64
+    var pairs = 128
     var skip = 0
     var output: URL?
     var check = false

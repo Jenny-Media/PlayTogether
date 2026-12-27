@@ -97,7 +97,10 @@ deployments and moves. Send a `JunqiView` for the recipient's actual game
 seat. A spectator view uses `nil` and contains only public information.
 A waiting room can withhold the entire position. The host resolves
 battles and announces the result without sending private casualty ranks.
-Computer decisions use the acting seat's projection. Reconnecting players
+Computer decisions use the acting seat's projection. Easy prefers nearby
+captures. Medium weighs visible battles, recent reversals and safer flips.
+Hard checks visible recaptures, guards the flag and sends engineers and
+bombs toward possible mines near enemy headquarters. Reconnecting players
 get the same projection as a continuously connected player.
 
 Move zero is the opening after deployment. The replay contains the

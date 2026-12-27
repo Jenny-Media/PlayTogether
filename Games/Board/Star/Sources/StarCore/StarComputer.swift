@@ -29,31 +29,25 @@ extension StarGame {
             let centerGain = abs(start.q * 2 + start.r) - abs(finish.q * 2 + finish.r)
             let approach = distance(from) - distance(to)
             let reversal = moves.suffix(seatCount * 2).contains { $0.path.first == to && $0.path.last == from }
+            if difficulty == .easy {
+                return entered * 200 + advance * 32 + approach * 48 + start.r * 5
+                    + centerGain * 2 - (reversal ? 200 : 0)
+            }
+            if difficulty == .hard {
+                // Clear the back of the formation and fill the far end of the goal
+                // before occupying its entrance. Avoid retreating out of camp.
+                let depth = max(0, -finish.r - 4) - max(0, -start.r - 4)
+                return advance * 64 + approach * 16 + start.r * 24 + centerGain * 14
+                    + entered * 80 + depth * 32 - (reversal ? 300 : 0)
+            }
             return entered * 240 + approach * 80 + advance * 32 + start.r * 5
                 + centerGain * 2 - (reversal ? 200 : 0)
         }
 
         func consider(_ path: [StarPoint]) {
             guard let from = path.first, let to = path.last else { return }
-            var value = score(from, to)
-            if value != Int.max {
-                if difficulty == .easy {
-                    // Prefer a simple forward hop. Still finish if the last camp hole is reachable.
-                    if path.count > 2 { return }
-                    value = from.rotated(by: -home).r - to.rotated(by: -home).r
-                } else if difficulty == .hard && missing.count > 1 {
-                    // Only reward bridges for trailing marbles. With one
-                    // marble left, prioritize reaching the last open hole.
-                    var after = position
-                    guard after.play(StarMove(path: path), by: seat) else { return }
-                    for other in StarPoint.all where after.marbles[other] == seat && StarGame.camp(at: other) != goal {
-                        let start = other.rotated(by: -home).r
-                        for jump in after.jumps(from: other, origin: other) {
-                            if jump.rotated(by: -home).r < start { value += 20 }
-                        }
-                    }
-                }
-            }
+            let value = score(from, to)
+            if difficulty == .easy && path.count > 3 && value != Int.max { return }
             if value > bestScore {
                 best = StarMove(path: path)
                 bestScore = value
