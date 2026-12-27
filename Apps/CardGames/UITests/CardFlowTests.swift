@@ -773,8 +773,11 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["change-v1-full"].label.contains("triple"))
         capture("guest-preview-en")
         app.buttons["card-lobby-rules"].tap()
+        // On a folded Duo the sheet can occupy only the left pane.
+        let rules = app.collectionViews.containing(.staticText, identifier: "card-overview").firstMatch
+        XCTAssertTrue(rules.waitForExistence(timeout: 5))
         let scoring = app.staticTexts["card-scoring"]
-        for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !scoring.exists || !scoring.isHittable { rules.swipeUp() }
         XCTAssertTrue(scoring.label.contains("Each card left costs 1 point"))
         capture("guest-scoring-en")
         #else
