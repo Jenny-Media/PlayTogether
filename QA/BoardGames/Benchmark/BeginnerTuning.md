@@ -55,7 +55,7 @@ The first 512 pairs gave 59.6% on 9×9 and 75.5% in three-player races. Extendin
 
 The [standard beginner command](Beginner.md#reproduce) uses the current Easy policy for most mixed decisions. For the matched comparisons above, a separate QA build supplied the old `computerMove(difficulty: .easy)` from `978326c` only to the learner on its non-simple turns. The opponents used the build under test. We verified that the mixed and simple players produced identical records against every unchanged Medium opponent across the paired panels. Both builds played the same 41,216 games each, including the simple player and the steady Easy control on benchmark openings. The normal starts used offsets 0 and 2,600 with `--from-start`. Benchmark openings used offset 1,400. Deterministic positions can repeat under different learner seeds. Human win rates remain unmeasured.
 
-To reproduce the ladder from the repository root, use a Release build. Every comparison starts at distinct opening offset 3,200. The batches below combine the same consecutive pairs used in the report.
+To reproduce the ladder from the repository root, use a Release build at `f7c0104`. Every comparison starts at distinct opening offset 3,200. The batches below combine the same consecutive pairs used in the report.
 
 ```sh
 swift build -c release --package-path QA/BoardGames/Benchmark

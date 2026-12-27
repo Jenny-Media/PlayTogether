@@ -77,27 +77,56 @@ Ultimate faced Expert on another 32 opening pairs per size at offset 21,400. Tim
 
 ## Reproduce
 
-Build the [benchmark](README.md) and supply external files as in the [KataGo instructions](External.md). Use a new directory each time. For the older player, run only the external matches at `4e95db5`, with one folder per full 32-pair range. Inspect each folder using the current runner with `external report --allow-legacy "$run"` and `external check-go --allow-legacy "$run"`. The old player fails all three targets, so expect exit 1 from each target check. Set aside a new offset for future validation.
+Run from the repository root. Set `katago` and `go_net` to the absolute paths in the [KataGo instructions](External.md). Build the previous player at `4e95db5` and the new player at `7d624c9` with their respective bundled weights. Later changes to Go search and inputs affect the scores. Each run below keeps an entire 32-pair range in one folder.
 
 ```sh
 set -eu
-swift test -c release --package-path Games/Board/Go
-swift test -c release --package-path QA/BoardGames/Benchmark
-bench=QA/BoardGames/Benchmark/.build/release/BoardBenchmark
-out=$(mktemp -d)
-for game in go9 go13 go19
+work=$(mktemp -d)
+for revision in 4e95db5 7d624c9
 do
-  for start in 16384 20000
+  src="$work/$revision"
+  mkdir "$src"
+  git archive "$revision" Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+    tar -x -C "$src"
+  package="$src/QA/BoardGames/Benchmark"
+  swift build -c release --package-path "$package"
+  bench="$package/.build/release/BoardBenchmark"
+  for game in go9 go13 go19
   do
-    run="$out/$game-$start"
-    "$bench" external --game "$game" --engine katago --binary "$katago" \
-      --network "$go_net" --visits 2 --level ultimate --pairs 32 --skip "$start" --output "$run"
-    "$bench" external report "$run"
-    "$bench" external check-go "$run"
+    for start in 16384 20000
+    do
+      "$bench" external --game "$game" --engine katago --binary "$katago" \
+        --network "$go_net" --visits 2 --level ultimate --pairs 32 --skip "$start" \
+        --output "$src/$game-$start"
+    done
+    if [ "$revision" = 7d624c9 ]; then
+      "$bench" --match ultimate --games "$game" --pairs 32 --skip 21400 \
+        --check --check-target --max-go-gap 15 --output "$src/$game-expert"
+    fi
   done
-  "$bench" --match ultimate --games "$game" --pairs 32 --skip 21400 \
-    --check --check-target --max-go-gap 15 --output "$out/$game-expert"
+done
+# Only the second archived runner includes check-go. Verify both sets with it.
+verifier="$work/7d624c9/QA/BoardGames/Benchmark/.build/release/BoardBenchmark"
+for revision in 4e95db5 7d624c9
+do
+  for game in go9 go13 go19
+  do
+    for start in 16384 20000
+    do
+      run="$work/$revision/$game-$start"
+      "$verifier" external report "$run"
+      result_code=0
+      "$verifier" external check-go "$run" || result_code=$?
+      if [ "$revision" = 4e95db5 ]; then
+        test "$result_code" -eq 1
+      else
+        test "$result_code" -eq 0
+      fi
+    done
+  done
 done
 ```
 
-To shorten the run, we split the new player’s external games into contiguous batches of four pairs on 9×9 and 13×13 and two on 19×19. Native matches against Expert used four pairs per batch. Pass every batch directory for a given board and offset range to `external check-go` together. It checks exact opening order and recomputes the interval from all pairs. As a control, restarting the prior engine at offsets 16,392 and 20,008 reproduced the 24 corresponding games across the three sizes byte for byte.
+The older player missed all three targets on both sets (exit 1). A validation error (exit 2) stops the script. Both builds predate native and replay hashes. With the current runner inspect each full folder separately using `external report --allow-legacy "$run"` and `external check-go --allow-legacy "$run"`.
+
+The original comparison divided the new player’s external runs into contiguous batches of four pairs on 9×9 and 13×13 and two on 19×19. Native matches used four pairs per batch. Only the historical verifier pools these legacy batches. As a control, restarting the prior engine at offsets 16,392 and 20,008 reproduced the 24 corresponding games across the three sizes byte for byte. Reserve different openings for future validation.

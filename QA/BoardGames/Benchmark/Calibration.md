@@ -69,7 +69,7 @@ Across both sets of 19×19 Hard openings, the gap changed from 24.5 points favor
 
 ## Reproduce the main run
 
-Use Apple Swift 6.4.4 in release mode. The table lists each mode's skip and pair count. The commands save each batch in a new directory. The older commit accepts the same sampling flags, without `--max-go-gap`. Time per decision varies with host load and is not a device measurement.
+Use Apple Swift 6.4.4 in release mode at `12d7274` for this calibration or `4893742` for the baseline. The table lists each mode's skip and pair count. The commands save each batch in a new directory. The older commit accepts the same sampling flags, without `--max-go-gap`. Time per decision varies with host load and is not a device measurement.
 
 ```sh
 swift build -c release --package-path QA/BoardGames/Benchmark

@@ -33,12 +33,15 @@ Each batch passed `--check`. The second batch used the same code to confirm the 
 
 ## Reproduce
 
-Run from the repository root. The combined command covers both consecutive batches. For separate timing reports use `--pairs 256` with `--skip 4608` and `--skip 4864` and separate output folders. The [benchmark guide](README.md) lists unused ranges for new evaluations.
+Run from the repository root at the historical policy `f28d612`. The archive isolates the two Expert implementations and their opening generator from later tuning. The combined command covers both consecutive batches. For separate timing reports use `--pairs 256` with offsets 4,608 and 4,864 and separate output folders.
 
 ```sh
-out=$(mktemp -d)
-swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark \
-  --games chess,xiangqi --match expert --skip 4608 --pairs 512 --check --output "$out/expert"
+set -eu
+work=$(mktemp -d)
+git archive f28d612 Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+  tar -x -C "$work"
+swift run -c release --package-path "$work/QA/BoardGames/Benchmark" BoardBenchmark \
+  --games chess,xiangqi --match expert --skip 4608 --pairs 512 --check --output "$work/expert"
 ```
 
-The [benchmark guide](README.md) describes how to select one game and interpret the score, confidence interval and timing fields. The historical 60–70% target applied to the score. The automated ordering check requires a lower confidence bound above 50%.
+The [benchmark guide](README.md) describes the score, confidence interval and timing fields. The historical 60–70% target applied to the score. The automated ordering check requires a lower confidence bound above 50%.

@@ -1,12 +1,12 @@
 # Board Games strength benchmark
 
-See the [latest results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
+See the [latest matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
 
 Go Ultimate comparisons require the native weights in `GoCore_GoCore.bundle` beside the executable. Both the native and external runners check the model checksum and load the evaluator before playing. Missing or invalid weights produce exit code 2 without creating a result folder. Lower levels and offline report verification remain available without the weights.
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
-See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) covers current Ultimate strength for those games.
+See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) records the first Ultimate adjustments for those games.
 
 The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Go Ultimate against KataGo](GoUltimate.md) and the [six-game Ultimate report](Ultimate.md) for earlier measurements. Keep new acceptance ranges separate from the development and validation positions in these reports.
 

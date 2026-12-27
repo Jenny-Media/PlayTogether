@@ -31,14 +31,26 @@ Each version played both seats on identical starts. The table includes overlappi
 
 ## Reproduce
 
-Build the [standalone runner](README.md) on each revision. Set `bench` to the Release executable and `rapfi` to the local reference binary. Use fresh output folders. For the original sets substitute 23,520 for the Flip offset and 12,288 with 64 pairs for Rapfi.
+Run from the repository root. Set `rapfi` to the absolute path of the [reference binary](External.md). This compares the historical policies at `7d624c9` and `aa99449` with separate builds and output folders. For the original sets substitute 23,520 for the Flip offset and 12,288 with 64 pairs for Rapfi.
 
 ```sh
-out=$(mktemp -d)
-"$bench" --games flip --match ultimate --pairs 1024 --skip 32000 --check --output "$out/flip"
-"$bench" --games gomoku --match ultimate --pairs 64 --skip 16384 --check --check-target --output "$out/gomoku"
-"$bench" external --engine rapfi --binary "$rapfi" --game gomoku --level ultimate --nodes 100 --pairs 128 --skip 16384 --output "$out/rapfi"
-"$bench" external report "$out/rapfi"
+set -eu
+work=$(mktemp -d)
+for revision in 7d624c9 aa99449
+do
+  src="$work/$revision"
+  mkdir "$src"
+  git archive "$revision" Games/Board Packages/BoardKit QA/BoardGames/Benchmark |
+    tar -x -C "$src"
+  package="$src/QA/BoardGames/Benchmark"
+  swift build -c release --package-path "$package"
+  bench="$package/.build/release/BoardBenchmark"
+  "$bench" --games flip --match ultimate --pairs 1024 --skip 32000 --check --output "$src/flip"
+  "$bench" --games gomoku --match ultimate --pairs 64 --skip 16384 --check --check-target --output "$src/gomoku"
+  "$bench" external --engine rapfi --binary "$rapfi" --game gomoku --level ultimate \
+    --nodes 100 --pairs 128 --skip 16384 --output "$src/rapfi"
+  "$bench" external report "$src/rapfi"
+done
 ```
 
-The new runs used contiguous batches of 128 deals for Flip, eight openings for native Gomoku and eight or 16 openings for original or fresh Rapfi. Pool by opening, weighting each equally. Flip passes the progression check and fails the separate strength check (`--check-target`).
+The recorded runs used contiguous batches of 128 deals for Flip, eight openings for native Gomoku and eight or 16 openings for original or fresh Rapfi. Weight each opening equally. Flip passes the progression check and fails the separate strength check (`--check-target`). These archived runners predate native and replay hashes. With today's runner, inspect one historical folder at a time using `external report --allow-legacy`.

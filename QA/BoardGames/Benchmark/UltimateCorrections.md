@@ -59,7 +59,7 @@ The unsigned iOS Release build succeeded. Its executable excludes the simulator 
 
 ## Reproduce
 
-Use the [Release runner](README.md) and follow the [Go comparison commands](GoUltimate.md#reproduce) for offsets 16,384 and 20,000 against KataGo and 21,400 against Expert. The rerun split each 32-pair set into four-pair batches on 9×9 and 13×13 and two-pair batches on 19×19. Pool the external folders for each size and offset with `external check-go`. The separate [engine setup](External.md) only applies to external games.
+Use the [Release runner](README.md) at `f7c0104` and `4b9e1e5`. In the [Go comparison commands](GoUltimate.md#reproduce) substitute these revisions, run both native and external comparisons for each build and expect both builds to pass the Go targets. Use the verifier from `4b9e1e5` for offsets 16,384 and 20,000 against KataGo and 21,400 against Expert. The rerun split each 32-pair set into four-pair batches on 9×9 and 13×13 and two-pair batches on 19×19. With that historical verifier, pool the external folders for each size and offset with `external check-go`. The separate [engine setup](External.md) only applies to external games.
 
 Run these native checks from the repository root. Use the same offsets on both revisions. To reproduce the lower-level comparison, compare each `replays.jsonl` byte for byte against the previous build. All 168 sampled games matched.
 
