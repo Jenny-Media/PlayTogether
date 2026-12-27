@@ -3,7 +3,7 @@ export default {
   name: 'Board Games · Play Together', short: 'Board Games', apps: 'More Jenny Media apps',
   nav: ['Home', 'Rules', 'Support', 'Privacy'], skip: 'Skip to content',
   tagline: ['One table.', 'Six games.'],
-  intro: 'Pass one device around or play over Wi-Fi. Up to six friends can stay in the room as you switch games and swap players. On your own, try three practice levels in each game.',
+  intro: 'Pass one device around or play over Wi-Fi. Up to six friends can stay in the room as you switch games and swap players. Practice solo at five levels in every game.',
   screenshot: 'The six games and the Create Room and Join Room buttons on an iPhone',
   games: 'Choose a game', guide: 'Read the rules', help: 'Join a game', players: 'players',
   accessTitle: 'Who needs full access?',
@@ -13,7 +13,7 @@ export default {
     ['Keep it for $4.99', 'A one-time purchase unlocks this app permanently. The US price is $4.99. Check the App Store for your local price. Go online to start the trial, buy or restore.']
   ],
   ruleTitle: 'How to play',
-  ruleIntro: 'Tap to choose a piece, then tap its destination. You can also drag it there. In Gomoku and Go, tap an empty intersection or drag and lift. In every game except Junqi, hold briefly for a 2× view of the target and nearby pieces. You can turn off Board magnifier in Settings on the home screen or in Move controls. Each game remembers its own practice level. Choose Easy, Medium or Hard before or during play.',
+  ruleIntro: 'Tap to choose a piece, then tap its destination. You can also drag it there. In Gomoku and Go, tap an empty intersection or drag and lift. In every game except Junqi, hold briefly for a 2× view of the target and nearby pieces. You can turn off Board magnifier in Settings on the home screen or in Move controls. Each game remembers its own practice level. Choose Easy, Medium, Hard, Expert or Ultimate before or during play.',
   boards: [
     ['Gomoku', 'Find five in a row', 'Black fills the gap to make five.',
       'Black goes first on a 15 × 15 board. Place one stone at a time on an empty intersection. Once placed, a stone stays put.',
@@ -22,7 +22,7 @@ export default {
       'Surround more territory',
       'Play at the marked point to take the white stone’s last liberty.',
       'Choose 9×9, 13×13 or 19×19. Black starts. Stones connected horizontally or vertically share liberties, the empty points next to them. Remove an opposing group when its last liberty is filled. A move must leave your group a liberty after captures and cannot repeat a previous board position.',
-      'Pass twice in a row to score. Tap a group to mark it dead or tap again to restore it. Each live stone and each empty point surrounded by just one color scores one point. White gets 7.5 extra points. Both players accept the same score or resume play to settle a dispute. In practice, the computer passes after you do and accepts your dead stone choices.'],
+      'Pass twice in a row to score. Tap a group to mark it dead or tap again to restore it. Each live stone and each empty point surrounded by just one color scores one point. White gets 7.5 extra points. Both players accept the same score or resume play to settle a dispute. In practice, Easy through Expert pass when you pass. If Ultimate is behind on the board, it may play on to finish a clear capture. You can play or pass again. All levels accept the groups you mark dead.'],
     ['Xiangqi', 'Guard your general', 'The red cannon jumps over one piece to take the black chariot.',
       'Red moves first. The general moves one step straight and advisors one step diagonally inside the palace. Never leave the generals facing each other on an open file. Whoever has no legal move loses.',
       'Chariots slide straight. Cannons do the same, but need exactly one intervening piece to capture. Horses move in an L if their first straight step is clear. Elephants move two points diagonally with a clear midpoint and stay on their own bank.',
