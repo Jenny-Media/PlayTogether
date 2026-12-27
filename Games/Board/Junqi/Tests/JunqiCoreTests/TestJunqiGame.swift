@@ -63,6 +63,29 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testUltimateFlipsOnAnApproachToTheExposedFlagWithoutKnowingTheDeck() throws {
+        let board = JunqiBoard(variant: .flip)
+        let points = board.home(for: 0) + board.home(for: 1)
+        var deck = JunqiGame.flipArmy
+        deck.swapAt(points.firstIndex(of: 0)!, deck.firstIndex(of: .init(owner: 0, rank: .flag))!)
+        var a = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        // Change the actual piece at 5 while preserving every public event.
+        let index = try XCTUnwrap(points.firstIndex(of: 5))
+        deck.swapAt(index, deck.firstIndex { $0.owner == 0 && $0.rank == .engineer }!)
+        var b = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        XCTAssertNotEqual(a, b)
+        XCTAssertTrue(a.play(.flip(0), by: 0))
+        XCTAssertTrue(b.play(.flip(0), by: 0))
+        XCTAssertEqual(a.view(for: 1), b.view(for: 1))
+        // The other adjacent station, 1, is a headquarters. It cannot attack.
+        for game in [a, b] {
+            let view = try roundTrip(game.view(for: 1))
+            XCTAssertEqual(view.computerMove(difficulty: .ultimate), .flip(5))
+            XCTAssertFalse(view.unflippedRanks(for: 0).contains(.flag))
+            XCTAssertEqual(view.unflippedRanks(for: 1), JunqiRank.armySet)
+        }
+    }
+
     func testFlipGameThroughFlagCaptureAndReplay() throws {
         let board = JunqiBoard(variant: .flip)
         let points = board.home(for: 0) + board.home(for: 1)
@@ -82,12 +105,15 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertTrue(game.play(.flip(25), by: 1))
         game = try roundTrip(game)
         XCTAssertEqual(game.computerMove(), .move(from: 30, to: 25))
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate), .move(from: 30, to: 25))
         XCTAssertTrue(game.play(.move(from: 30, to: 25), by: 0))
         XCTAssertEqual(game.result, .win(0))
         XCTAssertNil(game.turn)
         XCTAssertFalse(game.play(.flip(31), by: 1))
         XCTAssertEqual(game.nextRound().turn, 1)
         let final = try roundTrip(game.view(for: 0))
+        XCTAssertFalse(final.unflippedRanks(for: 1).contains(.flag))
+        XCTAssertEqual(final.replay(at: 1)?.unflippedRanks(for: 1), JunqiRank.armySet)
         XCTAssertEqual(final.replay(at: 0), opening)
         XCTAssertEqual(final.replay(at: 1)?.pieces[25], JunqiPiece(owner: nil, rank: nil))
         XCTAssertNil(final.replay(at: 4))

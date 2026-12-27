@@ -175,7 +175,7 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 Ultimate uses a separate, bounded search. Go also uses [bundled g170 weights](../../Games/Board/Go/Weights.md).
-See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md) and the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) for results and limitations.
+See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md), the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) and the [Junqi Flip and Gomoku update](../../QA/BoardGames/Benchmark/Defense.md) for results and limitations.
 Practice works offline. Each game remembers its own selection locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The
 host also controls the level of any computer seats in Chinese Checkers.
@@ -183,10 +183,10 @@ A change applies to the next computer decision and keeps the saved game.
 
 | Game | Easy | Medium | Hard | Expert | Ultimate |
 | --- | --- | --- | --- | --- | --- |
-| Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks | Iterative search across lines and forced replies |
+| Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks | Search forcing lines and extend White’s defense against forks |
 | Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures | Find checking forks, improve mobility and avoid repetition | Deepen checks, escapes and contested exchanges |
 | Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races | Plan several turns and anticipate rivals’ routes |
-| Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and infer possible ranks from public events |
+| Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and weigh possible reveals using public history |
 | Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check | Three plies with full recapture risk on defended captures | Deepen tactics, resolve captures and evaluate king safety |
 | Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space | Read ladders and use a ten-block network to guide search and finish captures |
 

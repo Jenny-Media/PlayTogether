@@ -20,6 +20,19 @@ final class GomokuGameTests: XCTestCase {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testUltimateWhiteBlocksTheLowerEndOfTheFile() throws {
+        // Paired opening 15757. Both ends stop the immediate open four,
+        // the lower end also places a stone beside White’s (9, 9).
+        let game = replay([
+            point(7, 7), point(6, 4), point(8, 4), point(10, 5), point(7, 4),
+            point(4, 5), point(7, 5), point(7, 3), point(6, 6), point(5, 7),
+            point(5, 5), point(4, 4), point(7, 8), point(7, 6), point(8, 8),
+            point(9, 9), point(6, 8),
+        ])
+        XCTAssertEqual(game.turn, .white)
+        XCTAssertEqual(try restored(game).computerMove(difficulty: .ultimate), point(9, 8))
+    }
+
     func testExpertDevelopsADiagonalInAQuietOpening() {
         let game = replay([point(7, 7), point(5, 8), point(5, 6), point(9, 7)])
         XCTAssertEqual(game.computerMove(difficulty: .hard), point(7, 8))

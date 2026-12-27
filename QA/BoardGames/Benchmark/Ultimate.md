@@ -1,6 +1,6 @@
 # Ultimate difficulty
 
-This is the original six-game calibration at `4e95db5`. See [Go Ultimate against KataGo](GoUltimate.md) for the subsequent Go changes, model size and validation.
+This is the original six-game calibration at `4e95db5`. See [Go Ultimate against KataGo](GoUltimate.md) and the [Junqi Flip and Gomoku follow-up](Defense.md) for subsequent changes and validation.
 
 December 27, 2026 · Apple Swift 6.4.4 · arm64 macOS · Release
 

@@ -256,3 +256,19 @@ extension JunqiView {
         return options
     }
 }
+
+extension JunqiView {
+    /// Flipped pieces stay known after an exchange. Keep duplicate ranks so
+    /// a uniformly shuffled deal gives each remaining piece the same weight.
+    func unflippedRanks(for owner: Int) -> [JunqiRank] {
+        guard variant == .flip else { return [] }
+        var ranks = JunqiRank.armySet
+        for step in history {
+            if let piece = step.flipped, piece.owner == owner, let rank = piece.rank,
+               let i = ranks.firstIndex(of: rank) {
+                ranks.remove(at: i)
+            }
+        }
+        return ranks
+    }
+}

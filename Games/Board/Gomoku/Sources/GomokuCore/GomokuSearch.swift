@@ -72,8 +72,29 @@ struct GomokuSearch {
     private var remaining: Int
     private var root: Int?
 
+    // White has to survive Black's initiative. Reuse the results of
+    // transposed replies so we can follow threats past the normal horizon.
+    private let defending: Bool
+    private struct Entry {
+        let depth, value, move: Int
+        enum Bound { case lower, upper, exact }
+        let bound: Bound
+    }
+    // One table per move. Placement count fixes turn and ply within the
+    // search, so the stone layout alone determines both and the mate score.
+    private var table = [UInt64: Entry]()
+    private var key: UInt64 = 0
+    // Stable Zobrist keys, one for each intersection and color.
+    private static let keys = (0..<(2 * count)).map { i -> UInt64 in
+        var value = UInt64(i + 1) &* 0x9e3779b97f4a7c15
+        value = (value ^ (value >> 30)) &* 0xbf58476d1ce4e5b9
+        value = (value ^ (value >> 27)) &* 0x94d049bb133111eb
+        return value ^ (value >> 31)
+    }
+
     init(_ game: GomokuGame) {
-        remaining = budget.limit(90_000)
+        defending = game.turn == .white
+        remaining = budget.limit(defending ? 240_000 : 90_000)
         for (ply, point) in game.moves.enumerated() {
             update(point.index!, ply.isMultiple(of: 2), 1)
         }
@@ -93,6 +114,7 @@ struct GomokuSearch {
 
     private mutating func update(_ index: Int, _ first: Bool, _ delta: Int) {
         occupied[index] = delta == 1
+        if defending { key ^= Self.keys[index * 2 + (first ? 0 : 1)] }
         for change in Self.geometry.changes[index] {
             let slot = change.slot, i = slot / 4
             black[slot] += (first ? 1 : 2) * delta * change.factor
@@ -105,7 +127,7 @@ struct GomokuSearch {
     }
 
     mutating func choose(for stone: GomokuStone) -> GomokuPoint? {
-        for depth in 1...10 {
+        for depth in 1...(defending ? 14 : 10) {
             guard let value = search(stone == .black, depth, 0, -Self.mate, Self.mate) else { break }
             if abs(value) > Self.mate / 2 { break }
         }
@@ -119,6 +141,15 @@ struct GomokuSearch {
         guard remaining > 0 else { return nil }
         remaining -= 1
         if remaining.isMultiple(of: 64) && budget.shouldStop { return nil }
+        let cached = defending ? table[key] : nil
+        if let cached, cached.depth >= depth {
+            switch cached.bound {
+            case .exact: return cached.value
+            case .lower where cached.value >= beta: return cached.value
+            case .upper where cached.value <= alpha: return cached.value
+            default: break
+            }
+        }
         var block: Int?, fork: Int?, blocks = 0
         var offense = 0, defense = 0, potential = 0
         var moves = [(index: Int, priority: Int)]()
@@ -134,8 +165,11 @@ struct GomokuSearch {
             offense = max(offense, a)
             defense = max(defense, b)
             potential += min(a, 700) - min(b, 700)
-            if depth > 0 && (a + b > 0 || ply == 0) {
-                let hint = ply == 0 && root == i ? 10_000_000 : 0
+            // Beyond the ordinary cutoff, examine forcing fours, forks
+            // and direct replies to a potential opponent fork.
+            let forcing = defending && ply < 16 && (a >= 1000 || b >= 100_000)
+            if (depth > 0 || forcing) && (a + b > 0 || ply == 0) {
+                let hint = (ply == 0 && root == i) || cached?.move == i ? 10_000_000 : 0
                 moves.append((i, hint + 11 * a + 10 * b))
             }
         }
@@ -143,18 +177,25 @@ struct GomokuSearch {
             if ply == 0 { root = block }
             return ply + 1 - Self.mate
         }
+        var best = alpha
         if let block {
             moves = [(block, 0)]
         } else if let fork {
             if ply == 0 { root = fork }
             return Self.mate - ply - 2
-        } else if depth <= 0 || moves.isEmpty {
+        } else if moves.isEmpty {
             return potential + 2 * offense - defense
         } else {
+            // A four forces a reply. Keep the option of stopping in a quiet
+            // position, but never pass when the opponent can fork next turn.
+            if depth <= 0 && defense < 100_000 {
+                best = max(best, potential + 2 * offense - defense)
+                if best >= beta { return best }
+            }
             moves.sort { $0.priority > $1.priority }
         }
         if ply >= 22 { return potential }
-        var best = alpha, choice = moves[0].index
+        var choice = moves[0].index
         let width = ply == 0 ? 16 : (ply < 3 ? 10 : 6)
         for move in moves.prefix(width) {
             update(move.index, first, 1)
@@ -163,6 +204,10 @@ struct GomokuSearch {
             guard let reply else { return nil }
             if -reply > best { best = -reply; choice = move.index }
             if best >= beta { break }
+        }
+        if defending && (depth > 0 || block == nil) {
+            let bound: Entry.Bound = best >= beta ? .lower : best <= alpha ? .upper : .exact
+            table[key] = Entry(depth: depth, value: best, move: choice, bound: bound)
         }
         if ply == 0 { root = choice }
         return best
