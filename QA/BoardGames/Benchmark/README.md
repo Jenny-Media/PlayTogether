@@ -1,0 +1,33 @@
+# Board Games strength benchmark
+
+Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
+
+```sh
+swift test -c release --package-path QA/BoardGames/Benchmark
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games all --pairs 2
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --check
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --games go9,star2 --match hard --pairs 32
+swift run -c release --package-path QA/BoardGames/Benchmark BoardBenchmark --skip 2688 --pairs 256 --output /tmp/board-holdout --check --max-go-gap 15
+```
+
+The default run uses 128 distinct starts per game and plays 3,072 games. Use the two-pair command for a quick smoke test. See the [color and difficulty calibration](Calibration.md) and [original baseline](Results.md) for measured scores, limitations and ranges already used.
+
+Use a new output directory each time. The default six modes are chess, xiangqi, gomoku, go9, star2 and flip. Use `--help` for the full list. Larger Go boards take substantially longer. Run the game packages' tactical and rules tests separately.
+
+```sh
+for game in Chess Xiangqi Go Gomoku Star Junqi
+do
+  swift test -c release --package-path "Games/Board/$game" || exit 1
+done
+```
+
+## Comparing changes
+
+* Capture a baseline and candidate with the same compiler, opening generator, games, skip and pair count. Keep development and acceptance positions separate. `--skip` counts unique layouts from the start of the same deterministic sequence. Opening move orders that produce the same layout are counted once. Seeds identify starts within each mode. Use fresh ranges for future acceptance runs.
+* Both bots play both sides from the identical state, including the Junqi deal. Deployed games use seeded legal deployments. Team partners share a difficulty and a result. In races with more than two seats, seat zero swaps levels with a rotating challenger. Other seats stay at Medium. Other winners are reported separately and split the points.
+* Read W/D/L from the higher level's perspective. A win earns one point, a draw half and a loss zero. The seat scores split the higher level's results by who went first. The interval resamples whole opening pairs 5,000 times. Small samples or identical pair scores can produce misleadingly narrow intervals. These synthetic positions measure relative strength. Human difficulty needs separate playtests. Go bots accept the board score without marking dead stones.
+* `--check` requires at least 32 distinct pairs and exits 1 if any selected matchup's lower 95% bootstrap bound is at or below 50%. Exit 2 indicates a run error, including a missing or rejected move, 2,000-decision safety cap, or failed save round trip. Inspect both seat scores and the gap as well. A very high score can signal too steep a step for players.
+* `--max-go-gap 15` checks each selected Go matchup for an absolute difference of at most 15 percentage points between the higher level's Black and White scores. Use an integer from 0 to 100 with at least 32 pairs. This optional check is independent of `--check`. Both return exit code 1 on failure and still write the scores. Use at least 128 pairs when possible. The difference is more variable than the paired mean.
+* `seatDifference` in JSON is first score minus second score, recorded as a fraction. Its 95% interval resamples the within-opening differences. A negative value favors White in Go. The terminal shows percentage points. These are relative scores against the adjacent level, so they do not estimate the advantage of moving first between equally skilled humans.
+* `scores.json` includes per-opening results, counts and the 95th percentile time in milliseconds for each difficulty's move selection. Timing excludes applying moves and validating replays. These host measurements vary with system load. Measure battery, memory and latency separately on real devices.
+* `replays.jsonl` contains the initial and final Codable games, seat assignments and outcome for each match. These are synthetic host saves, including any hidden Junqi pieces. The opponents themselves receive only their player views. Each finished game is decoded and compared to the original before counting it.

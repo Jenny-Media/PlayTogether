@@ -35,6 +35,14 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
+    func testEasyAvoidsTradingAChariotForAGuardedSoldier() {
+        let game = position([point(7, 0): red(.chariot), point(3, 0): black(.soldier), point(0, 0): black(.chariot)])
+        let trap = move(7, 0, 3, 0)
+        XCTAssertTrue(game.legalMoves.contains(trap))
+        XCTAssertNotNil(game.computerMove(difficulty: .easy))
+        XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
+    }
+
     func testOpeningAndRejectedMovesLeaveNoTrace() {
         var game = XiangqiGame()
         let opening = game

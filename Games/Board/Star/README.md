@@ -66,10 +66,14 @@ game the result records which player resigned and awards no winner.
 
 ## Computer, saves and verification
 
-The computer checks every adjacent step and searches reachable jump
-landings in order of fewest jumps. It prioritizes a winning move, then
-weighs progress toward open destination holes, camp entry, central routes
-and recent reversals. Equal choices follow a fixed traversal order.
+The computer checks adjacent steps and searches reachable landings in
+order of fewest jumps. All levels take a winning move. Otherwise Easy
+uses at most three jumps in a duel and two in a multiplayer race.
+Medium weighs progress toward open camp holes across full routes.
+In duels, both levels keep trailing marbles closer to the middle.
+Hard prioritizes deep camp holes and gives extra weight to central routes
+and trailing pieces when four or six players share the board.
+Recent reversals carry a penalty. Equal choices follow a fixed traversal order.
 
 Saves contain the seat count, opening seat, routes and any off-board end
 decision. Route coordinates are indices 0 through 120 ordered by row

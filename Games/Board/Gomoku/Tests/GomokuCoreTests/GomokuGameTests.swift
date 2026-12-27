@@ -20,6 +20,20 @@ final class GomokuGameTests: XCTestCase {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testHardForcesABlockBeforeMakingAnOpenFour() {
+        var game = replay([
+            point(7, 4), point(7, 3), point(7, 5), point(1, 0),
+            point(7, 6), point(1, 2), point(6, 7), point(1, 4),
+            point(8, 7), point(11, 0),
+        ])
+        XCTAssertEqual(game.computerMove(difficulty: .hard), point(7, 7))
+        XCTAssertTrue(game.place(point(7, 7), by: .black))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), point(7, 8))
+        XCTAssertTrue(game.place(point(7, 8), by: .white))
+        let next = game.computerMove(difficulty: .hard)
+        XCTAssertTrue(next == point(5, 7) || next == point(9, 7))
+    }
+
     func testBlackMayOpenAnywhereAndIllegalPlacementsChangeNothing() {
         var game = GomokuGame()
         XCTAssertEqual(GomokuGame.size, 15)
@@ -200,6 +214,14 @@ final class GomokuGameTests: XCTestCase {
         XCTAssertEqual(game.computerMove(), point(2, 2))
         XCTAssertTrue(game.place(point(2, 2), by: .black))
         XCTAssertEqual(game.winner, .black)
+    }
+
+    func testEasyBlocksAStraightFourBeforeExtendingItsOwnLine() {
+        let game = replay([
+            point(0, 0), point(7, 4), point(0, 1), point(7, 5),
+            point(0, 2), point(7, 6), point(0, 3),
+        ])
+        XCTAssertEqual(game.computerMove(difficulty: .easy), point(0, 4))
     }
 
     func testComputerBlocksABrokenDiagonalAndCreatesAnOpenFour() {

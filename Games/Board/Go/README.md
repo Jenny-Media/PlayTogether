@@ -15,9 +15,20 @@ by only one color after removing marked groups. Neutral points and capture
 counts add nothing. White receives 7.5 points. The same rule applies on all
 three sizes. A rematch swaps the seats and preserves the size.
 
-The practice opponent uses local heuristics. It passes when the human passes
-and accepts the human's scoring proposal. It does not adjudicate life and
-death or claim a rank. Play out uncertain groups before scoring.
+Easy favors captures and avoids unnecessary self-atari. Medium also
+saves endangered chains and threatens adjacent groups. Hard applies
+pressure to groups with two liberties and checks immediate recaptures.
+To account for White's komi, Black contests space earlier on 9×9.
+On larger boards Black adjusts the priority of connections and contact.
+On 19×19, Medium restores its usual connection priority after 241 actions.
+Legal moves and scoring rules are identical at every level.
+
+To avoid long cycles of failed invasions, after one action per intersection
+the opponent only captures or extends into neutral space with support and
+at least two liberties. After twice as many actions it only captures or
+passes. Players can still make any legal move. The computer passes after
+a human pass and accepts the human's scoring proposal. Play out uncertain
+groups before scoring. The opponent cannot adjudicate life and death.
 
 Run the engine tests with `swift test --package-path Games/Board/Go` or the
 app's `BoardGamesCI` scheme. Saved positions replay confirmed actions to
