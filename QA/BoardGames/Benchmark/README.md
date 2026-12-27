@@ -1,5 +1,7 @@
 # Board Games strength benchmark
 
+See the [Ultimate corrections and matched results](UltimateCorrections.md) for Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
+
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 
 See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) covers current Ultimate strength for those games.
