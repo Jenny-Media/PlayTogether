@@ -8,7 +8,7 @@ export default {
   games: 'Choose a game', guide: 'Read the rules', help: 'Join a game', players: 'players',
   accessTitle: 'Who needs full access?',
   access: [
-    ['Everyone can join', 'Share a screen, join a nearby game or return to your seat for free. Start five free computer games each day across all six titles. Resuming a saved game doesn’t count toward the daily limit.'],
+    ['Everyone can join', 'Join a nearby game or return to your seat for free. Sharing one screen is also free on iPhone and iPad. Start five free computer games each day across all six titles. Resuming a saved game doesn’t count toward the daily limit.'],
     ['The host can try it free', 'Full access lets you host nearby games and practice without limits. Eligible players can try it for 14 days. The trial ends automatically and you won’t be charged.'],
     ['Keep it for $4.99', 'A one-time purchase unlocks this app permanently. The US price is $4.99. Check the App Store for your local price. Go online to start the trial, buy or restore.']
   ],
@@ -45,8 +45,8 @@ export default {
   supportIntro: 'Allow Local Network access for Board Games on each device. Only the host needs full access.',
   joinTitle: 'Start a nearby game',
   join: [
-    ['Host', 'Tap Create Room on Home. The room opens with your last hosted game, or Gomoku the first time. Share the code, QR code or invitation. Use Change Game to choose rules while friends join.'],
-    ['Join', 'Tap Join Room on the home screen or under Play Nearby after choosing a game. Select the room, enter the four-character code or scan the QR code. Typing the code needs no camera access.'],
+    ['Host', 'On Apple Vision Pro, choose a game on Home, then select Create Room. Go is selected by default. On iPhone and iPad, Create Room uses the last game you hosted, or Gomoku the first time. Share the code, QR code or link. Use Change Game to adjust the rules.'],
+    ['Join', 'On Home, choose Join Room and select a nearby room or enter its four-character code. You can also open an invitation link. On iPhone and iPad, you can scan a QR code or select a game and choose Play Nearby → Join Room. Only scanning needs camera access.'],
     ['Play', 'When two people are ready for a two-player game, the host taps Start Game. Swap who goes first if needed. With extra players, tap Choose Players to pick who plays. Review teams for four-player Junqi.']
   ],
   questions: [
