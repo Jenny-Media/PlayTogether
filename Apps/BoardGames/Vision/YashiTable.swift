@@ -138,7 +138,9 @@ struct YashiLayout {
         goban = title == .go && !covered
         chess = title == .chess
         headerOffset = goban ? max(0, size.height / 2 - extent * (0.03 + 0.012 * pose.goInclination)) : 0
-        toolOffset = goban ? extent * 0.37 - size.height / 2 - 51 : -extent * 0.298
+        // Leave the full tool hit area below the nearest row even when the
+        // spatial front edge and the toolbar look separate in perspective.
+        toolOffset = goban ? extent * 0.36 + 43 - size.height / 2 - 51 : -extent * 0.298
         let theta = turn * .pi / 180
         let footprint = abs(cos(theta)) + abs(sin(theta))
         let foreshortening = cos(angle * .pi / 180)

@@ -292,6 +292,9 @@ final class YashiTests: XCTestCase {
                     let centerDepth = layout.lift + layout.inset * cos(pitch)
                     XCTAssertGreaterThan(centerDepth - far * sin(pitch), 0)
                     XCTAssertLessThan(centerDepth + far * sin(pitch), layout.controlDepth)
+                    let nearEdge = layout.distance + radius * cos(pitch) - layout.inset * sin(pitch)
+                    let toolTop = size.height / 2 + 51 + layout.toolOffset - 43
+                    XCTAssertLessThan(nearEdge, toolTop)
                     XCTAssertLessThan(radius, layout.bowlX - layout.bowlWidth / 2)
                     XCTAssertLessThan(layout.bowlX + layout.bowlWidth / 2, layout.deskWidth / 2)
                     XCTAssertLessThan(radius + abs(layout.deskCenter), layout.deskDepth / 2)
