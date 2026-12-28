@@ -4,15 +4,19 @@ Phase 6 starts with the four-player game in which partners see each
 other's ranks. The opt-in policy at `317f0ba` shares the
 [rotation search](Prototype.md), [route costs](TeamRoutes.md) and
 [reply models](TeamReplies.md) with Team Hidden. The app selector and
-Easy through Expert remain unchanged.
+Easy through Expert remain unchanged. See the
+[latest emergency decisions and reruns](#interrupted-team-searches-at-76ec0bb)
+for both team variants.
 
 ## What information reaches a seat
 
 After deployment, the acting player sees both friendly armies. Each
 proposed world must reconstruct the whole game and reproduce that view.
 Both friendly armies stay fixed. Only the two opponents are uncertain.
-One complete sample can update the incumbent. Team Hidden still compares
-both possible locations of an undisclosed partner flag before updating.
+Outside a defensive emergency, one complete sample can update the
+incumbent. Team Hidden compares both possible locations of an
+undisclosed partner flag before updating. Both variants require a
+complete batch before changing the emergency move.
 
 At each step, the new actor receives its own projection. A visible flag
 that can be captured takes priority. If several unconfirmed headquarters
@@ -298,3 +302,121 @@ pieces. One worker repeated 128 middle decisions and the ten slowest per
 variant. All moves and work counts matched. The longest repeats took
 2,808 ms for Team Open and 2,438 ms for Team Hidden. These measurements
 are from the Mac, without mobile performance data.
+
+## Interrupted team searches at 76ec0bb
+
+An emergency can occur before any sampled reply is available or between
+completed comparisons. At critical heat the 875 ms refinement cutoff
+can end the search while the outer one-second deadline still has time.
+A scheduling pause of 895 ms exposed two failures.
+
+* In Team Hidden at ply 222, two opponents threatened different possible
+  partner flags. Only one was within reach. The move 261→262 protects
+  the salvageable layout. At ply 250 one intruder at 280 could reach
+  both possible flags. After 117→134, an enemy commander exchange at
+  231→230 revealed the flag. All 25 partner responses lost on either
+  layout. The trade 263→280 covers both.
+* In both team modes at ply 202, a short sample favored 108→244 and
+  left the acting seat immobile. After 60→43, all 48 partner responses
+  lost to 42→25. The public defense 108→107 and the complete search
+  move 108→40 both survived on the recorded deal.
+
+The revised emergency move uses the acting seat's view. Consider every
+legal capture of an intruder with a direct road to an allied flag before
+the move cap. Count the possible partner flag placements threatened,
+weighting each by the fraction of supported mobile ranks removed by
+the capture or trade. Prefer the highest coverage, with Expert breaking
+ties when possible. With no interception and only one movable unit, take
+a reachable camp if available. Otherwise retain Expert. This estimates
+which individual threat to intercept. It cannot guarantee every defense
+when multiple attacks coincide.
+
+Use the same public occupancy test as the reply policy to recognize a
+defensive search. Retain the emergency move until all 32 deals, or all
+16 under reduced power or heat, have been compared. The completed deal
+counter still records finished comparisons even if they could not change
+the emergency move. Less urgent positions can still update the move
+after one complete comparison. That requires both possible partner flag
+locations when the partner's flag is unknown. The normal scoring, search
+stream, cancellation behavior and timing reserve are unchanged.
+
+### Tactical checks
+
+The permanent driver rotates each additional endgame through all four
+starting seats. For each it checks the move available at expiry using
+the host's legal reply tree. It then tests three streams at eight work
+limits, including a stop one transition before the final result. The
+partner must have a way to prevent a loss on the recorded deal after
+each enemy reply. That does not predict whether a real partner will
+find it. Both placements at ply 250 also exercise the first four samples
+and interruptions in the following sample. At ply 222, only the original
+layout has a defense. Its hidden alternative checks that the same player
+view yields the same decision.
+
+| Mode | Rotated positions | Related layouts | Defenses | Urgent cutoffs | Critical maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Team Open | 40/40 | 13,520 | 20/20 | 480/480 | 651 ms |
+| Team Hidden | 40/40 | 19,864 | 20/20 | 480/480 | 230 ms |
+
+The time column covers timed decisions in the tactical driver, rounded
+up to whole milliseconds. All 40 additional 895 ms delay checks passed
+under the one-second critical budget. These cover the opening draw on
+the two flag defenses, the railway after a short sample, and the same
+railway with legal shuttles to vary the public ply. The longest delayed
+decision took 930 ms. A separate cancellation test suppressed the answer
+when interrupted while sampling either the first or third deal
+at all four starts. These tests use synthetic heat states on macOS.
+
+A separate stress check used each team's ten original fixtures plus
+the five additional layouts in all four orientations. Across seeds
+0–31 with critical and nominal budgets all 7,680 searches met the
+host's tactical objective. We also checked every initial defense.
+This is finite coverage of selected positions. The equivalent layouts
+and repeated searches are correlated.
+
+The Hidden duel tests now set a fresh nominal budget for each baseline
+search, independent of the iOS device's current power and thermal state.
+The same fixture also checks the low-power, serious and critical limits
+explicitly. The 89 Junqi and 35 BoardBenchmark Release tests, 18 focused
+Debug tests and 17 Python driver tests passed. The five-mode rules check
+agreed on 500,618 plays and 500 existing decisions. The information tests
+checked 18,120 sampled deployments.
+
+### Locked team comparisons
+
+Reproduce the tactical checks and the paired reruns on macOS with the
+local frozen commit available. Run from the repository root in Bash.
+These deals have already been used. Choose other deals for any new
+strength estimate.
+
+~~~sh
+set -eo pipefail
+out=$(mktemp -d)
+lab=QA/BoardGames/Benchmark/Junqi
+bash "$lab/build.sh" "$out/tactics"
+bash "$lab/build.sh" "$out/match" --team-match
+"$out/tactics/junqi" --team-prototype teamHidden
+"$out/tactics/junqi" --team-prototype teamOpen
+python3 -B "$lab/compare.py" "$out/match/team-match" 48401 128 "$out/open" \
+    --team-prototype --variant teamOpen --jobs 12
+python3 -B "$lab/compare.py" "$out/match/team-match" 49701 128 "$out/hidden" \
+    --team-prototype --variant teamHidden --jobs 12
+~~~
+
+With 12 workers, the two comparison runs reproduced every one of the
+1,024 saved games. All moves, results and search counts matched the
+previous timing-reserve runs. No partial search or fallback occurred
+in these matches. The separate frozen referee also reproduced all
+1,024 outcomes. Scores and paired intervals match the
+[original timing-reserve results](#locked-comparisons-at-42fb5e5).
+These are regression checks on the original deployments.
+
+| Mode | Decisions | Median / p95 / maximum ms | Above 2 s | Above 8 s |
+| --- | ---: | ---: | ---: | ---: |
+| Team Open | 24,357 | 211 / 1,066 / 4,304 | 112 | 0 |
+| Team Hidden | 24,525 | 198 / 1,023 / 3,712 | 96 | 0 |
+
+One worker then repeated a middle decision from each of the 128
+deployments and the ten slowest decisions per mode. All 276 moves
+and work counts matched. The slowest repeats were 2,886 ms in Team
+Open and 2,455 ms in Team Hidden. Mobile timings remain unmeasured.

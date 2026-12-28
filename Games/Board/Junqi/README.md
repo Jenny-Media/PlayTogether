@@ -182,7 +182,10 @@ let decision = TeamUltimate(view: actor)?.choose(using: &search)
 
 Each legal candidate starts from the same sampled position. Three replies
 complete the rotation unless the game ends sooner. Each reply uses the
-new actor's own projection. Only complete comparisons affect the move.
+new actor's own projection. In a defensive position, the initial move
+considers both possible partner flags and remains in place until the
+entire batch finishes. In other positions, a completed comparison can
+update the move. A hidden partner flag requires a pair of deals.
 The app and the ordinary benchmark still use the existing Ultimate policy.
 
 See [the prototype checks](../../../QA/BoardGames/Benchmark/Junqi/Prototype.md)

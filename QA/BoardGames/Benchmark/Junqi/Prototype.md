@@ -9,7 +9,9 @@ This page describes the original search at `9b40395`. The current
 opt-in entry point adds [route planning](TeamRoutes.md) and
 [reply prediction](TeamReplies.md) between defensive emergencies.
 The [Team Open extension](TeamOpen.md) also checks both team variants
-with the move-count random stream used in paired games. The checks
+with the move-count random stream used in paired games. Current
+[defensive searches](TeamOpen.md#interrupted-team-searches-at-76ec0bb)
+keep the emergency move until the full batch is complete. The checks
 below exercise whichever version is checked out.
 
 ## Run the checks
