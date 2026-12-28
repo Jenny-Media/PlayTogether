@@ -1,6 +1,6 @@
 import Foundation
 
-private struct VariantCase: Decodable {
+struct VariantCase: Decodable {
     enum Goal: String, Decodable { case win, defend, approach, safeFlip, coverFlag, intercept, stayMobile }
     let name: String
     let goal: Goal
@@ -136,7 +136,7 @@ private struct VariantCase: Decodable {
 /// A defense must survive every next-seat reply on the recorded board.
 /// For each reply the partner needs at least one move that avoids a win
 /// by the fourth seat. Use the host rules, independent of the evaluator.
-private func verifyDefense(_ game: JunqiGame, team: Int) throws {
+func verifyDefense(_ game: JunqiGame, team: Int) throws {
     func anyMove(_ state: JunqiGame, satisfying test: (JunqiGame) throws -> Bool) throws -> Bool {
         guard let player = state.turn else { return false }
         let view = state.view(for: player)

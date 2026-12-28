@@ -6,6 +6,7 @@ struct TeamMobility {
     private(set) var independent = 0
     private(set) var canPlay = false
     private(set) var canRecover = false
+    private(set) var engineerThreat = true
     private var capture: Int?
     private var camp: Int?
 
@@ -21,6 +22,12 @@ struct TeamMobility {
             // An enemy occupying a non-camp exit is still attackable.
             // Multiple mobile origins could share a single empty camp.
             if !canPlay {
+                // Only engineers can turn on a rail. A bent attack that
+                // loses to our last piece cannot immobilize it. Camps
+                // have no rails and can only be occupied by a direct step.
+                if let rank = position[p]?.rank {
+                    engineerThreat = JunqiBattle.resolve(.engineer, against: rank) != .defenderWins
+                }
                 capture = board.camps.contains(p) ? nil : p
                 camp = board.camps.contains(first) ? first : nil
             } else {
@@ -43,7 +50,7 @@ struct TeamMobility {
     }
 
     func canThreaten(from p: Int, board: JunqiBoard) -> Bool {
-        !canPlay || capture.map { board.mayReach(from: p, to: $0) } == true
+        !canPlay || capture.map { board.mayReach(from: p, to: $0, turning: engineerThreat) } == true
             || camp.map { board.mayReach(from: p, to: $0) } == true
     }
 

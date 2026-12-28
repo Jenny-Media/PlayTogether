@@ -22,7 +22,7 @@ module() {
     swiftc "${flags[@]}" -parse-as-library -emit-module -emit-object -module-name "$name" \
         -emit-module-path "$out/$name.swiftmodule" "$@" -o "$out/$name.o"
 }
-module BoardKit "$kit/BoardDifficulty.swift" "$kit/PracticeBudget.swift"
+module BoardKit -enable-testing "$kit/BoardDifficulty.swift" "$kit/PracticeBudget.swift"
 module FrozenJunqi "$out/$core"/*.swift
 swiftc "${flags[@]}" "$out/BoardKit.o" "$out/FrozenJunqi.o" "$core"/*.swift "$lab"/*.swift -o "$out/junqi"
 cp "$lab/positions.json" "$lab/variants.json" "$out/"

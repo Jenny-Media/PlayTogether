@@ -10,7 +10,10 @@ do {
     let args = CommandLine.arguments
     if args.count == 1 {
         try tactics()
+        try teamSafety()
         try variantTactics()
+    } else if args.count == 2 && args[1] == "--team-safety" {
+        try teamSafety()
     } else {
         guard (4...5).contains(args.count),
               let mode = JunqiVariant(rawValue: args.count == 5 ? args[4] : "hidden"), mode != .open,
@@ -18,7 +21,7 @@ do {
               level == .expert || level == .ultimate,
               let seed = Int(args[2]), (1...50000).contains(seed),
               let count = Int(args[3]), (1...(50001 - seed)).contains(count) else {
-            throw Problem("Usage: junqi [expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]")
+            throw Problem("Usage: junqi [--team-safety | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]")
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

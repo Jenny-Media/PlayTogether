@@ -150,8 +150,10 @@ public struct JunqiBoard: Sendable {
     private static let armyCounts = Dictionary(grouping: JunqiRank.armySet, by: { $0 }).mapValues(\.count)
 
     /// Cheap geometric rejection before enumerating a masked attack.
-    func mayReach(from p: Int, to t: Int) -> Bool {
-        roads[p].contains(t) || (!rails[p].isEmpty && !rails[t].isEmpty)
+    func mayReach(from p: Int, to t: Int, turning: Bool = true) -> Bool {
+        if roads[p].contains(t) { return true }
+        guard !rails[p].isEmpty, !rails[t].isEmpty else { return false }
+        return turning || p / columns == t / columns || p % columns == t % columns
     }
 
     private func canEnter(_ destination: Int, for seat: Int, pieces: [JunqiPiece?]) -> Bool {

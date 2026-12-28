@@ -64,6 +64,29 @@ final class TeamMobilityTests: XCTestCase {
         XCTAssertFalse(mobility(cells).canPlay)
     }
 
+    func testOrdinaryReachKeepsStraightRailsAndDiagonalCampRoads() {
+        for p in board.points {
+            var cells = view.pieces
+            cells[p] = JunqiPiece(owner: 1, rank: .platoon)
+            for t in board.targets(from: p, for: 1, pieces: cells) {
+                XCTAssertTrue(board.mayReach(from: p, to: t, turning: false), "Lost route \(p) to \(t)")
+            }
+        }
+    }
+
+    func testBentRailCanTradeTheLastBombButCannotDefeatACommander() {
+        var cells = view.pieces
+        cells[110] = JunqiPiece(owner: 1, rank: .engineer)
+        for rank in [JunqiRank.bomb, .engineer, .commander] {
+            cells[154] = JunqiPiece(owner: 2, rank: rank)
+            XCTAssertTrue(board.targets(from: 110, for: 1, pieces: cells).contains(154))
+            let estimate = mobility(cells)
+            var after = cells
+            JunqiBattle.apply(.resolve(.engineer, against: rank), from: 110, to: 154, on: &after)
+            XCTAssertEqual(estimate.canThreaten(from: 110, board: board), !view.canPlay(2, on: after))
+        }
+    }
+
     func testGeometricFilterRetainsEveryEngineerRoute() {
         for p in board.points {
             var cells = view.pieces
