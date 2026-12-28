@@ -3,6 +3,10 @@ import Foundation
 
 /// Tactical checks only. No access to the actual deployment during search.
 final class PrototypeChecks {
+    let variant: JunqiVariant
+
+    init(variant: JunqiVariant) { self.variant = variant }
+
     private var times = [Int: [UInt64]]()
     private var transitions = 0
     private(set) var defenses = 0
@@ -12,7 +16,7 @@ final class PrototypeChecks {
         var rng = DealGenerator(seed: seed)
         let start = DispatchTime.now().uptimeNanoseconds
         let budget = PracticeBudget(thermalState: thermal, lowPower: false)
-        guard let policy = TeamHiddenUltimate(view: actor),
+        guard actor.variant == variant, let policy = TeamUltimate(view: actor),
               let choice = policy.choose(using: &rng, budget: budget) else {
             throw Problem("Missing prototype decision at ply \(actor.moveCount)")
         }
@@ -22,7 +26,7 @@ final class PrototypeChecks {
                   let owner = actor.pieces[t]?.owner, actor.flagCandidates()[owner] == [t] else {
                 throw Problem("Unexpected fallback at ply \(actor.moveCount)")
             }
-        } else if choice.completedDeals != TeamHiddenUltimate.dealLimit(budget) || choice.transitions <= 0 {
+        } else if choice.completedDeals != TeamUltimate.dealLimit(budget) || choice.transitions <= 0 {
             throw Problem("Incomplete search at ply \(actor.moveCount), \(choice.completedDeals) full deals")
         }
         times[thermal.rawValue, default: []].append(elapsed)
@@ -34,8 +38,10 @@ final class PrototypeChecks {
         guard let seat = game.turn else { throw Problem("Missing active team player") }
         let actor = game.view(for: seat)
         var checked = [JunqiMove]()
+        let stream = DealGenerator.searchSeed(ply: actor.moveCount)
         for (heat, seed) in [(ProcessInfo.ThermalState.nominal, UInt64(42)), (.serious, 42),
-                             (.critical, 42), (.critical, 1), (.critical, 2), (.critical, 3), (.critical, 4)] {
+                             (.critical, 42), (.critical, 1), (.critical, 2), (.critical, 3), (.critical, 4),
+                             (.nominal, stream), (.serious, stream), (.critical, stream)] {
             let action = try move(actor, thermal: heat, seed: seed)
             let context = "start \(game.startingSeat), ply \(game.moveCount), heat \(heat.rawValue), seed \(seed)"
             if let swap {
@@ -68,24 +74,32 @@ final class PrototypeChecks {
     }
 }
 
-func teamPrototype() throws {
+func teamPrototype(_ variant: JunqiVariant) throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let data = try Data(contentsOf: path.appendingPathComponent("variants.json"))
     let fixtures = try JSONDecoder().decode([VariantCase].self, from: data).filter {
-        $0.deck == nil && ($0.mode == nil || $0.mode == .teamHidden)
+        $0.deck == nil && ($0.mode == nil || $0.mode == variant)
     }
     guard fixtures.count >= 10, Set(fixtures.map(\.name)).count == fixtures.count else {
-        throw Problem("Missing or duplicate Team Hidden positions")
+        throw Problem("Missing or duplicate \(variant) positions")
     }
-    let checks = PrototypeChecks()
+    let checks = PrototypeChecks(variant: variant)
     try teamSafety(prototype: checks)
     var layouts = 0
     for fixture in fixtures {
         for start in 0..<4 {
-            layouts += try fixture.check(.teamHidden, start: start, prototype: checks)
+            let count = try fixture.check(variant, start: start, prototype: checks)
+            // Also check the stream used by the paired driver. Alternative
+            // safe actions are valid, so test outcomes on each deployment.
+            for heat in [ProcessInfo.ThermalState.nominal, .critical] {
+                guard try fixture.check(variant, start: start, prototype: checks, matchHeat: heat) == count else {
+                    throw Problem("Changed layout count at \(fixture.name), start \(start)")
+                }
+            }
+            layouts += count
         }
     }
     checks.report()
-    print("Passed", fixtures.count * 4, "Team Hidden positions across", layouts, "related layouts and",
+    print("Passed", fixtures.count * 4, variant, "positions across", layouts, "related layouts and",
           checks.defenses, "defense checks")
 }

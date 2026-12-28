@@ -6,6 +6,9 @@ import FrozenJunqi
 // one-based. Each opponent gets exactly the same deals in both seats.
 struct DealGenerator: RandomNumberGenerator {
     var seed: UInt64
+
+    static func searchSeed(ply: Int) -> UInt64 { 0x5445_414D_0000_0000 + UInt64(ply) }
+
     mutating func next() -> UInt64 {
         seed &+= 0x9e3779b97f4a7c15
         var z = seed
@@ -24,7 +27,7 @@ struct SearchLog: Encodable {
     var flagCaptures = 0
     var fallbacks = 0
 
-    mutating func record(_ choice: TeamHiddenUltimate.Decision, in view: JunqiView) {
+    mutating func record(_ choice: TeamUltimate.Decision, in view: JunqiView) {
         completedDeals.append(choice.completedDeals)
         transitions.append(choice.transitions)
         if choice.completedDeals == 0 {
@@ -72,8 +75,8 @@ struct Match: Encodable {
                 if MatchBuild.prototype {
                     // A separate stream per public ply, identical against
                     // both opponents and independent of the deal generator.
-                    var search = DealGenerator(seed: 0x5445_414D_0000_0000 + UInt64(actor.moveCount))
-                    guard let policy = TeamHiddenUltimate(view: actor),
+                    var search = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))
+                    guard let policy = TeamUltimate(view: actor),
                           let choice = policy.choose(using: &search) else {
                         throw Problem("No prototype move at seed \(seed), side \(seat), ply \(actor.moveCount)")
                     }

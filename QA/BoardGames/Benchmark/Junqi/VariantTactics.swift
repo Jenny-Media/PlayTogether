@@ -10,7 +10,8 @@ struct VariantCase: Decodable {
     let deck: [String]?
     let moves: [[Int]]
 
-    func check(_ variant: JunqiVariant, start: Int, prototype: PrototypeChecks? = nil) throws -> Int {
+    func check(_ variant: JunqiVariant, start: Int, prototype: PrototypeChecks? = nil,
+               matchHeat: ProcessInfo.ThermalState? = nil) throws -> Int {
         let board = JunqiBoard(variant: variant)
         func point(_ p: Int) -> Int { rotateTeamPoint(p, start) }
         let cards = try (deck ?? []).map { token -> JunqiPiece in
@@ -45,14 +46,20 @@ struct VariantCase: Decodable {
         let view = host.view(for: seat)
         let copy = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(view))
         func decide(_ actor: JunqiView) throws -> JunqiMove? {
-            if let prototype { return try prototype.move(actor) }
+            if let prototype {
+                if let matchHeat {
+                    return try prototype.move(actor, thermal: matchHeat,
+                                              seed: DealGenerator.searchSeed(ply: actor.moveCount))
+                }
+                return try prototype.move(actor)
+            }
             return actor.computerMove(difficulty: .ultimate)
         }
         guard copy == view, let action = try decide(copy) else {
             throw Problem("Failed projected decision in \(name)")
         }
 
-        if let prototype, goal == .coverFlag || goal == .intercept {
+        if let prototype, matchHeat == nil, goal == .coverFlag || goal == .intercept {
             // A weaker capture might work on the recorded layout but
             // leave more supported defender ranks alive.
             for seed in [UInt64(42), 1, 2, 3, 4] {
@@ -67,8 +74,8 @@ struct VariantCase: Decodable {
             // Every retained layout has the same input. Repeat the more
             // expensive prototype search on the first alternative, then
             // test the chosen move against every equivalent host layout.
-            if let prototype {
-                if count == 1, try prototype.move(game.view(for: seat)) != action {
+            if prototype != nil {
+                if count == 1, try decide(game.view(for: seat)) != action {
                     throw Problem("Seeded decision changed in \(name)")
                 }
             } else if game.computerMove(difficulty: .ultimate) != action {
@@ -108,7 +115,7 @@ struct VariantCase: Decodable {
                 } else if case .flip = action {
                     throw Problem("Unsafe reveal in \(name)")
                 }
-                // On the recorded Team Hidden layout the partner must
+                // On the recorded team layout the partner must
                 // also have an answer through the fourth player's turn.
                 // Still check immediate defeats on every equivalent deal.
                 if prototype != nil && goal == .defend && count == 0 {

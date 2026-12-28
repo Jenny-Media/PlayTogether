@@ -1,4 +1,4 @@
-/// Rank replies in a sampled Team Hidden rotation. The relationship to
+/// Rank replies in a sampled team rotation. The relationship to
 /// the root player selects a model independently of deal and opponent.
 enum TeamReply {
     case opponent, partner
@@ -24,19 +24,22 @@ enum TeamReply {
     /// A response is based only on the active player's updated observation.
     /// Known flags precede possible flags. In an emergency the original
     /// Expert policy handles all remaining choices.
-    static func move(in actor: JunqiView, model: Self?) -> JunqiMove? {
+    static func move(in actor: JunqiView, model: Self?, sample: Int = 0) -> JunqiMove? {
         guard let position = Position(actor) else { return nil }
         let weights = model?.weights
-        var attempt, best: JunqiMove?
+        var attempts = [(point: Int, move: JunqiMove)]()
+        var best: JunqiMove?
         var value = Int32.min
         for p in actor.board.points where actor.pieces[p]?.owner == position.player {
             for t in actor.targets(from: p) {
                 let move = JunqiMove.move(from: p, to: t)
                 if let owner = actor.pieces[t]?.owner, position.flags[owner].contains(t) {
                     if position.flags[owner].count == 1 { return move }
-                    if attempt == nil { attempt = move }
+                    // A second attacker on the same headquarters does
+                    // not make it a more likely flag location.
+                    if !attempts.contains(where: { $0.point == t }) { attempts.append((t, move)) }
                 }
-                guard let weights, attempt == nil else { continue }
+                guard let weights, attempts.isEmpty else { continue }
                 let x = position.features(from: p, to: t)
                 // Each feature has absolute value <= 32 * scale (the
                 // history window). The entire dot product fits in Int32.
@@ -44,7 +47,8 @@ enum TeamReply {
                 if score > value { value = score; best = move }
             }
         }
-        return attempt ?? (model == nil ? actor.computerMove(difficulty: .expert) : best)
+        if !attempts.isEmpty { return attempts[sample % attempts.count].move }
+        return model == nil ? actor.computerMove(difficulty: .expert) : best
     }
 
     struct Position {

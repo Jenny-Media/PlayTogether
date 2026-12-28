@@ -172,19 +172,33 @@ class ComparisonTests(unittest.TestCase):
     @unittest.skipUnless(os.getenv("TEAM_MATCH_BINARY"), "requires the dedicated prototype build")
     def test_bad_arguments_show_the_dedicated_usage(self):
         binary = os.environ["TEAM_MATCH_BINARY"]
-        for args in ([], ["invalid", "1", "1"], ["expert", "0", "1"], ["ultimate", "50000", "2"]):
+        for args in ([], ["invalid", "1", "1"], ["expert", "0", "1"], ["ultimate", "50000", "2"],
+                     ["expert", "1", "1", "hidden"], ["expert", "1", "1", "flip"]):
             result = subprocess.run([binary, "--team-match", *args], capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
-            self.assertEqual(result.stdout.strip(), "Usage: team-match --team-match expert|ultimate firstSeed pairs")
+            self.assertEqual(result.stdout.strip(), "Usage: team-match --team-match expert|ultimate "
+                             "firstSeed pairs [teamHidden|teamOpen]")
 
     def test_prototype_and_legacy_invocations_are_distinct(self):
         with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.Popen") as run:
             for prototype in (False, True):
-                dest = Path(directory) / str(prototype)
-                compare.launch(("expert", 5, 1, dest, "binary", "teamHidden", prototype))
-                expected = (["--team-match", "expert", "5", "1"] if prototype
-                            else ["expert", "5", "1", "teamHidden"])
-                self.assertEqual(run.call_args.args[0], ["binary", *expected])
+                for variant in ("teamHidden", "teamOpen"):
+                    dest = Path(directory) / f"{prototype}-{variant}"
+                    compare.launch(("expert", 5, 1, dest, "binary", variant, prototype))
+                    expected = (["--team-match", "expert", "5", "1"] if prototype
+                                else ["expert", "5", "1", variant])
+                    if prototype and variant == "teamOpen":
+                        expected.append(variant)
+                    self.assertEqual(run.call_args.args[0], ["binary", *expected])
+
+    def test_team_open_rejects_a_hidden_replay(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected variant"):
+            compare.validate(iter(self.records), "ultimate", 1, 2, "teamOpen", True)
+        for game in self.records:
+            game["game"]["variant"] = "teamOpen"
+        compare.validate(iter(self.records), "ultimate", 1, 2, "teamOpen", True)
+        with self.assertRaisesRegex(ValueError, "Unexpected variant"):
+            self.report()
 
 
 if __name__ == "__main__":

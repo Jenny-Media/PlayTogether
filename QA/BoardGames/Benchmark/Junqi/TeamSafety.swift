@@ -92,12 +92,15 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
     ]
     for start in 0..<4 {
         let swaps = [(2,1,9),(0,12,11),(0,3,9)]
-        let flag = try replay("boxed-brigade", .teamHidden, start, swaps: swaps, moves: flagMoves)
+        let variant = prototype?.variant ?? .teamHidden
+        let flag = try replay("boxed-brigade", variant, start, swaps: swaps, moves: flagMoves)
         // Only the original placement has a defense against both attackers.
-        let swap = try replay("boxed-brigade", .teamHidden, start, swaps: swaps + [(0,1,3)], moves: flagMoves)
+        // Changing a visible partner flag would change the input.
+        let swap = variant == .teamHidden
+            ? try replay("boxed-brigade", variant, start, swaps: swaps + [(0,1,3)], moves: flagMoves).game : nil
         let trade = JunqiMove.move(from: rotateTeamPoint(261, start), to: rotateTeamPoint(262, start))
-        try check(flag.game, swap: swap.game, expected: trade)
-        for mode in [JunqiVariant.teamHidden, .teamOpen] where prototype == nil || mode == .teamHidden {
+        try check(flag.game, swap: swap, expected: trade)
+        for mode in [JunqiVariant.teamHidden, .teamOpen] where prototype == nil || mode == prototype?.variant {
             try check(replay("fourth-many-replies", mode, start, swaps: [(2,1,10)], moves: railMoves).game)
         }
     }
@@ -115,7 +118,11 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
     for flag in [279, 281] {
         let changes = [(2,1,9),(0,12,11),(0,3,9),(0,2,4),(0,11,15)] + (flag == 279 ? [] : [(0,1,3)])
         let position = try replay("boxed-brigade", .teamHidden, 0, swaps: changes, moves: Array(advance))
-        try prototype?.checkDefense(position.game, expected: .move(from: 263, to: 280))
+        if let prototype {
+            let root = prototype.variant == .teamHidden ? position.game
+                : try replay("boxed-brigade", prototype.variant, 0, swaps: changes, moves: Array(advance)).game
+            try prototype.checkDefense(root, expected: .move(from: 263, to: 280))
+        }
         var sim = position.branch
         let view = sim.view(for: 2)
         guard observed == nil || observed == view, sim.play(.move(from: 117, to: 134), by: 2),
@@ -154,7 +161,11 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
         [57,23],[142,44],[194,193],[27,26],
     ]
     let railway = try replay("fourth-many-replies", .teamHidden, 0, swaps: [(2,1,10)], moves: route)
-    try prototype?.checkDefense(railway.game)
+    if let prototype {
+        let game = prototype.variant == .teamHidden ? railway.game
+            : try replay("fourth-many-replies", prototype.variant, 0, swaps: [(2,1,10)], moves: route).game
+        try prototype.checkDefense(game)
+    }
     let root = railway.branch
     for target in [74, 41] {
         var after = root

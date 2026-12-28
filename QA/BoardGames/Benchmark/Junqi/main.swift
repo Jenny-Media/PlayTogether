@@ -8,22 +8,25 @@ struct Problem: Error, CustomStringConvertible {
 
 do {
     let usage = MatchBuild.prototype
-        ? "Usage: team-match --team-match expert|ultimate firstSeed pairs"
-        : "Usage: junqi [--team-safety | --team-prototype | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
+        ? "Usage: team-match --team-match expert|ultimate firstSeed pairs [teamHidden|teamOpen]"
+        : "Usage: junqi [--team-safety | --team-prototype [teamHidden|teamOpen] | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
     var args = CommandLine.arguments
     if MatchBuild.prototype {
-        guard args.count == 5, args[1] == "--team-match" else {
+        guard (5...6).contains(args.count), args[1] == "--team-match",
+              args.count == 5 || JunqiVariant(rawValue: args[5])?.seatCount == 4 else {
             throw Problem(usage)
         }
         args.remove(at: 1)
-        args.append("teamHidden")
+        if args.count == 4 { args.append("teamHidden") }
     }
     if args.count == 1 {
         try tactics()
         try teamSafety()
         try variantTactics()
-    } else if args.count == 2 && args[1] == "--team-prototype" {
-        try teamPrototype()
+    } else if (2...3).contains(args.count) && args[1] == "--team-prototype" {
+        guard let variant = JunqiVariant(rawValue: args.count == 3 ? args[2] : "teamHidden"),
+              variant.seatCount == 4 else { throw Problem(usage) }
+        try teamPrototype(variant)
     } else if args.count == 2 && args[1] == "--team-safety" {
         try teamSafety()
     } else {

@@ -13,7 +13,10 @@ import threading
 def launch(task):
     level, start, count, destination, binary, variant, prototype = task
     args = [level, str(start), str(count)]
-    args = ["--team-match", *args] if prototype else [*args, variant]
+    if prototype:
+        args = ["--team-match", *args]
+    if not prototype or variant != "teamHidden":
+        args.append(variant)
     with destination.open("xb") as stream:
         return subprocess.Popen([binary, *args], stdout=stream)
 
@@ -192,8 +195,8 @@ def main():
     parser.add_argument("--team-prototype", action="store_true",
                         help="Use the team-match build with the frozen 229a151 opponents")
     args = parser.parse_args()
-    if args.team_prototype and args.variant not in (None, "teamHidden"):
-        parser.error("The team prototype only supports teamHidden")
+    if args.team_prototype and args.variant not in (None, "teamHidden", "teamOpen"):
+        parser.error("The team prototype only supports teamHidden and teamOpen")
     variant = args.variant or ("teamHidden" if args.team_prototype else "hidden")
     start, pairs, out = args.first_seed, args.pairs, args.output
     if not (1 <= start <= start + pairs - 1 <= 50000 and args.jobs >= 1):

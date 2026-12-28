@@ -1,8 +1,8 @@
 import BoardKit
 
-/// Opt-in search for Team Hidden. Only a player projection crosses this
+/// Opt-in search for both team variants. Only a player projection crosses this
 /// boundary. All moves in the line go through the shared rules simulator.
-struct TeamHiddenUltimate {
+struct TeamUltimate {
     /// Short samples can miss a decisive hidden exchange. Target at
     /// least 16, while always respecting the actual thermal deadline.
     static func dealLimit(_ budget: PracticeBudget) -> Int {
@@ -19,7 +19,7 @@ struct TeamHiddenUltimate {
     private let seat: Int
 
     init?(view: JunqiView) {
-        guard view.variant == .teamHidden, !view.deploying,
+        guard view.variant == .teamHidden || view.variant == .teamOpen, !view.deploying,
               let seat = view.viewer, seat == view.turn else { return nil }
         self.view = view
         self.seat = seat
@@ -51,9 +51,11 @@ struct TeamHiddenUltimate {
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
         let priorities = moves.map { plan?.priority($0) ?? 0 }
         var scores = Array(repeating: 0, count: moves.count)
-        // Alternate both still possible partner flags. With very few
-        // samples, drawing only one can make every move appear to lose.
-        let flags = locations[(seat + 2) % 4].shuffled(using: &rng)
+        // A visible partner is fixed by deployment evidence. In Team Hidden
+        // compare the two possible partner flags in complete sample pairs
+        // until the history determines which one is real.
+        let flags = view.variant == .teamHidden
+            ? locations[(seat + 2) % 4].shuffled(using: &rng) : []
         let probes = contestedPoint(moves, flag: locations[seat].first).map {
             model.defenderHypotheses(at: $0).shuffled(using: &rng)
         } ?? []
@@ -80,7 +82,13 @@ struct TeamHiddenUltimate {
                         // disclosures and any newly blocked routes.
                         let response: TeamReply = ply == 2 ? .partner : .opponent
                         let projected = line.view(for: actor)
-                        guard let reply = TeamReply.move(in: projected, model: urgent ? nil : response) else {
+                        // A Team Open partner flag is known to us, but
+                        // the opponents may have two possible targets.
+                        // Vary their guesses independently across samples
+                        // without giving them our private flag locations.
+                        let guess = view.variant == .teamOpen ? index >> (ply - 1) : 0
+                        guard let reply = TeamReply.move(in: projected, model: urgent ? nil : response,
+                                                        sample: guess) else {
                             return decision()
                         }
                         action = reply

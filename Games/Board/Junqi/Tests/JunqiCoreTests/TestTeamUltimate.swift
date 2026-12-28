@@ -3,16 +3,20 @@ import XCTest
 @testable import BoardKit
 @testable import JunqiCore
 
-final class TeamHiddenUltimateTests: XCTestCase {
+final class TeamUltimateTests: XCTestCase {
     private func opening(_ variant: JunqiVariant = .teamHidden, start: Int = 0,
-                         swapHiddenFlags: Bool = false) throws -> JunqiGame {
+                         swapHiddenFlags: Bool = false, swapPartner: Bool = false) throws -> JunqiGame {
         var random = Repeatable()
         var game = JunqiGame(variant: variant, startingSeat: start, using: &random)
         let board = JunqiBoard(variant: variant)
         while game.deploying {
             let seat = try XCTUnwrap(game.turn)
             var ranks = board.deployment(for: seat, using: &random)
-            if swapHiddenFlags && seat != start { ranks.swapAt(1, 3) }
+            let enemy = seat % 2 != start % 2
+            let partner = seat == (start + 2) % 4
+            if swapHiddenFlags && (enemy || (partner && variant == .teamHidden)) || swapPartner && partner {
+                ranks.swapAt(1, 3)
+            }
             XCTAssertTrue(game.play(.deploy(ranks), by: seat))
         }
         return game
@@ -104,15 +108,15 @@ final class TeamHiddenUltimateTests: XCTestCase {
         XCTFail("Expected the attack to reach a headquarters")
     }
 
-    func testOnlyActiveTeamHiddenPlayersCanSearch() throws {
+    func testOnlyActiveTeamPlayersCanSearch() throws {
         for variant in JunqiVariant.allCases {
-            XCTAssertNil(TeamHiddenUltimate(view: JunqiGame(variant: variant).view(for: 0)))
+            XCTAssertNil(TeamUltimate(view: JunqiGame(variant: variant).view(for: 0)))
             var game = try opening(variant)
-            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: nil)))
-            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: 1)))
-            XCTAssertEqual(TeamHiddenUltimate(view: game.view(for: 0)) != nil, variant == .teamHidden)
+            XCTAssertNil(TeamUltimate(view: game.view(for: nil)))
+            XCTAssertNil(TeamUltimate(view: game.view(for: 1)))
+            XCTAssertEqual(TeamUltimate(view: game.view(for: 0)) != nil, variant.seatCount == 4)
             XCTAssertTrue(game.play(.resign, by: 0))
-            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: 0)))
+            XCTAssertNil(TeamUltimate(view: game.view(for: 0)))
         }
     }
 
@@ -124,8 +128,8 @@ final class TeamHiddenUltimateTests: XCTestCase {
             let view = game.view(for: seat)
             let copy = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(swap.view(for: seat)))
             XCTAssertEqual(view, copy)
-            let a = try XCTUnwrap(TeamHiddenUltimate(view: view))
-            let b = try XCTUnwrap(TeamHiddenUltimate(view: copy))
+            let a = try XCTUnwrap(TeamUltimate(view: view))
+            let b = try XCTUnwrap(TeamUltimate(view: copy))
             var x = Repeatable(seed: 318), y = x
             let limit = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
             let result = try XCTUnwrap(a.choose(using: &x, maxTransitions: limit))
@@ -134,6 +138,42 @@ final class TeamHiddenUltimateTests: XCTestCase {
             var child = game, other = swap
             XCTAssertTrue(child.play(result.move, by: seat))
             XCTAssertTrue(other.play(result.move, by: seat))
+        }
+    }
+
+    func testTeamOpenKeepsThePartnerFixedAndIgnoresConcealedSwaps() throws {
+        for seat in 0..<4 {
+            let partner = (seat + 2) % 4
+            let game = try opening(.teamOpen, start: seat)
+            let changed = try opening(.teamOpen, start: seat, swapHiddenFlags: true)
+            let visible = try opening(.teamOpen, start: seat, swapPartner: true)
+            let view = game.view(for: seat)
+            let other = changed.view(for: seat)
+            XCTAssertNotEqual(game, changed)
+            XCTAssertEqual(view, other)
+            XCTAssertNotEqual(view.flagCandidates()[partner], visible.view(for: seat).flagCandidates()[partner])
+            for host in [game, visible] {
+                let actor = host.view(for: seat)
+                let model = try XCTUnwrap(HiddenInformation(view: actor))
+                var random = Repeatable()
+                XCTAssertEqual(actor.flagCandidates()[partner].count, 1)
+                for _ in 0..<4 {
+                    let world = try XCTUnwrap(model.sample(using: &random))
+                    XCTAssertEqual(world.view(for: partner), host.view(for: partner))
+                    XCTAssertEqual(world.view(for: seat), actor)
+                }
+                XCTAssertNil(model.sample(using: &random, partnerFlagAt: actor.flagCandidates()[partner].first))
+            }
+            let policy = try XCTUnwrap(TeamUltimate(view: view))
+            let alternate = try XCTUnwrap(TeamUltimate(view: other))
+            var x = Repeatable(), y = x
+            // At the opening no player can win in one rotation. With
+            // only one possible partner flag, one sample is complete.
+            let work = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 4
+            let answer = try XCTUnwrap(policy.choose(using: &x, maxTransitions: work))
+            XCTAssertEqual(answer.completedDeals, 1)
+            XCTAssertEqual(answer.transitions, work)
+            XCTAssertEqual(alternate.choose(using: &y, maxTransitions: work), answer)
         }
     }
 
@@ -178,11 +218,11 @@ final class TeamHiddenUltimateTests: XCTestCase {
         var game = try opening()
         XCTAssertTrue(game.play(try XCTUnwrap(game.computerMove(difficulty: .expert)), by: 0))
         let view = game.view(for: 1)
-        let prototype = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        let prototype = try XCTUnwrap(TeamUltimate(view: view))
         // Neither side can finish this opening in one rotation. The
         // partner has two possible flags, so each batch takes two deals.
         let cycle = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
-        func stopped(at count: Int) throws -> TeamHiddenUltimate.Decision {
+        func stopped(at count: Int) throws -> TeamUltimate.Decision {
             var rng = Repeatable(seed: 88)
             let choice = try XCTUnwrap(prototype.choose(using: &rng, maxTransitions: count))
             XCTAssertEqual(choice.transitions, count)
@@ -217,7 +257,7 @@ final class TeamHiddenUltimateTests: XCTestCase {
             guard game.play(move, by: seat) else { return XCTFail("Invalid shuttle at ply \(ply)") }
         }
         let view = game.view(for: 3)
-        let policy = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        let policy = try XCTUnwrap(TeamUltimate(view: view))
         var rng = Repeatable()
         let count = view.board.points.reduce(0) { $0 + view.targets(from: $1).count }
         let result = try XCTUnwrap(policy.choose(using: &rng, maxTransitions: count * 2))
@@ -241,7 +281,7 @@ final class TeamHiddenUltimateTests: XCTestCase {
             }
         }
         let view = try opening().view(for: 0)
-        let policy = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        let policy = try XCTUnwrap(TeamUltimate(view: view))
         // Measure how many random numbers the first complete pair needs.
         // Cancel on the next draw, without depending on sampler internals.
         let work = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
@@ -260,7 +300,7 @@ final class TeamHiddenUltimateTests: XCTestCase {
 
     func testExpiryUsesNoDrawAndCancellationSuppressesTheFallback() async throws {
         let view = try opening().view(for: 0)
-        let prototype = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        let prototype = try XCTUnwrap(TeamUltimate(view: view))
         var rng = Repeatable()
         let initialSeed = rng.seed
         let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
