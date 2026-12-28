@@ -1,6 +1,6 @@
 # Phase 7 Junqi Flip
 
-The local candidate at `0c03524` is opt-in through the benchmark driver.
+The local candidate at `7a33548` is opt-in through the benchmark driver.
 The app continues to use the existing policies at every level. The frozen
 opponents are the unmodified Swift sources at `229a151`. Neither model
 weights nor an external engine are needed for Flip.
@@ -45,10 +45,12 @@ weights nor an external engine are needed for Flip.
 - A completed iteration replaces the previous choice. An interruption
   during refinement keeps the last complete choice. Task cancellation
   discards the answer. The mandatory root pass runs even if the budget
-  has expired. Refinement starts only if the mandatory pass leaves room
+  has expired. Ordinary refinement starts only if the mandatory pass leaves room
   in the 4,800-transition allowance, reduced in low power and heat.
   Even at nominal power the mandatory pass itself can exceed that
   allowance. A fully revealed test board required 6,026 transitions.
+  [Known endings](#known-endings-at-7a33548) have a separate allowance
+  for checking the final three or four plies.
 
 ## Development
 
@@ -204,7 +206,48 @@ repeated exactly when the remaining deck was reversed. All 18 tactical
 positions and 216 cutoffs passed. Median, p95 and maximum thinking
 times in the full repeat were 7.11, 32.17 and 95.16 ms on the Mac.
 
-### Reproduction
+## Known endings at `7a33548`
+
+On the other flank, the same repetition history favored the wrong
+defense. After 18→13 the enemy commander could enter camp 11 from 5
+and take the flag on 12 after every one of 49 replies. With identical
+history and the commander on 9, defending camp 13 was essential.
+
+With three or four plies left and at most one covered card, all
+identities follow from public information. After checking immediate
+threats, the search now compares legal continuations through the shared
+simulator using only wins, draws and losses. It stops on a forced win.
+The move order can still matter if the search runs out of time or work.
+It retains a proven draw if available, otherwise it prefers an unresolved
+move to one already known to lose.
+
+This check allows up to 65,536 additional transitions at nominal power,
+32,768 at low power, 16,384 under serious heat and 8,192 under critical
+heat. It respects cancellation and the clock throughout. The test cutoff
+for optional work applies once a draw has been secured. An already expired
+clock leaves the immediate defense pass as the fallback.
+
+- In the two package regressions the chosen defense avoided defeat on
+  either flank at nominal, serious and critical budgets, including with
+  optional work disabled. A separate host search checked 48 related
+  positions with zero or one covered card. All 192 choices under nominal
+  and critical budgets with and without optional work preserved a draw.
+  After deliberately playing the wrong defense in 24 positions, both
+  budgets found all 20 forced wins and held the four remaining draws.
+- Of 4,096 games on seeds 40,001–41,024, only three reached a candidate
+  decision eligible for this check. One history changed from `0c03524`
+  and all results matched. The repeat adds no independent deals. Scores
+  remain **52.34% against Ultimate and 62.30% against Expert**. On the
+  earlier batch, replaying the same 103 pairs changed ten histories
+  relative to `85217d6` and no results.
+- The frozen referee reproduced 187,892 plies. All 94,095 inventories
+  and selected transitions matched. The search visited 59,984,713 root
+  reveal branches. All 4,096 middle decisions and work counts repeated
+  when reversing the remaining deck. The 18 tactics, 216 cutoffs and 64
+  equivalent searches passed. Median, p95 and maximum thinking times
+  were 6.91, 30.88 and 92.54 ms on the Mac.
+
+## Reproduction
 
 Run from the repository root with the frozen commit available locally.
 These commands repeat used decks. Select unused deals for new validation.
