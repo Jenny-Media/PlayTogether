@@ -192,15 +192,25 @@ private struct CardAccessStatus: View {
     }
 }
 
+extension CardAccess {
+    // Trial approvals and other transactions may change the short-lived message
+    // while a lifetime purchase is still awaiting verification.
+    var showsLifetimeWarning: Bool { lifetimeVerificationFailed && tier != .lifetime }
+}
+
 private struct CardAccessFeedback: View {
     let access: CardAccess
     var showMessage = true
 
     var body: some View {
-        if showMessage, let message = access.message {
-            let text: LocalizedStringKey = message == .unverified && access.lifetimeVerificationFailed
-                ? "无法验证永久解锁，请重试「恢复购买」。" : message.cardText
-            Text(text).accessibilityIdentifier("purchase-message")
+        if showMessage {
+            if access.showsLifetimeWarning {
+                Text("无法验证永久解锁，请轻点「恢复购买」。")
+                    .accessibilityIdentifier("purchase-lifetime-warning")
+            }
+            if let message = access.message, message != .unverified || !access.showsLifetimeWarning {
+                Text(message.cardText).accessibilityIdentifier("purchase-message")
+            }
         }
         if !access.offlineCacheAvailable {
             Text("无法在本机保存解锁记录。离线游玩前，请先联网恢复购买。")

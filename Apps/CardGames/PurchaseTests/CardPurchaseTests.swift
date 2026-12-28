@@ -224,6 +224,8 @@ final class CardPurchaseTests: XCTestCase {
 
         let cache = Cache()
         let access = CardAccess(defaults: defaults, vault: cache, now: { self.now }, calendar: { .current })
+        await access.start()
+        XCTAssertEqual(access.tier, .free)
         // Exercise the verified purchase callback before trying to repair the offline cache.
         await access.purchase(CardAccess.lifetimeID)
         XCTAssertEqual(access.tier, .lifetime)
@@ -326,25 +328,39 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(session.allTransactions().count, 2)
         // The trial is still valid. A failed upgrade verification must be visible
         // until a foreground entitlement check verifies the lifetime purchase.
+        try await AppStore.sync()
         let retry = open()
         guard case .verified(let trial) = await Transaction.latest(for: CardAccess.trialID),
               case .verified(let lifetime) = await Transaction.latest(for: CardAccess.lifetimeID) else {
             return XCTFail("Expected both local purchases")
         }
-        await retry.restore {
-            await retry.refreshEntitlements(readCurrent: {
-                [CardAccess.trialID: .verified(trial),
-                 CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)]
-            })
-        }
+        let mixed: [String: VerificationResult<Transaction>] = [
+            CardAccess.trialID: .verified(trial),
+            CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)
+        ]
+        await retry.restore { await retry.refreshEntitlements(readCurrent: { mixed }) }
         XCTAssertEqual(retry.message, .unverified)
         XCTAssertTrue(retry.lifetimeVerificationFailed)
         XCTAssertEqual(retry.tier, .trial(ends: start.addingTimeInterval(14 * 86_400)))
         XCTAssertEqual(open().tier, retry.tier)
         await retry.refreshEntitlements()
         XCTAssertEqual(retry.tier, .lifetime)
-        XCTAssertFalse(retry.lifetimeVerificationFailed)
         XCTAssertNil(retry.message)
+        XCTAssertFalse(retry.showsLifetimeWarning)
+
+        // A late trial update can change the message without verifying the upgrade.
+        await retry.restore { await retry.refreshEntitlements(readCurrent: { mixed }) }
+        XCTAssertTrue(retry.applyVerifiedPurchase(productID: trial.productID, originalID: trial.originalID,
+                                                   start: trial.originalPurchaseDate, revoked: false))
+        XCTAssertEqual(retry.message, .updated)
+        XCTAssertTrue(retry.showsLifetimeWarning)
+        await retry.refreshEntitlements(readCurrent: { mixed })
+        XCTAssertTrue(retry.showsLifetimeWarning)
+        await retry.refreshEntitlements()
+        XCTAssertEqual(retry.tier, .lifetime)
+        XCTAssertFalse(retry.lifetimeVerificationFailed)
+        XCTAssertFalse(retry.showsLifetimeWarning)
+        XCTAssertNotEqual(retry.message, .unverified)
         now = start.addingTimeInterval(15 * 86_400)
         let reopened = open()
         XCTAssertEqual(reopened.tier, .lifetime)

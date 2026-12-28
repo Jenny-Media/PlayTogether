@@ -1487,11 +1487,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法讀取陪練存檔" } }
       }
     },
-    "无法验证永久解锁，请重试「恢复购买」。": {
+    "无法验证永久解锁，请轻点「恢复购买」。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Couldn’t verify your lifetime unlock. Try Restore Purchases again." } },
-        "es": { "stringUnit": { "state": "translated", "value": "No se pudo verificar el desbloqueo permanente. Vuelve a tocar Restaurar compras." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法驗證永久解鎖，請再試一次「回復購買項目」。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Couldn’t verify your lifetime unlock. Tap Restore Purchases." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudo verificar el desbloqueo permanente. Toca Restaurar compras." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法驗證永久解鎖，請點一下「回復購買項目」。" } }
       }
     },
     "无法验证购买记录，请尝试恢复购买。": {
