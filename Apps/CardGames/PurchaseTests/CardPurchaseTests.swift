@@ -377,6 +377,34 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertTrue(open().authorizeHosting())
     }
 
+    func testTrialVerificationWarningOutlivesIndependentLifetimeFailure() async throws {
+        let trial = try await session.buyProduct(identifier: CardAccess.trialID)
+        let lifetime = try await session.buyProduct(identifier: CardAccess.lifetimeID)
+        let access = open()
+        let failedTrial = VerificationResult<Transaction>.unverified(trial, .invalidSignature)
+        await access.restore {
+            await access.refreshEntitlements(readCurrent: {
+                [CardAccess.trialID: failedTrial, CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)]
+            })
+        }
+        XCTAssertTrue(access.showsLifetimeWarning)
+        XCTAssertTrue(access.showsTrialWarning)
+        XCTAssertNil(access.purchaseFeedback)
+
+        // Only the trial remains unverified after a foreground refresh.
+        session.clearTransactions()
+        try await AppStore.sync()
+        await access.refreshEntitlements(readCurrent: { [CardAccess.trialID: failedTrial] })
+        XCTAssertFalse(access.showsLifetimeWarning)
+        XCTAssertTrue(access.showsTrialWarning)
+        XCTAssertNil(access.purchaseFeedback)
+        XCTAssertFalse(access.authorizeHosting())
+
+        await access.restore()
+        XCTAssertFalse(access.showsTrialWarning)
+        XCTAssertEqual(access.purchaseFeedback, .nothingToRestore)
+    }
+
     func testFailedPurchaseCancellationAndPendingRetryDoNotGrantUnverifiedAccess() async throws {
         let access = open()
         let id = CardAccess.lifetimeID
