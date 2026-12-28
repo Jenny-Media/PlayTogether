@@ -210,6 +210,9 @@ final class TeamUltimateTests: XCTestCase {
             XCTAssertTrue(ranks.insert(rank).inserted)
         }
         XCTAssertEqual(ranks, Set(JunqiRank.allCases.filter { $0.strength > 0 }))
+        XCTAssertEqual(model.attackers(at: point), ranks)
+        XCTAssertTrue(model.attackers(at: flag).isEmpty)
+        XCTAssertTrue(model.attackers(at: -1).isEmpty)
         XCTAssertTrue(model.defenderHypotheses(at: flag).isEmpty)
         XCTAssertTrue(model.defenderHypotheses(at: -1).isEmpty)
     }

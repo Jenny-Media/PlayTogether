@@ -12,6 +12,14 @@ struct HiddenInformation {
         self.evidence = evidence
     }
 
+    /// Locally supported ranks of a possible attacker. Include each
+    /// rank once even if several copies are still unaccounted for.
+    func attackers(at point: Int) -> Set<JunqiRank> {
+        guard let seat = view.viewer, view.pieces.indices.contains(point),
+              let owner = view.pieces[point]?.owner, owner % 2 != seat % 2 else { return [] }
+        return Set(evidence.armies[owner].options[point].filter(\.mobile))
+    }
+
     /// Only opponents can be defenders. A partner's headquarters remain
     /// independent of the defender rank being tested.
     func defenderHypotheses(at point: Int) -> [HiddenInformation] {

@@ -63,6 +63,51 @@ final class PrototypeChecks {
         print("Prototype defense", game.startingSeat, game.moveCount, checked)
     }
 
+    /// Check zero-work survival and short comparisons directly against
+    /// the host. More than one safe move can exist on these layouts.
+    func checkEarlySurvival(_ game: JunqiGame, name: String) throws {
+        let actor = game.view(for: game.turn)
+        guard let seat = game.turn, let policy = TeamUltimate(view: actor) else { throw Problem("No active player") }
+        let round = actor.board.points.reduce(0) { $0 + actor.targets(from: $1).count } * 4
+        var checked = [JunqiMove]()
+        for limit in [0, round - 1, round, 2 * round, 4 * round] {
+            var rng = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))
+            let budget = PracticeBudget(thermalState: .critical, lowPower: false)
+            guard let d = policy.choose(using: &rng, budget: budget, maxTransitions: limit),
+                  d.transitions == limit else { throw Problem("Missed cutoff at \(name), limit \(limit)") }
+            if checked.contains(d.move) { continue }
+            var child = game
+            guard child.play(d.move, by: seat), child.view(for: seat).canPlay(seat) else {
+                throw Problem("Lost early mobility in \(name), limit \(limit)")
+            }
+            try verifyDefense(child, team: seat % 2)
+            checked.append(d.move)
+        }
+        print("Passed early survival", name, game.startingSeat, checked)
+    }
+
+    /// A short prefix of the shuffled rank hypotheses must not turn
+    /// a required interception into a weaker capture. Exercise both sides
+    /// of four work cutoffs with the match stream and the thermal seeds.
+    func checkInterception(_ view: JunqiView, expected: JunqiMove, name: String) throws {
+        guard let policy = TeamUltimate(view: view) else { throw Problem("No active player for \(name)") }
+        let round = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 4
+        let limits = [0] + (1...4).flatMap { [round * $0 - 1, round * $0] }
+        let stream = DealGenerator.searchSeed(ply: view.moveCount)
+        for seed in [42, 1, 2, 3, 4, stream] {
+            for limit in limits {
+                var rng = DealGenerator(seed: seed)
+                let budget = PracticeBudget(thermalState: .critical, lowPower: false)
+                guard let d = policy.choose(using: &rng, budget: budget, maxTransitions: limit),
+                      d.transitions == limit, d.move == expected else {
+                    let whereAt = "\(name), start \(view.startingSeat), seed \(seed), limit \(limit)"
+                    throw Problem("Lost early interception at \(whereAt)")
+                }
+            }
+        }
+        print("Passed early interception", name, view.startingSeat, "cutoffs", limits)
+    }
+
     /// At ply 250 the fourth seat can try either partner headquarters.
     /// Only the trade removes that attacker. Interrupt both at a complete
     /// deal and one transition before the next deal can affect the result.
@@ -75,6 +120,10 @@ final class PrototypeChecks {
         // 17 root moves, four seats, plus a second headquarters attack on
         // each of the 16 lines where the attacker survives.
         let work = 17 * 4 + 16
+        var opening = DealGenerator(seed: 42)
+        guard policy.choose(using: &opening, maxTransitions: 0)?.move == trade else {
+            throw Problem("Missing emergency trade at start \(start), flag \(flag)")
+        }
         for deals in 1...4 {
             for limit in [work * deals, work * (deals + 1) - 1] {
                 var rng = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))

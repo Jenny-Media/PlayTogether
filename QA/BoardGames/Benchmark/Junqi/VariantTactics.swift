@@ -59,7 +59,13 @@ struct VariantCase: Decodable {
             throw Problem("Failed projected decision in \(name)")
         }
 
+        if let prototype, matchHeat == nil, goal == .stayMobile || goal == .defend {
+            try prototype.checkEarlySurvival(host, name: name)
+        }
         if let prototype, matchHeat == nil, goal == .coverFlag || goal == .intercept {
+            // The full move is also checked against the required
+            // interception and every indistinguishable host layout below.
+            try prototype.checkInterception(copy, expected: action, name: name)
             // A weaker capture might work on the recorded layout but
             // leave more supported defender ranks alive.
             for seed in [UInt64(42), 1, 2, 3, 4] {
