@@ -42,6 +42,8 @@ enum CardTestRun {
     static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
     #if DEBUG && targetEnvironment(simulator)
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
+    // 375 × 667 phone, excluding the status bar and table toolbar.
+    static let compactTable = id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table")
     #endif
 
     static var hostService: String {
@@ -358,6 +360,9 @@ struct CardGamesRoot: View {
                     guard ready, self.position == position, player.accepts(move) else { return }
                     submit(.action(move))
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                #endif
             }
             if position.seat == nil {
                 if !online || session.isHost {

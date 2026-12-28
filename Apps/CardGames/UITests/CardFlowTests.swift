@@ -429,12 +429,41 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(next.exists)
     }
 
+    /// Drag inside the rack until the whole card, including its rank, is visible.
+    /// The number of rows depends on both screen width and Dynamic Type.
+    private func revealHandCard(_ card: XCUIElement, in app: XCUIApplication) {
+        let rack = app.scrollViews.containing(.button, identifier: card.identifier).firstMatch
+        XCTAssertTrue(rack.exists)
+        for attempt in 0...6 {
+            let pane = rack.frame
+            let face = card.frame
+            if pane.contains(face), card.isHittable { return }
+            guard attempt < 6 else { return XCTFail("Could not reveal \(card.identifier) in the hand") }
+            let start: CGFloat = face.midY < pane.midY ? 0.25 : 0.75
+            rack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start)).press(
+                forDuration: 0.1, thenDragTo: rack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1 - start)),
+                withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+    }
+
     func testOverflowingHandScrollsWithoutPlayingAndRetainsPlayButton() throws {
-        let app = launch("en", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        guard app.frame.width < 500 else { throw XCTSkip("Exercises a compact phone's scrolling rack") }
+        try checkOverflowingHand(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactTableScrollsAndSelectsAcrossTheLastRow() throws {
+        try checkOverflowingHand(compact: true)
+    }
+    #endif
+
+    private func checkOverflowingHand(compact: Bool) throws {
+        var arguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        if compact { arguments.append("--compact-table") }
+        let app = launch("en", arguments: arguments)
+        guard compact || app.frame.width < 500 else { throw XCTSkip("Exercises a compact phone's scrolling rack") }
         app.buttons["card-choose"].tap()
         app.buttons["game-guandan"].tap()
-        if !app.buttons["card-practice"].isHittable { app.swipeUp() }
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
         app.buttons["card-practice"].tap()
         let play = app.buttons["family-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 6))
@@ -443,22 +472,28 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(cards.count, 27)
         XCTAssertEqual(summary.label, "Select cards, then tap Play.")
         XCTAssertTrue(summary.isHittable)
-        let first = cards.element(boundBy: 0)
-        let last = cards.element(boundBy: 26)
+        let first = cards.firstMatch
+        let last = cards.element(boundBy: cards.count - 1)
         let initial = first.frame.minY
-        swipe(cards.element(boundBy: 16), up: -200)
+        revealHandCard(first, in: app)
         XCTAssertGreaterThan(first.frame.minY, initial + 40)
         XCTAssertTrue(first.isHittable)
         capture("overflow-first-row")
-        swipe(cards.element(boundBy: 10), up: 210)
+        revealHandCard(last, in: app)
         XCTAssertEqual(cards.count, 27)
         XCTAssertTrue(summary.isHittable && last.isHittable)
         XCTAssertFalse(play.isEnabled)
         capture("overflow-last-row")
         let middle = CGVector(dx: 0.5, dy: 0.5)
-        cards.element(boundBy: 21).coordinate(withNormalizedOffset: middle).press(
-            forDuration: 0.15, thenDragTo: cards.element(boundBy: 23).coordinate(withNormalizedOffset: middle))
-        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 3)
+        let y = last.frame.midY
+        let range = cards.allElementsBoundByIndex.suffix(3)
+        XCTAssertTrue(range.allSatisfy { abs($0.frame.midY - y) < 1 && $0.isHittable })
+        let expected = Set(range.map(\.identifier))
+        let start = try XCTUnwrap(range.first)
+        start.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: last.coordinate(withNormalizedOffset: middle))
+        let selected = cards.matching(NSPredicate(format: "selected == YES"))
+        XCTAssertEqual(Set(selected.allElementsBoundByIndex.map(\.identifier)), expected)
         app.buttons["family-clear"].tap()
         last.tap()
         XCTAssertTrue(play.isEnabled)
@@ -730,19 +765,38 @@ final class CardFlowTests: XCTestCase {
     }
 
     func testGuanDanWildcardLeadOffersDistinctPlays() throws {
+        try checkWildcardLead(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactTableWildcardLeadUsesPlayButton() throws {
+        try checkWildcardLead(compact: true)
+    }
+    #endif
+
+    private func checkWildcardLead(compact: Bool) throws {
         #if DEBUG && targetEnvironment(simulator)
-        let app = launch(arguments: ["--wildcard-lead"])
+        var arguments = ["--wildcard-lead"]
+        if compact { arguments.append("--compact-table") }
+        let app = launch(arguments: arguments)
         app.buttons["card-choose"].tap()
         app.buttons["game-guandan"].tap()
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
         app.buttons["card-practice"].tap()
         let play = app.buttons["family-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let summary = app.staticTexts["family-selection"]
+        let scrolls = summary.label == "横滑选牌，点“出牌”"
+        if compact { XCTAssertTrue(scrolls) }
         for id in [48, 102, 36, 90, 27, 81] {
             let card = app.buttons["family-card-\(id)"]
-            if !card.isHittable { app.buttons["family-card-48"].swipeUp() }
+            if scrolls { revealHandCard(card, in: app) }
             card.tap()
+            XCTAssertTrue(card.isSelected)
         }
-        swipe(app.buttons["family-card-48"], up: 70)
+        XCTAssertEqual(summary.label, "选择牌型")
+        if scrolls { play.tap() }
+        else { swipe(app.buttons["family-card-48"], up: 70) }
         let triples = app.buttons["两连三 · 10–J"]
         XCTAssertTrue(triples.waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["三连对 · 10–Q"].exists)

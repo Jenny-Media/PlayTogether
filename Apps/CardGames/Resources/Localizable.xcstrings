@@ -913,6 +913,49 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "三家都過，新一輪可自由出牌" } }
       }
     },
+    "三带一": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Three plus one" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Trío más una" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三帶一" } }
+      }
+    },
+    "三带二": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Three plus a pair" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Trío con pareja" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三帶二" } }
+      }
+    },
+    "跑得快三带二": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Three plus two" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Trío más dos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "三帶二" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "三带二" } }
+      }
+    },
+    "四带二": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Four plus two" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Póquer más dos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶二" } }
+      }
+    },
+    "四带三": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Four plus three" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Póquer más tres" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶三" } }
+      }
+    },
+    "四带两对": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Four plus two pairs" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Póquer con dos parejas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "四帶兩對" } }
+      }
+    },
     "三张": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Three of a kind" } },

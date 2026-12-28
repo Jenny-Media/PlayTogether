@@ -1,8 +1,38 @@
+import ChineseCards
 import SwiftUI
 import XCTest
 @testable import CardGames
 
 final class HandRackTests: XCTestCase {
+    func testAttachmentNamesMatchTheVariantAndNumberOfCards() {
+        let cases: [(Combination.Shape, Variant, Int, LocalizedStringKey)] = [
+            (.attached, .landlord, 4, "三带一"), (.attached, .landlord, 5, "三带二"),
+            (.attached, .runFast, 4, "三带一"), (.attached, .runFast, 5, "跑得快三带二"),
+            (.attached, .shangyou, 5, "三带二"), (.attached, .fiftyK, 5, "三带二"),
+            (.four, .landlord, 6, "四带二"), (.four, .landlord, 8, "四带两对"),
+            (.four, .runFast, 7, "四带三")
+        ]
+        for (shape, variant, count, expected) in cases {
+            XCTAssertEqual(shape.selectionName(in: variant, count: count), expected)
+        }
+    }
+
+    func testLocalizedAttachmentLabels() throws {
+        let keys = ["三带一", "三带二", "跑得快三带二", "四带二", "四带三", "四带两对"]
+        for (language, labels) in [
+            ("zh-Hans", ["三带一", "三带二", "三带二", "四带二", "四带三", "四带两对"]),
+            ("zh-Hant", ["三帶一", "三帶二", "三帶二", "四帶二", "四帶三", "四帶兩對"]),
+            ("en", ["Three plus one", "Three plus a pair", "Three plus two", "Four plus two",
+                    "Four plus three", "Four plus two pairs"]),
+            ("es", ["Trío más una", "Trío con pareja", "Trío más dos", "Póquer más dos",
+                    "Póquer más tres", "Póquer con dos parejas"])
+        ] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(url: url))
+            XCTAssertEqual(keys.map { bundle.localizedString(forKey: $0, value: nil, table: nil) }, labels)
+        }
+    }
+
     /// Keep the six design examples in the test result, including both jokers
     /// and two separate copies of the ten of diamonds in the double deck.
     @MainActor

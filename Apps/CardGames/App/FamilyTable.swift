@@ -58,6 +58,25 @@ private func guanDanLabel(_ play: Combination, count: Int, level: Int) -> String
     }
 }
 
+extension Combination.Shape {
+    /// Name the resolved play. Run Fast allows two unrelated cards with a triple.
+    func selectionName(in variant: Variant, count: Int) -> LocalizedStringKey {
+        switch self {
+        case .set: count == 1 ? "单张" : count == 2 ? "对子" : "三张"
+        case .straight: "顺子"
+        case .bomb: "炸弹"
+        case .pairs: "连对"
+        case .triples: "连三"
+        case .plane: "飞机"
+        case .attached where count == 4: "三带一"
+        case .attached: variant == .runFast ? "跑得快三带二" : "三带二"
+        case .four where count == 8: "四带两对"
+        case .four where count == 7: "四带三"
+        case .four: "四带二"
+        }
+    }
+}
+
 struct FamilyTable: View {
     let player: PlayerView
     let names: [String]
@@ -341,15 +360,7 @@ struct FamilyTable: View {
             if player.declarations(for: selection).count > 1 { return Text("选择牌型") }
             return Text(verbatim: guanDanLabel(play, count: selection.count, level: t.level))
         }
-        switch play.shape {
-        case .set: return selection.count == 1 ? Text("单张") : selection.count == 2 ? Text("对子") : Text("三张")
-        case .straight: return Text("顺子")
-        case .bomb: return Text("炸弹")
-        case .pairs: return Text("连对")
-        case .triples: return Text("连三")
-        case .plane: return Text("飞机")
-        case .attached, .four: return Text("\(selection.count) 张")
-        }
+        return Text(play.shape.selectionName(in: t.variant, count: selection.count))
     }
 
     private func rack(size: CGSize) -> some View {
