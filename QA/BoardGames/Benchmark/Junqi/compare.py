@@ -4,8 +4,10 @@ from collections import Counter
 import json
 from pathlib import Path
 import random
+import signal
 import subprocess
 import time
+import threading
 
 
 def launch(task):
@@ -17,6 +19,33 @@ def launch(task):
 
 
 def run_matches(tasks, workers):
+    # A parent-only SIGINT can arrive between spawning a child and
+    # recording its handle. Defer it until we can reap every child, and
+    # keep cleanup safe from repeated interrupts. Only the CLI thread
+    # owns the process's default interrupt handler.
+    interrupted = False
+
+    def request_stop(signum, frame):
+        nonlocal interrupted
+        interrupted = True
+
+    def check_stop():
+        if interrupted:
+            raise KeyboardInterrupt
+
+    handle = (threading.current_thread() is threading.main_thread()
+              and signal.getsignal(signal.SIGINT) is signal.default_int_handler)
+    if handle:
+        signal.signal(signal.SIGINT, request_stop)
+    try:
+        _schedule(tasks, workers, check_stop)
+    finally:
+        if handle:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+    check_stop()
+
+
+def _schedule(tasks, workers, check_stop):
     # Only the currently running jobs have children. A failure on either
     # side stops scheduling, even while the other side is still thinking.
     queue = iter(tasks)
@@ -31,11 +60,14 @@ def run_matches(tasks, workers):
                 if task is None:
                     exhausted = True
                     break
+                check_stop()
                 running[launch(task)] = task
+            check_stop()
             finished = [child for child in running if child.poll() is not None]
             if not finished and running:
                 time.sleep(0.05)
             for child in finished:
+                check_stop()
                 level, start, count, path, _, variant, prototype = running.pop(child)
                 if child.returncode:
                     raise subprocess.CalledProcessError(child.returncode, child.args)

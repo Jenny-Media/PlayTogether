@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 import os
+import signal
 import subprocess
 
 import compare
@@ -103,6 +104,24 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 compare.run_matches(tasks, 1)
             self.assertEqual(launch.call_count, 1)
+        job.terminate.assert_called_once()
+        job.wait.assert_called_once()
+
+    def test_parent_interrupt_while_starting_a_worker_reaps_it_before_exit(self):
+        job = Mock()
+        job.poll.return_value = None
+        previous = signal.getsignal(signal.SIGINT)
+
+        def start(task):
+            # The child exists but has not been returned to the scheduler.
+            signal.raise_signal(signal.SIGINT)
+            return job
+
+        with patch("compare.launch", side_effect=start) as launch:
+            with self.assertRaises(KeyboardInterrupt):
+                compare.run_matches([("expert",), ("ultimate",)], 2)
+            launch.assert_called_once()
+        self.assertIs(signal.getsignal(signal.SIGINT), previous)
         job.terminate.assert_called_once()
         job.wait.assert_called_once()
 
