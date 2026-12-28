@@ -85,8 +85,12 @@ public struct JunqiView: Equatable, Codable, Sendable {
     }
 
     public func canFlip(_ point: Int) -> Bool {
-        guard variant == .flip, let viewer, viewer == turn,
-              pieces.indices.contains(point), let piece = pieces[point] else { return false }
+        guard let viewer, viewer == turn else { return false }
+        return isCovered(point)
+    }
+
+    func isCovered(_ point: Int) -> Bool {
+        guard variant == .flip, pieces.indices.contains(point), let piece = pieces[point] else { return false }
         return piece.owner == nil
     }
 
@@ -339,5 +343,32 @@ extension JunqiView {
     func teamArmies() -> [HiddenArmy]? {
         guard seatCount == 4, let viewer, viewer == turn, !deploying else { return nil }
         return TeamEvidence.armies(board: board, opening: opening, history: history)
+    }
+}
+
+extension JunqiView {
+    /// Reconstruct a branch from a proposed full deal and only this player's
+    /// observations. Armies are in deployment order starting at startingSeat.
+    /// Replay the moves, never the recorded outcomes. The projection check
+    /// covers the opening, every battle, disclosures, reveals and final result.
+    func simulation(armies: [[JunqiRank]] = [], deck: [JunqiPiece] = []) -> JunqiSimulator? {
+        guard ready, armies.count == deployments,
+              var branch = JunqiSimulator(variant: variant, startingSeat: startingSeat, deck: deck) else {
+            return nil
+        }
+        for ranks in armies {
+            guard let seat = branch.turn, branch.play(.deploy(ranks), by: seat) else { return nil }
+        }
+        for step in history {
+            let action: JunqiMove
+            switch step.event {
+            case .deployed: return nil
+            case .resigned: action = .resign
+            case .flipped(let p): action = .flip(p)
+            case .moved(let from, let to, _): action = .move(from: from, to: to)
+            }
+            guard let seat = branch.turn, branch.play(action, by: seat) else { return nil }
+        }
+        return branch.view(for: viewer) == self ? branch : nil
     }
 }

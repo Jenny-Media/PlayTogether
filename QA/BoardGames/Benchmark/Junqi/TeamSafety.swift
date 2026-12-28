@@ -8,7 +8,7 @@ func teamSafety() throws {
     let data = try Data(contentsOf: path.appendingPathComponent("variants.json"))
     let cases = try JSONDecoder().decode([VariantCase].self, from: data)
     func replay(_ name: String, _ mode: JunqiVariant, _ start: Int, swaps: [(Int, Int, Int)],
-                moves: [[Int]]) throws -> JunqiGame {
+                moves: [[Int]]) throws -> (game: JunqiGame, branch: JunqiSimulator) {
         guard let fixture = cases.first(where: { $0.name == name }), var armies = fixture.armies else {
             throw Problem("Missing team fixture \(name)")
         }
@@ -23,7 +23,10 @@ func teamSafety() throws {
                 throw Problem("Invalid \(name) reply at ply \(game.moveCount)")
             }
         }
-        return game
+        guard let branch = game.view(for: game.turn).simulation(armies: armies) else {
+            throw Problem("Could not reconstruct a legal team deal")
+        }
+        return (game, branch)
     }
 
     func rotate(_ point: Int, _ start: Int) -> Int {
@@ -82,9 +85,75 @@ func teamSafety() throws {
         let flag = try replay("boxed-brigade", .teamHidden, start, swaps: swaps, moves: flagMoves)
         // Only the original placement has a defense against both attackers.
         let swap = try replay("boxed-brigade", .teamHidden, start, swaps: swaps + [(0,1,3)], moves: flagMoves)
-        try check(flag, swap: swap, expected: .move(from: rotate(261, start), to: rotate(262, start)))
+        try check(flag.game, swap: swap.game, expected: .move(from: rotate(261, start), to: rotate(262, start)))
         for mode in [JunqiVariant.teamHidden, .teamOpen] {
-            try check(replay("fourth-many-replies", mode, start, swaps: [(2,1,10)], moves: railMoves))
+            try check(replay("fourth-many-replies", mode, start, swaps: [(2,1,10)], moves: railMoves).game)
         }
     }
+
+    // Exercise the simulator independently of the current policy's choice.
+    // In this continuation both hidden deals look identical to seat 2.
+    // A later commander trade discloses the real target to seat 1.
+    let advance = flagMoves.dropLast(4) + [
+        [59,77],[134,133],[212,211],[262,263], [77,95],[265,248],[211,212],[263,280],
+        [95,112],[248,231],[212,211],[138,121], [112,114],[61,44],[211,212],[121,138],
+        [114,115],[44,61],[212,211],[138,121], [115,116],[61,44],[211,212],[121,138],
+        [116,117],[44,61],[212,211],[138,121], [261,263],[61,44],[211,212],[121,138],
+    ]
+    var observed: JunqiView?
+    for flag in [279, 281] {
+        let changes = [(2,1,9),(0,12,11),(0,3,9),(0,2,4),(0,11,15)] + (flag == 279 ? [] : [(0,1,3)])
+        var sim = try replay("boxed-brigade", .teamHidden, 0, swaps: changes, moves: Array(advance)).branch
+        let view = sim.view(for: 2)
+        guard observed == nil || observed == view, sim.play(.move(from: 117, to: 134), by: 2),
+              sim.view(for: 1).pieces[flag]?.rank == nil, sim.play(.move(from: 231, to: 230), by: 3),
+              sim.view(for: 1).pieces[flag]?.rank == .flag, sim.legalPlays.count == 25 else {
+            throw Problem("Incorrect flag disclosure after a commander exchange")
+        }
+        observed = view
+        for move in sim.legalPlays {
+            var child = sim
+            guard child.play(move, by: 0), child.view(for: 1).targets(from: 280).contains(flag),
+                  child.play(.move(from: 280, to: flag), by: 1), child.result == .win(1) else {
+                throw Problem("Missing public flag capture after \(move)")
+            }
+        }
+    }
+
+    // An intervening move can close the partner's route. Check every
+    // response in the exposed and protected branches of the same position.
+    let route = railMoves + [
+        [108,74],[147,142],[197,146],[61,27], [74,57],[60,43],[195,213],[244,176],
+        [57,23],[142,44],[194,193],[27,26],
+    ]
+    let root = try replay("fourth-many-replies", .teamHidden, 0, swaps: [(2,1,10)], moves: route).branch
+    for target in [74, 41] {
+        var after = root
+        guard after.play(.move(from: 23, to: target), by: 2),
+              after.legalPlays.count == (target == 74 ? 89 : 99) else { throw Problem("Invalid railway fork") }
+        func child(_ parent: JunqiSimulator, _ move: JunqiMove) throws -> JunqiSimulator {
+            var branch = parent
+            guard let seat = parent.turn, branch.play(move, by: seat) else {
+                throw Problem("Advertised an illegal reply \(move)")
+            }
+            return branch
+        }
+        let forcing = try after.legalPlays.filter { reply in
+            let enemy = try child(after, reply)
+            guard enemy.turn == 0 else { throw Problem("Expected partner reply") }
+            return try enemy.legalPlays.allSatisfy { answer in
+                let partner = try child(enemy, answer)
+                if partner.result != nil { return false }
+                return try partner.legalPlays.contains { last in
+                    // Seat 1 can immobilize seat 2. The host awards that win
+                    // to seat 3, the next player after the blocked seat.
+                    let end = try child(partner, last)
+                    return end.result == .win(3) && !end.view(for: 2).canPlay(2)
+                }
+            }
+        }
+        let blocks: [JunqiMove] = [.move(from: 44, to: 144), .move(from: 181, to: 144)]
+        guard forcing == (target == 74 ? blocks : []) else { throw Problem("Wrong railway threats \(forcing)") }
+    }
+    print("Passed simulator checks for both flag placements and both railway branches")
 }
