@@ -72,6 +72,7 @@ struct BoardSurface {
     private var candidate: UUID?
     private var released = false
     private weak var heldBoard: Entity?
+    var holding: Bool { heldBoard != nil }
     private var provider: PlaneDetectionProvider?
     private var session: ARKitSession?
 
@@ -158,23 +159,39 @@ struct BoardSurface {
         stop()
         let token = UUID()
         observing = token
-        let session = ARKitSession()
-        self.session = session
         defer { if token == observing { stop() } }
-        let authorization = await session.requestAuthorization(for: [.worldSensing])
-        guard !Task.isCancelled, observing == token else { return }
-        space.sensingDenied = authorization[.worldSensing] == .denied
-        guard authorization[.worldSensing] == .allowed else { return }
-        let planes = PlaneDetectionProvider(alignments: [.horizontal, .vertical])
-        do { try await session.run([planes]) } catch { return }
-        guard !Task.isCancelled, observing == token else { return }
-        provider = planes
-        for await update in planes.anchorUpdates {
-            guard !Task.isCancelled, observing == token else { break }
-            let id = update.anchor.id
-            surfaces[id] = update.event == .removed ? nil : BoardSurface(update.anchor)
-            // A plane may first be identified while a player holds still.
-            if let heldBoard { self.update(heldBoard) }
+        // A resolved head anchor can precede plane tracking. Retry a failed
+        // provider with a fresh session, without repeating a permission prompt.
+        var delay = 1
+        while !Task.isCancelled, observing == token {
+            let session = ARKitSession()
+            self.session = session
+            let authorization = delay == 1
+                ? await session.requestAuthorization(for: [.worldSensing])
+                : await session.queryAuthorization(for: [.worldSensing])
+            guard !Task.isCancelled, observing == token else { return }
+            space.sensingDenied = authorization[.worldSensing] == .denied
+            guard authorization[.worldSensing] == .allowed else { return }
+            let planes = PlaneDetectionProvider(alignments: [.horizontal, .vertical])
+            do {
+                try await session.run([planes])
+            } catch {
+                guard !Task.isCancelled, observing == token else { return }
+                session.stop()
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                delay = min(15, delay * 2)
+                continue
+            }
+            guard !Task.isCancelled, observing == token else { return }
+            provider = planes
+            for await update in planes.anchorUpdates {
+                guard !Task.isCancelled, observing == token else { return }
+                let id = update.anchor.id
+                surfaces[id] = update.event == .removed ? nil : BoardSurface(update.anchor)
+                // A plane may first be identified while a player holds still.
+                if let heldBoard { self.update(heldBoard) }
+            }
+            return
         }
         #endif
     }

@@ -29,15 +29,20 @@ struct YashiPiece: Equatable {
         self.ghost = ghost
     }
 
+    // Share the raised height with the symbols attached to the pieces.
+    static let lift: CGFloat = 0.11
+    static let chessDepth: CGFloat = 0.72
+    var tabletop = false
+
     // Compact sculptures keep the far rank legible in a tilted view.
     var depthScale: Float {
-        if case .chess = kind { return 0.90 }
+        if case .chess = kind { return tabletop ? Float(Self.chessDepth) : 0.90 }
         return 1
     }
 
     func position(in size: CGSize) -> SIMD3<Float> {
         [Float(center.x - size.width / 2), Float(size.height / 2 - center.y),
-         Float(self.size.height * (raised ? 0.12 : 0.01))]
+         Float(self.size.height * (0.01 + (raised ? Self.lift : 0)))]
     }
 }
 

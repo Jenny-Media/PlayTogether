@@ -99,7 +99,7 @@ struct ChessBoard: View {
                     #if os(visionOS)
                     if layer != .lens {
                         YashiRelief(pieces: YashiPositions.chess(game, grid: grid, selected: origin,
-                                                                  preview: projection, angled: angled),
+                                                                  preview: projection, angled: angled, tabletop: freeBoardOverlay),
                                     margin: grid.step * 0.32)
                     }
                     #endif
@@ -197,6 +197,13 @@ struct ChessBoard: View {
                 if let move = selection.tap(point, in: game) { play(move) }
             } label: {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
+                    #if os(visionOS)
+                    .overlay {
+                        if freeBoardOverlay, enabled, !changed, let piece = cell.piece {
+                            ChessBodyTargets(piece: piece, step: grid.step, selected: cell.selected)
+                        }
+                    }
+                    #endif
             }
             #if os(visionOS)
             .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.capture ? .capture : .move))

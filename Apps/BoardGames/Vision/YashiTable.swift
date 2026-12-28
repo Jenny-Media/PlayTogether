@@ -250,7 +250,7 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    if !free && title != .xiangqi {
+                    if !free {
                         HStack(spacing: 12) {
                             Button {
                                 adjustments.toggle()

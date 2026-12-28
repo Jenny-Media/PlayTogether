@@ -25,7 +25,7 @@ import XiangqiCore
         locked = false
         update(id, board: board, locale: locale, covered: covered)
         defer { busy = false }
-        guard await open() else { didClose(); return }
+        guard await open() else { didClose(id); return }
         // Leaving the match while the system is opening the space must
         // neither orphan the board nor dismiss a subsequent match.
         guard owner == id else { await dismiss(); return }
@@ -42,7 +42,7 @@ import XiangqiCore
     func leave(_ id: UUID, dismiss: @escaping @MainActor () async -> Void) {
         guard owner == id else { return }
         let close = opened
-        didClose()
+        didClose(id)
         guard close else { return }
         busy = true
         Task {
@@ -51,7 +51,8 @@ import XiangqiCore
         }
     }
 
-    func didClose() {
+    func didClose(_ id: UUID) {
+        guard owner == id else { return }
         owner = nil
         board = nil
         opened = false
@@ -117,9 +118,16 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
         BoardInputs(content: board.inputs, covered: covered || phase != .active, locale: locale, mode: mode)
     }
 
+    // A replacement table can appear while its predecessor is closing. Wait
+    // for that transition without cancelling our own in-flight open. A real
+    // denial or Crown dismissal still requires an explicit retry.
+    private var shouldPresent: Bool {
+        !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+    }
+
     var body: some View {
         Group {
-            if space.owner == id || !attempted {
+            if space.owner == id || (!attempted && space.owner == nil) {
                 controls()
                     .overlay {
                         if hint, space.opened, !space.locked, !board.inputs.hasSelection {
@@ -144,14 +152,14 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
                 fallback()
             }
         }
-        .task(id: attempted) {
-            guard !attempted else { return }
+        .task(id: shouldPresent) {
+            guard shouldPresent, !Task.isCancelled else { return }
             defer { attempted = true }
             #if DEBUG && targetEnvironment(simulator)
             if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--window-board") { return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered) {
-                if case .opened = await open(id: FreeBoardSpace.id) { return true }
+                if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }
         }

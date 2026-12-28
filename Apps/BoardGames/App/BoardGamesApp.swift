@@ -41,8 +41,8 @@ struct BoardGamesApp: App {
         #endif
         #if os(visionOS)
 
-        ImmersiveSpace(id: FreeBoardSpace.id) {
-            FreeBoardScene().environment(freeBoard)
+        ImmersiveSpace(id: FreeBoardSpace.id, for: UUID.self) { owner in
+            FreeBoardScene(owner: owner.wrappedValue).environment(freeBoard)
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
         .immersiveEnvironmentBehavior(.coexist)

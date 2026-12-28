@@ -8,12 +8,18 @@ import XCTest
         #endif
     }
 
-    private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false, window: Bool = false, wall: Bool = false) -> XCUIApplication {
+    private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
+                        window: Bool = false, wall: Bool = false, confirm: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
         app.launchEnvironment["BOARD_HOST_TEST"] = UUID().uuidString
+        if confirm {
+            let key = UUID().uuidString
+            app.launchEnvironment["BOARD_MODE_TEST"] = key
+            app.launchArguments += ["-board.moveMode.test." + key, "confirm"]
+        }
         if let scene { app.launchEnvironment["YASHI_SCENE"] = scene }
         if window { app.launchArguments.append("--window-board") }
         if wall { app.launchArguments.append("--test-wall") }
@@ -118,6 +124,31 @@ import XCTest
         XCTAssertTrue(app.buttons["xq-point-9-0"].waitForExistence(timeout: 15))
     }
 
+    func testChangingPracticeGameReopensFreeBoard() {
+        let app = launch()
+        for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+        XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
+        tap("yashi-more", in: app)
+        XCTAssertTrue(app.buttons["free-reset"].waitForExistence(timeout: 5))
+        for action in ["gomoku-resign", "confirm-resign", "change-game", "更换游戏", "中国象棋", "setup-start"] {
+            tap(action, in: app)
+        }
+        XCTAssertTrue(app.buttons["xq-point-6-4"].waitForExistence(timeout: 15))
+        tap("yashi-more", in: app)
+        XCTAssertTrue(app.buttons["free-reset"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["free-retry"].exists)
+    }
+
+    func testWindowXiangqiCanAdjustAndReset() {
+        let app = launch("xiangqi", window: true)
+        tap("yashi-inspect", in: app)
+        tap("yashi-rotate", in: app)
+        tap("yashi-reset", in: app)
+        tap("yashi-inspect", in: app)
+        tap("xq-point-6-4", in: app)
+        XCTAssertTrue(app.buttons["xq-point-5-4"].isEnabled)
+    }
+
     func testWindowFallbackHomeGameAndFirstMove() {
         let app = launch(window: true)
         tap("choose-gomoku", in: app)
@@ -142,6 +173,17 @@ import XCTest
         tap("yashi-inspect", in: app)
         tap("point-5-5", in: app)
         XCTAssertTrue(app.buttons["point-5-5"].wait(for: \.isEnabled, toEqual: false, timeout: 3))
+    }
+
+    func testChessPawnDragAfterMountingOnWall() {
+        let app = launch("chess", wall: true)
+        let pawn = app.buttons["chess-point-6-4"]
+        tap("chess-point-6-4", in: app)
+        let landing = app.buttons["chess-point-4-4"]
+        XCTAssertTrue(landing.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        pawn.press(forDuration: 0.4, thenDragTo: landing, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue((landing.value as? String)?.contains("白方兵") == true)
     }
 
     func testFreeStarDragAfterMountingOnWall() {
@@ -239,7 +281,7 @@ import XCTest
         let knight = chess.buttons["chess-point-7-6"]
         XCTAssertTrue(knight.waitForExistence(timeout: 12))
         knight.tap()
-        XCTAssertTrue(knight.isSelected)
+        XCTAssertTrue(knight.wait(for: \.isSelected, toEqual: true, timeout: 4))
         for file in [5, 7] {
             let landing = chess.buttons["chess-point-5-" + String(file)]
             XCTAssertTrue(landing.waitForExistence(timeout: 3))
@@ -625,6 +667,35 @@ import XCTest
         tap("watch-roster", in: app)
         tap("watch-dismiss", in: app)
         XCTAssertTrue(app.buttons["watch-roster"].waitForExistence(timeout: 5))
+    }
+
+    func testObliqueBoardPreviewsAndMarbleSelection() {
+        let go = launch("goTilt", confirm: true)
+        let center = go.buttons["go-point-6-6"]
+        XCTAssertTrue(center.waitForExistence(timeout: 12))
+        let frame = center.frame
+        tap("go-point-6-6", in: go)
+        XCTAssertTrue(go.buttons["confirm-move"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(center.isSelected)
+        XCTAssertFalse(go.buttons["go-point-5-6"].isSelected)
+        XCTAssertEqual(center.frame.midY, frame.midY, accuracy: 1)
+        // The oblique capture fixture places the controls behind the board.
+        // Exercise committing through the window in testPopulatedGoAndConfirmation.
+        XCTAssertTrue(center.isEnabled)
+        go.terminate()
+
+        let five = launch("gomokuTilt", confirm: true)
+        tap("point-5-5", in: five)
+        XCTAssertTrue(five.buttons["confirm-move"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(five.buttons["point-5-5"].isEnabled)
+        five.terminate()
+
+        let star = launch("starTilt")
+        tap("star-point--4-6", in: star)
+        XCTAssertTrue(star.buttons["star-point--4-4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(star.buttons["star-point--4-6"].isSelected)
+        tap("star-point--4-4", in: star)
+        XCTAssertTrue(star.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
     }
 
     func testPopulatedGoAndConfirmation() {

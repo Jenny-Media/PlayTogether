@@ -272,6 +272,67 @@ final class YashiTests: XCTestCase {
         }
     }
 
+    func testFreeBoardAimStaysOnItsIntersectionAtObliqueAngles() {
+        for (title, n) in [(BoardTitle.go, 9), (.go, 13), (.go, 19), (.gomoku, 15)] {
+            let geometry = FreeBoardGeometry(title: title, aspect: 1)
+            let grid = BoardGrid(rows: n, columns: n, style: .intersections, size: geometry.size)
+            // A ray through each crossing should resolve to the same row
+            // on the play plane, even from a low seat at the far edge.
+            let height = CGFloat(geometry.playHeight - geometry.gridHeight) / CGFloat(geometry.unit)
+            let eye = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2 + 0.63 / CGFloat(geometry.unit))
+            let fraction = height / (0.24 / CGFloat(geometry.unit))
+            for i in 0..<(n * n) {
+                let point = BoardPoint(row: i / n, column: i % n)
+                let aim = grid.center(point)
+                let hit = CGPoint(x: aim.x + (eye.x - aim.x) * fraction, y: aim.y + (eye.y - aim.y) * fraction)
+                XCTAssertEqual(grid.hitTest(hit), point)
+                XCTAssertLessThan(abs(aim.y - hit.y), grid.step * 0.05)
+            }
+        }
+    }
+
+    @MainActor
+    func testTrackingRecoveryKeepsManipulatedPoseAndWaitsForRelease() {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        rig.place(head: nil)
+        rig.root.scale = SIMD3(repeating: 1.25)
+        rig.root.position += [0.1, 0.02, -0.11]
+        rig.root.orientation *= simd_quatf(angle: 0.56, axis: [0,0,1])
+        let pose = rig.root.transformMatrix(relativeTo: rig.world)
+        rig.placement.begin(rig.root)
+        rig.promoteFallback()
+        XCTAssertFalse(rig.root.parent === rig.world)
+        rig.placement.end(rig.root)
+        rig.promoteFallback()
+        XCTAssertTrue(rig.root.parent === rig.world)
+        for i in 0..<4 {
+            XCTAssertLessThan(simd_distance(pose[i], rig.root.transform.matrix[i]), 0.0001)
+        }
+    }
+
+    @MainActor
+    func testFreeChessBodiesTrackSculptureHeightsAndSelection() async throws {
+        let rig = FreeBoardRig(geometry: .init(title: .chess, aspect: 1))
+        rig.place(head: matrix_identity_float4x4)
+        XCTAssertGreaterThan(-rig.root.position.y, 0.37)
+        XCTAssertEqual(rig.root.orientation.act([0,0,1]).y, 1, accuracy: 0.001)
+        let grid = BoardGrid(rows: 8, columns: 8, style: .squares, size: size)
+        let kit = await YashiAtelier.shared.value
+        let pieces = YashiPositions.chess(ChessGame(), grid: grid, tabletop: true)
+        for item in pieces {
+            guard case .chess(let piece) = item.kind else { return XCTFail() }
+            let model = try XCTUnwrap(kit?.piece(item.kind))
+            let height = CGFloat(model.visualBounds(relativeTo: model).max.z * item.depthScale)
+            let profile = ChessBodyTargets(piece: piece, step: 1, selected: false)
+            XCTAssertEqual(profile.height, height, accuracy: 0.001)
+            let lifted = ChessBodyTargets(piece: piece, step: 1, selected: true)
+            XCTAssertEqual(lifted.depth(1) - profile.depth(1), YashiPiece.lift, accuracy: 0.001)
+            XCTAssertGreaterThan(profile.depth(0), 0)
+            XCTAssertLessThan(profile.depth(profile.count-1), height + 0.01)
+            XCTAssertLessThan(height / CGFloat(profile.count), 0.24)
+        }
+    }
+
     @MainActor
     func testFreeBoardLevelPlacementAndRimOnlyManipulation() throws {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
@@ -347,7 +408,10 @@ final class YashiTests: XCTestCase {
         space.update(id, board: view, locale: .current, covered: true)
         XCTAssertTrue(space.covered)
         XCTAssertTrue(space.locked)
-        space.didClose()
+        space.didClose(UUID())
+        XCTAssertEqual(space.owner, id)
+        XCTAssertTrue(space.opened)
+        space.didClose(id)
         XCTAssertNil(space.owner)
         XCTAssertNil(space.board)
     }

@@ -133,11 +133,11 @@ struct GomokuBoard: View {
                 }
                 line.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: step * 0.20, lineCap: .round))
                     #if os(visionOS)
-                    .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * 0.39)
+                    .offset(z: layer == .lens ? 0 : step * 0.39)
                     #endif
                 line.stroke(lacquer, style: StrokeStyle(lineWidth: step * 0.12, lineCap: .round))
                     #if os(visionOS)
-                    .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * 0.395)
+                    .offset(z: layer == .lens ? 0 : step * 0.395)
                     #endif
             }
             if let last = game.lastMove {
@@ -148,7 +148,7 @@ struct GomokuBoard: View {
                     .position(grid.center(last.boardPoint))
                     .id(last)
                     #if os(visionOS)
-                    .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * 0.39)
+                    .offset(z: layer == .lens ? 0 : step * 0.39)
                     #endif
             }
             if enabled, drag == nil, let contact, let turn = game.turn {

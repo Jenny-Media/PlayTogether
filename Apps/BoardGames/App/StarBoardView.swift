@@ -79,7 +79,7 @@ struct StarBoardView: View {
                     #if os(visionOS)
                     if layer != .lens {
                         YashiRelief(pieces: YashiPositions.star(game, grid: grid, path: preview), outline: .star)
-                        YashiMarbleMarks(game: game, grid: grid, origin: origin)
+                        YashiMarbleMarks(game: game, grid: grid, origin: preview.first)
                     }
                     #endif
                     trace(grid, points: preview.isEmpty ? last : preview, previous: preview.isEmpty)
@@ -137,6 +137,8 @@ struct StarBoardView: View {
         }
         #if os(visionOS)
         .buttonStyle(YashiPointStyle(circular: true, destination: move == nil ? .none : .move))
+        .offset(z: freeBoardOverlay && cell.owner != nil
+                ? grid.step * (0.30 + (cell.selected ? YashiPiece.lift : 0)) : 0)
         #else
         .buttonStyle(.plain)
         #endif

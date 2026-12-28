@@ -98,7 +98,8 @@ struct XiangqiBoard: View {
                         XiangqiToken(piece: piece, diameter: grid.step)
                             .opacity(0.72)
                             #if os(visionOS)
-                            .offset(z: freeBoardOverlay || layer == .lens ? 0 : grid.step * 0.34)
+                            .offset(z: layer == .lens || (freeBoardOverlay && game.piece(at: pendingMove.to) == nil)
+                                    ? 0 : grid.step * 0.34)
                             #endif
                             .position(grid.center(BoardPoint(row: pendingMove.to.row, column: pendingMove.to.column)))
                             .allowsHitTesting(false).accessibilityHidden(true)
@@ -145,7 +146,8 @@ struct XiangqiBoard: View {
             .position(grid.center(position))
             #if os(visionOS)
             .environment(\.yashiInscriptionOnly, layer != .lens)
-            .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * (cell.selected ? 0.33 : 0.22))
+            .offset(z: layer == .lens || (freeBoardOverlay && cell.piece == nil) ? 0 :
+                        step * (cell.selected && !freeBoardOverlay ? 0.33 : 0.22))
             #endif
         if layer != .lens {
             Button {
@@ -156,6 +158,7 @@ struct XiangqiBoard: View {
             }
             #if os(visionOS)
             .buttonStyle(XiangqiFocus(grid: grid, point: position, occupied: cell.piece != nil, legal: cell.legal))
+            .offset(z: freeBoardOverlay && cell.piece != nil ? step * 0.22 : 0)
             #else
             .buttonStyle(.plain)
             #endif

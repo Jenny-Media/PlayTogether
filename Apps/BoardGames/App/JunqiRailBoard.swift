@@ -49,10 +49,13 @@ struct JunqiRailBoard: View {
                         .position(grid.center(point))
                         #if os(visionOS)
                         .environment(\.yashiInscriptionOnly, !lifting && queuedPoint != point)
-                        .offset(z: freeBoardOverlay ? 0 : grid.height * 0.21)
+                        .offset(z: freeBoardOverlay && cell.piece == nil ? 0 : grid.height * 0.21)
                         #endif
                     if cell.visible {
                         button(for: cell, grid: grid)
+                            #if os(visionOS)
+                            .offset(z: freeBoardOverlay && cell.piece != nil ? grid.height * 0.21 : 0)
+                            #endif
                             .id(grid.rotation).id(grid.width).id(grid.height)
                     }
                 }

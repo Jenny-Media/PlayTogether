@@ -27,13 +27,15 @@ enum YashiPositions {
     }
 
     static func chess(_ game: ChessGame, grid: BoardGrid, selected: ChessPoint? = nil,
-                      preview: ChessGame? = nil, angled: Bool = true) -> [YashiPiece] {
+                      preview: ChessGame? = nil, angled: Bool = true, tabletop: Bool = false) -> [YashiPiece] {
         (0..<64).compactMap { i in
             let square = ChessPoint(row: i / 8, column: i % 8)
             guard let piece = (preview ?? game).piece(at: square) else { return nil }
             let point = BoardPoint(row: square.row, column: square.column)
-            return YashiPiece(angled ? .chess(piece) : .disk, grid.center(point), grid.step,
-                              raised: selected == square, ghost: piece != game.piece(at: square))
+            var model = YashiPiece(angled ? .chess(piece) : .disk, grid.center(point), grid.step,
+                                   raised: selected == square, ghost: piece != game.piece(at: square))
+            model.tabletop = tabletop
+            return model
         }
     }
 
@@ -64,8 +66,49 @@ enum YashiPositions {
     }
 }
 
+/// The sculpture and the square form one button. Raised hit regions inside
+/// its label share the original drag coordinates and accessibility action.
+struct ChessBodyTargets: View {
+    let piece: ChessPiece
+    let step: CGFloat
+    let selected: Bool
+
+    // Normalized mesh heights from casework.py, checked against the USDZ.
+    var height: CGFloat {
+        let mesh: CGFloat = switch piece.kind {
+        case .king: 1.60
+        case .queen: 1.48
+        case .rook: 1.05
+        case .bishop: 1.39
+        case .knight: 1.21
+        case .pawn: 0.88
+        }
+        return mesh * YashiPiece.chessDepth
+    }
+
+    var count: Int { Int(ceil(height / 0.23)) }
+
+    func depth(_ index: Int) -> CGFloat {
+        let level = (CGFloat(index) + 0.5) / CGFloat(max(1, count))
+        return step * (0.01 + height * level + (selected ? YashiPiece.lift : 0))
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<count, id: \.self) { index in
+                let width = step * (piece.kind == .pawn ? 0.48 : index == 0 ? 0.70 : 0.56)
+                Circle().fill(.white.opacity(0.015))
+                    .frame(width: width, height: width)
+                    .contentShape(.interaction, Circle())
+                    .contentShape(.hoverEffect, Circle())
+                    .offset(z: depth(index))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct YashiMarbleMarks: View {
-    @Environment(\.freeBoardOverlay) private var free
     let game: StarGame
     let grid: StarBoard
     let origin: StarPoint?
@@ -76,7 +119,7 @@ struct YashiMarbleMarks: View {
                 Image(systemName: StarMark.forSeat(seat).icon)
                     .font(.system(size: grid.step * 0.28, weight: .bold))
                     .foregroundStyle(.white)
-                    .offset(z: free ? 0 : grid.step * (origin == point ? 0.81 : 0.70))
+                    .offset(z: grid.step * (0.70 + (origin == point ? YashiPiece.lift : 0)))
                     .position(grid.center(point))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

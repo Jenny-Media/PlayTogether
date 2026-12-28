@@ -120,6 +120,8 @@ struct GoBoard: View {
         }
         #if os(visionOS)
         .buttonStyle(YashiPointStyle())
+        .offset(z: freeBoardOverlay && game.scoring && game.stones[i] != nil && !game.dead.contains(i)
+                ? grid.step * 0.41 : 0)
         #else
         .buttonStyle(.plain)
         #endif
@@ -186,7 +188,7 @@ struct GoBoard: View {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)
                             .frame(width: step * 0.38, height: step * 0.38).position(center)
                             #if os(visionOS)
-                            .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * 0.46)
+                            .offset(z: layer == .lens ? 0 : step * 0.46)
                             #endif
                     }
                 } else if let owner = score?.territory[i] {

@@ -24,17 +24,10 @@ struct FreeBoardGeometry: Hashable {
     var field: CGSize { CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin) }
     var footprint: BoardFootprint { .init(width: width+2*rim, height: height+2*rim, footDepth: back+0.005) }
 
-    func inkHeight(_ pieces: [YashiPiece]) -> Float {
-        guard let first = pieces.first else { return 0.001 }
-        let step = Float(first.size.height) * unit
-        switch first.kind {
-        case .disk: return step * 0.22
-        case .stone: return step * 0.425
-        case .tile: return step * 0.215
-        case .marble: return step * 0.705
-        case .chess: return 0.001
-        }
-    }
+    // Keep taps, previews and empty destinations on the wood at every
+    // viewing angle. Separate only enough to avoid depth fighting.
+    var gridHeight: Float { 0.0003 }
+    var playHeight: Float { gridHeight + 0.0001 }
 }
 
 /// The mesh, visible grid and touch targets share this single transform.
@@ -123,14 +116,16 @@ struct FreeBoardGeometry: Hashable {
     }
 
     // Ignore head pitch and roll. A downward glance must not tip the board.
-    static func placement(head: simd_float4x4) -> Transform {
+    private func startingPose(head: simd_float4x4) -> Transform {
         let up = SIMD3<Float>(0, 1, 0)
         let back = head.columns.2
         let yaw = atan2(back.x, back.z)
         let facing = simd_quatf(angle: yaw, axis: up)
         let p = head.columns.3
+        // Look down more steeply over the tall back rank, keeping the board level.
+        let offset: SIMD3<Float> = geometry.title == .chess ? [0, -0.39, -0.61] : [0, -0.34, -0.63]
         return Transform(rotation: facing * simd_quatf(angle: -.pi/2, axis: [1,0,0]),
-                         translation: SIMD3(p.x, p.y, p.z) + facing.act([0, -0.34, -0.63]))
+                         translation: SIMD3(p.x, p.y, p.z) + facing.act(offset))
     }
 
     func place(head: simd_float4x4?) {
@@ -138,14 +133,14 @@ struct FreeBoardGeometry: Hashable {
         fallback = nil
         if let head {
             world.addChild(root)
-            root.transform = Self.placement(head: head)
+            root.transform = startingPose(head: head)
         } else {
             // World tracking can be temporarily unavailable. Take one pose
             // instead of following the wearer's head throughout the game.
             let once = AnchorEntity(.head, trackingMode: .once)
             world.addChild(once)
             once.addChild(root)
-            root.transform = Self.placement(head: matrix_identity_float4x4)
+            root.transform = startingPose(head: matrix_identity_float4x4)
             fallback = once
         }
         #if DEBUG && targetEnvironment(simulator)
@@ -167,7 +162,7 @@ struct FreeBoardGeometry: Hashable {
             let center = head?.columns.3 ?? SIMD4<Float>(0,0,0,1)
             let eye = SIMD3(center.x, center.y, center.z)
             let axis = root.orientation.act([1,0,0])
-            let tilt = simd_quatf(angle: .pi / 6, axis: axis)
+            let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.18 : .pi / 6, axis: axis)
             root.position = eye + tilt.act(root.position - eye)
             root.orientation = tilt * root.orientation
             if scene == "xiangqiBack" {
@@ -176,6 +171,31 @@ struct FreeBoardGeometry: Hashable {
         }
         #endif
         root.isEnabled = true
+    }
+
+    // A one-shot anchor resolves asynchronously. Keep the user's exact pose
+    // when switching to the coordinate space used by classified room planes.
+    func promoteFallback() {
+        guard let fallback, root.parent === fallback, !placement.holding else { return }
+        root.setParent(world, preservingWorldTransform: true)
+        fallback.removeFromParent()
+        self.fallback = nil
+    }
+
+    func observeSurfaces(space: FreeBoardSpace) async {
+        #if !targetEnvironment(simulator)
+        guard PlaneDetectionProvider.isSupported else { return }
+        while let anchor = fallback {
+            guard !Task.isCancelled else { return }
+            if anchor.isAnchored, !placement.holding {
+                promoteFallback()
+                break
+            }
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+        }
+        guard !Task.isCancelled, root.parent === world else { return }
+        await placement.observe(space: space)
+        #endif
     }
 
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
@@ -188,18 +208,18 @@ struct FreeBoardGeometry: Hashable {
 
 struct FreeBoardScene: View {
     @Environment(FreeBoardSpace.self) private var space
+    // A dismissed scene may still render during its exit animation. Its
+    // presentation value belongs to that scene, even after a game change.
+    let owner: UUID?
 
     var body: some View {
-        if let owner = space.owner, let frame = space.board {
+        if let owner, space.owner == owner, let frame = space.board {
             let position = frame.inputs.position
             let geometry = FreeBoardGeometry(title: position.title, aspect: position.boardAspect)
             FreeBoardView(frame: frame, geometry: geometry)
                 .id(geometry)
                 .id(owner)
-                .onDisappear {
-                    // An old space can finish closing after a rematch has opened.
-                    if space.owner == owner { space.didClose() }
-                }
+                .onDisappear { space.didClose(owner) }
         }
     }
 }
@@ -231,8 +251,8 @@ private struct FreeBoardView: View {
             // system can already be measuring the SwiftUI attachments then.
             content.add(rig.world)
             content.add(YashiCraft.windowLight())
-            if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: 0.0003) }
-            if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.inkHeight(pieces)) }
+            if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: geometry.gridHeight) }
+            if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.playHeight) }
             let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
             models.scale = .init(repeating: geometry.unit)
             rig.models = models
@@ -258,10 +278,10 @@ private struct FreeBoardView: View {
             rig.lock(space.locked, holding: visible && moving)
             rig.models?.display(pieces, in: geometry.field, margin: geometry.margin)
             if let grid = attachments.entity(for: "grid") {
-                rig.attach(grid, height: 0.0003)
+                rig.attach(grid, height: geometry.gridHeight)
             }
             if let surface = attachments.entity(for: "play") {
-                rig.attach(surface, height: geometry.inkHeight(pieces))
+                rig.attach(surface, height: geometry.playHeight)
             }
         } attachments: {
             Attachment(id: "grid") {
@@ -322,8 +342,8 @@ private struct FreeBoardView: View {
             if !Task.isCancelled { rig.place(head: nil) }
         }
         .task(id: sense) {
-            guard sense, rig.root.parent === rig.world else { return }
-            await rig.placement.observe(space: space)
+            guard sense else { return }
+            await rig.observeSurfaces(space: space)
         }
         .onChange(of: sense) { if !sense { rig.placement.stop() } }
         .onChange(of: visible && !space.locked) { _, movable in
@@ -338,8 +358,8 @@ private struct FreeBoardView: View {
     }
 }
 
-/// The board surface sits under the pieces. SwiftUI supplies the markings
-/// and interactive targets in a second attachment above them.
+/// The board surface and empty targets share the playing plane. Only
+/// inscriptions and piece-specific feedback rise above the wood.
 private struct FreeBoardFace: View {
     let inputs: FreeBoardInputs
     let geometry: FreeBoardGeometry
