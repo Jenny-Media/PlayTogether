@@ -12,6 +12,10 @@ struct HiddenInformation {
         self.evidence = evidence
     }
 
+    /// Rank copies supported by this seat's evidence, including captured
+    /// identities in the inventory constraints. No sampled ranks are used.
+    var supportedArmies: [HiddenArmy] { evidence.armies }
+
     /// Locally supported ranks of a possible attacker. Include each
     /// rank once even if several copies are still unaccounted for.
     func attackers(at point: Int) -> Set<JunqiRank> {

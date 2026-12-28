@@ -54,9 +54,9 @@ struct TeamUltimate {
         }
         guard let preferred = moves.firstIndex(of: fallback) else { return nil }
         let urgent = TeamRoutes.needsDefense(view)
-        if urgent {
-            best = emergencyMove(moves, flags: locations, model: model, fallback: fallback)
-        }
+        let survival = urgent ? TeamSurvival(view: view, seat: seat, flags: locations, model: model,
+                                             moves: moves, preferred: preferred) : nil
+        if let survival { best = moves[survival.emergency] }
         guard maxTransitions > 0, !stopped() else { return decision() }
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
         let priorities = moves.map { plan?.priority($0) ?? 0 }
@@ -131,50 +131,13 @@ struct TeamUltimate {
             // the public defense until the whole thermal batch is ready.
             if urgent && completed < limit { continue }
             var leader = preferred
-            for i in moves.indices where scores[i] > scores[leader] { leader = i }
+            if let survival, !survival.admits(preferred) { leader = survival.emergency }
+            for i in moves.indices where scores[i] > scores[leader] && survival?.admits(i) != false {
+                leader = i
+            }
             best = moves[leader]
         }
         return decision()
-    }
-
-    /// Protect the acting seat and every possible partner flag before
-    /// drawing a deal. An intruder may reach either HQ, or different
-    /// intruders may cover the two HQs with only one in reach of a defender.
-    private func emergencyMove(_ moves: [JunqiMove], flags: [[Int]], model: HiddenInformation,
-                               fallback: JunqiMove) -> JunqiMove {
-        let board = view.board
-        let partner = (seat + 2) % 4
-        var best: JunqiMove?
-        var coverage = 0
-        for case let .move(from, to) in moves {
-            guard let owner = view.pieces[to]?.owner, let rank = view.pieces[from]?.rank,
-                  view.moveCount + (owner - seat + 4) % 4 < 4 * JunqiSimulator.movesPerSeat else { continue }
-            let exits = board.exits(from: to, for: owner, pieces: view.pieces)
-            // A threat to our flag exists for every possible partner HQ.
-            // An attack on a single hidden HQ counts for that layout only.
-            let scenarios = exits.contains(where: flags[seat].contains)
-                ? flags[partner].count : flags[partner].count(where: exits.contains)
-            guard scenarios > 0 else { continue }
-            let ranks = model.attackers(at: to)
-            let stops = ranks.count { JunqiBattle.resolve(rank, against: $0) != .defenderWins }
-            guard stops > 0 else { continue }
-            let score = scenarios * TeamDefense.full * stops / ranks.count
-            let move = JunqiMove.move(from: from, to: to)
-            if score > coverage || (score == coverage && move == fallback) {
-                best = move
-                coverage = score
-            }
-        }
-        if let best { return best }
-        if case let .move(from, _) = fallback,
-           moves.allSatisfy({ move in
-               if case let .move(p, _) = move { return p == from }
-               return false
-           }), let camp = view.targets(from: from).first(where: board.camps.contains) {
-            // An occupied camp cannot be attacked directly.
-            return .move(from: from, to: camp)
-        }
-        return fallback
     }
 
     /// When different ranks can attack the same piece, a rare defender

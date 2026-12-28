@@ -12,7 +12,7 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
     let data = try Data(contentsOf: path.appendingPathComponent("variants.json"))
     let cases = try JSONDecoder().decode([VariantCase].self, from: data)
     func replay(_ name: String, _ mode: JunqiVariant, _ start: Int, swaps: [(Int, Int, Int)],
-                moves: [[Int]]) throws -> (game: JunqiGame, branch: JunqiSimulator) {
+                moves: [[Int]], fromDeployment: Bool = false) throws -> (game: JunqiGame, branch: JunqiSimulator) {
         guard let fixture = cases.first(where: { $0.name == name }), var armies = fixture.armies else {
             throw Problem("Missing team fixture \(name)")
         }
@@ -21,7 +21,7 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
         for army in armies {
             guard let seat = game.turn, game.play(.deploy(army), by: seat) else { throw Problem("Invalid army") }
         }
-        for m in fixture.moves + moves {
+        for m in (fromDeployment ? [] : fixture.moves) + moves {
             guard m.count == 2, let seat = game.turn,
                   game.play(.move(from: rotateTeamPoint(m[0], start), to: rotateTeamPoint(m[1], start)), by: seat) else {
                 throw Problem("Invalid \(name) reply at ply \(game.moveCount)")
@@ -102,6 +102,34 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
         try check(flag.game, swap: swap, expected: trade)
         for mode in [JunqiVariant.teamHidden, .teamOpen] where prototype == nil || mode == prototype?.variant {
             try check(replay("fourth-many-replies", mode, start, swaps: [(2,1,10)], moves: railMoves).game)
+        }
+    }
+
+    if let prototype {
+        // Two intruders threaten the same flag. The commander trade on
+        // 264 permits 280→281 before the partner can intervene.
+        let simultaneous = [
+            [230,247],[107,108],[42,59],[113,112], [212,211],[108,176],[59,42],[112,180],
+            [211,212],[176,193],[42,59],[180,197], [212,211],[193,210],[59,42],[197,214],
+            [211,212],[210,227],[42,59],[214,231], [212,211],[227,244],[59,42],[231,248],
+            [211,212],[244,261],[42,59],[248,265], [212,211],[261,262],[59,42],[150,133],
+            [211,212],[262,263],[42,59],[133,150], [212,211],[263,280],[95,180],[265,264],
+            [246,263],[138,121],[180,265],[150,133],
+        ]
+        // The fourth seat threatens the partner's flag. Trading on 262
+        // would eliminate the only piece that can move on our next turn.
+        let lastBomb = [
+            [27,43],[91,108],[212,211],[244,261], [43,59],[108,110],[211,212],[261,262],
+            [59,41],[150,133],[212,211],[138,121], [41,40],[133,150],[211,212],[121,138],
+            [40,261],[150,133],[212,211],[138,121],
+        ]
+        for start in 0..<4 {
+            let flag = try replay("ally", prototype.variant, start,
+                                  swaps: [(0,0,6),(0,1,7),(0,4,9),(0,16,14),(0,20,15),(2,22,20)],
+                                  moves: simultaneous, fromDeployment: true)
+            let bomb = try replay("boxed-brigade", prototype.variant, start, swaps: [], moves: lastBomb)
+            try check(flag.game, expected: .move(from: rotateTeamPoint(263, start), to: rotateTeamPoint(280, start)))
+            try check(bomb.game)
         }
     }
 
