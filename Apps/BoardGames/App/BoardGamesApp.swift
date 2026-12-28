@@ -31,6 +31,8 @@ struct BoardGamesApp: App {
             .modifier(YashiWindowLifecycle())
             .environment(study)
             .frame(minWidth: 960, minHeight: 660)
+            #else
+            .modifier(PracticeHeatMonitor())
             #endif
         }
         #if os(visionOS)
@@ -52,6 +54,28 @@ struct BoardGamesApp: App {
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
         #endif
         #endif
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var practiceHeatLimited = false
+}
+
+/// Thermal pressure belongs to the device running the computer turns.
+/// Keep observing it when a nearby host moves between the table and the hall.
+struct PracticeHeatMonitor: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    @State private var limited = PracticeBudget().heatLimited
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.practiceHeatLimited, limited)
+            .onChange(of: phase, initial: true) {
+                if phase == .active { limited = PracticeBudget().heatLimited }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+                limited = PracticeBudget().heatLimited
+            }
     }
 }
 
@@ -462,7 +486,12 @@ struct BoardGamesRoot: View {
     private func runComputer() async {
         guard let job = botJob, let game = nearby.hostRoom?.game.round else { return }
         do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
-        let decision = await Task.detached(priority: .userInitiated) { game.computerMove(difficulty: job.level) }.value
+        let worker = Task.detached(priority: .userInitiated) { game.computerMove(difficulty: job.level) }
+        let decision = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
         guard !Task.isCancelled, job == botJob, let decision else { return }
         // A failed checkpoint puts the session into its recoverable paused state.
         try? nearby.submitBoardComputer(decision, at: job.seat, revision: job.revision)

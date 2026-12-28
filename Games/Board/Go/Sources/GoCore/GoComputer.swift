@@ -4,19 +4,63 @@ extension GoGame {
     /// Local practice policy. Leave life and death judgments to the human
     /// during scoring. They may edit the proposal or resume before accepting.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> GoMove? {
+        let advanced = difficulty == .hard || difficulty == .expert
         guard let side = turn else { return nil }
         if scoring { return .accept }
-        if passed { return .pass }
+        if passed { return difficulty == .ultimate ? replyToPass(side) : .pass }
 
         let n = size.rawValue
         let regions = score.territory
+        // Black must overcome komi. Contact is urgent on 9×9, but a
+        // premature fight on the larger boards can cost open territory.
+        let blackContact: Int
+        switch (difficulty, size) {
+        case (.easy, .nine): blackContact = 6
+        case (.easy, .thirteen), (.easy, .nineteen): blackContact = 3
+        case (.medium, .nine): blackContact = 21
+        case (.medium, .thirteen): blackContact = 9
+        case (.medium, .nineteen):
+            // Once space is scarce, leave some room for connections.
+            blackContact = playCount < stones.count / 2 ? 3 : 2
+        case (.hard, .nine): blackContact = 19
+        case (.hard, .thirteen):
+            blackContact = playCount < stones.count / 4 ? 15 : 14
+        case (.hard, .nineteen): blackContact = 8
+        case (.expert, .nine): blackContact = 16
+        case (.expert, .thirteen): blackContact = 19
+        case (.expert, .nineteen): blackContact = 15
+        case (.ultimate, _): return searchMove()
+        }
+        // Easy White can rely more on open space and komi on small boards.
+        // Captures and liberties are still rewarded separately.
+        let whiteContact: Int
+        switch (difficulty, size) {
+        case (.easy, .nine): whiteContact = 0
+        case (.easy, .thirteen): whiteContact = playCount < stones.count / 3 ? 2 : 3
+        case (.expert, _): whiteContact = n == 13 ? 12 : 6
+        default: whiteContact = 3
+        }
+        let contact = side == .black ? blackContact : whiteContact
+        let expansion = n == 9 ? 4 : (n == 13 ? 5 : (side == .black ? 3 : 2))
+        let rescue = n == 9 ? 24 : (n == 13 ? 5 : 4)
+        let reinforcement = side == .black ? (n == 13 ? 8 : 5) : 2
+
+        // Index each chain once per decision. A non-capturing placement simply
+        // joins adjacent friends and removes one liberty from each opponent.
+        var ids = Array(repeating: -1, count: stones.count)
+        var chains: [(size: Int, liberties: Set<Int>)] = []
+        for p in stones.indices where stones[p] != nil && ids[p] == -1 {
+            let (members, boundary) = chain(p, on: stones)
+            for q in members { ids[q] = chains.count }
+            chains.append((members.count, boundary.filter { stones[$0] == nil }))
+        }
         // Black needs a lead before White's komi. On larger boards, favor
         // expanding over filling a second connection between friendly stones.
-        // On 19×19, restore normal connection priority after 241 actions.
+        // On 19×19, restore normal connection priority after 241 plays.
         let spaceBonus: Int
         if side == .black && n == 13 {
             spaceBonus = 2
-        } else if side == .black && n == 19 && 3 * moves.count < 2 * stones.count {
+        } else if side == .black && n == 19 && 3 * playCount < 2 * stones.count {
             spaceBonus = 1
         } else {
             spaceBonus = 0
@@ -27,23 +71,48 @@ extension GoGame {
             let adjacent = neighbors(p)
             let friends = adjacent.filter { stones[$0] == side }
             let enemies = adjacent.filter { stones[$0] == side.opponent }
-            guard friends.count < adjacent.count, let result = placement(p, by: side) else { continue }
-            let group = chain(p, on: result.board)
-            let liberties = group.boundary.filter { result.board[$0] == nil }
-            let captures = result.captured.count
+            guard friends.count < adjacent.count else { continue }
+            let allies = Set(friends.map { ids[$0] })
+            let opponents = Set(enemies.map { ids[$0] })
+            var liberties = Set(adjacent.filter { stones[$0] == nil })
+            var groupSize = 1
+            let captures = opponents.reduce(0) { sum, id in
+                sum + (chains[id].liberties.count == 1 ? chains[id].size : 0)
+            }
+            if captures == 0 {
+                for id in allies {
+                    groupSize += chains[id].size
+                    // All heuristics saturate at eight liberties after removing p.
+                    if liberties.count <= 8 { liberties.formUnion(chains[id].liberties) }
+                }
+                liberties.remove(p)
+                guard !liberties.isEmpty else { continue }
+                // Avoid offering the whole joined chain on the next turn.
+                // Captures are evaluated separately because they can open liberties.
+                if difficulty == .expert && liberties.count == 1 { continue }
+            } else {
+                // Captures can open liberties along the whole merged chain.
+                guard let result = placement(p, by: side) else { continue }
+                let joined = chain(p, on: result.board)
+                groupSize = joined.group.count
+                liberties = joined.boundary.filter { result.board[$0] == nil }
+            }
             // Avoid restarting lost fights in long endgames. Extend living
             // groups into neutral space, then focus on captures once the
-            // number of actions reaches twice the board area.
-            if moves.count >= stones.count && captures == 0 {
+            // number of plays reaches twice the board area.
+            if playCount >= stones.count && captures == 0 {
                 if regions[p] != nil || friends.isEmpty || liberties.count == 1 { continue }
-                if moves.count >= 2 * stones.count { continue }
+                if playCount >= 2 * stones.count { continue }
             }
             let edge = min(p / n, n - 1 - p / n, p % n, n - 1 - p % n)
             let line = n == 9 ? 2 : 3
             let corner = abs(min(p / n, n - 1 - p / n) - line) + abs(min(p % n, n - 1 - p % n) - line)
-            var weight = captures * 500 + min(edge, line) * 3 - corner + enemies.count * 3
+            var weight = captures * 500 + min(edge, line) * 3 - corner
+            weight += enemies.count * contact
 
             if difficulty == .easy {
+                // Temper Black's contact bonus when starting a fight without support.
+                if size == .nine, side == .black, !enemies.isEmpty, friends.isEmpty { weight -= 2 }
                 if liberties.count == 1 { weight -= 100 }
                 weight += min(liberties.count, 4) * 2
                 if liberties.count == 2 {
@@ -51,45 +120,45 @@ extension GoGame {
                     weight -= n == 9 ? 9 : (n == 13 ? 2 : 1)
                 }
             } else {
-                // On the small board Medium probes open space near White.
-                // Hard prefers to keep attacking stones connected.
                 if side == .black && n == 9 && !enemies.isEmpty {
-                    if difficulty == .medium {
-                        weight += enemies.count * 14 + (friends.isEmpty ? 7 : 0)
-                    } else {
-                        weight += enemies.count * 16 + (friends.isEmpty ? 0 : 8)
-                    }
+                    // Medium probes new space. Hard and Expert prefer support.
+                    if difficulty == .medium && friends.isEmpty { weight += 7 }
+                    if advanced && !friends.isEmpty { weight += 8 }
+                }
+                if liberties.count >= 3 {
+                    let open = adjacent.count - friends.count - enemies.count
+                    if difficulty == .expert { weight += expansion * open }
+                    if difficulty == .medium && n == 9 && side == .black { weight += 2 * open }
                 }
                 // Save friendly chains on their last liberty and threaten
                 // adjacent enemy chains. Count a connected group only once.
-                var visited = Set<Int>()
-                for q in friends where !visited.contains(q) {
-                    let old = chain(q, on: stones)
-                    visited.formUnion(old.group)
-                    if old.boundary.filter({ stones[$0] == nil }).count == 1 && liberties.count > 1 {
-                        weight += 240 * old.group.count
+                for id in allies {
+                    let old = chains[id]
+                    if old.liberties.count == 1 && liberties.count > 1 {
+                        weight += 240 * old.size
+                    } else if difficulty == .expert && liberties.count >= 4 {
+                        // Reinforce before a forcing attack. Cap the bonus so a large
+                        // chain does not outweigh an immediate capture elsewhere.
+                        if old.liberties.count == 2 { weight += rescue * min(4, old.size) }
+                        if old.liberties.count == 3 { weight += reinforcement * min(6, old.size) }
                     }
                 }
-                for q in enemies where result.board[q] != nil && !visited.contains(q) {
-                    let enemy = chain(q, on: result.board)
-                    visited.formUnion(enemy.group)
-                    let remaining = enemy.boundary.filter { result.board[$0] == nil }.count
-                    if difficulty == .hard && remaining == 2 && liberties.count >= 3 {
-                        weight += 10 + min(6, enemy.group.count)
+                for id in opponents {
+                    let enemy = chains[id]
+                    let remaining = enemy.liberties.count - 1
+                    if advanced && remaining == 2 && liberties.count >= 3 {
+                        weight += 10 + min(6, enemy.size)
                     }
-                    if remaining == 1 {
-                        weight += 45 * enemy.group.count
-                    }
+                    if remaining == 1 { weight += 45 * enemy.size }
                 }
                 weight += min(liberties.count, 5) * 3
-                if liberties.count == 1 { weight -= 200 * group.group.count }
+                if liberties.count == 1 { weight -= 200 * groupSize }
             }
             // On a large board avoid spending quiet turns filling connected space.
-            if difficulty != .hard && n > 9 && friends.count >= 2 && enemies.isEmpty {
+            if !advanced && n > 9 && friends.count >= 2 && enemies.isEmpty {
                 weight -= difficulty == .easy ? 2 : 4 + spaceBonus
             }
-            if difficulty == .hard {
-                if side == .black && n > 9 { weight += enemies.count * (n == 13 ? 2 : 4) }
+            if advanced {
                 // Only a group on its last liberty can be taken in a single reply.
                 if liberties.count == 1, let reply = liberties.first {
                     var after = self
@@ -102,8 +171,9 @@ extension GoGame {
                 weight += min(liberties.count, 8) * 3
                 if friends.count >= 2 && enemies.isEmpty { weight -= 15 }
             }
-            if regions[p] == side && moves.count > n && captures == 0 && weight < 200 { continue }
-            if weight > value { value = weight; best = p }
+            if regions[p] == side && playCount > n && captures == 0 && weight < 200 { continue }
+            // Validate improving candidates against superko before selecting them.
+            if weight > value, canPlace(p) { value = weight; best = p }
         }
         return best.map(GoMove.place) ?? .pass
     }

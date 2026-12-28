@@ -2,6 +2,21 @@ import XCTest
 @testable import ChessCore
 
 final class ChessResultsTests: XCTestCase {
+    func testUltimateFindsMateAndKeepsSpecialMovesInCaptureSearch() throws {
+        var game = ChessGame()
+        game.play("f2f3 e7e5 g2g4")
+        let before = game
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate), move("d8h4"))
+        XCTAssertEqual(game, before)
+        game.play("d8h4")
+        XCTAssertNil(game.computerMove(difficulty: .ultimate))
+        var ep = ChessGame()
+        ep.play("e2e4 a7a6 e4e5 d7d5")
+        XCTAssertTrue(ep.current.moves(capturesOnly: true).contains(move("e5d6")))
+        let promotion = position("7k/P7/8/8/8/8/8/7K w - - 0 1")
+        XCTAssertEqual(promotion.moves(capturesOnly: true).count, 4)
+    }
+
     func testCheckmateReplayUndoAndRematch() throws {
         var game = ChessGame()
         game.play("f2f3 e7e5 g2g4 d8h4")
@@ -157,6 +172,28 @@ final class ChessResultsTests: XCTestCase {
         game.play("d2d3 e7e5 e2e3 b7b5 c2c4 d7d6")
         // Qf3 threatens the rook on a8, but ...c6 blocks the diagonal and defends b5.
         XCTAssertEqual(game.computerMove(difficulty: .hard), move("c4b5"))
+    }
+
+    func testExpertDefendsKnightAgainstFourthPlyRecapture() {
+        var game = ChessGame()
+        game.play("g1f3 b7b5 b2b3 b8c6 b1c3 e7e6 c3b5 a7a6 b5d4 d8f6")
+        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. With c3, White
+        // can take the queen on d4 if Black tries the same exchange.
+        let start = game
+        XCTAssertEqual(game.computerMove(difficulty: .hard), move("a2a4"))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), move("c2c3"))
+        XCTAssertEqual(game, start)
+        game.play("c2c3 c6d4 f3d4 f6d4 c3d4")
+    }
+
+    func testEasyRisksARookOnlyWithAnExistingMaterialLead() {
+        // The a7 pawn is guarded. An extra rook puts White four pawns ahead.
+        let even = ChessGame(start: position("r6k/p7/8/8/8/8/8/R5K1 w - -"))
+        let ahead = ChessGame(start: position("r6k/p7/8/8/8/8/8/RR4K1 w - -"))
+        let capture = move("a1a7")
+        XCTAssertNotEqual(even.computerMove(difficulty: .easy), capture)
+        XCTAssertEqual(ahead.computerMove(difficulty: .easy), capture)
+        XCTAssertNotEqual(ahead.computerMove(), capture)
     }
 
     func testComputerLooksAheadToAvoidLosingTheQueen() {

@@ -1,3 +1,4 @@
+import JunqiCore
 import XCTest
 @testable import BoardBenchmark
 
@@ -8,6 +9,59 @@ final class BenchmarkTests: XCTestCase {
         for args in [["--pairs", "0"], ["--pairs", "8", "--check"], ["--skip", "-1"],
                      ["--games", "go"], ["--games", "flip,flip"], ["--match", "easy"], ["--extra"]] {
             XCTAssertThrowsError(try Options(args))
+        }
+    }
+
+    func testExpertIsMatchedAgainstHardInEveryMode() throws {
+        let expert = try Options(["--match", "expert"])
+        XCTAssertEqual(expert.games, Mode.standard)
+        XCTAssertEqual(try Options(["--skip", "5120"]).skip, 5120)
+        XCTAssertThrowsError(try Options(["--skip", "45001"]))
+        XCTAssertEqual(expert.matchups, [.expert])
+        XCTAssertEqual(Matchup.expert.higher, .expert)
+        XCTAssertEqual(Matchup.expert.lower, .hard)
+        XCTAssertEqual(try Options(["--games", "all", "--match", "expert"]).games, Mode.allCases)
+
+        let options = try Options(["--pairs", "1"])
+        for mode in Mode.allCases {
+            let stats = try Tournament(game: mode, options: options, log: nil).run(
+                opening: { _ in try Opening(0, layout: 0) }, turn: { $0 == 0 ? 0 : nil },
+                seat: { $0 }, winner: { _ in 0 }, move: { _, _ in 1 },
+                play: { state, _, _ in state += 1; return true }
+            )
+            let expected: [Matchup] = [.medium, .hard, .expert, .ultimate]
+            XCTAssertEqual(stats.map(\.matchup), expected)
+        }
+    }
+
+    func testTargetIsInclusiveAndSeparateFromOrdering() throws {
+        let options = try Options(["--pairs", "40", "--check-target"])
+        XCTAssertThrowsError(try Options(["--pairs", "31", "--check-target"]))
+        for wins in [23, 24, 30, 31] {
+            let pairs = (1...40).map { i in
+                let result: Result = i <= wins ? .win : .loss
+                return Pair(seed: i, higherFirst: result, higherSecond: result)
+            }
+            let stats = Stats(game: .go9, matchup: .expert, pairs: pairs, times: [:])
+            XCTAssertEqual(options.accepts(stats), wins == 24 || wins == 30)
+        }
+    }
+
+    func testUltimateTargetAndLatency() throws {
+        let options = try Options(["--games", "all", "--match", "ultimate", "--check-target"])
+        XCTAssertEqual(options.matchups, [.ultimate])
+        XCTAssertEqual(Matchup.ultimate.higher, .ultimate)
+        XCTAssertEqual(Matchup.ultimate.lower, .expert)
+        for wins in [74, 75, 100] {
+            let pairs = (1...100).map { i in
+                let result: Result = i <= wins ? .win : .loss
+                return Pair(seed: i, higherFirst: result, higherSecond: result)
+            }
+            let stats = Stats(game: .chess, matchup: .ultimate, pairs: pairs,
+                              times: [.ultimate: [3_000_000, 1_000_000, 2_000_000]])
+            XCTAssertEqual(options.accepts(stats), wins >= 75)
+            XCTAssertEqual(stats.higherMedianMS, 2)
+            XCTAssertEqual(stats.higherMaxMS, 3)
         }
     }
 
@@ -67,6 +121,36 @@ final class BenchmarkTests: XCTestCase {
         let tail = try Mode.flip.run(Options(["--pairs", "2", "--skip", "3"]))
         XCTAssertEqual(full[0].pairs.map(\.seed), full[1].pairs.map(\.seed))
         XCTAssertEqual(Array(full[1].pairs.suffix(2)).map(\.seed), tail[1].pairs.map(\.seed))
+    }
+
+    func testFlipUltimateDoesNotRevealTheKnownAttackerBesideItsFlag() throws {
+        var generator = Generator(seed: 13_720)
+        var game = JunqiGame(variant: .flip, using: &generator)
+        for _ in 0..<93 {
+            let seat = try XCTUnwrap(game.turn)
+            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 0 ? .expert : .easy))
+            XCTAssertTrue(game.play(move, by: seat))
+        }
+        game = try JSONDecoder().decode(JunqiGame.self, from: JSONEncoder().encode(game))
+        let view = game.view(for: 1)
+        XCTAssertEqual(view.board.points.filter(view.canFlip), [59])
+        var trap = game
+        XCTAssertTrue(trap.play(.flip(59), by: 1))
+        XCTAssertTrue(trap.play(.move(from: 59, to: 58), by: 0))
+        XCTAssertEqual(trap.result, .win(0))
+
+        let defense = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        XCTAssertTrue(game.play(defense, by: 1))
+        let reply = game.view(for: 0)
+        for p in reply.board.points {
+            var replies = reply.targets(from: p).map { JunqiMove.move(from: p, to: $0) }
+            if reply.canFlip(p) { replies.append(.flip(p)) }
+            for move in replies {
+                var end = game
+                XCTAssertTrue(end.play(move, by: 0))
+                XCTAssertNotEqual(end.result, .win(0))
+            }
+        }
     }
 
     func testLargeGoEndgameFinishesFromBothSeats() throws {

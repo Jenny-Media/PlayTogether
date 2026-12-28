@@ -30,6 +30,21 @@ struct BoardMoveCue: Equatable {
     }
 }
 
+struct PracticeHeatNotice: View {
+    var body: some View {
+        Label {
+            Text("设备过热，已暂时降低电脑难度。")
+        } icon: {
+            Image(systemName: "thermometer.high").foregroundStyle(.orange)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .background(.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("practice-heat-notice")
+    }
+}
+
 struct BoardTable: View {
     let title: BoardTitle
     let mode: MatchMode
@@ -84,6 +99,7 @@ struct BoardTable: View {
     @State private var selection = XiangqiSelection()
     @State private var chessSelection = ChessSelection()
     @AppStorage private var difficulty: BoardDifficulty
+    @Environment(\.practiceHeatLimited) private var heatLimited
     @Binding private var history: BoardHistory?
     @State private var saveFailed = false
     @State private var retryTurn = 0
@@ -505,7 +521,12 @@ struct BoardTable: View {
             guard let start else { return }
             do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
             let level = difficulty
-            let decision = await Task.detached(priority: .userInitiated) { start.computerMove(difficulty: level) }.value
+            let worker = Task.detached(priority: .userInitiated) { start.computerMove(difficulty: level) }
+            let decision = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
             guard !Task.isCancelled, job == botJob, let decision else { return }
             if online {
                 do { try nearby.submitBoardComputer(decision, at: seat, revision: revision) }
@@ -552,7 +573,10 @@ struct BoardTable: View {
             } else if moveFailed || (online && nearby.error == .moveRejected) {
                 Text("操作未生效，请根据当前棋盘重试。").foregroundStyle(.secondary)
             }
-            if title != .junqi {
+            if heatLimited && controlsComputer && difficulty == .ultimate && connected &&
+                !finished && !scoringGo && !deploying && history == nil {
+                PracticeHeatNotice()
+            } else if title != .junqi {
                 Text(title.name).font(.subheadline.bold()).foregroundStyle(.secondary)
             }
             switch position {

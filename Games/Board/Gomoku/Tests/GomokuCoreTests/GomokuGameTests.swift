@@ -1,5 +1,5 @@
 import Foundation
-import GomokuCore
+@testable import GomokuCore
 import XCTest
 
 final class GomokuGameTests: XCTestCase {
@@ -18,6 +18,72 @@ final class GomokuGameTests: XCTestCase {
 
     private func restored(_ game: GomokuGame) throws -> GomokuGame {
         try JSONDecoder().decode(GomokuGame.self, from: JSONEncoder().encode(game))
+    }
+
+    private func tacticalPosition(thirteenth: Int) -> GomokuGame {
+        let moves = [34, 6, 39, 9, 41, 10, 77, 15, 78, 18, 81, 19, thirteenth, 198, 99, 30, 101, 51,
+                     102, 68, 14, 70, 196, 72, 192, 110, 184, 111, 186, 114, 188, 216, 151,
+                     150, 136, 203, 59, 107, 177, 160, 133, 179, 22]
+        return replay(moves.map { point($0 / 15, $0 % 15) })
+    }
+
+    func testUltimateKeepsTheOnlyDefenseWhenSearchStopsEarly() throws {
+        let game = tacticalPosition(thirteenth: 98)
+        XCTAssertEqual(game.turn, .white)
+        // White must fill the gap between 98–99 and 101–102. Even the
+        // serious thermal allowance can expire before the first depth.
+        for limit in [1, 30_000, 60_000, 240_000] {
+            var search = GomokuSearch(game, nodeLimit: limit)
+            XCTAssertEqual(search.choose(for: .white), point(6, 10), "Node cap \(limit)")
+        }
+    }
+
+    func testUltimateDefendsAForkBeforeCompletingTheFirstIteration() throws {
+        // Black can play 100 to threaten both 98 and 103. White can also
+        // counter at 69, threatening to win at 71 before Black can finish.
+        for stone in [1, 116] {
+            let game = try restored(tacticalPosition(thirteenth: stone))
+            for limit in [1, 30_000, 60_000, 240_000] {
+                var search = GomokuSearch(game, nodeLimit: limit)
+                let reply = try XCTUnwrap(search.choose(for: .white))
+                if reply == point(6, 10) { continue }
+                var line = game
+                XCTAssertTrue(line.place(reply, by: .white))
+                XCTAssertTrue(line.place(point(6, 10), by: .black))
+                XCTAssertTrue(line.place(point(4, 11), by: .white))
+                XCTAssertEqual(line.winner, .white, "Stone \(stone), node cap \(limit)")
+            }
+        }
+    }
+
+    func testUltimateIgnoresTwoWindowsWithIdenticalGaps() throws {
+        // White at 112 would need the same two empty points in both
+        // overlapping windows along each axis. Only 110 makes an open three.
+        let moves = [114, 108, 115, 109, 116, 113, 67, 52, 172, 82, 132, 142, 144, 157, 65]
+        let game = try restored(replay(moves.map { point($0 / 15, $0 % 15) }))
+        for limit in [30_000, 240_000] {
+            var search = GomokuSearch(game, nodeLimit: limit)
+            XCTAssertEqual(search.choose(for: .white), point(7, 5))
+        }
+    }
+
+    func testUltimateWhiteBlocksTheLowerEndOfTheFile() throws {
+        // Paired opening 15757. Both ends stop the immediate open four,
+        // the lower end also places a stone beside White’s (9, 9).
+        let game = replay([
+            point(7, 7), point(6, 4), point(8, 4), point(10, 5), point(7, 4),
+            point(4, 5), point(7, 5), point(7, 3), point(6, 6), point(5, 7),
+            point(5, 5), point(4, 4), point(7, 8), point(7, 6), point(8, 8),
+            point(9, 9), point(6, 8),
+        ])
+        XCTAssertEqual(game.turn, .white)
+        XCTAssertEqual(try restored(game).computerMove(difficulty: .ultimate), point(9, 8))
+    }
+
+    func testExpertDevelopsADiagonalInAQuietOpening() {
+        let game = replay([point(7, 7), point(5, 8), point(5, 6), point(9, 7)])
+        XCTAssertEqual(game.computerMove(difficulty: .hard), point(7, 8))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), point(8, 8))
     }
 
     func testHardForcesABlockBeforeMakingAnOpenFour() {
@@ -198,6 +264,20 @@ final class GomokuGameTests: XCTestCase {
         }
     }
 
+    func testBlackDevelopsAwayFromTheCenterButStillBlocksAnImmediateThreat() throws {
+        let start = replay([point(7, 7), point(6, 7)])
+        let threat = replay([
+            point(7, 7), point(0, 0), point(7, 6), point(0, 1),
+            point(7, 5), point(0, 2), point(4, 4), point(0, 3),
+        ])
+        for move in [start.computerMove(difficulty: .easy), start.computerMove(difficulty: .medium)] {
+            let reply = try XCTUnwrap(move)
+            XCTAssertGreaterThan(abs(reply.row - 7) + abs(reply.column - 7), 1)
+        }
+        XCTAssertEqual(threat.computerMove(difficulty: .easy), point(0, 4))
+        XCTAssertEqual(threat.computerMove(difficulty: .medium), point(0, 4))
+    }
+
     func testComputerPrefersCloserOfTwoImmediateWins() {
         let game = replay([
             point(7, 2), point(0, 0), point(7, 3), point(0, 2),
@@ -232,6 +312,8 @@ final class GomokuGameTests: XCTestCase {
         XCTAssertEqual(defense.computerMove(), point(2, 12))
         XCTAssertNotEqual(defense.computerMove(difficulty: .easy), point(2, 12))
         XCTAssertEqual(defense.computerMove(difficulty: .hard), point(2, 12))
+        XCTAssertEqual(defense.computerMove(difficulty: .expert), point(2, 12))
+        XCTAssertEqual(defense.computerMove(difficulty: .ultimate), point(2, 12))
         let attack = replay([
             point(7, 5), point(5, 1), point(7, 6), point(5, 3), point(7, 8), point(5, 5),
         ])

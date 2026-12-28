@@ -112,10 +112,11 @@ final class NearbyJunqiTests: XCTestCase {
                     guest.background()
                     try await until { host.snapshot?.phase == .paused }
                     guest.foreground()
-                    // The guest keeps its last playing snapshot while the new channel connects.
-                    // Its next deployment needs a fresh snapshot and a joined channel.
+                    // The guest keeps its last playing snapshot while reconnecting.
+                    // Wait for the new connection before submitting its deployment.
                     try await until {
-                        guest.status == .joined && clients.allSatisfy { $0.snapshot?.phase == .playing }
+                        guest.status == .joined && guest.snapshot?.canAct == true &&
+                            clients.allSatisfy { $0.snapshot?.phase == .playing }
                     }
                 }
                 for viewer in 0..<variant.seatCount {

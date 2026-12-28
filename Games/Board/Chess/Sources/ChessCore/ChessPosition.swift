@@ -1,5 +1,5 @@
 /// An internal snapshot is cheap to copy. All live and restored games start at the opening.
-struct ChessPosition: Equatable, Sendable {
+struct ChessPosition: Hashable, Sendable {
     private(set) var cells = [ChessPiece?](repeating: nil, count: 64)
     private(set) var side = ChessSide.white
     private(set) var halfmoveClock = 0
@@ -79,20 +79,26 @@ struct ChessPosition: Equatable, Sendable {
         return false
     }
 
-    var legalMoves: [ChessMove] {
+    var legalMoves: [ChessMove] { moves(capturesOnly: false) }
+
+    func moves(capturesOnly: Bool) -> [ChessMove] {
         var moves = [ChessMove]()
         for source in cells.indices where cells[source]?.side == side {
-            moves.append(contentsOf: legalMoves(from: ChessPoint(index: source)))
+            moves.append(contentsOf: legalMoves(from: ChessPoint(index: source), capturesOnly: capturesOnly))
         }
         return moves
     }
 
-    func legalMoves(from point: ChessPoint) -> [ChessMove] {
+    func legalMoves(from point: ChessPoint, capturesOnly: Bool = false) -> [ChessMove] {
         guard let source = point.index, let piece = cells[source], piece.side == side else { return [] }
         var moves = [ChessMove]()
         func consider(_ target: Int) {
             guard cells[target]?.side != side, cells[target]?.kind != .king else { return }
             let destination = ChessPoint(index: target)
+            if capturesOnly && cells[target] == nil &&
+                !(piece.kind == .pawn && (target == enPassant || destination.row == side.opponent.homeRow)) {
+                return
+            }
             let move = ChessMove(from: point, to: destination)
             // Occupancy is identical for all promotion choices, so test king safety once.
             let next = advancing(move)
@@ -121,7 +127,7 @@ struct ChessPosition: Equatable, Sendable {
             for ray in Self.paths[source].rays {
                 if let target = ray.squares.first { consider(target) }
             }
-            if source == side.homeRow * 8 + 4 && !inCheck {
+            if !capturesOnly && source == side.homeRow * 8 + 4 && !inCheck {
                 for step in [-1, 1] {
                     let rook = source + (step < 0 ? -4 : 3)
                     guard rights.contains(rook), cells[rook] == ChessPiece(side: side, kind: .rook),

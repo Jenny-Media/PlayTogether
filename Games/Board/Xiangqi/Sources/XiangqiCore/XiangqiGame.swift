@@ -20,6 +20,7 @@ public struct XiangqiGame: Codable, Sendable, Equatable {
     // positions[n] is the board after n moves, including the opening at index zero.
     private var positions: [XiangqiPosition]
     var current: XiangqiPosition { positions[moves.count] }
+    var hasPriorOccurrence: Bool { positions.dropLast().contains(current) }
 
     public init() {
         self.init(start: XiangqiPosition())

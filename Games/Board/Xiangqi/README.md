@@ -66,7 +66,10 @@ consent. Replay takes a move count, with zero showing the starting position.
 The practice computer takes an immediate win and scores captures, check,
 progress and central control. Easy considers whether the moving piece
 would be exposed. Medium checks all opposing captures. Hard considers
-recaptures and checks opposing replies for forced losses. Ties follow
-source and destination in row order.
+recaptures and checks opposing replies for forced losses. Expert also
+examines follow-up captures after every legal escape from check, including
+whether the capturing piece can be taken. It rewards increased horse,
+chariot and cannon mobility and discourages repeating positions.
+Ties follow source and destination in row order.
 
 Run `swift test` from this directory to exercise the package.

@@ -2,9 +2,25 @@ import BoardKit
 import Foundation
 
 enum Matchup: String, CaseIterable, Codable {
-    case medium, hard
-    var higher: BoardDifficulty { self == .hard ? .hard : .medium }
-    var lower: BoardDifficulty { self == .hard ? .medium : .easy }
+    case medium, hard, expert, ultimate
+
+    var higher: BoardDifficulty {
+        switch self {
+        case .medium: .medium
+        case .hard: .hard
+        case .expert: .expert
+        case .ultimate: .ultimate
+        }
+    }
+
+    var lower: BoardDifficulty {
+        switch self {
+        case .medium: .easy
+        case .hard: .medium
+        case .expert: .hard
+        case .ultimate: .expert
+        }
+    }
 }
 
 enum Result: String, Codable {
@@ -34,7 +50,7 @@ struct Stats: Codable {
     let score, firstScore, secondScore: Double
     let lower95, upper95: Double
     let seatDifference, seatDifferenceLower95, seatDifferenceUpper95: Double
-    let higherP95ms, lowerP95ms: Double
+    let higherMedianMS, higherP95ms, higherMaxMS, lowerP95ms: Double
     let decisions: Int
 
     init(game: Mode, matchup: Matchup, pairs: [Pair], times: [BoardDifficulty: [UInt64]]) {
@@ -48,7 +64,8 @@ struct Stats: Codable {
         otherWins = results.filter { $0 == .other }.count
         firstScore = pairs.map(\.higherFirst.points).reduce(0, +) / Double(pairs.count)
         secondScore = pairs.map(\.higherSecond.points).reduce(0, +) / Double(pairs.count)
-        score = (firstScore + secondScore) / 2
+        // Divide once to preserve exact inclusive target boundaries.
+        score = (Double(wins) + 0.5 * Double(draws + otherWins)) / Double(results.count)
         (lower95, upper95) = Self.interval(pairs.map(\.score))
         // Resample the within-opening difference as well as the mean.
         // Positive differences favor the first seat (Black in Go).
@@ -57,11 +74,14 @@ struct Stats: Codable {
             pairs.map { $0.higherFirst.points - $0.higherSecond.points }
         )
         decisions = times.values.reduce(0) { $0 + $1.count }
-        higherP95ms = Self.p95(times[matchup.higher] ?? [])
+        let higher = (times[matchup.higher] ?? []).sorted()
+        higherMedianMS = higher.isEmpty ? 0 : Double(higher[(higher.count - 1) / 2]) / 1_000_000
+        higherP95ms = higher.isEmpty ? 0 : Double(higher[(higher.count * 95 - 1) / 100]) / 1_000_000
+        higherMaxMS = Double(higher.last ?? 0) / 1_000_000
         lowerP95ms = Self.p95(times[matchup.lower] ?? [])
     }
 
-    private static func p95(_ nanos: [UInt64]) -> Double {
+    static func p95(_ nanos: [UInt64]) -> Double {
         guard !nanos.isEmpty else { return 0 }
         return Double(nanos.sorted()[(nanos.count * 95 - 1) / 100]) / 1_000_000
     }
