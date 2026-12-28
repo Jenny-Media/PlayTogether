@@ -7,10 +7,13 @@ struct Problem: Error, CustomStringConvertible {
 }
 
 do {
+    let usage = MatchBuild.prototype
+        ? "Usage: team-match --team-match expert|ultimate firstSeed pairs"
+        : "Usage: junqi [--team-safety | --team-prototype | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
     var args = CommandLine.arguments
     if MatchBuild.prototype {
         guard args.count == 5, args[1] == "--team-match" else {
-            throw Problem("Usage: team-match --team-match expert|ultimate firstSeed pairs")
+            throw Problem(usage)
         }
         args.remove(at: 1)
         args.append("teamHidden")
@@ -30,7 +33,7 @@ do {
               level == .expert || level == .ultimate,
               let seed = Int(args[2]), (1...50000).contains(seed),
               let count = Int(args[3]), (1...(50001 - seed)).contains(count) else {
-            throw Problem("Usage: junqi [--team-safety | --team-prototype | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]")
+            throw Problem(usage)
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

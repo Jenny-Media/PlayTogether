@@ -18,8 +18,8 @@ lab=QA/BoardGames/Benchmark/Junqi
 out=$(mktemp -d)
 bash "$lab/build.sh" "$out/tactics"
 "$out/tactics/junqi" --team-prototype
-python3 -B "$lab/test_compare.py"
 bash "$lab/build.sh" "$out/matches" --team-match
+TEAM_MATCH_BINARY="$out/matches/team-match" python3 -B "$lab/test_compare.py"
 python3 "$lab/compare.py" "$out/matches/team-match" 49501 64 "$out/results" \
     --team-prototype --jobs 12
 ~~~

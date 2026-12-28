@@ -1,20 +1,63 @@
 """Run both frozen opponents, retain replays and bootstrap whole deal pairs."""
 import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import random
 import subprocess
+import time
 
 
-def run(task):
+def launch(task):
     level, start, count, destination, binary, variant, prototype = task
     args = [level, str(start), str(count)]
     args = ["--team-match", *args] if prototype else [*args, variant]
     with destination.open("xb") as stream:
-        subprocess.run([binary, *args], stdout=stream, check=True)
-    return destination
+        return subprocess.Popen([binary, *args], stdout=stream)
+
+
+def run_matches(tasks, workers):
+    # Only the currently running jobs have children. A failure on either
+    # side stops scheduling, even while the other side is still thinking.
+    queue = iter(tasks)
+    running = {}
+    exhausted = False
+    seen = {}
+    by_seed = {}
+    try:
+        while running or not exhausted:
+            while len(running) < workers and not exhausted:
+                task = next(queue, None)
+                if task is None:
+                    exhausted = True
+                    break
+                running[launch(task)] = task
+            finished = [child for child in running if child.poll() is not None]
+            if not finished and running:
+                time.sleep(0.05)
+            for child in finished:
+                level, start, count, path, _, variant, prototype = running.pop(child)
+                if child.returncode:
+                    raise subprocess.CalledProcessError(child.returncode, child.args)
+                # Check the completed block before scheduling more work.
+                layouts = validate(rows([path]), level, start, count, variant, prototype)[0]
+                for seed, layout in enumerate(layouts, start):
+                    if by_seed.setdefault(seed, layout) != layout:
+                        raise ValueError("Opponents faced different layouts")
+                    if seen.setdefault(layout, seed) != seed:
+                        raise ValueError("Duplicate deal")
+    finally:
+        # Reap only the matching processes we started. Leave partial
+        # replays in place for diagnosis without scoring them.
+        for child in running:
+            if child.poll() is None:
+                child.terminate()
+        for child in running:
+            try:
+                child.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
 
 
 def check_prototype(record, counters):
@@ -38,7 +81,7 @@ def check_prototype(record, counters):
                     flags=flags, fallback=fallback, transitions=sum(work))
 
 
-def summary(records, level, start, pairs, variant, prototype=False):
+def validate(records, level, start, pairs, variant, prototype):
     layouts = []
     totals = Counter()
     times = []
@@ -46,7 +89,9 @@ def summary(records, level, start, pairs, variant, prototype=False):
     counters = Counter()
     for seed in range(start, start + pairs):
         for seat in (0, 1):
-            r = next(records)
+            r = next(records, None)
+            if r is None:
+                raise ValueError("Missing game")
             if (r["seed"], r["seat"], r["opponent"]) != (seed, seat, level):
                 raise ValueError("Mismatched seat, deal or opponent")
             game = r["game"]
@@ -68,6 +113,11 @@ def summary(records, level, start, pairs, variant, prototype=False):
             times.extend(r["nanos"])
     if next(records, None) is not None or len(set(layouts)) != pairs:
         raise ValueError("Extra game or duplicate deal")
+    return layouts, totals, times, scores, counters
+
+
+def summary(records, level, start, pairs, variant, prototype=False):
+    layouts, totals, times, scores, counters = validate(records, level, start, pairs, variant, prototype)
     times.sort()
     means = [(a + b) * 0.5 for a, b in zip(*scores)]
     rng = random.Random(109)
@@ -110,20 +160,16 @@ def main():
     # Distribute expensive pairs individually across workers. Interleave
     # opponents so that both encounter similar host load.
     width = 1 if args.team_prototype else (pairs + args.jobs - 1) // args.jobs
-    layouts = None
-    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        jobs = {"ultimate": [], "expert": []}
-        for i in range(start, start + pairs, width):
-            for level, futures in jobs.items():
-                task = (level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
-                        args.binary.resolve(), variant, args.team_prototype)
-                futures.append(pool.submit(run, task))
-        for level, futures in jobs.items():
-            paths = (f.result() for f in futures)
-            deals = summary(rows(paths), level, start, pairs, variant, args.team_prototype)
-            if layouts is not None and layouts != deals:
-                raise ValueError("Opponents faced different layouts")
-            layouts = deals
+    levels = ("ultimate", "expert")
+    blocks = range(start, start + pairs, width)
+    binary = args.binary.resolve()
+    tasks = ((level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
+              binary, variant, args.team_prototype) for i in blocks for level in levels)
+    run_matches(tasks, args.jobs)
+    # Read completed jobs in seed order regardless of finish order.
+    for level in levels:
+        paths = (out / f"{level}-{i}.jsonl" for i in blocks)
+        summary(rows(paths), level, start, pairs, variant, args.team_prototype)
 
 
 if __name__ == "__main__":

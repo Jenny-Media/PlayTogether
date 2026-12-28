@@ -4,7 +4,9 @@ from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+import os
+import subprocess
 
 import compare
 
@@ -68,11 +70,66 @@ class ComparisonTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.report()
 
+    def test_first_failure_does_not_launch_queued_pairs(self):
+        for prototype in (False, True):
+            tasks = [("ultimate", i, 1, None, "driver", "teamHidden", prototype) for i in range(8)]
+            job = Mock(returncode=23)
+            job.poll.return_value = 23
+            with patch("compare.launch", return_value=job) as launch:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    compare.run_matches(tasks, 1)
+                self.assertEqual(launch.call_count, 1)
+
+    def test_failure_on_second_worker_stops_first_one(self):
+        first = Mock()
+        first.poll.return_value = None
+        failed = Mock(returncode=1)
+        failed.poll.return_value = 1
+        tasks = [(level, 1, 1, None, "binary", "teamHidden", True)
+                 for level in ("ultimate", "expert", "ultimate")]
+        with patch("compare.launch", side_effect=[first, failed]) as launch:
+            with self.assertRaises(subprocess.CalledProcessError):
+                compare.run_matches(tasks, 2)
+            self.assertEqual(launch.call_count, 2)
+        first.terminate.assert_called_once()
+        first.wait.assert_called_once()
+
+    def test_interruption_stops_only_running_matches(self):
+        job = Mock()
+        job.poll.return_value = None
+        tasks = [("ultimate", i, 1, None, "binary", "teamHidden", True) for i in range(8)]
+        with patch("compare.launch", return_value=job) as launch, \
+                patch("compare.time.sleep", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                compare.run_matches(tasks, 1)
+            self.assertEqual(launch.call_count, 1)
+        job.terminate.assert_called_once()
+        job.wait.assert_called_once()
+
+    def test_empty_worker_output_halts_queue(self):
+        job = Mock(returncode=0)
+        job.poll.return_value = 0
+        with tempfile.TemporaryDirectory() as tmp, patch("compare.launch", return_value=job) as launch:
+            path = Path(tmp) / "empty"
+            path.touch()
+            task = ("expert", 5, 1, path, "binary", "teamHidden", True)
+            with self.assertRaisesRegex(ValueError, "Missing game"):
+                compare.run_matches([task, task], 1)
+            self.assertEqual(launch.call_count, 1)
+
+    @unittest.skipUnless(os.getenv("TEAM_MATCH_BINARY"), "requires the dedicated prototype build")
+    def test_bad_arguments_show_the_dedicated_usage(self):
+        binary = os.environ["TEAM_MATCH_BINARY"]
+        for args in ([], ["invalid", "1", "1"], ["expert", "0", "1"], ["ultimate", "50000", "2"]):
+            result = subprocess.run([binary, "--team-match", *args], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout.strip(), "Usage: team-match --team-match expert|ultimate firstSeed pairs")
+
     def test_prototype_and_legacy_invocations_are_distinct(self):
-        with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.run") as run:
+        with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.Popen") as run:
             for prototype in (False, True):
                 dest = Path(directory) / str(prototype)
-                compare.run(("expert", 5, 1, dest, "binary", "teamHidden", prototype))
+                compare.launch(("expert", 5, 1, dest, "binary", "teamHidden", prototype))
                 expected = (["--team-match", "expert", "5", "1"] if prototype
                             else ["expert", "5", "1", "teamHidden"])
                 self.assertEqual(run.call_args.args[0], ["binary", *expected])
