@@ -21,12 +21,13 @@ struct JunqiTactics {
     private let view: JunqiView
     private let board: JunqiBoard
     private let flip: JunqiFlip?
-    private let budget = PracticeBudget()
+    private let budget: PracticeBudget
     private var remaining: Int
     private var choice: JunqiMove?
 
-    init(view: JunqiView) {
+    init(view: JunqiView, budget: PracticeBudget = PracticeBudget()) {
         self.view = view
+        self.budget = budget
         board = view.board
         flip = JunqiFlip(view: view, board: board, budget: budget)
         remaining = budget.limit(2000)
@@ -54,11 +55,16 @@ struct JunqiTactics {
                                  last: (point: Int, piece: JunqiPiece)? = nil) -> Int? {
         guard remaining > 0, !budget.shouldStop else { return nil }
         remaining -= 1
+        let flipping = view.variant == .flip
+        // In Flip a camp bonus must never favor an earlier forced loss.
+        // Cancel accumulated gains just as for a draw, leaving only the
+        // result and the number of plies to the win or loss.
+        let offset = flipping ? balance : 0
         let turnsLeft = view.seatCount * JunqiGame.movesPerSeat - view.moveCount - ply
         if turnsLeft <= 0 || (depth <= -2 && turnsLeft > 1) {
             // Immobilization takes precedence over both the move limit
             // and the evaluation cutoff. A draw cancels accumulated gains.
-            guard view.canPlay(seat, on: pieces) else { return ply * 100 - 100_000 }
+            guard view.canPlay(seat, on: pieces) else { return ply * 100 - 100_000 - offset }
             return turnsLeft <= 0 ? -balance : 0
         }
         let quietSearch = depth <= 0 && turnsLeft > 1
@@ -69,7 +75,14 @@ struct JunqiTactics {
         func distance(_ i: Int, _ goal: Int) -> Int {
             abs(i / columns - goal / columns) + abs(i % columns - goal % columns)
         }
-        let flipping = view.variant == .flip
+        func exposed(_ position: [JunqiPiece?]) -> Bool {
+            guard let ownFlag else { return false }
+            return board.points.contains { p in
+                position[p]?.owner == enemy && board.mayReach(from: p, to: ownFlag)
+                    && board.targets(from: p, for: enemy, pieces: position).contains(ownFlag)
+            }
+        }
+        var campWin: JunqiMove?
         var moves = [Option]()
         var coveredCount = 0
         var canMove = false
@@ -80,11 +93,23 @@ struct JunqiTactics {
             for to in board.targets(from: from, for: seat, pieces: pieces) {
                 canMove = true
                 let victim = pieces[to]?.rank
+                // Check before pruning quiet moves or limiting replies. A
+                // camp cannot be captured, and a direct link to the flag
+                // (including a diagonal) cannot be blocked. The opponent
+                // can still take our flag first, including via a vacated rail.
+                if flipping, turnsLeft >= 3, campWin == nil, let flag,
+                   board.camps.contains(to), board.mayReach(from: to, to: flag) {
+                    var next = pieces
+                    JunqiBattle.apply(nil, from: from, to: to, on: &next)
+                    if board.targets(from: to, for: seat, pieces: next).contains(flag), !exposed(next) {
+                        campWin = .move(from: from, to: to)
+                    }
+                }
                 if quietSearch && victim == nil { continue }
                 let battle = victim.map { JunqiBattle.resolve(rank, against: $0) }
                 if battle == .flagCaptured {
                     if ply == 0 { choice = .move(from: from, to: to) }
-                    return 100_000 - ply * 100
+                    return 100_000 - ply * 100 - offset
                 }
                 let material = victim?.material ?? 0
                 var gain = 0
@@ -130,8 +155,13 @@ struct JunqiTactics {
             }
         }
 
+        // Immediate captures above still take precedence.
+        if let campWin {
+            if ply == 0 { choice = campWin }
+            return 100_000 - (ply + 2) * 100 - offset
+        }
         // A quiet move still prevents immobilization in a capture-only search.
-        if coveredCount == 0 && !canMove { return ply * 100 - 100_000 }
+        if coveredCount == 0 && !canMove { return ply * 100 - 100_000 - offset }
         // With at least two pieces still covered a final move always leaves
         // another possible flip. Only a flag capture (handled above) can win.
         if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
@@ -141,26 +171,23 @@ struct JunqiTactics {
         var deferredFlip: Int?
         // When a visible attacker can take our flag, no reveal can
         // remove it. At the root search only actual escapes when possible.
-        var mustDefend = false
-        if flipping && ply == 0, let ownFlag {
-            let danger = board.points.filter { pieces[$0]?.owner == enemy }
-            func exposed(_ position: [JunqiPiece?]) -> Bool {
-                danger.contains { board.targets(from: $0, for: enemy, pieces: position).contains(ownFlag) }
+        var skipReveal = false
+        if flipping && ply == 0 && exposed(pieces) {
+            let safe = moves.filter { move in
+                var position = pieces
+                JunqiBattle.apply(move.battle, from: move.from, to: move.to, on: &position)
+                return !exposed(position)
             }
-            if exposed(pieces) {
-                let safe = moves.filter { move in
-                    var position = pieces
-                    JunqiBattle.apply(move.battle, from: move.from, to: move.to, on: &position)
-                    return !exposed(position)
-                }
-                if !safe.isEmpty {
-                    if choice == nil { choice = safe[0].move }
-                    mustDefend = true
-                    moves = safe
-                }
+            if !safe.isEmpty {
+                if choice == nil { choice = safe[0].move }
+                moves = safe
             }
+            // If every move loses next turn, prefer a counterattack to a
+            // reveal. The other player may miss the capture. Keep reveals
+            // available when there are no moves or the game ends this turn.
+            skipReveal = !moves.isEmpty && turnsLeft > 1
         }
-        if !quietSearch, coveredCount == 2, !mustDefend, let pair = flip?.pair {
+        if !quietSearch, coveredCount == 2, !skipReveal, let pair = flip?.pair {
             // Evaluate both possible cards *before* comparing stations.
             // Each reveal is public, so the opponent knows the last card.
             // A bound for one branch cannot prune the other branch.
@@ -180,7 +207,7 @@ struct JunqiTactics {
                 }
                 if best >= beta { return best }
             }
-        } else if !quietSearch && coveredCount > 0 && !mustDefend {
+        } else if !quietSearch && coveredCount > 0 && !skipReveal {
             // Evaluate the opportunity cost of flipping before assuming a quiet
             // move is free. An unrevealed flag can be anywhere in Flip.
             let gain = (flag == nil ? 0 : -60) + (ownFlag == nil ? 0 : 10)
