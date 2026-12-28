@@ -161,6 +161,20 @@ final class AccessTests: XCTestCase {
     }
 
     #if DEBUG
+    func testUnverifiedRefreshSupersedesAnEarlierRestoreResult() async {
+        let access = Device().open(Board.self)
+        for lifetime in [false, true] {
+            await access.restore {
+                access.simulateEntitlements(.init(lifetime: lifetime), trialHistory: nil)
+            }
+            XCTAssertEqual(access.message, lifetime ? .lifetimeRestored : .nothingToRestore)
+            access.simulateEntitlements(.init(), trialHistory: nil, lifetimeUnverified: true)
+            XCTAssertEqual(access.message, .unverified)
+            XCTAssertTrue(access.lifetimeVerificationFailed)
+            XCTAssertFalse(access.authorizeHosting())
+        }
+    }
+
     func testVerifiedRefreshClearsLifetimeWarningWithoutAnotherRestore() async {
         let access = Device().open(Board.self)
         await access.restore { access.applyUnverifiedPurchase(productID: BoardAccess.lifetimeID) }

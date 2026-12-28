@@ -270,6 +270,12 @@ public final class PlayAccess<Policy: AccessPolicy> {
         }
         offlineCacheAvailable = vault?.write(license, trialHistory: lastVerifiedTrial) ?? true
         refreshClock(savingArchive: trialChanged)
+        // A result from an earlier restore is only valid while the same access
+        // is still verified. Don't report a fresh restore on a passive refresh.
+        if let previous = message, [.lifetimeRestored, .trialRestored, .nothingToRestore].contains(previous),
+           previous != restoreResult {
+            message = lifetimeVerificationFailed ? .unverified : nil
+        }
     }
 
     private func recordVerifiedTrial(id: UInt64, start: Date) -> Bool {
@@ -282,8 +288,8 @@ public final class PlayAccess<Policy: AccessPolicy> {
     // Support the host app’s StoreKitTest fixtures across the package boundary.
     @_spi(Testing)
     public func simulateEntitlements(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?,
-                                     simulateCacheFailure: Bool = false) {
-        reconcile(current, trialHistory: trialHistory)
+                                     simulateCacheFailure: Bool = false, lifetimeUnverified: Bool = false) {
+        reconcile(current, trialHistory: trialHistory, lifetimeUnverified: lifetimeUnverified)
         if simulateCacheFailure { offlineCacheAvailable = false }
     }
 
@@ -464,6 +470,16 @@ public final class PlayAccess<Policy: AccessPolicy> {
         }
     }
 
+    private var restoreResult: Message {
+        switch tier {
+        case .lifetime: .lifetimeRestored
+        // A valid trial keeps working even if the permanent upgrade couldn't be verified.
+        case _ where lifetimeVerificationFailed: .unverified
+        case .trial: .trialRestored
+        case .free: trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
+        }
+    }
+
     func restore(syncAndRefresh: () async throws -> Void) async {
         guard !busy else { return }
         operation = .restore
@@ -471,13 +487,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
         defer { operation = nil }
         do {
             try await syncAndRefresh()
-            switch tier {
-            case .lifetime: message = .lifetimeRestored
-            // A valid trial keeps working even if the permanent upgrade couldn't be verified.
-            case _ where lifetimeVerificationFailed: message = .unverified
-            case .trial: message = .trialRestored
-            case .free: message = trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
-            }
+            message = restoreResult
         } catch { message = .restoreFailed }
     }
 }

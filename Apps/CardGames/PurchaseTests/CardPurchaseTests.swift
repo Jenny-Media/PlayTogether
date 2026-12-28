@@ -148,8 +148,15 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(access.tier, expected)
         XCTAssertEqual(access.message, productID == CardAccess.lifetimeID ? .lifetimeRestored : .trialRestored)
 
-        // A different account with no transactions must inherit neither the purchase nor the error.
+        // A failed foreground check must invalidate an earlier success message.
         await access.refreshEntitlements(readCurrent: { unverified })
+        if productID == CardAccess.lifetimeID {
+            XCTAssertTrue(access.showsLifetimeWarning)
+            XCTAssertEqual(access.message, .unverified)
+        } else {
+            XCTAssertNotEqual(access.message, .trialRestored)
+        }
+        // A different account with no transactions must inherit neither the purchase nor the error.
         session.clearTransactions()
         await access.restore()
         XCTAssertEqual(access.message, .nothingToRestore)

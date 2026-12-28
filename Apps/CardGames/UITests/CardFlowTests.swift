@@ -178,6 +178,24 @@ final class CardFlowTests: XCTestCase {
         #endif
     }
 
+    func testUnverifiedLifetimeWarningPersistsInSettings() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-unverified-lifetime"], hostRun: UUID())
+        let warning = app.staticTexts["purchase-lifetime-warning"]
+        for _ in 0..<2 {
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(warning.waitForExistence(timeout: 5))
+            XCTAssertTrue(warning.label.contains("无法验证永久解锁"))
+            XCTAssertFalse(app.staticTexts["purchase-message"].exists)
+            XCTAssertTrue(app.buttons["purchase-restore"].isEnabled)
+            app.buttons["card-settings-close"].tap()
+            XCTAssertTrue(warning.waitForNonExistence(timeout: 4))
+        }
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
     func testReopeningSettingsDuringRestoreShowsFailure() throws {
         #if DEBUG && targetEnvironment(simulator)
         let app = launch(arguments: ["--ui-test-host", "--ui-test-restore-failure"], hostRun: UUID())
