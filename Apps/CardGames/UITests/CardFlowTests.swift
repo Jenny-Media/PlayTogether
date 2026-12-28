@@ -2,6 +2,46 @@ import XCTest
 
 @MainActor
 final class CardFlowTests: XCTestCase {
+    func testReorderAllGamesAndResetInRoomWithoutChangingSelection() throws {
+        let app = try launchHost()
+        app.buttons["card-choose"].tap()
+        let sort = app.buttons["card-sort-games"]
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        let landlord = app.buttons["game-landlord"]
+        let bigTwo = app.buttons["game-big-two"]
+        XCTAssertTrue(bigTwo.isSelected)
+        XCTAssertLessThan(landlord.frame.minY, bigTwo.frame.minY)
+        sort.tap()
+        let reset = app.buttons["card-reset-order"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 3))
+        moveGame("big-two", before: "landlord", in: app)
+        capture("cards-reorder-all")
+        sort.tap()
+        XCTAssertLessThan(bigTwo.frame.minY, landlord.frame.minY)
+        XCTAssertFalse(app.buttons["favorite-big-two"].isSelected)
+        app.buttons["favorite-runFast"].tap()
+        app.buttons["card-picker-close"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 8))
+        app.buttons["card-create"].tap()
+        app.buttons["card-edit-room"].tap()
+        app.buttons["room-game"].tap()
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        XCTAssertTrue(bigTwo.isSelected)
+        XCTAssertLessThan(bigTwo.frame.minY, landlord.frame.minY)
+        sort.tap()
+        reset.tap()
+        sort.tap()
+        XCTAssertLessThan(landlord.frame.minY, bigTwo.frame.minY)
+        XCTAssertTrue(app.buttons["favorite-runFast"].isSelected)
+        XCTAssertTrue(bigTwo.isSelected)
+        capture("cards-reorder-reset")
+        app.buttons["card-picker-close"].tap()
+        app.buttons["card-apply-room"].tap()
+        leavePickerTestRoom(app)
+    }
+
     func testFavoritesFilterAndSelectedSeatsPersist() throws {
         let app = try launchHost()
         app.buttons["card-choose"].tap()
@@ -11,17 +51,13 @@ final class CardFlowTests: XCTestCase {
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         app.buttons["favorite-runFast"].tap()
         app.buttons["favorite-landlord"].tap()
-        let sort = app.buttons["card-sort-favorites"]
+        let sort = app.buttons["card-sort-games"]
         XCTAssertTrue(sort.waitForExistence(timeout: 4))
         XCTAssertLessThan(runFast.frame.minY, landlord.frame.minY)
         capture("cards-favorites")
         sort.tap()
         XCTAssertFalse(app.buttons["favorite-runFast"].exists)
-        let first = app.cells.containing(.button, identifier: "game-runFast").firstMatch
-        let second = app.cells.containing(.button, identifier: "game-landlord").firstMatch
-        let handle = CGVector(dx: 0.94, dy: 0.5)
-        second.coordinate(withNormalizedOffset: handle).press(forDuration: 0.4, thenDragTo:
-            first.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.2)))
+        moveGame("landlord", before: "runFast", in: app)
         sort.tap()
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         let filter = app.segmentedControls["card-seat-filter"]
@@ -44,12 +80,33 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(sort.waitForExistence(timeout: 4))
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         app.buttons["favorite-runFast"].tap()
-        XCTAssertTrue(sort.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(sort.exists)
         landlord.tap()
         XCTAssertTrue(app.buttons["card-apply-room"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.segmentedControls["card-people"].buttons.count, 2)
         app.buttons["card-apply-room"].tap()
         XCTAssertTrue(app.buttons["card-edit-room"].waitForExistence(timeout: 5))
+        leavePickerTestRoom(app)
+    }
+
+    private func moveGame(_ id: String, before other: String, in app: XCUIApplication) {
+        let source = app.cells.containing(.any, identifier: "game-" + id).firstMatch
+        let target = app.cells.containing(.any, identifier: "game-" + other).firstMatch
+        // The native reorder handle has a fixed inset, even on a wide sheet.
+        let handle = source.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -26, dy: 0))
+        let destination = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.2))
+            .withOffset(CGVector(dx: -26, dy: 0))
+        handle.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.5)
+    }
+
+    private func leavePickerTestRoom(_ app: XCUIApplication) {
+        let leave = app.buttons["card-leave-lobby"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        leave.tap()
+        app.buttons["离开"].tap()
+        XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["card-recovery"].exists)
     }
 
     func testNicknameSaveAndCancelBeforeJoining() throws {
@@ -115,6 +172,24 @@ final class CardFlowTests: XCTestCase {
             }
             app.buttons["card-settings-close"].tap()
             app.terminate()
+        }
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
+    func testUnverifiedLifetimeWarningPersistsInSettings() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-unverified-lifetime"], hostRun: UUID())
+        let warning = app.staticTexts["purchase-lifetime-warning"]
+        for _ in 0..<2 {
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(warning.waitForExistence(timeout: 5))
+            XCTAssertTrue(warning.label.contains("无法验证永久解锁"))
+            XCTAssertFalse(app.staticTexts["purchase-message"].exists)
+            XCTAssertTrue(app.buttons["purchase-restore"].isEnabled)
+            app.buttons["card-settings-close"].tap()
+            XCTAssertTrue(warning.waitForNonExistence(timeout: 4))
         }
         #else
         throw XCTSkip("The access fixtures require a Debug simulator build")
@@ -267,11 +342,296 @@ final class CardFlowTests: XCTestCase {
         XCTAssertFalse(simplified.exists)
     }
 
-    func testDragOpeningCardUndoAndDropSelectedPair() {
-        let app = launch(arguments: ["--opening-pair"])
+    private func swipe(_ card: XCUIElement, up distance: CGFloat) {
+        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
+    }
+
+    private func bigTwoScrolls(_ app: XCUIApplication) -> Bool {
+        // A hidden drop label can still exist with a zero frame.
+        let target = app.staticTexts["bigtwo-drop-zone"]
+        let scrolls = app.staticTexts["Select cards, then tap Play."].exists
+        XCTAssertEqual(target.exists && target.isHittable, !scrolls)
+        return scrolls
+    }
+
+    func testSweepOpeningPairThenSwipeToPlayAndUndo() {
+        checkOpeningPair(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactBigTwoScrollsThenPlaysTheSelectedPairWithUndo() {
+        checkOpeningPair(compact: true)
+    }
+    #endif
+
+    private func checkOpeningPair(compact: Bool) {
+        let app = launch("en", arguments: ["--opening-pair"] + (compact ? ["--compact-table"] : []))
         app.buttons["card-practice"].tap()
+        let diamond = app.buttons["bigtwo-card-2"]
+        let club = app.buttons["bigtwo-card-15"]
+        let undo = app.buttons["quick-undo"]
+        XCTAssertTrue(diamond.waitForExistence(timeout: 8))
+        let scrolls = bigTwoScrolls(app)
+        if compact { XCTAssertTrue(scrolls) }
+        if scrolls { revealHandCard(diamond, in: app) }
+        let resting = diamond.frame.minY
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        diamond.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: club.coordinate(withNormalizedOffset: middle))
+        XCTAssertTrue(diamond.isSelected && club.isSelected)
+        XCTAssertTrue(app.buttons["bigtwo-play"].isEnabled)
+        XCTAssertLessThan(diamond.frame.minY, resting)
+        XCTAssertFalse(undo.exists)
+        if scrolls {
+            let raised = club.frame.minY
+            swipe(club, up: 68)
+            XCTAssertLessThan(club.frame.minY, raised)
+            XCTAssertFalse(undo.exists)
+            XCTAssertTrue(diamond.isSelected && club.isSelected)
+            capture("big-two-scrolled-pair")
+            app.buttons["bigtwo-play"].tap()
+        } else {
+            swipe(club, up: 26)
+            XCTAssertFalse(undo.exists)
+            XCTAssertTrue(diamond.isSelected && club.isSelected)
+            swipe(club, up: 68)
+        }
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        undo.tap()
+        XCTAssertFalse(diamond.isSelected || club.isSelected)
+    }
+
+    func testTouchHeldAcrossBigTwoTurnCannotPlayUntilLifted() {
+        let app = launch("en", arguments: ["--opening-pair"])
+        app.buttons["card-practice"].tap()
+        let opening = app.buttons["bigtwo-card-2"]
+        let high = app.buttons["bigtwo-card-14"]
+        let undo = app.buttons["quick-undo"]
+        XCTAssertTrue(opening.waitForExistence(timeout: 8))
+        opening.tap()
+        app.buttons["bigtwo-play"].tap()
+        XCTAssertTrue(undo.exists)
+
+        // Keep the finger still through Quick Undo and three computer moves.
+        // The 2♣ is legal once the turn comes back, but this contact predates it.
+        let start = high.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        start.press(forDuration: 4.5, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -70)))
+        XCTAssertFalse(opening.exists)
+        XCTAssertFalse(undo.exists)
+        XCTAssertTrue(app.buttons["bigtwo-hint"].isEnabled)
+        XCTAssertFalse(high.isSelected)
+
+        if bigTwoScrolls(app) {
+            revealHandCard(high, in: app)
+            high.tap()
+            app.buttons["bigtwo-play"].tap()
+        } else {
+            swipe(high, up: 70)
+        }
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        undo.tap()
+    }
+
+    func testInwardSweepSelectsFromTheFirstChinesePokerCard() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        let game = app.buttons["game-thirteen"]
+        for _ in 0..<3 where !game.isHittable { app.swipeUp() }
+        game.tap()
+        app.buttons["card-practice"].tap()
+        let cards = hand(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 6))
+        let row = Array(cards.allElementsBoundByIndex.prefix(3))
+        XCTAssertEqual(row.count, 3)
+        let first = try XCTUnwrap(row.first)
+        revealHandCard(first, in: app)
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let distance = row[2].frame.midX - first.frame.midX
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: distance, dy: -0.63 * distance)))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 3)
+        XCTAssertTrue(row.allSatisfy(\.isSelected))
+        XCTAssertEqual(cards.count, 13)
+        capture("arrangement-edge-sweep")
+    }
+
+    func testSpanishHandHintHasRoomAtExtraLargeText() throws {
+        let app = launch("es", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        let summary = app.staticTexts["family-selection"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 6))
+        XCTAssertTrue(summary.isHittable)
+        XCTAssertGreaterThan(summary.frame.height, 32)
+        capture("spanish-hand-hint")
+        let card = try XCTUnwrap(hand(in: app).allElementsBoundByIndex.last)
+        let resting = card.frame.minY
+        card.tap()
+        XCTAssertTrue(app.buttons["family-play"].isEnabled)
+        app.buttons["family-clear"].tap()
+        XCTAssertEqual(card.frame.minY, resting, accuracy: 1)
+    }
+
+    func testLandlordInwardSweepExtendsSelectionFromUnselectedEdge() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        XCTAssertTrue(app.buttons["family-play"].waitForExistence(timeout: 5))
+        let cards = hand(in: app)
+        let row = Array(cards.allElementsBoundByIndex.prefix(4))
+        XCTAssertEqual(row.count, 4)
+        let first = try XCTUnwrap(row.first)
+        try XCTUnwrap(row.last).tap()
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let distance = row[2].frame.midX - first.frame.midX
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: distance, dy: -0.6 * distance)))
+        XCTAssertTrue(row.allSatisfy(\.isSelected))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 4)
+        XCTAssertEqual(cards.count, 20)
+        capture("landlord-extend-selection")
+    }
+
+    func testLandlordSweepReversesAndSingleSwipePlays() {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        let bid = app.buttons["bid-3"]
+        XCTAssertTrue(bid.waitForExistence(timeout: 6))
+        XCTAssertEqual(hand(in: app).count, 17)
+        bid.tap()
+        XCTAssertTrue(app.buttons["family-play"].waitForExistence(timeout: 5))
+        let cards = hand(in: app)
+        XCTAssertEqual(cards.count, 20)
+        let start = cards.element(boundBy: 1)
+        let end = cards.element(boundBy: 4)
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        start.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: end.coordinate(withNormalizedOffset: middle))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 4)
+        capture("landlord-sweep")
+        end.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: start.coordinate(withNormalizedOffset: middle))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 0)
+        let single = app.buttons[start.identifier]
+        swipe(single, up: 70)
+        XCTAssertTrue(single.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(cards.count, 19)
+    }
+
+    func testRaisedCornerTapAndSwipeFollowVisibleFace() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let cards = hand(in: app)
+        XCTAssertEqual(cards.count, 20)
+        let card = app.buttons[cards.element(boundBy: 4).identifier]
+        let next = app.buttons[cards.element(boundBy: 5).identifier]
+        let width = card.frame.height / 1.4
+        let overlap = width - card.frame.width
+        guard overlap > 5 else { throw XCTSkip("Requires overlapping cards") }
+        card.tap()
+        XCTAssertTrue(card.isSelected)
+        let corner = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: card.frame.maxX + overlap * 0.65, dy: card.frame.minY + 8))
+        capture("raised-corner")
+        corner.tap()
+        XCTAssertFalse(card.isSelected || next.isSelected)
+        XCTAssertFalse(play.isEnabled)
+        card.tap()
+        XCTAssertTrue(play.isEnabled)
+        corner.press(forDuration: 0.15, thenDragTo: corner.withOffset(CGVector(dx: 0, dy: -80)))
+        XCTAssertTrue(card.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(next.exists)
+    }
+
+    /// Drag inside the rack until the whole card, including its rank, is visible.
+    /// The number of rows depends on both screen width and Dynamic Type.
+    private func revealHandCard(_ card: XCUIElement, in app: XCUIApplication) {
+        let rack = app.scrollViews.containing(.button, identifier: card.identifier).firstMatch
+        XCTAssertTrue(rack.exists)
+        for attempt in 0...6 {
+            let pane = rack.frame
+            let face = card.frame
+            if pane.contains(face), card.isHittable { return }
+            guard attempt < 6 else { return XCTFail("Could not reveal \(card.identifier) in the hand") }
+            let start: CGFloat = face.midY < pane.midY ? 0.25 : 0.75
+            rack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start)).press(
+                forDuration: 0.1, thenDragTo: rack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1 - start)),
+                withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+    }
+
+    func testOverflowingHandScrollsWithoutPlayingAndRetainsPlayButton() throws {
+        try checkOverflowingHand(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactTableScrollsAndSelectsAcrossTheLastRow() throws {
+        try checkOverflowingHand(compact: true)
+    }
+    #endif
+
+    private func checkOverflowingHand(compact: Bool) throws {
+        var arguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        if compact { arguments.append("--compact-table") }
+        let app = launch("en", arguments: arguments)
+        guard compact || app.frame.width < 500 else { throw XCTSkip("Exercises a compact phone's scrolling rack") }
+        app.buttons["card-choose"].tap()
+        app.buttons["game-guandan"].tap()
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
+        app.buttons["card-practice"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let cards = hand(in: app)
+        let summary = app.staticTexts["family-selection"]
+        XCTAssertEqual(cards.count, 27)
+        XCTAssertEqual(summary.label, "Select cards, then tap Play.")
+        XCTAssertTrue(summary.isHittable)
+        let first = cards.firstMatch
+        let last = cards.element(boundBy: cards.count - 1)
+        let initial = first.frame.minY
+        revealHandCard(first, in: app)
+        XCTAssertGreaterThan(first.frame.minY, initial + 40)
+        XCTAssertTrue(first.isHittable)
+        capture("overflow-first-row")
+        revealHandCard(last, in: app)
+        XCTAssertEqual(cards.count, 27)
+        XCTAssertTrue(summary.isHittable && last.isHittable)
+        XCTAssertFalse(play.isEnabled)
+        capture("overflow-last-row")
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        let y = last.frame.midY
+        let range = cards.allElementsBoundByIndex.suffix(3)
+        XCTAssertTrue(range.allSatisfy { abs($0.frame.midY - y) < 1 && $0.isHittable })
+        let expected = Set(range.map(\.identifier))
+        let start = try XCTUnwrap(range.first)
+        start.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: last.coordinate(withNormalizedOffset: middle))
+        let selected = cards.matching(NSPredicate(format: "selected == YES"))
+        XCTAssertEqual(Set(selected.allElementsBoundByIndex.map(\.identifier)), expected)
+        app.buttons["family-clear"].tap()
+        last.tap()
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        XCTAssertEqual(cards.count, 26)
+    }
+
+    func testDragOpeningCardUndoAndDropSelectedPair() throws {
+        let app = launch("en", arguments: ["--opening-pair"])
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.buttons["bigtwo-card-2"].waitForExistence(timeout: 8))
+        try XCTSkipIf(bigTwoScrolls(app), "Direct drops require a fitting table. The pair test covers scrolling.")
         let drop = app.staticTexts["bigtwo-drop-zone"]
-        XCTAssertTrue(drop.waitForExistence(timeout: 8))
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bigtwo-card-'"))
         let initial = cards.allElementsBoundByIndex.map(\.identifier)
         XCTAssertEqual(initial.count, 13)
@@ -531,27 +891,60 @@ final class CardFlowTests: XCTestCase {
     }
 
     func testGuanDanWildcardLeadOffersDistinctPlays() throws {
+        try checkWildcardLead(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactTableWildcardLeadUsesPlayButton() throws {
+        try checkWildcardLead(compact: true)
+    }
+    #endif
+
+    private func checkWildcardLead(compact: Bool) throws {
         #if DEBUG && targetEnvironment(simulator)
-        let app = launch(arguments: ["--wildcard-lead"])
+        var arguments = ["--wildcard-lead"]
+        if compact { arguments.append("--compact-table") }
+        let app = launch(arguments: arguments)
         app.buttons["card-choose"].tap()
         app.buttons["game-guandan"].tap()
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
         app.buttons["card-practice"].tap()
         let play = app.buttons["family-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let summary = app.staticTexts["family-selection"]
+        let scrolls = summary.label == "横滑选牌，点“出牌”"
+        if compact { XCTAssertTrue(scrolls) }
         for id in [48, 102, 36, 90, 27, 81] {
             let card = app.buttons["family-card-\(id)"]
-            if !card.isHittable { app.buttons["family-card-48"].swipeUp() }
+            if scrolls { revealHandCard(card, in: app) }
             card.tap()
+            XCTAssertTrue(card.isSelected)
         }
-        play.tap()
+        XCTAssertEqual(summary.label, "选择牌型")
+        let remaining = try XCTUnwrap(hand(in: app).allElementsBoundByIndex.last { !$0.isSelected })
+        let anchor = app.buttons[remaining.identifier]
+        let bottom = anchor.frame.maxY
+        if scrolls { play.tap() }
+        else { swipe(app.buttons["family-card-48"], up: 70) }
         let triples = app.buttons["两连三 · 10–J"]
         XCTAssertTrue(triples.waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["三连对 · 10–Q"].exists)
         XCTAssertTrue(app.buttons["三连对 · 9–J"].exists)
+        // Compact popovers can dismiss by tapping outside, without a Cancel row.
+        let cancel = app.buttons["取消"]
+        if cancel.exists { cancel.tap() }
+        else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18)).tap() }
+        XCTAssertTrue(triples.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        XCTAssertTrue(triples.waitForExistence(timeout: 4))
         capture("guandan-choose")
         triples.tap()
         let lead = app.staticTexts["family-lead-shape"]
         XCTAssertTrue(lead.waitForExistence(timeout: 4))
+        if !scrolls {
+            XCTAssertEqual(anchor.frame.maxY, bottom, accuracy: 1, "The hand moved when the turn changed")
+        }
         XCTAssertEqual(lead.label, "两连三 · 10–J")
         capture("guandan-declared")
         #else
@@ -675,6 +1068,17 @@ final class CardFlowTests: XCTestCase {
                 XCTAssertTrue(app.buttons["family-hint"].waitForExistence(timeout: 6))
                 app.buttons["family-hint"].tap()
                 XCTAssertTrue(app.buttons["family-play"].isEnabled)
+                if id == "thirteen" || id == "tractor" {
+                    let cards = hand(in: app)
+                    let selected = cards.matching(NSPredicate(format: "selected == YES"))
+                    let count = id == "thirteen" ? 13 : 8
+                    XCTAssertEqual(selected.count, count)
+                    let source = try XCTUnwrap(selected.allElementsBoundByIndex.last(where: { $0.isHittable }))
+                    swipe(source, up: 75)
+                    XCTAssertEqual(selected.count, count)
+                    XCTAssertTrue(app.buttons["family-play"].isEnabled)
+                    XCTAssertEqual(cards.count, id == "thirteen" ? 13 : 33)
+                }
             }
             capture("cards-" + id)
             app.buttons["card-leave"].tap()
@@ -710,6 +1114,43 @@ final class CardFlowTests: XCTestCase {
         app.buttons["card-leave-lobby"].tap()
         app.buttons["离开"].tap()
         XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+    }
+
+    func testOneComputerInTheRoomEditorAndLobby() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        for (language, expected) in [("en", "2 people, 1 computer"), ("es", "2 personas, 1 computadora")] {
+            let app = launch(language, arguments: ["--ui-test-host"], hostRun: UUID())
+            app.buttons["card-choose"].tap()
+            app.buttons["game-landlord"].tap()
+            app.buttons["card-create"].tap()
+            let edit = app.buttons["card-edit-room"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            if language == "es" { XCTAssertEqual(edit.label, "Juego y jugadores") }
+            edit.tap()
+            let title = language == "es" ? "Editar sala" : "Game and players"
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 4))
+            let people = app.segmentedControls["card-people"]
+            XCTAssertTrue(people.waitForExistence(timeout: 4))
+            people.buttons.firstMatch.tap()
+            let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", expected)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 4))
+            capture("one-computer-" + language)
+            app.buttons["card-apply-room"].tap()
+            XCTAssertTrue(people.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+
+            // Leaving discards the hosted room. Terminating alone preserves it for recovery.
+            app.buttons["card-leave-lobby"].tap()
+            let leave = app.buttons[language == "es" ? "Salir" : "Leave"]
+            XCTAssertTrue(leave.waitForExistence(timeout: 4))
+            leave.tap()
+            XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["card-recovery"].exists)
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("The local host entitlement fixture requires a Debug simulator build")
+        #endif
     }
 
     func testHostRecoveryAcrossRelaunchAndIsolatedRuns() throws {

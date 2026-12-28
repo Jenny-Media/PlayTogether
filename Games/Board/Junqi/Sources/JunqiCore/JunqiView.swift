@@ -85,8 +85,12 @@ public struct JunqiView: Equatable, Codable, Sendable {
     }
 
     public func canFlip(_ point: Int) -> Bool {
-        guard variant == .flip, let viewer, viewer == turn,
-              pieces.indices.contains(point), let piece = pieces[point] else { return false }
+        guard let viewer, viewer == turn else { return false }
+        return isCovered(point)
+    }
+
+    func isCovered(_ point: Int) -> Bool {
+        guard variant == .flip, pieces.indices.contains(point), let piece = pieces[point] else { return false }
         return piece.owner == nil
     }
 
@@ -122,12 +126,7 @@ public struct JunqiView: Equatable, Codable, Sendable {
         case .flipped(let point):
             pieces[point] = step.flipped
         case .moved(let from, let to, let battle):
-            switch battle {
-            case nil, .attackerWins, .flagCaptured: pieces[to] = pieces[from]
-            case .bothRemoved: pieces[to] = nil
-            case .defenderWins: break
-            }
-            pieces[from] = nil
+            JunqiBattle.apply(battle, from: from, to: to, on: &pieces)
             for point in step.flags {
                 pieces[point] = JunqiPiece(owner: pieces[point]?.owner, rank: .flag)
             }
@@ -319,5 +318,104 @@ extension JunqiView {
             }
         }
         return ranks
+    }
+
+    /// Supply one legal completion of the public record for the simulator.
+    /// The order of unobserved cards carries no information about the host.
+    func flipSimulation() -> JunqiSimulator? {
+        guard variant == .flip, let viewer, viewer == turn else { return nil }
+        var known = [Int: JunqiPiece]()
+        for step in history {
+            if case let .flipped(point) = step.event { known[point] = step.flipped }
+        }
+        var unseen = (0..<2).flatMap { owner in
+            unflippedRanks(for: owner).map { JunqiPiece(owner: owner, rank: $0) }
+        }.makeIterator()
+        let deck = (board.home(for: 0) + board.home(for: 1)).compactMap { known[$0] ?? unseen.next() }
+        return simulation(deck: deck)
+    }
+}
+
+extension JunqiView {
+    // The duel solver has no access to the host or the opposing projection.
+    func hiddenArmy() -> HiddenArmy? {
+        guard variant == .hidden, let viewer, viewer == turn, !deploying else { return nil }
+        return HiddenArmy(enemy: 1 - viewer, board: board, opening: opening, history: history)
+    }
+
+    /// Prior for positional value only. Advancing and winning a battle
+    /// makes a strong unit more plausible. Never remove a legal rank or
+    /// discount a terminal outcome on the basis of that preference.
+    func activity(of enemy: Int) -> [(position: Int, intensity: Int)] {
+        var moved = Array(repeating: 0, count: pieces.count)
+        for step in history {
+            guard case let .moved(p, t, battle) = step.event else { continue }
+            if battle == nil || battle == .attackerWins { moved[t] = max(moved[p], battle == nil ? 1 : 2) }
+            if battle == .bothRemoved { moved[t] = 0 }
+            moved[p] = 0
+        }
+        return board.points.compactMap { p in
+            moved[p] > 0 && pieces[p]?.owner == enemy ? (p, moved[p]) : nil
+        }
+    }
+
+    /// Count repeated quiet routes only within the current material balance.
+    func repeatedRoute(from: Int, to: Int) -> Int {
+        var count = 0
+        for step in history.suffix(32).reversed() {
+            guard case let .moved(a, b, battle) = step.event, battle == nil else { break }
+            if a == from && b == to { count += 1 }
+        }
+        return count
+    }
+}
+
+extension JunqiView {
+    func teamArmies() -> [HiddenArmy]? {
+        guard seatCount == 4 else { return nil }
+        return deploymentEvidence()?.armies
+    }
+
+    func deploymentEvidence() -> DeploymentEvidence? {
+        guard variant == .hidden || variant == .teamHidden || variant == .teamOpen,
+              let viewer, viewer == turn, ready else { return nil }
+        return DeploymentEvidence(seats: seatCount, board: board, opening: opening, history: history)
+    }
+}
+
+extension JunqiView {
+    /// Reconstruct a branch from a proposed full deal and only this player's
+    /// observations. Armies are in deployment order starting at startingSeat.
+    /// Replay the moves, never the recorded outcomes. The projection check
+    /// covers the opening, every battle, disclosures, reveals and final result.
+    func simulation(armies: [[JunqiRank]] = [], deck: [JunqiPiece] = []) -> JunqiSimulator? {
+        guard ready, armies.count == deployments,
+              var branch = JunqiSimulator(variant: variant, startingSeat: startingSeat, deck: deck) else {
+            return nil
+        }
+        for ranks in armies {
+            guard let seat = branch.turn, branch.play(.deploy(ranks), by: seat) else { return nil }
+        }
+        for step in history {
+            let action: JunqiMove
+            switch step.event {
+            case .deployed: return nil
+            case .resigned: action = .resign
+            case .flipped(let p): action = .flip(p)
+            case .moved(let from, let to, _): action = .move(from: from, to: to)
+            }
+            guard let seat = branch.turn, branch.play(action, by: seat) else { return nil }
+        }
+        return branch.view(for: viewer) == self ? branch : nil
+    }
+
+    /// Open is the only deployment variant with a public opening for
+    /// both armies. Reconstruct exclusively from that recorded view.
+    func openSimulation() -> JunqiSimulator? {
+        guard variant == .open, let viewer, viewer == turn, ready else { return nil }
+        let armies = (0..<2).map { i in
+            board.home(for: (startingSeat + i) % 2).compactMap { opening[$0]?.rank }
+        }
+        return simulation(armies: armies)
     }
 }

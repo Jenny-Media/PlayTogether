@@ -119,6 +119,8 @@ final class CardPurchaseTests: XCTestCase {
 
     private func checkMissingEntitlement(_ productID: String) async throws {
         let purchase = try await session.buyProduct(identifier: productID)
+        // The out-of-process test purchase can return before latest(for:) becomes available.
+        try await AppStore.sync()
         now = purchase.originalPurchaseDate.addingTimeInterval(1)
         let access = open()
         let expected: AccessTier = productID == CardAccess.lifetimeID
@@ -130,18 +132,34 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(open().tier, expected)
 
         // A verification failure must block the fallback, even with a valid latest purchase.
-        await access.refreshEntitlements(readCurrent: {
-            [productID: .unverified(purchase, .invalidSignature)]
-        })
+        let unverified: [String: VerificationResult<Transaction>] = [
+            productID: .unverified(purchase, .invalidSignature)
+        ]
+        await access.restore {
+            await access.refreshEntitlements(readCurrent: { unverified })
+        }
+        XCTAssertEqual(access.message, productID == CardAccess.lifetimeID ? .unverified : .trialHistoryUnverified)
         if productID == CardAccess.trialID { XCTAssertEqual(access.trialEligibility, .unverified) }
         XCTAssertFalse(access.authorizeHosting())
         XCTAssertFalse(open().authorizeHosting())
 
-        // A different account with no transactions must not inherit the cached purchase.
-        await access.refreshEntitlements(readCurrent: { [:] })
+        // A fresh restore can verify the same purchase without retaining the prior error.
+        await access.restore()
         XCTAssertEqual(access.tier, expected)
+        XCTAssertEqual(access.message, productID == CardAccess.lifetimeID ? .lifetimeRestored : .trialRestored)
+
+        // A failed foreground check must invalidate an earlier success message.
+        await access.refreshEntitlements(readCurrent: { unverified })
+        if productID == CardAccess.lifetimeID {
+            XCTAssertTrue(access.showsLifetimeWarning)
+            XCTAssertEqual(access.message, .unverified)
+        } else {
+            XCTAssertNotEqual(access.message, .trialRestored)
+        }
+        // A different account with no transactions must inherit neither the purchase nor the error.
         session.clearTransactions()
-        await access.refreshEntitlements(readCurrent: { [:] })
+        await access.restore()
+        XCTAssertEqual(access.message, .nothingToRestore)
         XCTAssertEqual(access.trialEligibility, .eligible)
         XCTAssertFalse(access.authorizeHosting())
         XCTAssertFalse(open().authorizeHosting())
@@ -183,6 +201,7 @@ final class CardPurchaseTests: XCTestCase {
         await restored.restore()
         XCTAssertEqual(restored.message, .trialRestored)
         XCTAssertEqual(restored.tier, .trial(ends: end))
+        XCTAssertEqual(restored.purchaseFeedback, .trialRestored)
         XCTAssertTrue(restored.offlineCacheAvailable)
         await trial.finish()
 
@@ -192,6 +211,9 @@ final class CardPurchaseTests: XCTestCase {
         for _ in 0..<3 { XCTAssertTrue(offline.beginPractice(key: "big-two", save: Data([1]))) }
         XCTAssertEqual(offline.remainingPractice, 2)
         now = end
+        restored.refreshClock()
+        XCTAssertEqual(restored.tier, .free)
+        XCTAssertNil(restored.purchaseFeedback)
         XCTAssertFalse(offline.authorizeHosting())
         offline.savePractice(key: "big-two", save: Data([2]))
         let expired = open()
@@ -213,11 +235,12 @@ final class CardPurchaseTests: XCTestCase {
 
         let cache = Cache()
         let access = CardAccess(defaults: defaults, vault: cache, now: { self.now }, calendar: { .current })
-        let purchase = try await session.buyProduct(identifier: CardAccess.lifetimeID)
-        await access.refreshEntitlements()
+        await access.start()
+        XCTAssertEqual(access.tier, .free)
+        // Exercise the verified purchase callback before trying to repair the offline cache.
+        await access.purchase(CardAccess.lifetimeID)
         XCTAssertEqual(access.tier, .lifetime)
         XCTAssertFalse(access.offlineCacheAvailable)
-        await purchase.finish()
 
         cache.writable = true
         await access.restore()
@@ -275,5 +298,176 @@ final class CardPurchaseTests: XCTestCase {
         // An inactive instance that missed the listener update also reconciles on foreground.
         await reopened.refreshEntitlements()
         XCTAssertFalse(reopened.authorizeHosting())
+    }
+
+    func testCancelledAndDeniedPurchasesDoNotGrantAccess() async throws {
+        let access = open()
+        await access.start()
+        XCTAssertEqual(access.tier, .free)
+        XCTAssertEqual(access.trialEligibility, .eligible)
+        await access.loadProducts()
+        XCTAssertEqual(access.trialProduct?.price, 0)
+        XCTAssertEqual(access.lifetimeProduct?.price, Decimal(string: "4.99"))
+        for id in [CardAccess.trialID, CardAccess.lifetimeID] {
+            try await session.setSimulatedError(.generic(.userCancelled), forAPI: .purchase)
+            await access.purchase(id)
+            XCTAssertNil(access.message)
+            XCTAssertFalse(access.authorizeHosting())
+            XCTAssertEqual(access.tier, .free)
+            XCTAssertTrue(access.canJoin)
+            XCTAssertEqual(access.trialEligibility, .eligible)
+            XCTAssertTrue(session.allTransactions().isEmpty)
+            try await session.setSimulatedError(.purchase(.purchaseNotAllowed), forAPI: .purchase)
+            await access.purchase(id)
+            XCTAssertEqual(access.message, .purchaseNotAllowed)
+            XCTAssertFalse(access.authorizeHosting())
+            XCTAssertTrue(session.allTransactions().isEmpty)
+        }
+    }
+
+    func testTrialUpgradeLifetimeRestoreAndRelaunch() async throws {
+        let access = open()
+        await access.start()
+        await access.purchase(CardAccess.trialID)
+        let start = try XCTUnwrap(access.license.trialStart)
+        now = start.addingTimeInterval(120)
+        access.refreshClock()
+        XCTAssertEqual(access.tier, .trial(ends: start.addingTimeInterval(14 * 86_400)))
+        await access.purchase(CardAccess.lifetimeID)
+        XCTAssertEqual(access.tier, .lifetime)
+        XCTAssertTrue(access.authorizeHosting())
+        XCTAssertEqual(session.allTransactions().count, 2)
+        // The trial is still valid. A failed upgrade verification must be visible
+        // until a foreground entitlement check verifies the lifetime purchase.
+        try await AppStore.sync()
+        let retry = open()
+        guard case .verified(let trial) = await Transaction.latest(for: CardAccess.trialID),
+              case .verified(let lifetime) = await Transaction.latest(for: CardAccess.lifetimeID) else {
+            return XCTFail("Expected both local purchases")
+        }
+        let mixed: [String: VerificationResult<Transaction>] = [
+            CardAccess.trialID: .verified(trial),
+            CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)
+        ]
+        await retry.restore { await retry.refreshEntitlements(readCurrent: { mixed }) }
+        XCTAssertEqual(retry.message, .unverified)
+        XCTAssertTrue(retry.lifetimeVerificationFailed)
+        XCTAssertEqual(retry.tier, .trial(ends: start.addingTimeInterval(14 * 86_400)))
+        XCTAssertEqual(open().tier, retry.tier)
+        await retry.refreshEntitlements()
+        XCTAssertEqual(retry.tier, .lifetime)
+        XCTAssertNil(retry.message)
+        XCTAssertFalse(retry.showsLifetimeWarning)
+
+        // A late trial update can change the message without verifying the upgrade.
+        await retry.restore { await retry.refreshEntitlements(readCurrent: { mixed }) }
+        XCTAssertTrue(retry.applyVerifiedPurchase(productID: trial.productID, originalID: trial.originalID,
+                                                   start: trial.originalPurchaseDate, revoked: false))
+        XCTAssertEqual(retry.message, .updated)
+        XCTAssertTrue(retry.showsLifetimeWarning)
+        await retry.refreshEntitlements(readCurrent: { mixed })
+        XCTAssertTrue(retry.showsLifetimeWarning)
+        await retry.refreshEntitlements()
+        XCTAssertEqual(retry.tier, .lifetime)
+        XCTAssertFalse(retry.lifetimeVerificationFailed)
+        XCTAssertFalse(retry.showsLifetimeWarning)
+        XCTAssertNotEqual(retry.message, .unverified)
+        now = start.addingTimeInterval(15 * 86_400)
+        let reopened = open()
+        XCTAssertEqual(reopened.tier, .lifetime)
+        await reopened.restore()
+        XCTAssertEqual(reopened.message, .lifetimeRestored)
+        XCTAssertEqual(reopened.tier, .lifetime)
+        XCTAssertTrue(open().authorizeHosting())
+    }
+
+    func testTrialVerificationWarningOutlivesIndependentLifetimeFailure() async throws {
+        let trial = try await session.buyProduct(identifier: CardAccess.trialID)
+        let lifetime = try await session.buyProduct(identifier: CardAccess.lifetimeID)
+        let access = open()
+        let failedTrial = VerificationResult<Transaction>.unverified(trial, .invalidSignature)
+        await access.restore {
+            await access.refreshEntitlements(readCurrent: {
+                [CardAccess.trialID: failedTrial, CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)]
+            })
+        }
+        XCTAssertTrue(access.showsLifetimeWarning)
+        XCTAssertTrue(access.showsTrialWarning)
+        XCTAssertNil(access.purchaseFeedback)
+
+        // Only the trial remains unverified after a foreground refresh.
+        session.clearTransactions()
+        try await AppStore.sync()
+        await access.refreshEntitlements(readCurrent: { [CardAccess.trialID: failedTrial] })
+        XCTAssertFalse(access.showsLifetimeWarning)
+        XCTAssertTrue(access.showsTrialWarning)
+        XCTAssertNil(access.purchaseFeedback)
+        XCTAssertFalse(access.authorizeHosting())
+
+        await access.restore()
+        XCTAssertFalse(access.showsTrialWarning)
+        XCTAssertEqual(access.purchaseFeedback, .nothingToRestore)
+    }
+
+    func testFailedPurchaseCancellationAndPendingRetryDoNotGrantUnverifiedAccess() async throws {
+        let access = open()
+        let id = CardAccess.lifetimeID
+        await access.start()
+        try await session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
+        await access.purchase(id)
+        XCTAssertEqual(access.message, .purchaseIncomplete)
+        XCTAssertFalse(access.authorizeHosting())
+        XCTAssertTrue(access.canJoin)
+        try await session.setSimulatedError(nil, forAPI: .purchase)
+        await access.complete(.userCancelled, productID: id)
+        XCTAssertNil(access.message)
+        await access.complete(.pending, productID: id)
+        XCTAssertEqual(access.message, .pendingApproval)
+        await access.complete(.userCancelled, productID: id)
+        XCTAssertEqual(access.message, .approvalStatusUnknown)
+        XCTAssertTrue(access.pending.contains(id))
+        XCTAssertFalse(open().authorizeHosting())
+        XCTAssertTrue(session.allTransactions().isEmpty)
+        await access.purchase(id)
+        XCTAssertEqual(access.tier, .lifetime)
+        XCTAssertTrue(access.pending.isEmpty)
+        XCTAssertTrue(open().authorizeHosting())
+    }
+
+    func testRestoreFailurePreservesVerifiedOfflineAccessAndCanBeRetried() async throws {
+        let access = open()
+        await access.start()
+        await access.purchase(CardAccess.lifetimeID)
+        let offline = open()
+        XCTAssertTrue(offline.authorizeHosting())
+        try await session.setSimulatedError(.generic(.unknown), forAPI: .appStoreSync)
+        await offline.restore()
+        XCTAssertEqual(offline.message, .restoreFailed)
+        XCTAssertTrue(offline.authorizeHosting())
+        XCTAssertTrue(open().authorizeHosting())
+        try await session.setSimulatedError(nil, forAPI: .appStoreSync)
+        await offline.restore()
+        XCTAssertEqual(offline.message, .lifetimeRestored)
+    }
+
+    func testImmediateTrialGrantWithDeviceClockAndColdRead() async throws {
+        let access = CardAccess(defaults: defaults, keychainService: suite)
+        await access.start()
+        await access.loadProducts()
+        try await session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
+        await access.purchase(CardAccess.trialID)
+        XCTAssertFalse(access.canHost)
+        XCTAssertEqual(access.trialEligibility, .eligible)
+        XCTAssertTrue(session.allTransactions().isEmpty)
+        try await session.setSimulatedError(nil, forAPI: .purchase)
+        await access.purchase(CardAccess.trialID)
+        let date = try XCTUnwrap(access.license.trialStart)
+        let expected = AccessTier.trial(ends: date.addingTimeInterval(14 * 86_400))
+        XCTAssertEqual(access.tier, expected)
+        XCTAssertTrue(access.canHost)
+        let cold = CardAccess(defaults: defaults, keychainService: suite)
+        XCTAssertEqual(cold.tier, expected)
+        XCTAssertTrue(cold.authorizeHosting())
+        XCTAssertEqual(session.allTransactions().count, 1)
     }
 }

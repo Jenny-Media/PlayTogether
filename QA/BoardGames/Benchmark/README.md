@@ -1,6 +1,10 @@
 # Board Games strength benchmark
 
-The [latest results](ImmediateReplies.md) cover the shared Chess and Xiangqi search, reduced budgets in Xiangqi and Junqi Expert defending the flag in Hidden and Open. The [earlier results](PracticeDefense.md) cover Junqi defense, expired searches in Junqi and Go, and the Chess learner’s en passant captures. The [previous comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.
+The [Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents. See the [Hidden redesign results](Junqi/Results.md), [team rotation checks](Junqi/TeamRotation.md), [team mobility reruns](Junqi/TeamMobility.md) and [team safety checks](Junqi/TeamSafety.md).
+
+The [Hidden Junqi Ultimate comparison](JunqiUltimateDefense.md) covers blocked pieces and guaranteed flag defenses.
+
+The [earlier results](ImmediateReplies.md) cover the shared Chess and Xiangqi search, reduced budgets in Xiangqi and Junqi Expert defending the flag in Hidden and Open. The [previous checks](PracticeDefense.md) cover Junqi defense, expired searches in Junqi and Go, and the Chess learner’s en passant captures. The [previous comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.
 
 See the [previous matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
 
@@ -42,7 +46,7 @@ For a fresh validation, reserve an unused range **for each mode** before tuning.
 
 For example, [the first external comparison](ExternalResults.md) already used 14,336–14,463 in Chess, Xiangqi and Gomoku and 14,336–14,367 on each Go size. Higher offsets also appear in [Go Expert](GoExpert.md), [Ultimate](Ultimate.md), [Go Ultimate](GoUltimate.md) and the [defense follow-up](Defense.md). Reusing these ranges is useful for regression checks. Label the results as repeats.
 
-All three Go sizes have also used offsets 26,624–26,655 in the [Go validation](ReviewFollowup.md#go). [Team Hidden](UltimateTactics.md#additional-team-hidden-checks) has used 23,520–24,543, 27,648–28,671 and 30,720–31,743. Reserve different ranges for the next independent check.
+All three Go sizes have also used offsets 26,624–26,655 in the [Go validation](ReviewFollowup.md#go). [Team Hidden](UltimateTactics.md#additional-team-hidden-checks) has used 23,520–24,543, 27,648–28,671 and 30,720–31,743. [Both Junqi team modes](Junqi/TeamRotation.md) have also used offsets 47,000–47,255, 48,000–48,255 and 49,000–49,255. Reserve different ranges for the next independent check.
 
 `--skip` counts distinct layouts. Different move orders reaching the same board count once. The generator stops with an error if 50,000 seeds do not yield enough distinct positions. Beginner runs with `--from-start` vary learner seeds on the normal starting board.
 

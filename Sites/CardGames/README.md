@@ -15,6 +15,8 @@ python3 -m http.server 8764 --bind 127.0.0.1 --directory public
 ```
 
 The static build has no dependencies or secrets. Only `public/` is served.
+The repository check also compares the restore and price retry instructions
+with the localized app labels. Restore is in Settings for all players.
 The builder checks the language routes, fragments, local assets, contact
 links, game order, rule paragraph counts and custom rule switches for each language.
 It writes the sitemap and crawler instructions alongside the pages.
@@ -42,7 +44,7 @@ It writes the sitemap and crawler instructions alongside the pages.
 - The icon comes from Card Games' app icon. The four WebP home images are
   full-resolution encodings of the iPhone 17e simulator captures from
   `CardFlowTests/testRulesAndFreeJoining` and `testLocalizedHome` on
-  December 27, 2026. Use fictional data and check for private information.
+  December 28, 2026. Use fictional data and check for private information.
   The decorative playing cards in `illustration.mjs` are separate artwork.
 - Keep the upcoming release text until the App Store listing is available.
   Recheck the privacy text when networking, storage, analytics or hosting

@@ -87,9 +87,7 @@ struct CardPurchaseView: View {
             }
             .disabled(access.busy || access.loadingProducts)
         }
-        if access.trialEligibility == .unverified, access.message != .trialHistoryUnverified {
-            Text(AccessMessage.trialHistoryUnverified.cardText).font(.subheadline)
-        } else if access.trialEligibility == .used, access.tier == .free {
+        if access.trialEligibility == .used, access.tier == .free {
             Text("免费体验已结束。恢复购买不会重新开始计时。").font(.subheadline)
         }
     }
@@ -192,12 +190,36 @@ private struct CardAccessStatus: View {
     }
 }
 
+extension CardAccess {
+    // Trial approvals and other transactions may change the short-lived message
+    // while a lifetime purchase is still awaiting verification.
+    var showsLifetimeWarning: Bool { lifetimeVerificationFailed && tier != .lifetime }
+    var showsTrialWarning: Bool { trialEligibility == .unverified && tier == .free }
+
+    var purchaseFeedback: AccessMessage? {
+        switch message {
+        case .unverified where showsLifetimeWarning, .trialHistoryUnverified where showsTrialWarning: nil
+        // The home timer can expire a trial without a new StoreKit snapshot.
+        case .trialRestored where tier == .free: nil
+        default: message
+        }
+    }
+}
+
 private struct CardAccessFeedback: View {
     let access: CardAccess
     var showMessage = true
 
     var body: some View {
-        if showMessage, let message = access.message {
+        if access.showsLifetimeWarning {
+            Text("无法验证永久解锁，请轻点「恢复购买」。")
+                .accessibilityIdentifier("purchase-lifetime-warning")
+        }
+        if access.showsTrialWarning {
+            Text(AccessMessage.trialHistoryUnverified.cardText)
+                .accessibilityIdentifier("purchase-trial-warning")
+        }
+        if showMessage, let message = access.purchaseFeedback {
             Text(message.cardText).accessibilityIdentifier("purchase-message")
         }
         if !access.offlineCacheAvailable {

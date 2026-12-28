@@ -1,0 +1,273 @@
+import ChineseCards
+import SwiftUI
+import XCTest
+@testable import CardGames
+
+final class HandRackTests: XCTestCase {
+    func testAttachmentNamesMatchTheVariantAndNumberOfCards() {
+        let cases: [(Combination.Shape, Variant, Int, LocalizedStringKey)] = [
+            (.attached, .landlord, 4, "三带一"), (.attached, .landlord, 5, "三带二"),
+            (.attached, .runFast, 4, "三带一"), (.attached, .runFast, 5, "跑得快三带二"),
+            (.attached, .shangyou, 5, "三带二"), (.attached, .fiftyK, 5, "三带二"),
+            (.four, .landlord, 6, "四带二"), (.four, .landlord, 8, "四带两对"),
+            (.four, .runFast, 7, "四带三")
+        ]
+        for (shape, variant, count, expected) in cases {
+            XCTAssertEqual(shape.selectionName(in: variant, count: count), expected)
+        }
+    }
+
+    func testSpecialPairsAreDistinctFromOrdinaryBombs() {
+        let bomb = Combination.Shape.bomb
+        XCTAssertEqual(bomb.selectionName(in: .landlord, count: 2), "王炸")
+        XCTAssertEqual(bomb.selectionName(in: .shangyou, count: 2), "王炸")
+        XCTAssertEqual(bomb.selectionName(in: .redTen, count: 2), "双红十")
+        for game in [Variant.landlord, .shangyou, .redTen] {
+            XCTAssertEqual(bomb.selectionName(in: game, count: 4), "炸弹")
+        }
+        XCTAssertEqual(Combination.Shape.set.selectionName(in: .redTen, count: 2), "对子")
+    }
+
+    func testLocalizedAttachmentLabels() throws {
+        let keys = ["三带一", "三带二", "跑得快三带二", "四带二", "四带三", "四带两对", "王炸", "双红十"]
+        for (language, labels) in [
+            ("zh-Hans", ["三带一", "三带二", "三带二", "四带二", "四带三", "四带两对", "王炸", "双红十"]),
+            ("zh-Hant", ["三帶一", "三帶二", "三帶二", "四帶二", "四帶三", "四帶兩對", "王炸", "雙紅十"]),
+            ("en", ["Three plus one", "Three plus a pair", "Three plus two", "Four plus two",
+                    "Four plus three", "Four plus two pairs", "Rocket", "Pair of red tens"]),
+            ("es", ["Trío más una", "Trío con pareja", "Trío más dos", "Póquer más dos",
+                    "Póquer más tres", "Póquer con dos parejas", "Cohete", "Pareja de dieces rojos"])
+        ] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(url: url))
+            XCTAssertEqual(keys.map { bundle.localizedString(forKey: $0, value: nil, table: nil) }, labels)
+        }
+    }
+
+    /// Keep the six design examples in the test result, including both jokers
+    /// and two separate copies of the ten of diamonds in the double deck.
+    @MainActor
+    func testRenderPhoneHands() throws {
+        let examples = [
+            [39, 47, 34],
+            [39, 12, 47, 34, 16],
+            [27, 39, 0, 25, 38, 50, 49, 9, 47, 34, 45, 18, 29],
+            [53, 40, 27, 39, 0, 25, 38, 50, 49, 9, 22, 47, 34, 45, 18, 31, 29],
+            [53, 52, 40, 27, 14, 39, 0, 25, 38, 50, 49, 9, 22, 47, 34, 45, 44, 31, 18, 29],
+            [53, 52, 40, 27, 14, 39, 0, 13, 26, 25, 12, 38, 50, 49, 9, 63, 47, 34, 33, 20, 45, 44, 31, 18, 4, 29, 15]
+        ]
+        for cards in examples {
+            // Render the same faces without the UIKit gesture surface, which ImageRenderer cannot draw.
+            let rack = HandRack(position: 0, cards: cards, width: 351, heightLimit: 322,
+                                prefix: "test", label: { String($0) }, selection: .constant([47, 34]),
+                                interaction: .constant(HandInteraction()), canSelect: false, canSwipe: false,
+                                accepts: { _ in true }, play: { _ in })
+                .padding(12)
+                .background(Color.tableGreen)
+            let renderer = ImageRenderer(content: rack)
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.uiImage)
+            XCTAssertLessThanOrEqual(image.size.width, 376)
+            XCTAssertLessThanOrEqual(image.size.height, 347)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "hand-\(cards.count)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    func testPhoneRowsAndExposedIndices() {
+        for width: CGFloat in [320, 351, 378, 416] {
+            for (count, expected) in [(3, [3]), (5, [5]), (13, [7, 6]), (17, [9, 8]),
+                                      (20, [10, 10]), (27, [9, 9, 9]), (33, [11, 11, 11])] {
+                let capacity = HandLayout.capacity(width: width, count: count, accessibility: false)
+                let rows = HandRows(Array(0..<count), capacity: capacity)
+                XCTAssertEqual(rows.rows.map(\.count), expected)
+                let layout = HandLayout(rows: rows, available: width, heightLimit: 345, accessibility: false)
+                XCTAssertGreaterThanOrEqual(layout.step, count <= 5 ? layout.width : 25)
+                XCTAssertLessThanOrEqual(layout.width + CGFloat(expected[0] - 1) * layout.step, width + 0.001)
+                XCTAssertGreaterThanOrEqual(layout.lift, 14)
+            }
+        }
+    }
+
+    func testAllDealsFitAndPreserveBothDecksAtAccessibleSizes() {
+        for width: CGFloat in [220, 296, 345, 390, 524, 768, 896] {
+            for large in [false, true] {
+                for count in 0...33 {
+                    let ids = Array(0..<count).map { $0 / 2 + 54 * ($0 % 2) }
+                    let rows = HandRows(ids, capacity: HandLayout.capacity(width: width, count: count, accessibility: large))
+                    XCTAssertEqual(rows.rows.flatMap { $0 }, ids)
+                    let layout = HandLayout(rows: rows, available: width, heightLimit: nil, accessibility: large)
+                    for row in rows.rows {
+                        XCTAssertLessThanOrEqual(layout.width + CGFloat(row.count - 1) * layout.step, width + 0.001)
+                        if large { XCTAssertGreaterThanOrEqual(layout.step, 44) }
+                    }
+                }
+            }
+        }
+    }
+
+    func testPlaysDoNotShiftCardsAcrossRowsButRedealingAndSortingCan() {
+        let first = HandRows(Array(0..<20), capacity: 10)
+        let remaining = Array(3..<20)
+        let next = HandRows(remaining, capacity: 10, previous: first)
+        XCTAssertEqual(next.rows, [Array(3..<10), Array(10..<20)])
+        XCTAssertEqual(HandRows(Array(0..<20), capacity: 10, previous: next), first)
+        XCTAssertEqual(HandRows(remaining.reversed(), capacity: 10, previous: next).rows.map(\.count), [9, 8])
+        XCTAssertEqual(HandRows(remaining, capacity: 18, previous: next).rows, [remaining])
+        XCTAssertEqual(HandRows([4, 9, 12], capacity: 10, previous: next).rows, [[4, 9, 12]])
+    }
+
+    private func stroke(_ dx: CGFloat, _ dy: CGFloat, index: Int = 1, selection: [Int] = [],
+                        playable: Bool = true) -> HandStroke {
+        HandStroke(row: [4, 58, 9, 63, 12], index: index, original: selection, step: 32, startX: 16,
+                   translation: CGSize(width: dx, height: dy), allowsPlay: playable)
+    }
+
+    func testOverflowDependsOnActualPaneAndCanGoAway() {
+        var scroll = HandScroll()
+        XCTAssertTrue(scroll.overflows)
+        scroll.content = 537
+        scroll.viewport = 344
+        XCTAssertTrue(scroll.overflows)
+        scroll.viewport = 537
+        XCTAssertFalse(scroll.overflows)
+        scroll.viewport = 344
+        scroll.content = 320
+        XCTAssertFalse(scroll.overflows)
+    }
+
+    func testRaisedAndLowerExposedCornersHitTheirVisibleCards() {
+        let row = Array(0..<10)
+        let rows = HandRows(row, capacity: 10)
+        let layout = HandLayout(rows: rows, available: 366, heightLimit: nil, accessibility: false)
+        let edge = 4 * layout.step + layout.width - 8
+        let upper = CGPoint(x: edge, y: 8)
+        let lower = CGPoint(x: edge, y: layout.height + 8)
+        XCTAssertEqual(layout.hit(upper, row: row, selected: [4]), 4)
+        XCTAssertEqual(layout.hit(lower, row: row, selected: [5, 6]), 4)
+        XCTAssertEqual(layout.hit(upper, row: row, selected: [4, 5]), 5)
+        XCTAssertEqual(layout.hit(CGPoint(x: edge, y: 40), row: row, selected: [4]), 5)
+        XCTAssertNil(layout.hit(upper, row: row, selected: []))
+    }
+
+    func testDiagonalDropShowsOnlyOriginalPayloadAndRestoresRangeOnExit() {
+        var crossing = stroke(85, -4, index: 0)
+        crossing.translation.height = -130
+        let rack = HandInteraction(stroke: crossing, targetingTable: false, accepts: { _ in true })
+        XCTAssertEqual(rack.draft, [4, 58, 9, 63])
+        XCTAssertFalse(rack.ready)
+        let table = HandInteraction(stroke: crossing, targetingTable: true, accepts: { $0 == [4] })
+        XCTAssertEqual(table.draft, [4])
+        XCTAssertTrue(table.ready)
+        XCTAssertEqual(HandInteraction(stroke: crossing, targetingTable: false, accepts: { _ in true }), rack)
+        let pair = stroke(-65, 0, selection: [4, 58])
+        XCTAssertEqual(pair.selection, [])
+        XCTAssertEqual(HandInteraction(stroke: pair, targetingTable: true, accepts: { _ in true }).draft, [4, 58])
+    }
+
+    func testLiveSelectionAndActionLockTrackReversalThroughEmptyDraft() {
+        let saved = [4]
+        var drag = stroke(65, 0, selection: saved)
+        var draft = HandInteraction(stroke: drag, targetingTable: false, accepts: { _ in true })
+        XCTAssertTrue(draft.isActive)
+        XCTAssertEqual(draft.draft, [4, 58, 9, 63])
+        drag.translation.width = 4
+        draft = HandInteraction(stroke: drag, targetingTable: false, accepts: { _ in true })
+        XCTAssertEqual(draft.draft, [4, 58])
+        let removing = stroke(40, 0, index: 0, selection: saved)
+        draft = HandInteraction(stroke: removing, targetingTable: false, accepts: { _ in true })
+        XCTAssertTrue(draft.isActive)
+        XCTAssertEqual(draft.draft, [])
+        XCTAssertFalse(HandInteraction().isActive)
+    }
+
+    func testLiftIsImmediateDuringDragAndAnimatesAgainAfterCancellation() {
+        let idle = HandInteraction()
+        XCTAssertTrue(idle.animatesLift(reduceMotion: false))
+        XCTAssertFalse(idle.animatesLift(reduceMotion: true))
+        var sweep = stroke(65, 0, index: 0, selection: [4, 58])
+        for width in [65, 4, 65] {
+            sweep.translation.width = CGFloat(width)
+            let live = HandInteraction(stroke: sweep, targetingTable: false, accepts: { _ in true })
+            XCTAssertFalse(live.animatesLift(reduceMotion: false))
+        }
+        let preview = HandInteraction(stroke: stroke(0, -26), targetingTable: false, accepts: { _ in true })
+        XCTAssertFalse(preview.animatesLift(reduceMotion: false))
+        XCTAssertTrue(HandInteraction().animatesLift(reduceMotion: false))
+    }
+
+    func testStrokeLocksAxisAndShrinksOnBacktrack() {
+        var drag = stroke(95, -2, selection: [4])
+        XCTAssertEqual(drag.selection, [4, 58, 9, 63, 12])
+        drag.translation = CGSize(width: 35, height: -100)
+        XCTAssertEqual(drag.selection, [4, 58, 9])
+        XCTAssertFalse(drag.reachedRelease)
+        XCTAssertEqual(stroke(60, 0, selection: [4, 58, 63, 12]).selection, [4, 12])
+        XCTAssertEqual(stroke(-140, 0, index: 3, selection: [12]).selection, [12, 63, 9, 58, 4])
+    }
+
+    func testArcingAcrossTheHandDisarmsPlayButStillAllowsAnExplicitDrop() {
+        for (index, sign) in [(0, CGFloat(1)), (4, -1)] {
+            var arc = stroke(sign * 12, -8, index: index)
+            XCTAssertEqual(arc.mode, .play)
+            arc.translation = CGSize(width: sign * 70, height: -52)
+            XCTAssertTrue(arc.reachedRelease)
+            arc.translation = CGSize(width: sign * 250, height: -50)
+            XCTAssertFalse(arc.reachedRelease)
+            XCTAssertFalse(HandInteraction(stroke: arc, targetingTable: false, accepts: { _ in true }).ready)
+            XCTAssertTrue(HandInteraction(stroke: arc, targetingTable: true, accepts: { _ in true }).ready)
+        }
+        var group = stroke(0, -14, selection: [58, 9])
+        group.translation = CGSize(width: 150, height: -52)
+        XCTAssertFalse(group.reachedRelease)
+    }
+
+    func testInwardSweepsFromEitherEdgeWhenPlayIsUnavailable() {
+        var left = stroke(12, -7, index: 0, playable: false)
+        var right = stroke(-12, -7, index: 4, playable: false)
+        left.translation = CGSize(width: 85, height: -53)
+        right.translation = CGSize(width: -85, height: -53)
+        XCTAssertEqual(left.selection, [4, 58, 9, 63])
+        XCTAssertEqual(right.selection, [12, 63, 9, 58])
+        XCTAssertFalse(left.reachedRelease || right.reachedRelease)
+        XCTAssertEqual(stroke(7, -12, index: 0, playable: false).mode, .ignore)
+    }
+
+    func testInwardSweepsExtendAnExistingSelectionOnlyFromUnselectedEdges() {
+        for (index, sign, expected) in [(0, CGFloat(1), [9, 4, 58]), (4, -1, [9, 12, 63])] {
+            var sweep = stroke(sign * 12, -7, index: index, selection: [9])
+            sweep.translation = CGSize(width: sign * 66, height: -39)
+            XCTAssertEqual(sweep.selection, expected)
+            sweep.translation.height = -55
+            XCTAssertFalse(sweep.reachedRelease)
+            XCTAssertEqual(HandInteraction(stroke: sweep, targetingTable: true, accepts: { _ in true }).draft,
+                           [sweep.source])
+
+            let selected = stroke(sign * 66, -55, index: index, selection: [9, sweep.source])
+            XCTAssertTrue(selected.reachedRelease)
+            XCTAssertEqual(selected.play, [9, sweep.source])
+            XCTAssertEqual(stroke(sign * 7, -12, index: index, selection: [9]).mode, .ignore)
+        }
+    }
+
+    func testSwipeThresholdCancelAndEdgeTolerance() {
+        var swipe = stroke(3, -47, selection: [58, 4])
+        XCTAssertEqual(swipe.play, [58, 4])
+        XCTAssertFalse(swipe.reachedRelease)
+        swipe.translation.height = -48
+        XCTAssertTrue(swipe.reachedRelease)
+        swipe.translation.height = -19
+        XCTAssertFalse(swipe.reachedRelease)
+        XCTAssertEqual(stroke(0, -55).play, [58])
+        XCTAssertFalse(stroke(0, -55, selection: [4]).reachedRelease)
+        XCTAssertTrue(stroke(70, -52, index: 0).reachedRelease)
+        XCTAssertTrue(stroke(-70, -52, index: 4).reachedRelease)
+        XCTAssertFalse(stroke(-70, -52, index: 0).reachedRelease)
+        XCTAssertFalse(stroke(70, -52, index: 1).reachedRelease)
+        XCTAssertFalse(stroke(0, 90).reachedRelease)
+        XCTAssertFalse(stroke(0, -80, playable: false).reachedRelease)
+        XCTAssertEqual(stroke(60, 0, playable: false).selection, [58, 9, 63])
+    }
+}

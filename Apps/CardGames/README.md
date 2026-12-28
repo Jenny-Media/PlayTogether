@@ -18,8 +18,11 @@ and the device. The [support and privacy links](../../Sites/CardGames/README.md)
 on Home follow your chosen game language.
 
 Tap the game name to choose from ten games. Big Two is the initial choice.
-Star a game to pin it, then use **Reorder** to drag favorites into place.
-Home and the waiting room share the same favorites. The seat filter counts
+Star games to pin them. **Reorder** lets you drag games within either section,
+even with no favorites. Unstarring a game returns it to its previous place.
+Home and the waiting room share the same order. **Reset to Default Order**
+keeps the stars and the selected game. With a seat filter, dragging and
+resetting affect only the visible games. The seat filter counts
 everyone at the table, including computer players. Choosing a game under a
 filter sets that table size. Home remembers the last game and seat count.
 
@@ -99,14 +102,37 @@ transfers, prizes or cash value for game points. The earlier Big Two
 store draft predates this catalogue. Review the full experience, including
 Golden Flower, before preparing new store materials or rating answers.
 
+## Playing a hand
+
+All ten titles use upright cards with the rank and suit at the top left.
+Small hands show the full faces. Longer hands overlap in straight rows
+that fit the available pane. Tap to select or deselect a card, or slide
+across a row to select several. Starting on a raised card deselects the
+range. Reverse direction before lifting your finger to shorten the range.
+The highlighted cards and the combination update together while you slide.
+Lift your finger before using the action buttons.
+
+On your turn, swipe up on a selected card and release to play the group.
+If the turn changes while your finger is down, lift it and start a new swipe.
+With no selection, swipe up on one card to play it alone. Pull back before
+release to cancel. You can also tap **Play**. The same rules apply either
+way, including the choice of declaration for a Guan Dan wildcard play.
+When the hand area needs scrolling, vertical swipes scroll the table.
+Select the cards and tap **Play** in that layout.
+
+In Chinese Poker, select in placement order and confirm the layout.
+In Tractor, confirm the eight cards to bury. Swiping never confirms either
+action. Golden Flower keeps the hand hidden until you look and uses its
+own actions.
+
 ## Big Two
 
 [Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.
 The first play must include 3♦.
 
-Drag a single card onto the table to play it. For a combination, tap the
-cards to select them and drag any selected card to the table, or tap Play.
-An invalid drop leaves the hand unchanged. Hint suggests a legal play or pass.
+When the hand fits, Big Two also accepts a direct drop on the table.
+Inside the drop target, the hand highlights just the card or selected group
+that will be played. Hint suggests a legal play or pass.
 Use Quick Undo within 2.5 seconds, or 5 with VoiceOver, to cancel a play
 or pass. The game only sends it after that window. Back, leaving the
 foreground or a room revision change cancels an unsent play. On a folded
@@ -135,6 +161,26 @@ and use that suffix on the registered system scheme too. Discovery uses
 Debug UI tests with `--isolated-practice` keep guest seat history under
 the run ID in temporary storage. Use the same `CARDS_HOST_TEST` UUID
 across launches of one test.
+
+### Purchase regression tests
+
+Run the `CardGamesPurchases` scheme with the `CardPurchases` plan. It runs
+the purchase unit tests and only `CardPurchaseFlowTests` from the UI target.
+The regular `CardGames` plan excludes this flow. The UI test checks that the
+app receives an Xcode transaction before tapping purchase buttons. It uses
+isolated preferences, the English UI and the local US StoreKit catalog.
+
+For a reserved shared iOS simulator, use its UUID as `SIM`. Reuse the
+`.QA` suffix for the app and its matching test bundles. From the repo root,
+with the device lock held, run
+
+```bash
+xcodebuild -project Apps/CardGames/CardGames.xcodeproj \
+  -scheme CardGamesPurchases -testPlan CardPurchases \
+  -destination "platform=iOS Simulator,id=$SIM" \
+  -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+  VALIDATION_BUNDLE_SUFFIX=.QA test
+```
 
 The local StoreKit catalog mirrors the 14-day trial and US $4.99 lifetime unlock.
 A free player can start two practice hands a day. Joining, reconnecting

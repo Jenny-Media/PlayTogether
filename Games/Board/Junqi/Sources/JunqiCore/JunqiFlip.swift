@@ -1,16 +1,27 @@
+import BoardKit
+
 /// Evaluate a reveal from the public history only. The opponent gets the
 /// first move after the flip, even when we reveal a friendly piece.
 struct JunqiFlip {
     let point: Int
     let value: Int
     let knownPiece: JunqiPiece?
+    // With two cards left, both assignments can be searched explicitly.
+    let pair: (points: [Int], cards: [JunqiPiece])?
 
-    init?(view: JunqiView, board: JunqiBoard) {
+    init?(view: JunqiView, board: JunqiBoard, budget: PracticeBudget) {
         guard view.variant == .flip, let seat = view.viewer else { return nil }
         let covered = board.points.filter(view.canFlip)
         guard !covered.isEmpty else { return nil }
         let friend = view.unflippedRanks(for: seat)
         let foe = view.unflippedRanks(for: 1 - seat)
+        if covered.count == 2, friend.count + foe.count == 2 {
+            let cards = friend.map { JunqiPiece(owner: seat, rank: $0) }
+                + foe.map { JunqiPiece(owner: 1 - seat, rank: $0) }
+            pair = (covered, cards)
+        } else {
+            pair = nil
+        }
         // Only a single remaining piece has a certain identity. Compute it
         // once from public reveals, including pieces no longer on the board.
         if covered.count == 1, friend.count + foe.count == 1 {
@@ -49,6 +60,7 @@ struct JunqiFlip {
         }
         var best = Int.min, choice = covered[0]
         for p in covered {
+            if budget.shouldStop { break }
             var position = pieces
             func victims(_ owner: Int, _ rank: JunqiRank) -> [JunqiRank] {
                 position[p] = JunqiPiece(owner: owner, rank: rank)
