@@ -637,9 +637,87 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testHiddenUltimateDefendsTheFlagAgainstEveryPossibleAttackerRank() throws {
+        let attacker: [JunqiRank] = [
+            .mine, .flag, .mine, .mine, .bomb, .bomb, .engineer, .engineer, .engineer,
+            .platoon, .platoon, .platoon, .company, .company, .company, .battalion, .battalion, .regiment,
+            .regiment, .brigade, .commander, .brigade, .division, .division, .army
+        ]
+        let defender: [JunqiRank] = [
+            .bomb, .mine, .mine, .flag, .mine, .platoon, .company, .army, .bomb,
+            .engineer, .company, .company, .platoon, .battalion, .battalion, .regiment, .platoon, .regiment,
+            .brigade, .engineer, .brigade, .division, .division, .commander, .engineer
+        ]
+        var original: JunqiView?
+        for swap in [false, true] {
+            var army = attacker
+            // The same history can bring either a commander or an army to 6.
+            if swap { army.swapAt(20, 24) }
+            var game = JunqiGame(variant: .hidden)
+            XCTAssertTrue(game.play(.deploy(army), by: 0))
+            XCTAssertTrue(game.play(.deploy(defender), by: 1))
+            for (from, to) in [
+                (30,25), (15,21), (25,20), (10,11), (35,36), (11,17),
+                (36,35), (6,11), (20,5), (22,23), (5,6)
+            ] {
+                XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+            }
+            let view = try roundTrip(game.view(for: 1))
+            XCTAssertNil(view.pieces[6]?.rank)
+            XCTAssertTrue(view.possibleRanks()[6].contains(.commander))
+            if let original {
+                XCTAssertEqual(view, original)
+            } else {
+                original = view
+                var loss = game
+                XCTAssertTrue(loss.play(.move(from: 7, to: 6), by: 1))
+                XCTAssertTrue(loss.play(.move(from: 6, to: 1), by: 0))
+                XCTAssertEqual(loss.result, .win(0))
+            }
+            let defense = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+            XCTAssertEqual(defense, .move(from: 11, to: 6))
+            XCTAssertTrue(game.play(defense, by: 1))
+            XCTAssertNil(game.view(for: 1).pieces[6])
+            XCTAssertNil(game.result)
+        }
+    }
+
     func testHiddenUltimateKeepsItsLastMobilePiece() throws {
-        // Benchmark deal 613 after 67 plies. Only the bomb can move.
-        let armies: [[JunqiRank]] = [
+        try checkLastMover(lastMoverDuel(blockedRegiment: false))
+    }
+
+    func testHiddenUltimateDoesNotCountARegimentTrappedByItsFlagAndMine() throws {
+        let game = try lastMoverDuel(blockedRegiment: true)
+        let view = game.view(for: 1)
+        XCTAssertEqual(view.pieces[4]?.rank, .regiment)
+        XCTAssertTrue(view.targets(from: 4).isEmpty)
+        try checkLastMover(game)
+    }
+
+    func testHiddenUltimateTradesWhenVacatingTheOriginFreesARegiment() throws {
+        var game = try lastMoverDuel(blockedRegiment: true)
+        // Remove the mine on 9, then put our bomb there instead. An enemy
+        // on 8 can take the flag on 3 unless the bomb trades.
+        for (from, to) in [
+            (11,7), (38,39), (7,11), (39,34), (11,7), (34,9),
+            (7,9), (16,17), (9,14), (17,13), (14,9), (13,8)
+        ] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)), "\(from) → \(to)")
+        }
+        let view = try roundTrip(game.view(for: 1))
+        XCTAssertEqual(view.pieces[4]?.rank, .regiment)
+        XCTAssertTrue(view.targets(from: 4).isEmpty)
+        let defense = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(defense, .move(from: 9, to: 8))
+        XCTAssertTrue(game.play(defense, by: 1))
+        XCTAssertTrue(game.play(.move(from: 33, to: 32), by: 0))
+        XCTAssertTrue(game.view(for: 1).targets(from: 4).contains(9))
+    }
+
+    private func lastMoverDuel(blockedRegiment: Bool) throws -> JunqiGame {
+        // Benchmark deal 613 and a variation where a second unit survives.
+        // Only the bomb can move after 67 plies in either case.
+        var armies: [[JunqiRank]] = [
             [.army, .flag, .bomb, .mine, .company, .company, .regiment, .mine, .mine,
              .battalion, .regiment, .brigade, .division, .platoon, .engineer, .company, .engineer, .platoon,
              .bomb, .battalion, .commander, .division, .platoon, .brigade, .engineer],
@@ -647,7 +725,7 @@ final class JunqiGameTests: XCTestCase {
              .engineer, .division, .battalion, .company, .bomb, .brigade, .division, .platoon, .commander,
              .bomb, .engineer, .company, .engineer, .platoon, .army, .platoon]
         ]
-        let moves = [
+        var moves = [
             (30,25), (26,25), (25,20), (29,34), (20,15), (34,33), (15,10), (24,39), (10,5),
             (39,44), (5,0), (44,43), (0,1), (28,49), (49,19), (14,54), (32,27), (54,53),
             (35,5), (12,11), (5,6), (43,48), (40,5), (48,53), (5,6), (18,13), (45,5),
@@ -657,6 +735,12 @@ final class JunqiGameTests: XCTestCase {
             (36,32), (17,21), (32,27), (21,27), (31,32), (7,13), (32,27), (13,17), (27,23),
             (17,21), (23,17), (21,16), (17,16)
         ]
+        if blockedRegiment {
+            // Swap the regiment on 9 with the mine on 4. Play on the other
+            // wing so that the mine and the flag on 3 keep the regiment boxed in.
+            armies[1].swapAt(0, 5)
+            moves.replaceSubrange(41...43, with: [(13,14), (32,14), (14,13)])
+        }
         var game = JunqiGame(variant: .hidden)
         for (seat, army) in armies.enumerated() {
             XCTAssertTrue(game.play(.deploy(army), by: seat))
@@ -664,7 +748,11 @@ final class JunqiGameTests: XCTestCase {
         for (from, to) in moves {
             XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
         }
-        game = try roundTrip(game)
+        return try roundTrip(game)
+    }
+
+    private func checkLastMover(_ position: JunqiGame) throws {
+        var game = position
         let view = try roundTrip(game.view(for: 1))
         XCTAssertEqual(view.pieces[11]?.rank, .bomb)
         XCTAssertEqual(view.possibleRanks()[16], [.division, .division, .army, .commander])

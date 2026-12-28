@@ -35,14 +35,16 @@ extension JunqiView {
                 intruders.insert(p)
             }
         }
-        // In a duel, losing our last mobile unit loses on the opponent's
-        // reply. They must still have a move, or we win by immobilizing them
-        // first. Check only mobility guaranteed by the public history.
-        func hasCertainReply(from: Int, to: Int, removesDefender: Bool) -> Bool {
+        // A mobile rank can be boxed in, or freed by vacating the origin.
+        // Check our actual legal moves on the resulting board. The opponent
+        // must still have a reply, or we win by immobilizing them first.
+        func losesMobility(from: Int, to: Int, occupant: JunqiPiece?) -> Bool {
             var position = pieces
             position[from] = nil
-            if removesDefender { position[to] = nil }
-            for p in rivals where p != to && !options[p].isEmpty && options[p].allSatisfy(\.mobile) {
+            position[to] = occupant
+            if canPlay(seat, on: position) { return false }
+            for p in rivals where position[p]?.owner == 1 - seat {
+                guard !options[p].isEmpty, options[p].allSatisfy(\.mobile) else { continue }
                 let rank: JunqiRank = options[p].allSatisfy { $0 == .engineer } ? .engineer : .platoon
                 position[p] = JunqiPiece(owner: 1 - seat, rank: rank)
                 if !geometry.targets(from: p, for: 1 - seat, pieces: position).isEmpty { return true }
@@ -53,8 +55,10 @@ extension JunqiView {
         let movers = geometry.points.filter { p in
             pieces[p]?.owner == seat && pieces[p]?.rank?.mobile == true && !geometry.headquarters.contains(p)
         }
-        let lastMover = !team && movers.count == 1 && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
+        let duelContinues = !team && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
+        let flagThreat = duelContinues && intruders.count == 1 ? intruders.first : nil
         var best: JunqiMove?
+        var bestDefendsFlag = false
         var forcedLoss: JunqiMove?
         var top = Int.min
         for from in movers {
@@ -77,11 +81,18 @@ extension JunqiView {
                     case .defenderWins: exchange -= rank.material
                     }
                 }
-                if lastMover, !defenders.contains(.flag),
-                   (!defenders.isEmpty && wins == 0) || geometry.headquarters.contains(to),
-                   hasCertainReply(from: from, to: to, removesDefender: stops == defenders.count) {
-                    forcedLoss = action
-                    continue
+                if duelContinues, !defenders.contains(.flag),
+                   (!defenders.isEmpty && wins == 0) || geometry.headquarters.contains(to) {
+                    // Reject a move only if every possible battle outcome
+                    // strands our army. Headquarters immobilize even a winner.
+                    var occupants: [JunqiPiece?] = []
+                    if defenders.isEmpty || wins > 0 { occupants.append(pieces[from]) }
+                    if stops > wins { occupants.append(nil) }
+                    if stops < defenders.count { occupants.append(pieces[to]) }
+                    if occupants.allSatisfy({ losesMobility(from: from, to: to, occupant: $0) }) {
+                        forcedLoss = action
+                        continue
+                    }
                 }
                 let count = max(1, defenders.count)
                 let survival = defenders.isEmpty ? 100 : wins * 100 / count
@@ -131,7 +142,15 @@ extension JunqiView {
                 let stalled = team ? -30 * before : 0
                 value += (advance * survival + stalled * (100 - survival)) / 100
                 if reversedRecentMove(from: from, to: to) { value -= team ? 160 : 180 }
-                if value > top { top = value; best = action }
+                // A certain flag capture returns above. Otherwise prefer
+                // stopping a direct attack against every plausible rank.
+                let defendsFlag = to == flagThreat && stops == defenders.count
+                    && defenders.allSatisfy(\.mobile)
+                if defendsFlag != bestDefendsFlag ? defendsFlag : value > top {
+                    top = value
+                    best = action
+                    bestDefendsFlag = defendsFlag
+                }
             }
         }
         return Task.isCancelled ? nil : (best ?? forcedLoss)
