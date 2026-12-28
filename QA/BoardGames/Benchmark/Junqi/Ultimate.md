@@ -19,7 +19,7 @@ each using its own view. All reference players use `229a151`.
 | [Team Open](TeamOpen.md#paired-validation-of-b425203) | `b425203` | 128 | 62.11% (56.25–67.97) | 85.94% (81.64–89.84) | 203 / 1,061 / 4,873 |
 | [Hidden](Duels.md#hidden-recapture-threshold-at-9f43acf) | `9f43acf` | 128 | 55.27% (49.61–60.74) | 87.30% (83.59–90.82) | 59.5 / 130 / 320 |
 | [Open](Duels.md) | `42fb5e5` | 128 | 72.27% (66.80–77.54) | 93.75% (91.02–96.48) | 162 / 290 / 893 |
-| [Flip](Flip.md#fresh-comparison-after-the-revision) | `99539b6` | 1,024 | 52.34% (50.56–54.13) | 62.30% (60.40–64.16) | 7.57 / 34.22 / 153 |
+| [Flip](Flip.md#locked-validation-repeat) | `0c03524` | 1,024 | 52.34% (50.56–54.13) | 62.30% (60.40–64.16) | 7.11 / 32.17 / 95 |
 
 Four variants reached both point targets. Team Hidden's interval against
 Ultimate includes values below 55%. Hidden's interval also includes 50%.
@@ -51,7 +51,7 @@ concurrent load on a Mac. None of the matches estimates human difficulty.
 
 ## Final regression checks
 
-The last gameplay change was `99539b6`. The four earlier rows use
+The last gameplay change was `0c03524`. The four earlier rows use
 previously frozen results. The final report revalidated all 2,048 prior
 records and 86,838 decision logs. A separate repeat used the first
 deployment per mode against both opponents in both seats. All 16 game
@@ -63,7 +63,7 @@ all five modes and matched 500 decisions by the active policies. The
 sampled deployments. The default tactical suite passed all 30 Hidden
 and 49 team and Flip positions. The subsequent changes affect only
 the opt-in Flip finish, its tests, the benchmark scheduler and documentation.
-The final Junqi and benchmark Release packages passed 99 and 35 tests.
+The final Junqi and benchmark Release packages passed 100 and 35 tests.
 All 24 Python checks ran with both dedicated match binaries. They cover
 background signals and a worker failure during replay validation. No
 rules or information discrepancies were observed.

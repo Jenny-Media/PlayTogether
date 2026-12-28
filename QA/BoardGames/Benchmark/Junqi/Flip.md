@@ -1,6 +1,6 @@
 # Phase 7 Junqi Flip
 
-The local candidate at `99539b6` is opt-in through the benchmark driver.
+The local candidate at `0c03524` is opt-in through the benchmark driver.
 The app continues to use the existing policies at every level. The frozen
 opponents are the unmodified Swift sources at `229a151`. Neither model
 weights nor an external engine are needed for Flip.
@@ -27,8 +27,9 @@ weights nor an external engine are needed for Flip.
   ordinary attack route can risk exposing our own flag as the single
   losing draw. Its probability counts against the move. The player still
   gets a reply after a favorable draw. We never apply this exception to
-  an attack on our exposed flag. Within the horizon, omit root positional
-  bonuses and repetition costs even for the initial fallback.
+  an attack on our exposed flag. Keep positional preferences for the
+  fallback and shorter iterations. Omit root bonuses and repetition
+  costs from the score when the iteration reaches the last ply.
 - Favor stations covered by friendly pieces. Penalize nearby unguarded
   stations and open approaches through camps. After the initial pass,
   compare up to four reveal sites and all remaining visible moves at
@@ -130,9 +131,9 @@ lost immediately on station 5. All 2,024 last moves after the other
 attacking from that station exceeded the expected loss. A safe move
 existed on the other flank.
 
-Whenever the remaining turns fit the search horizon, the revised policy
-disables the risky exception and removes root bonuses and repetition
-costs, including before the first refinement. It chose 34→29 at nominal,
+When the remaining turns fit the search horizon, `99539b6` disabled
+the risky exception and removed root bonuses and repetition costs
+even before the first refinement. It chose 34→29 at nominal,
 serious and critical budgets. None of 2,160 replies could win immediately.
 The new regression compares the card outcomes, checks the fallback and
 tests the complete choice under each budget. Opening work assertions now
@@ -146,8 +147,7 @@ The earlier moves and work counts matched in every replayed game.
 
 Seeds 40,001–41,024 gave 1,024 distinct decks, disjoint from both the
 earlier validation and the 640 development decks. The same paired method
-ran with 12 workers on arm64 macOS. The scores below supersede the first
-comparison for the current candidate.
+ran with 12 workers on arm64 macOS. These are the results at `99539b6`.
 
 | Opponent | Wins / draws / losses | Score | 95% interval | Seat 0 / 1 | Median / p95 / max ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -169,6 +169,40 @@ The search examined 59,984,684 root reveal branches. Reversing the
 remaining deck changed 4,092 of the 4,096 middle positions' underlying
 deals. All decisions and work counts matched. The same 18 tactics,
 216 cutoffs and 64 equivalent searches passed.
+
+## Fallback correction at `0c03524`
+
+Removing the repetition cost before refinement could turn a draw into
+a loss with four plies left. In a fully revealed position, 16→11 tied
+with 18→13 in the initial pass. The first move in board order repeated
+an unrelated maneuver. After 9→13 the opposing commander in camp could
+take the flag on the last ply after all 49 defenses.
+
+The correction retains the earlier ordering whenever the completed
+iteration stops short of the limit. Root costs drop out of the score
+at the limit, with ties keeping the order from the preceding pass.
+The restriction on risky reveals still applies before refinement.
+The corrected search chose 18→13 at nominal, serious and critical power.
+Against all 39 replies it found a defense and all 1,523 ensuing final
+moves drew. The three-ply regression still produced 34→29.
+
+### Locked validation repeat
+
+At `0c03524`, repeating all 4,096 games on 40,001–41,024 changed
+22 histories among the 79 games reaching the last seven plies.
+All outcomes matched `99539b6`, as did the 2,048 control games.
+The scores and intervals remain 52.34% (50.56–54.13%) against
+Ultimate and 62.30% (60.40–64.16%) against Expert. This repeat adds
+no independent deals. For the earlier 42,001–43,024 batch we also
+replayed the 103 pairs that reached the affected turns. Nine histories
+changed relative to `85217d6`, again without changing any results.
+
+The referee reproduced all 187,892 plies of the full repeat. All
+94,095 inventories and selected transitions matched, with 59,984,713
+root reveal branches. The 4,096 middle decisions and work counts
+repeated exactly when the remaining deck was reversed. All 18 tactical
+positions and 216 cutoffs passed. Median, p95 and maximum thinking
+times in the full repeat were 7.11, 32.17 and 95.16 ms on the Mac.
 
 ### Reproduction
 
