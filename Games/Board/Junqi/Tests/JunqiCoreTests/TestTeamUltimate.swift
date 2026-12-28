@@ -301,6 +301,15 @@ final class TeamUltimateTests: XCTestCase {
         XCTAssertNil(answer)
     }
 
+    func testRefinementReservesTimeWithinEachThermalDeadline() {
+        let states = [ProcessInfo.ThermalState.nominal, .nominal, .serious, .critical]
+        for (i, state) in states.enumerated() {
+            let budget = PracticeBudget(thermalState: state, lowPower: i == 1)
+            XCTAssertEqual(TeamUltimate.refinementTime(budget), .milliseconds([7_000, 3_500, 1_750, 875][i]))
+            XCTAssertLessThan(TeamUltimate.refinementTime(budget), .milliseconds(budget.limit(8_000)))
+        }
+    }
+
     func testExpiryUsesNoDrawAndCancellationSuppressesTheFallback() async throws {
         let view = try opening().view(for: 0)
         let prototype = try XCTUnwrap(TeamUltimate(view: view))

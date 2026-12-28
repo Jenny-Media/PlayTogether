@@ -9,6 +9,12 @@ struct TeamUltimate {
         max(16, budget.limit(32))
     }
 
+    /// Allow the final step, unwinding and the caller's projection time
+    /// to fit inside the outer deadline, even after a scheduling delay.
+    static func refinementTime(_ budget: PracticeBudget) -> Duration {
+        .milliseconds(budget.limit(7_000))
+    }
+
     struct Decision: Equatable {
         let move: JunqiMove
         let completedDeals: Int
@@ -29,6 +35,8 @@ struct TeamUltimate {
     /// finished rotations for all candidates can replace the incumbent.
     func choose<R: RandomNumberGenerator>(using rng: inout R, budget: PracticeBudget = PracticeBudget(),
                                           maxTransitions: Int = .max) -> Decision? {
+        let cutoff = ContinuousClock.now.advanced(by: Self.refinementTime(budget))
+        func stopped() -> Bool { budget.shouldStop || ContinuousClock.now >= cutoff }
         guard !Task.isCancelled, let fallback = view.computerMove(difficulty: .expert) else { return nil }
         var best = fallback
         var completed = 0, work = 0
@@ -61,7 +69,7 @@ struct TeamUltimate {
             // attacked. Keep it sheltered until a comparison finishes.
             best = .move(from: from, to: camp)
         }
-        guard maxTransitions > 0, !budget.shouldStop else { return decision() }
+        guard maxTransitions > 0, !stopped() else { return decision() }
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
         let priorities = moves.map { plan?.priority($0) ?? 0 }
         var scores = Array(repeating: 0, count: moves.count)
@@ -73,12 +81,12 @@ struct TeamUltimate {
             var line = world
             var action = move
             for step in ply..<4 {
-                guard work < maxTransitions, !budget.shouldStop, let actor = line.turn,
+                guard work < maxTransitions, !stopped(), let actor = line.turn,
                       line.play(action, by: actor) else { return nil }
                 work += 1
                 if line.result != nil { return value(of: line, urgent: urgent) }
                 if step == 3 { return value(of: line, urgent: urgent) + priority }
-                guard work < maxTransitions, !budget.shouldStop, let next = line.turn else { return nil }
+                guard work < maxTransitions, !stopped(), let next = line.turn else { return nil }
                 let response: TeamReply = step == 1 ? .partner : .opponent
                 let replies = TeamReply.moves(in: line.view(for: next), model: urgent ? nil : response)
                 guard let first = replies.first else { return nil }
@@ -109,14 +117,14 @@ struct TeamUltimate {
         let limit = Self.dealLimit(budget)
         for index in 0..<limit {
             let flag = flags.count == 2 ? flags[index % 2] : nil
-            guard work < maxTransitions, !budget.shouldStop else { break }
+            guard work < maxTransitions, !stopped() else { break }
             // Try each defender rank once. Some locally supported ranks
             // have no legal completion. Spend that draw on a normal world.
             var sample: JunqiSimulator?
             if index < probes.count {
                 sample = probes[index].sample(using: &rng, budget: budget, partnerFlagAt: flag)
             }
-            guard !budget.shouldStop,
+            guard !stopped(),
                   let world = sample ?? model.sample(using: &rng, budget: budget, partnerFlagAt: flag) else {
                 break
             }
@@ -126,7 +134,7 @@ struct TeamUltimate {
                 }
                 scores[i] += score
             }
-            guard !budget.shouldStop else { break }
+            guard !stopped() else { break }
             if let guardMove = defense, !guardMove.pending.isEmpty,
                let rank = world.view(for: guardMove.owner).pieces[guardMove.target]?.rank {
                 defense?.pending.remove(rank)
