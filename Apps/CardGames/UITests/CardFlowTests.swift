@@ -399,6 +399,73 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(cards.count, 19)
     }
 
+    func testRaisedCornerTapAndSwipeFollowVisibleFace() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let cards = hand(in: app)
+        XCTAssertEqual(cards.count, 20)
+        let card = app.buttons[cards.element(boundBy: 4).identifier]
+        let next = app.buttons[cards.element(boundBy: 5).identifier]
+        let width = card.frame.height / 1.4
+        let overlap = width - card.frame.width
+        guard overlap > 5 else { throw XCTSkip("Requires overlapping cards") }
+        card.tap()
+        XCTAssertTrue(card.isSelected)
+        let corner = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: card.frame.maxX + overlap * 0.65, dy: card.frame.minY + 8))
+        capture("raised-corner")
+        corner.tap()
+        XCTAssertFalse(card.isSelected || next.isSelected)
+        XCTAssertFalse(play.isEnabled)
+        card.tap()
+        XCTAssertTrue(play.isEnabled)
+        corner.press(forDuration: 0.15, thenDragTo: corner.withOffset(CGVector(dx: 0, dy: -80)))
+        XCTAssertTrue(card.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(next.exists)
+    }
+
+    func testOverflowingHandScrollsWithoutPlayingAndRetainsPlayButton() throws {
+        let app = launch("en", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        guard app.frame.width < 500 else { throw XCTSkip("Exercises a compact phone's scrolling rack") }
+        app.buttons["card-choose"].tap()
+        app.buttons["game-guandan"].tap()
+        if !app.buttons["card-practice"].isHittable { app.swipeUp() }
+        app.buttons["card-practice"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let cards = hand(in: app)
+        let summary = app.staticTexts["family-selection"]
+        XCTAssertEqual(cards.count, 27)
+        XCTAssertEqual(summary.label, "Select cards, then tap Play.")
+        XCTAssertTrue(summary.isHittable)
+        let first = cards.element(boundBy: 0)
+        let last = cards.element(boundBy: 26)
+        let initial = first.frame.minY
+        swipe(cards.element(boundBy: 16), up: -200)
+        XCTAssertGreaterThan(first.frame.minY, initial + 40)
+        XCTAssertTrue(first.isHittable)
+        capture("overflow-first-row")
+        swipe(cards.element(boundBy: 10), up: 210)
+        XCTAssertEqual(cards.count, 27)
+        XCTAssertTrue(summary.isHittable && last.isHittable)
+        XCTAssertFalse(play.isEnabled)
+        capture("overflow-last-row")
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        cards.element(boundBy: 21).coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.15, thenDragTo: cards.element(boundBy: 23).coordinate(withNormalizedOffset: middle))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 3)
+        app.buttons["family-clear"].tap()
+        last.tap()
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        XCTAssertEqual(cards.count, 26)
+    }
+
     func testDragOpeningCardUndoAndDropSelectedPair() {
         let app = launch(arguments: ["--opening-pair"])
         app.buttons["card-practice"].tap()

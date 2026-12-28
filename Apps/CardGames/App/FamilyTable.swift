@@ -65,18 +65,20 @@ struct FamilyTable: View {
     let submit: (CardAction) -> Void
     @State private var selection = [Int]()
     @State private var passHint = false
-    @State private var readyToRelease = false
+    @State private var interaction = HandInteraction()
+    @State private var handScroll = HandScroll()
     @State private var choosingPlay = false
     @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo: .subheadline) private var seatWidth: CGFloat = 92
     private var t: ChineseCards.Table { player.table }
     private var active: Bool { ready && player.canAct }
     private var arranging: Bool { t.stage == .arrange }
+    private var selected: [Int] { interaction.draft ?? selection }
     private var choice: CardAction {
         switch t.stage {
-        case .arrange: .arrange(selection)
-        case .bury: .bury(selection)
-        default: .play(selection)
+        case .arrange: .arrange(selected)
+        case .bury: .bury(selected)
+        default: .play(selected)
         }
     }
 
@@ -274,16 +276,9 @@ struct FamilyTable: View {
 
     private func privateArea(size: CGSize) -> some View {
         VStack(spacing: 0) {
-            ScrollView {
+            HandScrollView(sizes: $handScroll) {
                 VStack(spacing: 10) {
-                    if arranging && phase == .active { rows(selection) }
-                    if active && phase == .active && (t.stage == .climb || t.stage == .trick) {
-                        selectionSummary
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(selection.isEmpty ? Color.white.opacity(0.82) : gold)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("family-selection")
-                    }
+                    if arranging && phase == .active { rows(selected) }
                     if phase == .active {
                         if player.hand.isEmpty && t.stage == .compare {
                             HStack {
@@ -293,13 +288,24 @@ struct FamilyTable: View {
                             rack(size: size)
                         }
                     }
-                    if active && arranging && selection.count == 13 && !player.accepts(choice) { Text("后一道不能弱于前一道。") }
+                    if active && arranging && selected.count == 13 && !player.accepts(choice) { Text("后一道不能弱于前一道。") }
                 }.padding(12).frame(maxWidth: 920).frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
-            .scrollBounceBehavior(.basedOnSize).privacySensitive()
+            .privacySensitive()
+            if active && phase == .active && (t.stage == .climb || t.stage == .trick) {
+                selectionSummary
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(selected.isEmpty ? Color.white.opacity(0.82) : gold)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.horizontal, 8)
+                    .privacySensitive()
+                    .accessibilityIdentifier("family-selection")
+            }
             if active {
                 controls
+                    .disabled(interaction.isActive)
                     .buttonStyle(TableActionStyle())
                     .tint(gold)
                     .padding(10)
@@ -321,9 +327,12 @@ struct FamilyTable: View {
     }
 
     private var selectionSummary: Text {
-        if readyToRelease { return Text("松开出牌") }
-        if passHint { return Text("不出") }
-        if selection.isEmpty { return Text("轻点或横滑选牌，上滑或点“出牌”") }
+        if interaction.ready { return Text("松开出牌") }
+        if passHint && !interaction.isActive { return Text("不出") }
+        let selection = selected
+        if selection.isEmpty {
+            return handScroll.overflows ? Text("横滑选牌，点“出牌”") : Text("轻点或横滑选牌，上滑或点“出牌”")
+        }
         if t.stage == .trick {
             return player.accepts(choice) ? Text("\(selection.count) 张") : Text("不能这样出牌")
         }
@@ -352,10 +361,10 @@ struct FamilyTable: View {
         return HandRack(position: player, cards: order, width: min(896, max(1, size.width - 24)),
                         heightLimit: limit, prefix: "family", label: spokenCard,
                         selection: Binding(get: { selection }, set: { selection = $0; passHint = false }),
+                        interaction: $interaction,
                         canSelect: active && [.climb, .trick, .arrange, .bury].contains(t.stage),
-                        canSwipe: active && playStage,
-                        accepts: { player.accepts(.play($0)) }, play: playCards,
-                        preview: { _, _, ready in readyToRelease = ready })
+                        canSwipe: active && playStage && !handScroll.overflows,
+                        accepts: { player.accepts(.play($0)) }, play: playCards)
             .id(t.number)
     }
 
@@ -417,11 +426,12 @@ struct FamilyTable: View {
     private var playButton: some View {
         let options = player.declarations(for: selection)
         return Button {
+            guard !interaction.isActive else { return }
             if case .play(let cards) = choice { playCards(cards) }
             else { send(choice) }
         } label: {
             if arranging { Text("确认摆牌") }
-            else if t.stage == .bury { Text("扣底 \(selection.count)/8") }
+            else if t.stage == .bury { Text("扣底 \(selected.count)/8") }
             else { Text("出牌") }
         }
         .disabled(!player.accepts(choice))
@@ -467,7 +477,7 @@ struct FamilyTable: View {
     }
 
     private func reset() {
-        readyToRelease = false
+        interaction = HandInteraction()
         choosingPlay = false
         selection.removeAll()
         passHint = false

@@ -2082,6 +2082,20 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "遊戲語言可以和裝置語言不同。你可以隨時在首頁更改。" } }
       }
     },
+    "手牌需要上下滚动时，请选好牌再点“出牌”。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "If you need to scroll through your hand, select your cards and tap Play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Si tienes que desplazarte para ver tu mano, elige las cartas y toca Jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "手牌需要上下捲動時，請選好牌再點「出牌」。" } }
+      }
+    },
+    "横滑选牌，点“出牌”": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Select cards, then tap Play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige cartas y toca Jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "橫滑選牌，點「出牌」" } }
+      }
+    },
     "轻点或横滑选牌，上滑或点“出牌”": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Tap or slide to select. Swipe up or tap Play." } },

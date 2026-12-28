@@ -16,9 +16,11 @@ final class HandRackTests: XCTestCase {
             [53, 52, 40, 27, 14, 39, 0, 13, 26, 25, 12, 38, 50, 49, 9, 63, 47, 34, 33, 20, 45, 44, 31, 18, 4, 29, 15]
         ]
         for cards in examples {
+            // Render the same faces without the UIKit gesture surface, which ImageRenderer cannot draw.
             let rack = HandRack(position: 0, cards: cards, width: 351, heightLimit: 322,
                                 prefix: "test", label: { String($0) }, selection: .constant([47, 34]),
-                                canSelect: true, canSwipe: true, accepts: { _ in true }, play: { _ in })
+                                interaction: .constant(HandInteraction()), canSelect: false, canSwipe: false,
+                                accepts: { _ in true }, play: { _ in })
                 .padding(12)
                 .background(Color.tableGreen)
             let renderer = ImageRenderer(content: rack)
@@ -80,6 +82,64 @@ final class HandRackTests: XCTestCase {
                         playable: Bool = true) -> HandStroke {
         HandStroke(row: [4, 58, 9, 63, 12], index: index, original: selection, step: 32, startX: 16,
                    translation: CGSize(width: dx, height: dy), allowsPlay: playable)
+    }
+
+    func testOverflowDependsOnActualPaneAndCanGoAway() {
+        var scroll = HandScroll()
+        XCTAssertTrue(scroll.overflows)
+        scroll.content = 537
+        scroll.viewport = 344
+        XCTAssertTrue(scroll.overflows)
+        scroll.viewport = 537
+        XCTAssertFalse(scroll.overflows)
+        scroll.viewport = 344
+        scroll.content = 320
+        XCTAssertFalse(scroll.overflows)
+    }
+
+    func testRaisedAndLowerExposedCornersHitTheirVisibleCards() {
+        let row = Array(0..<10)
+        let rows = HandRows(row, capacity: 10)
+        let layout = HandLayout(rows: rows, available: 366, heightLimit: nil, accessibility: false)
+        let edge = 4 * layout.step + layout.width - 8
+        let upper = CGPoint(x: edge, y: 8)
+        let lower = CGPoint(x: edge, y: layout.height + 8)
+        XCTAssertEqual(layout.hit(upper, row: row, selected: [4]), 4)
+        XCTAssertEqual(layout.hit(lower, row: row, selected: [5, 6]), 4)
+        XCTAssertEqual(layout.hit(upper, row: row, selected: [4, 5]), 5)
+        XCTAssertEqual(layout.hit(CGPoint(x: edge, y: 40), row: row, selected: [4]), 5)
+        XCTAssertNil(layout.hit(upper, row: row, selected: []))
+    }
+
+    func testDiagonalDropShowsOnlyOriginalPayloadAndRestoresRangeOnExit() {
+        var crossing = stroke(85, -4, index: 0)
+        crossing.translation.height = -130
+        let rack = HandInteraction(stroke: crossing, targetingTable: false, accepts: { _ in true })
+        XCTAssertEqual(rack.draft, [4, 58, 9, 63])
+        XCTAssertFalse(rack.ready)
+        let table = HandInteraction(stroke: crossing, targetingTable: true, accepts: { $0 == [4] })
+        XCTAssertEqual(table.draft, [4])
+        XCTAssertTrue(table.ready)
+        XCTAssertEqual(HandInteraction(stroke: crossing, targetingTable: false, accepts: { _ in true }), rack)
+        let pair = stroke(-65, 0, selection: [4, 58])
+        XCTAssertEqual(pair.selection, [])
+        XCTAssertEqual(HandInteraction(stroke: pair, targetingTable: true, accepts: { _ in true }).draft, [4, 58])
+    }
+
+    func testLiveSelectionAndActionLockTrackReversalThroughEmptyDraft() {
+        let saved = [4]
+        var drag = stroke(65, 0, selection: saved)
+        var draft = HandInteraction(stroke: drag, targetingTable: false, accepts: { _ in true })
+        XCTAssertTrue(draft.isActive)
+        XCTAssertEqual(draft.draft, [4, 58, 9, 63])
+        drag.translation.width = 4
+        draft = HandInteraction(stroke: drag, targetingTable: false, accepts: { _ in true })
+        XCTAssertEqual(draft.draft, [4, 58])
+        let removing = stroke(40, 0, index: 0, selection: saved)
+        draft = HandInteraction(stroke: removing, targetingTable: false, accepts: { _ in true })
+        XCTAssertTrue(draft.isActive)
+        XCTAssertEqual(draft.draft, [])
+        XCTAssertFalse(HandInteraction().isActive)
     }
 
     func testStrokeLocksAxisAndShrinksOnBacktrack() {

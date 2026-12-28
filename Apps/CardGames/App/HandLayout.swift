@@ -53,10 +53,45 @@ struct HandLayout: Equatable {
         lift = min(19, width * 0.27)
         step = min(width * 1.1, (room - width) / max(1, columns - 1))
     }
+
+    /// Resolve the topmost painted card, including the exposed corners above
+    /// and below its neighbours. The point is relative to the row's lift area.
+    func hit(_ point: CGPoint, row: [Int], selected: [Int]) -> Int? {
+        row.indices.reversed().first { index in
+            let y = selected.contains(row[index]) ? 0 : lift
+            let frame = CGRect(x: CGFloat(index) * step, y: y, width: width, height: height)
+            return frame.contains(point)
+        }
+    }
 }
 
-/// A swipe is committed only on release. Once a drag starts selecting,
-/// bending it upwards cannot turn it into a play.
+/// Both sizes come from the actual scroll pane, including padding, text and controls.
+struct HandScroll: Equatable {
+    var content: CGFloat = 0
+    var viewport: CGFloat = 0
+    var overflows: Bool { viewport <= 0 || content <= 0 || content > viewport + 0.5 }
+}
+
+/// The rack, status and actions all read the same provisional selection.
+/// A direct drop uses the original card or group, even after crossing a row.
+struct HandInteraction: Equatable {
+    var draft: [Int]?
+    var ready = false
+    var isActive: Bool { draft != nil }
+
+    init() {}
+
+    init(stroke: HandStroke, targetingTable: Bool, accepts: ([Int]) -> Bool) {
+        if targetingTable || (stroke.mode == .play && stroke.startedOnPlay) {
+            draft = stroke.play
+            ready = (targetingTable || stroke.reachedRelease) && accepts(stroke.play)
+        } else {
+            draft = stroke.selection
+        }
+    }
+}
+
+/// The axis is fixed until release. Big Two also has an explicit drop target.
 struct HandStroke: Equatable {
     enum Mode { case select, play, ignore }
     static let minimumDistance: CGFloat = 12
@@ -87,8 +122,9 @@ struct HandStroke: Equatable {
     }
 
     var source: Int { row[index] }
+    var startedOnPlay: Bool { original.isEmpty || original.contains(source) }
     var reachedRelease: Bool {
-        mode == .play && -translation.height >= 48 && (original.isEmpty || original.contains(source))
+        mode == .play && -translation.height >= 48 && startedOnPlay
     }
     var play: [Int] { original.contains(source) ? original : [source] }
     var selection: [Int] {

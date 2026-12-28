@@ -319,6 +319,7 @@ struct CardRules: View {
                     }
                     Section("理牌") {
                         Text("轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以拖到桌上或点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
+                        Text("手牌需要上下滚动时，请选好牌再点“出牌”。")
                     }
                 } else {
                     Section("玩法") { Text(game.details).accessibilityIdentifier("card-details") }
@@ -328,6 +329,7 @@ struct CardRules: View {
                                 Text("轻点或按摆牌顺序横滑选牌，点“确认摆牌”提交。")
                             } else {
                                 Text("轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以点“出牌”。")
+                                Text("手牌需要上下滚动时，请选好牌再点“出牌”。")
                             }
                         }
                     }

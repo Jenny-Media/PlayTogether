@@ -31,6 +31,7 @@ private struct BigTwoSurface: View {
     @State private var order = CardHand<PlayingCard>()
     @State private var drag: BigTwoDrag?
     @State private var dropFrame = CGRect.zero
+    @State private var handScroll = HandScroll()
     @State private var passHint = false
     @State private var cue = TableCue(.card)
     @Environment(\.scenePhase) private var phase
@@ -60,7 +61,7 @@ private struct BigTwoSurface: View {
                     pane { publicArea(width: $0) }
                         .overlay { dragPreview(faceDown: true).clipped() }
                 } secondary: {
-                    pane { personalArea(width: $0) }
+                    pane(containsHand: true) { personalArea(width: $0) }
                         .overlay { dragPreview().clipped() }
                 }
                 .arrangementViewStyle(.split)
@@ -104,11 +105,11 @@ private struct BigTwoSurface: View {
         if size.width >= 640 && size.width > size.height * 1.18 {
             HStack(spacing: 0) {
                 pane { publicArea(width: $0) }
-                pane { personalArea(width: $0) }
+                pane(containsHand: true) { personalArea(width: $0) }
             }
             .overlay { dragPreview() }
         } else {
-            pane { width in
+            pane(containsHand: true) { width in
                 VStack(spacing: 12) {
                     publicArea(width: width)
                     personalArea(width: width)
@@ -118,16 +119,16 @@ private struct BigTwoSurface: View {
         }
     }
 
-    private func pane<Content: View>(@ViewBuilder content: @escaping (CGFloat) -> Content) -> some View {
+    private func pane<Content: View>(containsHand: Bool = false,
+                                     @ViewBuilder content: @escaping (CGFloat) -> Content) -> some View {
         GeometryReader { geometry in
             let width = max(1, min(800, geometry.size.width - 24))
-            ScrollView {
+            HandScrollView(sizes: containsHand ? $handScroll : .constant(HandScroll())) {
                 content(width)
                     .frame(width: width)
                     .frame(maxWidth: .infinity, minHeight: max(0, geometry.size.height - 12))
                     .padding(.vertical, 6)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -138,7 +139,7 @@ private struct BigTwoSurface: View {
     }
 
     private var drop: DropStatus {
-        guard canPlay && view.canAct && phase == .active else { return .inactive }
+        guard canPlay && view.canAct && phase == .active && !handScroll.overflows else { return .inactive }
         guard let drag else { return .available }
         guard drag.legal(in: view, hand: hand, canPlay: canPlay) else { return .invalid }
         return drag.armed || dropFrame.contains(drag.location) ? .targeted : .available
@@ -162,6 +163,7 @@ private struct BigTwoSurface: View {
                     }
                 }
                 BigTwoHand(view: view, width: width, canPlay: canPlay && view.canAct,
+                           scrolls: handScroll.overflows,
                            hand: Binding(get: { hand }, set: { order = $0 }),
                            passHint: $passHint, sounds: $sounds, drag: $drag, dropFrame: dropFrame, play: play)
             }

@@ -109,11 +109,15 @@ Small hands show the full faces. Longer hands overlap in straight rows
 that fit the available pane. Tap to select or deselect a card, or slide
 across a row to select several. Starting on a raised card deselects the
 range. Reverse direction before lifting your finger to shorten the range.
+The highlighted cards and the combination update together while you slide.
+Lift your finger before using the action buttons.
 
 On your turn, swipe up on a selected card and release to play the group.
 With no selection, swipe up on one card to play it alone. Pull back before
 release to cancel. You can also tap **Play**. The same rules apply either
 way, including the choice of declaration for a Guan Dan wildcard play.
+When the hand area needs scrolling, vertical swipes scroll the table.
+Select the cards and tap **Play** in that layout.
 
 In Chinese Poker, select in placement order and confirm the layout.
 In Tractor, confirm the eight cards to bury. Swiping never confirms either
@@ -125,7 +129,9 @@ own actions.
 [Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.
 The first play must include 3♦.
 
-Big Two also accepts a direct drop on the table. Hint suggests a legal play or pass.
+When the hand fits, Big Two also accepts a direct drop on the table.
+Inside the drop target, the hand highlights just the card or selected group
+that will be played. Hint suggests a legal play or pass.
 Use Quick Undo within 2.5 seconds, or 5 with VoiceOver, to cancel a play
 or pass. The game only sends it after that window. Back, leaving the
 foreground or a room revision change cancels an unsent play. On a folded
