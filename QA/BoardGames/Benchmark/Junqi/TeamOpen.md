@@ -192,3 +192,75 @@ none over eight. The searches simulated 145,909,566 moves. One worker
 repeated 128 middle decisions and the ten slowest decisions. Every
 move and work count matched. The middle decisions had a median of
 145 ms. The slowest repeat took 3,680 ms.
+
+## Interrupted defenses at `d1e18c9`
+
+A short sample can omit the enemy rank that distinguishes two defenses.
+Before taking the first draw, both team policies now prefer the capture
+that stops the most supported attacking ranks, including trades. Keep
+that move until the distinguishing ranks have appeared or the regular
+sample limit has been reached. When only one unit can move and there
+is no interception, start with a reachable camp if available.
+
+At ply 213 of the engineer case, moving the brigade from 137 to 154
+allowed the opponent to win after every one of 62 partner responses
+on an indistinguishable deployment. The division from 171 was safe.
+At ply 133 of the rear defense, the regiment from 155 could lose after
+all 42 responses, while the bomb from 120 protected the flag. Expiring
+the one-second critical budget after four samples in the first case and
+one sample in the second reproduced the failures. Both revised decisions
+held the defense under the same interruptions.
+
+Per team mode the tactical driver checks 648 early interceptions and
+120 early survival cutoffs. Team Open also covers the previous double
+headquarters defense at zero work. An instrumented search checked every
+distinct published decision, including the initial move, on 480
+combinations of mode, rotated position and search stream. No tested
+choice missed the host's tactical requirement.
+
+The driver passed 40/40 mandatory positions, 13,520 equivalent layouts
+and 11/11 defenses in Team Open. Team Hidden passed 40/40, 19,864
+layouts and 11/11 defenses. Development used the first eight previously
+seen Team Open deals from 49,501. The new comparison used 48,401–48,528,
+128 unique deployments distinct from all 512 archived comparisons.
+
+| Frozen opponent | Wins / draws / losses | Score | Paired 95% interval | Seats 0+2 / 1+3 |
+| --- | ---: | ---: | ---: | ---: |
+| Ultimate | 155 / 0 / 101 | 60.55% | 54.69–66.41% | 57.03% / 64.06% |
+| Expert | 230 / 0 / 26 | 89.84% | 85.94–93.36% | 87.50% / 92.19% |
+
+The point scores passed. The lower end of the Ultimate interval is
+below 55%. Both referees agreed on the moves and results, the separate
+frozen replay verified all 512 outcomes and the evidence check found
+no excluded real ranks. These checks cover the observed games.
+
+The timing requirement missed on one of 24,357 decisions under load.
+At seed 48,459 against Expert, side 1 on ply 173, the measured time
+including projection was 8,000.0125 ms. The search stopped after 29
+complete samples. The first replay returned the same move in 7,521 ms
+with a different work count. We retained that game and its original
+time. The remaining 24,139 searches completed 32 samples, and 217
+decisions took an identified flag.
+
+## Timing reserve
+
+The time check at `8c8d3be` stops team refinement after seven seconds,
+scaled to 3.5 s on low power, 1.75 s under serious heat and 875 ms under
+critical heat. The original outer budget and cancellation checks remain.
+The reserve helps cover setup, finishing the current operation and
+returning a result. Scheduling delays can still exceed a clock budget.
+
+With the combined candidate at `42fb5e5`, a test paused for 895 ms while
+drawing the third sample under critical heat. At all four starting seats
+the search returned the first complete pair before the outer budget
+expired. Cancelling on the first draw or during the third sample
+suppressed the decision in all eight cases.
+
+One critical-heat test under match load stopped after 15 of the requested
+16 samples at ply 213, starting seat 1. The tactical driver rejected the
+incomplete batch. Repeating the choice at 15 samples, one transition short
+of 16 and at 16 samples retained the correct division capture under both
+tested random streams. With the match workers idle the full tactical run
+passed all 40 rotated positions and 11 defenses per mode, including
+13,520 Team Open and 19,864 Team Hidden layouts. Maximum time in the
+critical checks was 314 ms for Team Open and 216 ms for Team Hidden.

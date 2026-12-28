@@ -23,8 +23,15 @@ The [route planner](TeamRoutes.md), [learned replies](TeamReplies.md)
 and [Team Open search](TeamOpen.md) use the same drivers. For Team Open
 use `--team-prototype teamOpen` with the tactical binary and
 `--team-prototype --variant teamOpen` with the Python runner.
-Treat 49,301–49,428, 49,501–49,564, 49,601–49,664, 49,701–49,828 and
-49,851–49,978 as used. Use other seeds for new validation.
+Treat team seeds 48,401–48,528, 49,301–49,428, 49,501–49,564,
+49,601–49,664, 49,701–49,828 and 49,851–49,978 as used.
+
+For [two-player Open and Hidden](Duels.md), build with `--duel-match`.
+Use `--duel-prototype open` or `--duel-prototype hidden` with the ordinary
+tactical binary. Use `--duel-prototype --variant open` or
+`--duel-prototype --variant hidden` with the Python runner and duel
+binary. Reserve 46,101–46,228 and 46,301–46,428 as used along with
+the [earlier batches](Results.md). Use other seeds for new validation.
 
 ## Hidden positions
 

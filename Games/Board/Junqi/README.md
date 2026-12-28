@@ -160,7 +160,7 @@ can return nil. Discard the attempt and never substitute the real layout.
 
 Samples represent possible worlds. Their frequencies are approximate,
 especially after exchanges between concealed pieces. They provide no
-guarantee of optimal play or calibrated probabilities. The current AI
+guarantee of optimal play or calibrated probabilities. The active app
 policies do not use the sampler. Flip has its own reveal inventory, and
 Open already shows all deployed ranks.
 
@@ -187,3 +187,14 @@ The app and the ordinary benchmark still use the existing Ultimate policy.
 
 See [the prototype checks](../../../QA/BoardGames/Benchmark/Junqi/Prototype.md)
 for sampling, limits, commands and tactical results.
+
+## Two-player Ultimate prototypes
+
+The [two-player QA driver](../../../QA/BoardGames/Benchmark/Junqi/Duels.md)
+can call the Open or Hidden search using the acting seat's observation.
+Open reconstructs the entire public game. It checks wins and emergency
+replies before searching deeper. Hidden starts from its deterministic
+tactical move, then compares the legal choices across the same sampled
+deployments. Interrupted batches leave the tactical move in place.
+Use an independent random stream for Hidden. Both policies use the
+shared simulator and remain separate from the app selector.

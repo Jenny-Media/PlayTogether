@@ -117,3 +117,15 @@ the first complete sample pair for each seat. No cancelled search returned
 a move. Expiring the budget during the third sample retained the result
 from the first two. The thermal checks use injected budgets on macOS.
 Phone performance is unmeasured.
+
+## Phase 6 regression
+
+The [early defense change](TeamOpen.md) at `d1e18c9` also applies to
+Team Hidden. We repeated the 49,701–49,828 comparison against both
+opponents. All 512 game histories and all 24,525 move and work counts
+matched this validation exactly, with no new independent observations.
+The scores remained 60.55% against frozen Ultimate and 83.98% against
+Expert. A separate frozen replay verified all outcomes. On a shared Mac
+the median, p95 and maximum were 280, 1,542 and 7,201 ms. A single worker
+repeated 128 middle decisions and the ten slowest ones. Each move and
+work count matched. The slowest repeat took 2,810 ms.
