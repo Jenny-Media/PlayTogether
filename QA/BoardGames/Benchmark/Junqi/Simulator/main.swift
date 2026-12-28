@@ -108,16 +108,23 @@ struct Run {
         // hide a turn error, along with each complete record below.
         func verifyRecords() throws {
             let encode = JSONEncoder(), decode = JSONDecoder()
-            guard try decode.decode(JunqiGame.self, from: encode.encode(old)) == host,
-                  try decode.decode(FrozenJunqi.JunqiGame.self, from: encode.encode(host)) == old else {
-                throw fail("save compatibility")
-            }
-            for viewer in viewers {
-                let v = sim.view(for: viewer)
-                guard try decode.decode(JunqiView.self, from: encode.encode(old.view(for: viewer))) == v,
-                      try decode.decode(FrozenJunqi.JunqiView.self, from: encode.encode(v)) == old.view(for: viewer) else {
-                    throw fail("view history \(String(describing: viewer))")
+            func check<A: Encodable, B: Decodable & Equatable>(_ source: A, against expected: B,
+                                                               _ record: String) throws {
+                let copy: B
+                do {
+                    copy = try decode.decode(B.self, from: encode.encode(source))
+                } catch {
+                    throw fail("\(record) \(error)")
                 }
+                guard copy == expected else { throw fail("\(record) mismatch") }
+            }
+            try check(old, against: host, "save frozen to current")
+            try check(host, against: old, "save current to frozen")
+            for viewer in viewers {
+                let who = viewer.map { "seat \($0)" } ?? "spectator"
+                let v = sim.view(for: viewer), previous = old.view(for: viewer)
+                try check(previous, against: v, "view \(who) frozen to current")
+                try check(v, against: previous, "view \(who) current to frozen")
             }
         }
         while let s = old.turn {

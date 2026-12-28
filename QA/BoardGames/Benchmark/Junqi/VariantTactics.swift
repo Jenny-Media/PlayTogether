@@ -19,6 +19,11 @@ struct VariantCase: Decodable {
             }
             return JunqiPiece(owner: owner, rank: rank)
         }
+        // Validate the imported inventory before using the trusted host
+        // initializer. Subsequent swaps preserve this same multiset.
+        guard JunqiSimulator(variant: variant, startingSeat: start, deck: cards) != nil else {
+            throw Problem("Invalid deck in \(name)")
+        }
         let layouts = armies ?? []
         func restored(_ deal: [JunqiPiece], _ layout: [[JunqiRank]]) -> JunqiGame? {
             var game = JunqiGame(variant: variant, startingSeat: start, deck: deal)
