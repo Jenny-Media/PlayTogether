@@ -140,3 +140,29 @@ or its save to construct a policy input.
 
 The [simulator comparison](../../../QA/BoardGames/Benchmark/Junqi/Simulator/README.md)
 checks the shared rules against the pre-extraction host.
+
+## Sampling concealed deployments
+
+`HiddenInformation(view:)` accepts the active player's projection after
+deployment in Hidden, Team Hidden and Team Open. Construct it once per
+decision. Use `sample(using:nodeLimit:budget:)` for each proposed deal,
+passing a generator independent of the actual deployment and a shared
+decision budget. Each successful call returns a separate simulator. Only
+the current player's projection should reach a policy in that branch.
+
+The model tracks the original 25 slots per army, including casualties.
+It uses movement, surviving and eliminated ranks, and commander disclosures
+to constrain them. In Team Hidden a battle can join two unknown ranks.
+The sampler resolves those dependencies before drawing the remaining
+pieces without replacement. It then replays the deal and checks the
+entire projected history. A cancelled, exhausted or inconsistent request
+can return nil. Discard the attempt and never substitute the real layout.
+
+Samples represent possible worlds. Their frequencies are approximate,
+especially after exchanges between concealed pieces. They provide no
+guarantee of optimal play or calibrated probabilities. The current AI
+policies do not use the sampler. Flip has its own reveal inventory, and
+Open already shows all deployed ranks.
+
+See [the model checks](../../../QA/BoardGames/Benchmark/Junqi/Simulator/Information.md)
+for the independent replay procedure and measured costs.

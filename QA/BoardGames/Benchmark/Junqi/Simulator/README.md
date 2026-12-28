@@ -73,3 +73,10 @@ These checks measure agreement with the frozen rules on the sampled games.
 Errors common to both versions can still escape the comparison. Timings
 depend on machine load and do not measure mobile performance or playing
 strength. No AI policy changes are part of this stage.
+
+## Hidden information
+
+Run `"$out/check" --information` with the same build to verify sampled
+deployments against the independent frozen rules. The [sampling report](Information.md)
+includes the seeds, timing scope and limitations. Record comparison errors
+include the conversion direction and the affected host save or viewer.
