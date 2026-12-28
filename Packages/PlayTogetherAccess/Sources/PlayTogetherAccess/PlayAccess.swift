@@ -38,6 +38,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let vault: (any LicenseCache)?
     @ObservationIgnored private var lastVerifiedTrial: CachedTrialHistory?
+    @ObservationIgnored private var lifetimeVerificationFailed = false
     @ObservationIgnored private let currentDate: @MainActor () -> Date
     @ObservationIgnored private let currentCalendar: @MainActor () -> Calendar
     @ObservationIgnored private var listener: Task<Void, Never>?
@@ -221,6 +222,8 @@ public final class PlayAccess<Policy: AccessPolicy> {
         guard entitlementRevision == revision else { await refreshEntitlements(readCurrent: readCurrent); return }
         let trialGrant = Self.grant(trial, for: Self.trialID, isCurrent: current[Self.trialID] != nil)
         let fullGrant = Self.grant(lifetime, for: Self.lifetimeID, isCurrent: current[Self.lifetimeID] != nil)
+        // A failed verification never grants access, but it isn't an empty purchase history.
+        lifetimeVerificationFailed = if case .unverified = lifetime { true } else { false }
         // Keep trial history even after a refund. The original start still controls expiry.
         reconcile(LicenseState(lifetime: fullGrant != nil, trialStart: trialGrant?.originalPurchaseDate),
                   trialHistory: trial)
@@ -419,7 +422,9 @@ public final class PlayAccess<Policy: AccessPolicy> {
     func applyUnverifiedPurchase(productID: String, purchasedProductID: String? = nil) {
         guard Self.owns(productID), purchasedProductID == nil || purchasedProductID == productID else { return }
         message = .unverified
-        if productID == Self.trialID {
+        if productID == Self.lifetimeID {
+            lifetimeVerificationFailed = true
+        } else {
             entitlementRevision += 1
             if trialEligibility != .used {
                 trialEligibility = .unverified
@@ -434,8 +439,10 @@ public final class PlayAccess<Policy: AccessPolicy> {
         entitlementRevision += 1
         pending.remove(productID)
         var trialChanged = false
-        if productID == Self.lifetimeID { license.lifetime = !revoked }
-        else {
+        if productID == Self.lifetimeID {
+            lifetimeVerificationFailed = false
+            license.lifetime = !revoked
+        } else {
             trialChanged = recordVerifiedTrial(id: originalID, start: start)
             trialEligibility = .used
             license.trialStart = revoked ? nil : archive.firstTrialStart
@@ -463,6 +470,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
             switch tier {
             case .lifetime: message = .lifetimeRestored
             case .trial: message = .trialRestored
+            case .free where lifetimeVerificationFailed: message = .unverified
             case .free: message = trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
             }
         } catch { message = .restoreFailed }

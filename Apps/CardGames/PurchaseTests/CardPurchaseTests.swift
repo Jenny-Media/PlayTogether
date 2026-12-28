@@ -119,6 +119,8 @@ final class CardPurchaseTests: XCTestCase {
 
     private func checkMissingEntitlement(_ productID: String) async throws {
         let purchase = try await session.buyProduct(identifier: productID)
+        // The out-of-process test purchase can return before latest(for:) becomes available.
+        try await AppStore.sync()
         now = purchase.originalPurchaseDate.addingTimeInterval(1)
         let access = open()
         let expected: AccessTier = productID == CardAccess.lifetimeID
@@ -130,18 +132,27 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(open().tier, expected)
 
         // A verification failure must block the fallback, even with a valid latest purchase.
-        await access.refreshEntitlements(readCurrent: {
-            [productID: .unverified(purchase, .invalidSignature)]
-        })
+        let unverified: [String: VerificationResult<Transaction>] = [
+            productID: .unverified(purchase, .invalidSignature)
+        ]
+        await access.restore {
+            await access.refreshEntitlements(readCurrent: { unverified })
+        }
+        XCTAssertEqual(access.message, productID == CardAccess.lifetimeID ? .unverified : .trialHistoryUnverified)
         if productID == CardAccess.trialID { XCTAssertEqual(access.trialEligibility, .unverified) }
         XCTAssertFalse(access.authorizeHosting())
         XCTAssertFalse(open().authorizeHosting())
 
-        // A different account with no transactions must not inherit the cached purchase.
-        await access.refreshEntitlements(readCurrent: { [:] })
+        // A fresh restore can verify the same purchase without retaining the prior error.
+        await access.restore()
         XCTAssertEqual(access.tier, expected)
+        XCTAssertEqual(access.message, productID == CardAccess.lifetimeID ? .lifetimeRestored : .trialRestored)
+
+        // A different account with no transactions must inherit neither the purchase nor the error.
+        await access.refreshEntitlements(readCurrent: { unverified })
         session.clearTransactions()
-        await access.refreshEntitlements(readCurrent: { [:] })
+        await access.restore()
+        XCTAssertEqual(access.message, .nothingToRestore)
         XCTAssertEqual(access.trialEligibility, .eligible)
         XCTAssertFalse(access.authorizeHosting())
         XCTAssertFalse(open().authorizeHosting())
@@ -213,11 +224,10 @@ final class CardPurchaseTests: XCTestCase {
 
         let cache = Cache()
         let access = CardAccess(defaults: defaults, vault: cache, now: { self.now }, calendar: { .current })
-        let purchase = try await session.buyProduct(identifier: CardAccess.lifetimeID)
-        await access.refreshEntitlements()
+        // Exercise the verified purchase callback before trying to repair the offline cache.
+        await access.purchase(CardAccess.lifetimeID)
         XCTAssertEqual(access.tier, .lifetime)
         XCTAssertFalse(access.offlineCacheAvailable)
-        await purchase.finish()
 
         cache.writable = true
         await access.restore()

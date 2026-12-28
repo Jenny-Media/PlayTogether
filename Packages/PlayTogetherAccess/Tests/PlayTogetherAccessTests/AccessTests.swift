@@ -121,6 +121,28 @@ final class AccessTests: XCTestCase {
         XCTAssertEqual(board.tier, .free)
     }
 
+    func testRestoreDistinguishesUnverifiedLifetimeFromMissingOrRevokedAccess() async {
+        let device = Device()
+        let access = device.open(Board.self)
+        await access.restore {
+            access.applyUnverifiedPurchase(productID: TileAccess.lifetimeID)
+        }
+        XCTAssertEqual(access.message, .nothingToRestore)
+
+        await access.restore {
+            access.applyUnverifiedPurchase(productID: BoardAccess.lifetimeID)
+        }
+        XCTAssertEqual(access.message, .unverified)
+        XCTAssertFalse(access.authorizeHosting())
+
+        await access.restore {
+            XCTAssertTrue(access.applyVerifiedPurchase(productID: BoardAccess.lifetimeID, originalID: 1,
+                                                       start: device.now, revoked: true))
+        }
+        XCTAssertEqual(access.message, .nothingToRestore)
+        XCTAssertFalse(access.authorizeHosting())
+    }
+
     func testOnlyHostNeedsAccessAndAnOutOfPracticeGuestCanJoinAndReconnect() {
         let host = Device()
         let guest = Device()
