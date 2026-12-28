@@ -347,13 +347,34 @@ final class CardFlowTests: XCTestCase {
         start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
     }
 
+    private func bigTwoScrolls(_ app: XCUIApplication) -> Bool {
+        // A hidden drop label can still exist with a zero frame.
+        let target = app.staticTexts["bigtwo-drop-zone"]
+        let scrolls = app.staticTexts["Select cards, then tap Play."].exists
+        XCTAssertEqual(target.exists && target.isHittable, !scrolls)
+        return scrolls
+    }
+
     func testSweepOpeningPairThenSwipeToPlayAndUndo() {
-        let app = launch("en", arguments: ["--opening-pair"])
+        checkOpeningPair(compact: false)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testCompactBigTwoScrollsThenPlaysTheSelectedPairWithUndo() {
+        checkOpeningPair(compact: true)
+    }
+    #endif
+
+    private func checkOpeningPair(compact: Bool) {
+        let app = launch("en", arguments: ["--opening-pair"] + (compact ? ["--compact-table"] : []))
         app.buttons["card-practice"].tap()
         let diamond = app.buttons["bigtwo-card-2"]
         let club = app.buttons["bigtwo-card-15"]
         let undo = app.buttons["quick-undo"]
         XCTAssertTrue(diamond.waitForExistence(timeout: 8))
+        let scrolls = bigTwoScrolls(app)
+        if compact { XCTAssertTrue(scrolls) }
+        if scrolls { revealHandCard(diamond, in: app) }
         let resting = diamond.frame.minY
         let middle = CGVector(dx: 0.5, dy: 0.5)
         diamond.coordinate(withNormalizedOffset: middle).press(
@@ -362,10 +383,20 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["bigtwo-play"].isEnabled)
         XCTAssertLessThan(diamond.frame.minY, resting)
         XCTAssertFalse(undo.exists)
-        swipe(club, up: 26)
-        XCTAssertFalse(undo.exists)
-        XCTAssertTrue(diamond.isSelected && club.isSelected)
-        swipe(club, up: 68)
+        if scrolls {
+            let raised = club.frame.minY
+            swipe(club, up: 68)
+            XCTAssertLessThan(club.frame.minY, raised)
+            XCTAssertFalse(undo.exists)
+            XCTAssertTrue(diamond.isSelected && club.isSelected)
+            capture("big-two-scrolled-pair")
+            app.buttons["bigtwo-play"].tap()
+        } else {
+            swipe(club, up: 26)
+            XCTAssertFalse(undo.exists)
+            XCTAssertTrue(diamond.isSelected && club.isSelected)
+            swipe(club, up: 68)
+        }
         XCTAssertTrue(undo.waitForExistence(timeout: 2))
         undo.tap()
         XCTAssertFalse(diamond.isSelected || club.isSelected)
@@ -391,9 +422,57 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["bigtwo-hint"].isEnabled)
         XCTAssertFalse(high.isSelected)
 
-        swipe(high, up: 70)
+        if bigTwoScrolls(app) {
+            revealHandCard(high, in: app)
+            high.tap()
+            app.buttons["bigtwo-play"].tap()
+        } else {
+            swipe(high, up: 70)
+        }
         XCTAssertTrue(undo.waitForExistence(timeout: 2))
         undo.tap()
+    }
+
+    func testInwardSweepSelectsFromTheFirstChinesePokerCard() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        let game = app.buttons["game-thirteen"]
+        for _ in 0..<3 where !game.isHittable { app.swipeUp() }
+        game.tap()
+        app.buttons["card-practice"].tap()
+        let cards = hand(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 6))
+        let row = Array(cards.allElementsBoundByIndex.prefix(3))
+        XCTAssertEqual(row.count, 3)
+        let first = try XCTUnwrap(row.first)
+        revealHandCard(first, in: app)
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let distance = row[2].frame.midX - first.frame.midX
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: distance, dy: -0.63 * distance)))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 3)
+        XCTAssertTrue(row.allSatisfy(\.isSelected))
+        XCTAssertEqual(cards.count, 13)
+        capture("arrangement-edge-sweep")
+    }
+
+    func testSpanishHandHintHasRoomAtExtraLargeText() throws {
+        let app = launch("es", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        for _ in 0..<3 where !app.buttons["card-practice"].isHittable { app.swipeUp() }
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        let summary = app.staticTexts["family-selection"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 6))
+        XCTAssertTrue(summary.isHittable)
+        XCTAssertGreaterThan(summary.frame.height, 32)
+        capture("spanish-hand-hint")
+        let card = try XCTUnwrap(hand(in: app).allElementsBoundByIndex.last)
+        let resting = card.frame.minY
+        card.tap()
+        XCTAssertTrue(app.buttons["family-play"].isEnabled)
+        app.buttons["family-clear"].tap()
+        XCTAssertEqual(card.frame.minY, resting, accuracy: 1)
     }
 
     func testLandlordSweepReversesAndSingleSwipePlays() {
@@ -526,11 +605,12 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(cards.count, 26)
     }
 
-    func testDragOpeningCardUndoAndDropSelectedPair() {
-        let app = launch(arguments: ["--opening-pair"])
+    func testDragOpeningCardUndoAndDropSelectedPair() throws {
+        let app = launch("en", arguments: ["--opening-pair"])
         app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.buttons["bigtwo-card-2"].waitForExistence(timeout: 8))
+        try XCTSkipIf(bigTwoScrolls(app), "Direct drops require a fitting table. The pair test covers scrolling.")
         let drop = app.staticTexts["bigtwo-drop-zone"]
-        XCTAssertTrue(drop.waitForExistence(timeout: 8))
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bigtwo-card-'"))
         let initial = cards.allElementsBoundByIndex.map(\.identifier)
         XCTAssertEqual(initial.count, 13)

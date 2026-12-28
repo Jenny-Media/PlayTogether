@@ -114,20 +114,26 @@ struct HandStroke: Equatable {
         self.step = max(1, step)
         self.startX = startX
         self.translation = translation
-        // Match Mahjong's RackTile.DiscardSwipe, including inward thumb arcs.
-        let dx = translation.width
-        let inward = row.count > 1 && ((index == 0 && dx > 0) || (index == row.count - 1 && dx < 0))
-        if -translation.height > abs(dx) * (inward ? 0.55 : 1.2) {
-            mode = allowsPlay ? .play : .ignore
+        if allowsPlay && Self.isUpward(translation, index: index, count: row.count) {
+            mode = .play
         } else {
-            mode = abs(dx) > abs(translation.height) ? .select : .ignore
+            mode = abs(translation.width) > abs(translation.height) ? .select : .ignore
         }
+    }
+
+    // Allow the same inward thumb arcs as Mahjong, but only for play gestures.
+    private static func isUpward(_ delta: CGSize, index: Int, count: Int) -> Bool {
+        let dx = delta.width
+        let inward = count > 1 && ((index == 0 && dx > 0) || (index == count - 1 && dx < 0))
+        return -delta.height > abs(dx) * (inward ? 0.55 : 1.2)
     }
 
     var source: Int { row[index] }
     var startedOnPlay: Bool { original.isEmpty || original.contains(source) }
     var reachedRelease: Bool {
-        mode == .play && -translation.height >= 48 && startedOnPlay
+        // A stroke that starts upward can finish almost horizontally across the hand.
+        mode == .play && startedOnPlay && -translation.height >= 48
+            && Self.isUpward(translation, index: index, count: row.count)
     }
     var play: [Int] { original.contains(source) ? original : [source] }
     var selection: [Int] {

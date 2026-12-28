@@ -17,15 +17,26 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    func testSpecialPairsAreDistinctFromOrdinaryBombs() {
+        let bomb = Combination.Shape.bomb
+        XCTAssertEqual(bomb.selectionName(in: .landlord, count: 2), "王炸")
+        XCTAssertEqual(bomb.selectionName(in: .shangyou, count: 2), "王炸")
+        XCTAssertEqual(bomb.selectionName(in: .redTen, count: 2), "双红十")
+        for game in [Variant.landlord, .shangyou, .redTen] {
+            XCTAssertEqual(bomb.selectionName(in: game, count: 4), "炸弹")
+        }
+        XCTAssertEqual(Combination.Shape.set.selectionName(in: .redTen, count: 2), "对子")
+    }
+
     func testLocalizedAttachmentLabels() throws {
-        let keys = ["三带一", "三带二", "跑得快三带二", "四带二", "四带三", "四带两对"]
+        let keys = ["三带一", "三带二", "跑得快三带二", "四带二", "四带三", "四带两对", "王炸", "双红十"]
         for (language, labels) in [
-            ("zh-Hans", ["三带一", "三带二", "三带二", "四带二", "四带三", "四带两对"]),
-            ("zh-Hant", ["三帶一", "三帶二", "三帶二", "四帶二", "四帶三", "四帶兩對"]),
+            ("zh-Hans", ["三带一", "三带二", "三带二", "四带二", "四带三", "四带两对", "王炸", "双红十"]),
+            ("zh-Hant", ["三帶一", "三帶二", "三帶二", "四帶二", "四帶三", "四帶兩對", "王炸", "雙紅十"]),
             ("en", ["Three plus one", "Three plus a pair", "Three plus two", "Four plus two",
-                    "Four plus three", "Four plus two pairs"]),
+                    "Four plus three", "Four plus two pairs", "Rocket", "Pair of red tens"]),
             ("es", ["Trío más una", "Trío con pareja", "Trío más dos", "Póquer más dos",
-                    "Póquer más tres", "Póquer con dos parejas"])
+                    "Póquer más tres", "Póquer con dos parejas", "Cohete", "Pareja de dieces rojos"])
         ] {
             let url = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj"))
             let bundle = try XCTUnwrap(Bundle(url: url))
@@ -195,6 +206,33 @@ final class HandRackTests: XCTestCase {
         XCTAssertFalse(drag.reachedRelease)
         XCTAssertEqual(stroke(60, 0, selection: [4, 58, 63, 12]).selection, [4, 12])
         XCTAssertEqual(stroke(-140, 0, index: 3, selection: [12]).selection, [12, 63, 9, 58, 4])
+    }
+
+    func testArcingAcrossTheHandDisarmsPlayButStillAllowsAnExplicitDrop() {
+        for (index, sign) in [(0, CGFloat(1)), (4, -1)] {
+            var arc = stroke(sign * 12, -8, index: index)
+            XCTAssertEqual(arc.mode, .play)
+            arc.translation = CGSize(width: sign * 70, height: -52)
+            XCTAssertTrue(arc.reachedRelease)
+            arc.translation = CGSize(width: sign * 250, height: -50)
+            XCTAssertFalse(arc.reachedRelease)
+            XCTAssertFalse(HandInteraction(stroke: arc, targetingTable: false, accepts: { _ in true }).ready)
+            XCTAssertTrue(HandInteraction(stroke: arc, targetingTable: true, accepts: { _ in true }).ready)
+        }
+        var group = stroke(0, -14, selection: [58, 9])
+        group.translation = CGSize(width: 150, height: -52)
+        XCTAssertFalse(group.reachedRelease)
+    }
+
+    func testInwardSweepsFromEitherEdgeWhenPlayIsUnavailable() {
+        var left = stroke(12, -7, index: 0, playable: false)
+        var right = stroke(-12, -7, index: 4, playable: false)
+        left.translation = CGSize(width: 85, height: -53)
+        right.translation = CGSize(width: -85, height: -53)
+        XCTAssertEqual(left.selection, [4, 58, 9, 63])
+        XCTAssertEqual(right.selection, [12, 63, 9, 58])
+        XCTAssertFalse(left.reachedRelease || right.reachedRelease)
+        XCTAssertEqual(stroke(7, -12, index: 0, playable: false).mode, .ignore)
     }
 
     func testSwipeThresholdCancelAndEdgeTolerance() {

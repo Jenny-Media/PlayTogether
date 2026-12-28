@@ -355,6 +355,9 @@ struct CardGamesRoot: View {
                     pending = MoveWindow(move, context: currentTurn,
                                          duration: UIAccessibility.isVoiceOverRunning ? .seconds(5) : .milliseconds(2_500))
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                #endif
             } else if let player = position.player {
                 FamilyTable(player: player, names: names, ready: ready) { move in
                     guard ready, self.position == position, player.accepts(move) else { return }

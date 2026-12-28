@@ -64,6 +64,8 @@ extension Combination.Shape {
         switch self {
         case .set: count == 1 ? "单张" : count == 2 ? "对子" : "三张"
         case .straight: "顺子"
+        case .bomb where count == 2 && variant == .redTen: "双红十"
+        case .bomb where count == 2 && (variant == .landlord || variant == .shangyou): "王炸"
         case .bomb: "炸弹"
         case .pairs: "连对"
         case .triples: "连三"
@@ -88,6 +90,7 @@ struct FamilyTable: View {
     @State private var handScroll = HandScroll()
     @State private var choosingPlay = false
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .subheadline) private var seatWidth: CGFloat = 92
     private var t: ChineseCards.Table { player.table }
     private var active: Bool { ready && player.canAct }
@@ -313,11 +316,14 @@ struct FamilyTable: View {
             .defaultScrollAnchor(.bottom)
             .privacySensitive()
             if active && phase == .active && (t.stage == .climb || t.stage == .trick) {
+                // Reserve the same height for instructions and live feedback. A change
+                // during a sweep could otherwise turn scrolling on and cancel the gesture.
+                let lines = textSize >= .xxLarge || size.width < 350 ? 2 : 1
                 selectionSummary
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(selected.isEmpty ? Color.white.opacity(0.82) : gold)
                     .multilineTextAlignment(.center)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(lines, reservesSpace: true).minimumScaleFactor(0.75)
                     .padding(.horizontal, 8)
                     .privacySensitive()
                     .accessibilityIdentifier("family-selection")

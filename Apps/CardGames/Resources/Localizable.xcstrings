@@ -2142,7 +2142,7 @@
     "轻点或横滑选牌，上滑或点“出牌”": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Tap or slide to select. Swipe up or tap Play." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Toca o desliza para elegir. Desliza hacia arriba o toca Jugar." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Elige cartas. Desliza hacia arriba o toca Jugar." } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點或橫滑選牌，上滑或點「出牌」" } }
       }
     },
@@ -2760,6 +2760,20 @@
         "en": { "stringUnit": { "state": "translated", "value": "Bomb" } },
         "es": { "stringUnit": { "state": "translated", "value": "Bomba" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "炸彈" } }
+      }
+    },
+    "王炸": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Rocket" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cohete" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "王炸" } }
+      }
+    },
+    "双红十": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pair of red tens" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pareja de dieces rojos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雙紅十" } }
       }
     },
     "四王": {
