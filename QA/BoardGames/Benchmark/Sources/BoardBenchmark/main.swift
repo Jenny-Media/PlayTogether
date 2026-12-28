@@ -8,7 +8,8 @@ struct Failure: Error, CustomStringConvertible {
 struct Options {
     static let help = """
     BoardBenchmark [--games chess,xiangqi,gomoku,go9,star2,flip | all]
-                   [--pairs 128] [--skip 0] [--match medium|hard|expert|ultimate] [--output NEW_FOLDER] [--check] [--check-target] [--max-go-gap POINTS]
+                   [--pairs 128] [--skip 0] [--match medium|hard|expert|ultimate] [--output NEW_FOLDER] [--check]
+                   [--check-target | --check-progression] [--max-go-gap POINTS]
     BoardBenchmark beginner --help lists the optional learner probes.
     BoardBenchmark external --help lists the optional local reference opponents.
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
@@ -16,6 +17,8 @@ struct Options {
     --match ultimate selects Ultimate vs Expert in the selected games.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
     --check-target requires at least 32 pairs and a score of 60–75% through Expert or at least 75% for Ultimate.
+    --check-progression checks Chess, Xiangqi and Go with at least 32 pairs, 70–85% for Medium and Ultimate,
+    and 65–80% for Hard and Expert. Specify these modes with --games.
     --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
     var games = Mode.standard
@@ -25,11 +28,17 @@ struct Options {
     var output: URL?
     var check = false
     var checkTarget = false
+    var checkProgression = false
     var maxGoGap: Int?
 
     func accepts(_ stats: Stats) -> Bool {
         let target = stats.matchup == .ultimate ? 0.75...1.0 : 0.60...0.75
         if checkTarget && !target.contains(stats.score) { return false }
+        if checkProgression {
+            let outer = stats.matchup == .medium || stats.matchup == .ultimate
+            let band = outer ? 0.70...0.85 : 0.65...0.80
+            if !band.contains(stats.score) { return false }
+        }
         if check && stats.lower95 <= 0.5 { return false }
         if stats.game.isGo, let maxGoGap {
             // Compare half-points to keep an exact boundary inclusive.
@@ -43,6 +52,7 @@ struct Options {
         var args = arguments.makeIterator()
         while let flag = args.next() {
             if flag == "--check-target" { checkTarget = true; continue }
+            if flag == "--check-progression" { checkProgression = true; continue }
             if flag == "--check" { check = true; continue }
             guard let value = args.next(), !value.hasPrefix("--") else { throw Failure("Missing value for \(flag)") }
             switch flag {
@@ -70,7 +80,15 @@ struct Options {
             }
         }
         if maxGoGap != nil && !games.contains(where: { $0.isGo }) { throw Failure("Select a Go mode") }
-        if (check || checkTarget || maxGoGap != nil) && pairs < 32 { throw Failure("Use at least 32 pairs for checks") }
+        if checkProgression {
+            guard !checkTarget else { throw Failure("Choose one target scheme") }
+            guard games.allSatisfy({ $0 == .chess || $0 == .xiangqi || $0.isGo }) else {
+                throw Failure("Select only chess, xiangqi, go9, go13 or go19 for --check-progression")
+            }
+        }
+        if (check || checkTarget || checkProgression || maxGoGap != nil) && pairs < 32 {
+            throw Failure("Use at least 32 pairs for checks")
+        }
     }
 }
 

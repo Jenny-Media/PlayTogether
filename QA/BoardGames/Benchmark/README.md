@@ -1,5 +1,7 @@
 # Board Games strength benchmark
 
+The [external strength ladder](StrengthLadder.md) measures all five levels against 19 reference settings. See its native progression checks for Chess, Xiangqi and the three Go sizes.
+
 The [Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents. See the [Hidden redesign results](Junqi/Results.md), [team rotation checks](Junqi/TeamRotation.md), [team mobility reruns](Junqi/TeamMobility.md) and [team safety checks](Junqi/TeamSafety.md).
 
 The [Hidden Junqi Ultimate comparison](JunqiUltimateDefense.md) covers blocked pieces and guaranteed flag defenses.
