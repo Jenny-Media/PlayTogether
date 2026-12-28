@@ -1,7 +1,7 @@
 import Foundation
 
 private struct VariantCase: Decodable {
-    enum Goal: String, Decodable { case win, defend, approach, safeFlip, coverFlag }
+    enum Goal: String, Decodable { case win, defend, approach, safeFlip, coverFlag, intercept, stayMobile }
     let name: String
     let goal: Goal
     let mode: JunqiVariant?
@@ -57,11 +57,20 @@ private struct VariantCase: Decodable {
                 guard case let .win(s) = next.result, s % 2 == seat % 2 else {
                     throw Problem("Missed win in \(name) with \(action)")
                 }
-            case .coverFlag:
-                guard let defense, defense.count == 2,
-                      action == .move(from: point(defense[0]), to: point(defense[1])),
-                      next.view(for: seat).pieces[point(defense[1])] == nil else {
-                    throw Problem("Missed flag defense in \(name) with \(action)")
+            case .coverFlag, .intercept, .stayMobile:
+                if goal == .stayMobile {
+                    let pieces = next.view(for: seat).pieces
+                    guard board.points.contains(where: {
+                        !board.targets(from: $0, for: seat, pieces: pieces).isEmpty
+                    }) else { throw Problem("Lost our last move in \(name) with \(action)") }
+                } else {
+                    guard let defense, defense.count == 2,
+                          action == .move(from: point(defense[0]), to: point(defense[1])) else {
+                        throw Problem("Missed flag defense in \(name) with \(action)")
+                    }
+                    if goal == .coverFlag && next.view(for: seat).pieces[point(defense[1])] != nil {
+                        throw Problem("Expected bomb trade in \(name)")
+                    }
                 }
                 // The hidden ranks can change the outcome elsewhere on the
                 // board. Check the full reply cycle on the recorded deal.
