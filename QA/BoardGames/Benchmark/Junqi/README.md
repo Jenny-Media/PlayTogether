@@ -1,4 +1,4 @@
-# Hidden Junqi tactical and paired checks
+# Junqi tactical and paired checks
 
 This macOS driver builds Swift sources outside the app. The reference module comes from the exact reviewed version of PR #109 at `8ff41cc`. Fetch that commit if it is missing from a shallow checkout. Both opponents use its original Junqi sources with the common BoardKit difficulty and time budget. Run from the repository root with Swift 6 and Python 3.
 
@@ -8,7 +8,10 @@ out=$(mktemp -d)
 bash "$lab/build.sh" "$out"
 "$out/junqi"
 python3 "$lab/compare.py" "$out/junqi" 23521 32 "$out/repeat"
+python3 "$lab/compare.py" "$out/junqi" 23521 32 "$out/team" --variant teamHidden
 ```
+
+## Hidden positions
 
 The tactical run exits unsuccessfully for any miss. The 30 Hidden positions include restored endgames, direct flag attacks, exchanges opening railway lines, ranks inferred from movement, immobilization and the move limit. Each fixture contains legal deployments and coordinate pairs in play order. The test swaps every pair of unequal opposing ranks, retains only valid games with an identical masked history and checks that the decision stays identical. Variants test robustness and are correlated. They are not independent games.
 
@@ -20,4 +23,16 @@ The tactical run exits unsuccessfully for any miss. The 30 Hidden positions incl
 
 On the original 28 cases, Ultimate before the redesign passed 25/28 positions and 2,537/2,645 deployments. It missed last-regiment, two-defenders and two layouts of trapped-6901. The expanded suite replaces the all-draw limit case and adds two retreat positions. The previous redesign at `1883248` missed both retreats across 112 layouts. A possible engineer attack on the escape square is less serious than a guaranteed loss after trading the last playable bomb.
 
-The paired runner accepts a **one-based first seed**, number of pairs, new output directory and optional `--jobs`. It uses the benchmark's Hidden generation order and checks unique layouts within the batch. Both opponents face the same deployments twice, swapping seats. The independent rule copies must agree on legal moves and the final result. Replays include the seed, candidate seat, opponent, full synthetic game and candidate decision times in nanoseconds. Draws score half. The 95% interval resamples whole pairs 5,000 times. The example repeats existing deals. Seeds 45,001–46,024 were used for the [final comparison](Results.md). Use a separate range for a new holdout.
+## Flip and team positions
+
+The 17 additional positions use [variants.json](variants.json). A single integer in a move array is a reveal. Two integers describe a move. The first digit of a deck entry is its owner. The fixture loads the host record, then passes the AI the active player's round-tripped projection. Each retained swap must give the same decision.
+
+- Flip tests the last mine, two possible final cards, flag approaches, immediate defense, and play at the move limit. Swap the first unseen card with each distinct alternative among the remaining cards.
+- Each team scenario runs in both variants at seats 0 and 3 with the entire position rotated. Vary one masked army at a time by swapping unequal deployment ranks. Team Open reveals the partner's ranks. Both modes hide the opponents' ranks.
+- The defense checks enumerate legal replies with the host rules. The team oracle verifies that every actual rank remains possible before and after conditioning on the chosen exchange. The oracle runs after the engine has chosen, outside its timer, in both the tactical and match drivers.
+
+## Paired games
+
+The runner accepts a **one-based first seed**, number of pairs, new output directory, optional `--jobs` and `--variant hidden|flip|teamHidden|teamOpen`. Hidden is the default. It uses BoardBenchmark's generation order. It checks deck or deployment identity within a pair, distinct deals within a run, and identical deals across opponents. Both engines play every deal from both sides. In team modes one policy controls seats 0 and 2 and the other controls 1 and 3. A win by either teammate counts for that side.
+
+The independent rule copies must agree on legal moves and the final result. Replays contain the seed, candidate seat or team parity, opponent, synthetic host game and candidate decision times in nanoseconds. Draws score half. The 95% interval resamples whole pairs 5,000 times. The examples repeat existing deals. See [Hidden results](Results.md) and [variant results](VariantResults.md) for used seed ranges. Choose unused deals for new validation.
