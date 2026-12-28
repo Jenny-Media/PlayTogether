@@ -101,6 +101,10 @@ public struct JunqiView: Equatable, Codable, Sendable {
     }
 
     func canPlay(_ seat: Int) -> Bool {
+        canPlay(seat, on: pieces)
+    }
+
+    func canPlay(_ seat: Int, on pieces: [JunqiPiece?]) -> Bool {
         if variant == .flip && pieces.contains(where: { $0 != nil && $0?.owner == nil }) { return true }
         let geometry = board
         return geometry.points.contains { point in
@@ -110,6 +114,10 @@ public struct JunqiView: Equatable, Codable, Sendable {
 
     mutating func append(_ step: JunqiStep) {
         history.append(step)
+        apply(step)
+    }
+
+    private mutating func apply(_ step: JunqiStep) {
         switch step.event {
         case .flipped(let point):
             pieces[point] = step.flipped
@@ -208,5 +216,108 @@ extension JunqiView {
             return step.flags.isEmpty || (variant != .flip && battle != nil && step.flags.count <= 2
                 && step.flags.allSatisfy { board.headquarters.contains($0) && pieces[$0] != nil })
         }
+    }
+}
+
+extension JunqiView {
+    /// Each army has one immobile flag. An attack that didn't end the
+    /// game rules out that headquarters, even if its owner retakes it.
+    func flagCandidates() -> [[Int]] {
+        let geometry = board
+        var attacked = Set<Int>()
+        for step in history {
+            if case .moved(_, let to, _) = step.event, geometry.headquarters.contains(to) {
+                attacked.insert(to)
+            }
+        }
+        return (0..<seatCount).map { owner in
+            let homes = geometry.home(for: owner).prefix(5).filter(geometry.headquarters.contains)
+            if let flag = homes.first(where: { pieces[$0]?.rank == .flag }) { return [flag] }
+            return homes.filter { pieces[$0]?.owner == owner && !attacked.contains($0) }
+        }
+    }
+
+    /// Track possibilities from this player's masked opening and public
+    /// events. Surviving a battle rules out ranks that could not survive it.
+    /// Retain duplicates so ranks with several pieces keep their frequency.
+    func possibleRanks() -> [[JunqiRank]] {
+        let geometry = board
+        var options = [[JunqiRank]](repeating: [], count: pieces.count)
+        for point in geometry.points {
+            guard let piece = opening[point], let owner = piece.owner else { continue }
+            if let known = piece.rank {
+                options[point] = [known]
+                continue
+            }
+            let home = geometry.home(for: owner)
+            options[point] = JunqiRank.armySet.filter { rank in
+                switch rank {
+                case .flag: geometry.headquarters.contains(point)
+                case .mine: home.prefix(10).contains(point)
+                case .bomb: !home.suffix(5).contains(point)
+                default: true
+                }
+            }
+        }
+        // Reconstruct occupancy before each public move. A railway detour can
+        // identify an engineer even if both endpoints are on the same line.
+        var past = self
+        past.pieces = opening
+        for step in history {
+            defer { past.apply(step) }
+            guard case .moved(let from, let to, let battle) = step.event else { continue }
+            var moving = options[from].filter(\.mobile)
+            if moving.contains(.engineer), moving.contains(where: { $0 != .engineer }),
+               let owner = past.pieces[from]?.owner {
+                var ordinary = past.pieces
+                ordinary[from] = JunqiPiece(owner: owner, rank: .platoon)
+                if !geometry.targets(from: from, for: owner, pieces: ordinary).contains(to) {
+                    moving = moving.filter { $0 == .engineer }
+                }
+            }
+            let defender = options[to]
+            options[from] = []
+            switch battle {
+            case .attackerWins:
+                options[to] = moving.filter { rank in
+                    defender.contains { JunqiBattle.resolve(rank, against: $0) == .attackerWins }
+                }
+            case .defenderWins:
+                options[to] = defender.filter { rank in
+                    moving.contains { JunqiBattle.resolve($0, against: rank) == .defenderWins }
+                }
+            case .bothRemoved: options[to] = []
+            default: options[to] = moving
+            }
+            for point in step.flags {
+                guard let owner = past.pieces[point]?.owner else { continue }
+                // A flag reveal announces the loss of this army's only
+                // commander. Do not eliminate ranks in the other armies.
+                for p in geometry.points where past.pieces[p]?.owner == owner && p != to {
+                    options[p].removeAll { $0 == .flag || $0 == .commander }
+                }
+                options[point] = [.flag]
+            }
+        }
+        for locations in flagCandidates() where locations.count == 1 {
+            options[locations[0]] = [.flag]
+        }
+        return options
+    }
+}
+
+extension JunqiView {
+    /// Flipped pieces stay known after an exchange. Keep duplicate ranks so
+    /// a uniformly shuffled deal gives each remaining piece the same weight.
+    func unflippedRanks(for owner: Int) -> [JunqiRank] {
+        guard variant == .flip else { return [] }
+        var ranks = JunqiRank.armySet
+        for step in history {
+            if let piece = step.flipped, piece.owner == owner, let rank = piece.rank,
+               let i = ranks.firstIndex(of: rank) {
+                ranks.remove(at: i)
+            }
+        }
+        return ranks
     }
 }

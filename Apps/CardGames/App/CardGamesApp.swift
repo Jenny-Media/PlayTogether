@@ -61,12 +61,27 @@ extension CardAccess {
         #endif
     }
 
+    func restorePurchases() async {
+        #if DEBUG && targetEnvironment(simulator)
+        if Self.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--ui-test-restore-failure") {
+            await simulateFailedRestore(after: .seconds(9))
+            return
+        }
+        #endif
+        await restore()
+    }
+
     static func forApp() -> CardAccess {
         #if DEBUG
         if CardTestRun.id != nil {
             let access = CardAccess(defaults: CardTestRun.defaults, keychainService: nil)
             #if targetEnvironment(simulator)
-            if isolatedHostFixture { access.simulateEntitlements(.init(lifetime: true), trialHistory: nil) }
+            if isolatedHostFixture {
+                let arguments = ProcessInfo.processInfo.arguments
+                let trial = arguments.contains("--ui-test-trial")
+                access.simulateEntitlements(trial ? .init(trialStart: Date()) : .init(lifetime: true),
+                                            trialHistory: nil, simulateCacheFailure: arguments.contains("--ui-test-cache-failure"))
+            }
             #endif
             return access
         }
@@ -111,7 +126,8 @@ struct CardGamesRoot: View {
     @State private var rulesGame: TableSetup?
     @State private var hostSave = CardHostSave()
     @AppStorage("card.lastGame", store: CardTestRun.defaults) private var lastGame = "big-two"
-    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
+    @AppStorage("card.lastSeats", store: CardTestRun.defaults) private var lastSeats = 0
+    @AppStorage(CardNickname.storageKey, store: CardTestRun.defaults) private var nickname = ""
     @State private var local: CardMatch?
     @State private var session = CardSession.forCards(recovery: .keychain(
         service: CardTestRun.hostService,
@@ -248,15 +264,16 @@ struct CardGamesRoot: View {
 
     var body: some View {
         presentedContent.task {
-            if !ProcessInfo.processInfo.arguments.contains("--isolated-practice"),
-               let last = CardTitle.all.first(where: { $0.id == lastGame }) {
+            if !hostedTest { CardNickname.prepareStoredName(in: CardTestRun.defaults) }
+            if let last = CardTitle.all.first(where: { $0.id == lastGame }) {
                 selected = last
-                seats = last.seats
+                seats = last.range.contains(lastSeats) ? lastSeats : last.seats
             }
             refreshSave()
             if !hostedTest && !CardAccess.isolatedHostFixture { await access.start() }
         }
-        .onChange(of: selected) { lastGame = selected.id }
+        .onChange(of: selected) { lastGame = selected.id; lastSeats = seats }
+        .onChange(of: seats) { lastSeats = seats }
         .onChange(of: session.hostRoom?.game.setup) { _, setup in
             if let setup { selected = setup.game; seats = setup.seats }
         }

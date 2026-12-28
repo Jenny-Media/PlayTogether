@@ -35,12 +35,132 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
+    private func tacticalPosition(continuation: String) throws -> XiangqiGame {
+        // Each move encodes source row, column, destination row, column.
+        // Keep the entire history for check, chase and repetition decisions.
+        let history = """
+        7151 0314 7772 2724 6858 0122 5131 2464 9484 0220 6252 0728 8483 1423 8373 0818
+        3181 0414 9274 0624 6050 3040 7270 6460 8187 2446 7456 2141 9183 1815 5242 4181
+        9674 6062 8727 0004 2725 2230 9888 1517 7080 3242 9584 1777 8371 6272 8495 8187
+        2535 1424 5848 7717 7152 4252 3538 0401 8887 0161 8081 3022 4847 2807 3837 2230
+        8184 2002 9785 3444 5678 2414 6656 6160 8577 0224 7383 3022 3738 2243 8373 4454
+        9091 6066 3808 7262 9181 1727 8161 4355 6131 6263 \(continuation)
+        """
+        var game = XiangqiGame()
+        for token in history.split(whereSeparator: \.isWhitespace) {
+            let p = token.compactMap(\.wholeNumberValue)
+            let side = try XCTUnwrap(game.turn)
+            XCTAssertTrue(game.play(move(p[0], p[1], p[2], p[3]), by: side))
+        }
+        return try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+    }
+
+    func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {
+        for continuation in ["3101", "3121", "3130"] {
+            let game = try tacticalPosition(continuation: continuation)
+            XCTAssertEqual(game.turn, .black)
+            for nodes in [5_000, 10_000, 20_000, 40_000] {
+                var defended = game
+                let choice = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+                XCTAssertTrue(defended.play(choice, by: .black))
+                XCTAssertNotEqual(defended.winner, .red)
+                for reply in defended.legalMoves {
+                    var next = defended
+                    XCTAssertTrue(next.play(reply, by: .red))
+                    XCTAssertNotEqual(next.winner, .red, "\(continuation), \(nodes) nodes, \(choice), \(reply)")
+                }
+            }
+        }
+    }
+
+    func testUltimateKeepsMateWhenTheFirstSearchIterationExceedsTheThermalBudget() throws {
+        let game = try tacticalPosition(continuation: "8494 6360 9484 2717 3101 1727 4748")
+        XCTAssertEqual(game.moves.count, 97)
+        var trap = game
+        XCTAssertTrue(trap.play(try XCTUnwrap(game.legalMoves.first), by: .black))
+        XCTAssertTrue(trap.play(move(0, 1, 1, 1), by: .red))
+        XCTAssertEqual(trap.winner, .red)
+        for nodes in [5_000, 10_000, 40_000] {
+            var next = game
+            let win = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+            XCTAssertEqual(win, move(6, 6, 6, 3))
+            XCTAssertTrue(next.play(win, by: .black))
+            XCTAssertEqual(next.finish, .checkmate)
+            XCTAssertEqual(next.winner, .black)
+        }
+    }
+
+    func testUltimateWinsAndGeometricFilterPreservesAllLegalMoves() throws {
+        var game = position([point(1, 0): red(.chariot), point(2, 1): red(.chariot)])
+        let start = game
+        let best = try XCTUnwrap(game.computerMove(difficulty: .ultimate))
+        XCTAssertEqual(game, start)
+        XCTAssertTrue(game.play(best, by: .red))
+        XCTAssertEqual(game.winner, .red)
+        XCTAssertNil(game.computerMove(difficulty: .ultimate))
+
+        game = XiangqiGame()
+        for i in 0..<32 {
+            guard let turn = game.turn else { break }
+            var all = [XiangqiMove]()
+            for a in 0..<90 {
+                for b in 0..<90 {
+                    let candidate = move(a / 9, a % 9, b / 9, b % 9)
+                    if game.current.after(candidate) != nil { all.append(candidate) }
+                }
+            }
+            XCTAssertEqual(game.legalMoves, all)
+            XCTAssertEqual(game.current.moves(capturesOnly: true), all.filter { game.piece(at: $0.to) != nil })
+            XCTAssertTrue(game.play(all[(i * 13 + 5) % all.count], by: turn))
+        }
+    }
+
     func testEasyAvoidsTradingAChariotForAGuardedSoldier() {
         let game = position([point(7, 0): red(.chariot), point(3, 0): black(.soldier), point(0, 0): black(.chariot)])
         let trap = move(7, 0, 3, 0)
         XCTAssertTrue(game.legalMoves.contains(trap))
         XCTAssertNotNil(game.computerMove(difficulty: .easy))
         XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
+    }
+
+    func testExpertDoesNotCreditACaptureAfterLosingByRepeatedCheck() throws {
+        var game = XiangqiGame()
+        // The final six plies repeat the same check and evasion. Red has
+        // a material gain on the board after the next cycle, but no turn.
+        let moves = ["9080", "0314", "8083", "1425", "6454", "2151", "7175", "0120",
+                     "6858", "2012", "8323", "1233", "9270", "2747", "2324", "0403",
+                     "2423", "0304", "2324", "0403"]
+        for code in moves {
+            let p = code.compactMap(\.wholeNumberValue)
+            XCTAssertTrue(game.play(move(p[0], p[1], p[2], p[3]), by: try XCTUnwrap(game.turn)))
+        }
+        let restored = try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+        let check = move(2, 4, 2, 3)
+        XCTAssertTrue(game.play(check, by: .red))
+        XCTAssertEqual(game.legalMoves, [move(0, 3, 0, 4)])
+        XCTAssertTrue(game.play(move(0, 3, 0, 4), by: .black))
+        XCTAssertEqual(game.finish, .repeatedCheck)
+        XCTAssertEqual(game.winner, .black)
+        XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: .expert)), check)
+    }
+
+    func testExpertPrefersACheckingForkToTakingASoldier() {
+        var game = position([point(4, 2): red(.horse), point(3, 5): black(.chariot),
+                             point(6, 3): black(.soldier)])
+        let fork = move(4, 2, 2, 3)
+        let start = game
+        XCTAssertEqual(game.computerMove(difficulty: .hard), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
+        XCTAssertEqual(game, start)
+        XCTAssertTrue(game.play(fork, by: .red))
+        XCTAssertTrue(game.inCheck)
+        XCTAssertFalse(game.legalMoves.isEmpty)
+        for escape in game.legalMoves {
+            var line = game
+            XCTAssertTrue(line.play(escape, by: .black))
+            XCTAssertTrue(line.play(move(2, 3, 3, 5), by: .red))
+            XCTAssertFalse(line.legalMoves.contains { $0.to == point(3, 5) })
+        }
     }
 
     func testOpeningAndRejectedMovesLeaveNoTrace() {

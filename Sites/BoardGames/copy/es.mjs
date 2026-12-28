@@ -3,7 +3,7 @@ export default {
   name: 'Juegos de mesa en compañía', short: 'Juegos de mesa', apps: 'Más apps de Jenny Media (en inglés)',
   nav: ['Inicio', 'Reglas', 'Ayuda', 'Privacidad'], skip: 'Ir al contenido',
   tagline: ['Una mesa.', 'Seis juegos.'],
-  intro: 'Comparte una pantalla o activa el wifi para jugar en dispositivos separados. No hace falta conectarse a una red. Hasta seis personas pueden seguir en la sala aunque cambien de juego o de jugadores. Si prefieres practicar a solas, cada juego tiene tres niveles.',
+  intro: 'Comparte una pantalla o activa el wifi para jugar en dispositivos separados. No hace falta conectarse a una red. Hasta seis personas pueden seguir en la sala aunque cambien de juego o de jugadores. Si prefieres practicar a solas, cada juego tiene cinco niveles.',
   screenshot: 'Los seis juegos y los botones Crear sala y Unirse a una sala en un iPhone',
   games: 'Elige un juego', guide: 'Ver las reglas', help: 'Unirme a una partida', players: 'jugadores',
   accessTitle: '¿Quién necesita la versión completa?',
@@ -13,7 +13,7 @@ export default {
     ['Un solo pago', 'Desbloquea esta app para siempre por 4,99 USD en Estados Unidos. Consulta el precio local en el App Store. Necesitas internet para iniciar la prueba, comprar o restaurar compras.']
   ],
   ruleTitle: 'Cómo jugar',
-  ruleIntro: 'Toca una pieza y luego su destino, o arrástrala hasta allí. En Gomoku y Go, toca una intersección vacía o arrastra la ficha y suéltala. En iPhone y iPad, mantén el dedo sobre el tablero o arrástralo para ampliar la zona 2×. El modo automático activa la lupa cuando los puntos están muy juntos. En Ajustes o Controles de juego, elige Lupa del tablero y selecciona Automático, Siempre o Desactivada. Junqi no usa la lupa. Cada juego recuerda su propio nivel de práctica. Puedes cambiarlo antes o durante la partida.',
+  ruleIntro: 'Toca una pieza y luego su destino, o arrástrala hasta allí. En Gomoku y Go, toca una intersección vacía o arrastra la ficha y suéltala. En iPhone y iPad, mantén el dedo sobre el tablero o arrástralo para ampliar la zona 2×. El modo automático activa la lupa cuando los puntos están muy juntos. En Ajustes o Controles de juego, elige Lupa del tablero y selecciona Automático, Siempre o Desactivada. Junqi no usa la lupa. Cada juego recuerda su propio nivel de práctica. Antes o durante la partida puedes elegir entre Fácil, Media, Difícil, Experto y Supremo.',
   boards: [
     ['Gomoku', 'Consigue cinco en línea', 'La ficha negra completa la línea de cinco.',
       'Las negras empiezan en un tablero de 15 × 15. Por turnos, coloca una ficha en una intersección vacía. Una vez en el tablero, las fichas se quedan en su sitio.',
@@ -22,7 +22,7 @@ export default {
       'Rodea más territorio',
       'Juega en la marca para quitarle a la piedra blanca su última libertad.',
       'Elige 9×9, 13×13 o 19×19. Empiezan las negras. Las piedras conectadas en horizontal o vertical comparten libertades, los puntos vacíos adyacentes. Al ocupar la última libertad de un grupo rival, lo capturas. Tu grupo debe conservar alguna libertad tras las capturas. No se permite repetir una posición.',
-      'Tras dos pases seguidos, toca un grupo para marcarlo como muerto o volver a dejarlo vivo. Suma un punto por piedra viva y por punto vacío rodeado por un solo color. Las blancas reciben 7,5 puntos extra. Ambos jugadores deben aceptar el resultado o reanudar la partida. En la práctica, la computadora pasa después de ti y acepta los grupos que marques.'],
+      'Tras dos pases seguidos, toca un grupo para marcarlo como muerto o volver a dejarlo vivo. Suma un punto por piedra viva y por punto vacío rodeado por un solo color. Las blancas reciben 7,5 puntos extra. Ambos jugadores deben aceptar el resultado o reanudar la partida. En la práctica, de Fácil a Experto, la computadora pasa cuando tú pasas. En Supremo, si va perdiendo, puede seguir jugando para completar una captura clara. Puedes jugar o volver a pasar. En todos los niveles acepta los grupos que marques como muertos.'],
     ['Ajedrez chino', 'Protege a tu general', 'El cañón rojo salta una pieza para capturar el carro negro.',
       'Empiezan las rojas. Dentro de palacio, el general avanza un punto en línea recta y los consejeros uno en diagonal. Los generales nunca pueden quedar frente a frente en una columna despejada. Quien se quede sin jugadas legales pierde.',
       'Los carros se desplazan en línea recta. Los cañones también, pero necesitan saltar exactamente una pieza para capturar. Los caballos se mueven en L si el primer paso recto está libre. Los elefantes avanzan dos puntos en diagonal sin saltar y no cruzan el río.',

@@ -176,7 +176,7 @@ struct BoardLobby: View {
         } message: { Text("离开会结束所有人的棋局。") }
         .modifier(BoardInvitePrompt(code: $code, editing: $editingCode, find: findCode))
         .sheet(isPresented: $editName) {
-            BoardNicknameEditor(nickname: $nickname, language: .current)
+            PlayerNicknameEditor(nickname: $nickname, language: .current, identifier: "board-nickname")
         }
         .onAppear {
             if session.status == .idle { session.browse() }

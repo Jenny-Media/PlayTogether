@@ -204,6 +204,27 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(session.allTransactions().count, 1)
     }
 
+    func testLifetimeCacheFailureClearsAfterSuccessfulRestore() async throws {
+        final class Cache: LicenseCache {
+            var writable = false
+            func read() -> LicenseVault.Entry? { nil }
+            func write(_ license: LicenseState, trialHistory: CachedTrialHistory?) -> Bool { writable }
+        }
+
+        let cache = Cache()
+        let access = CardAccess(defaults: defaults, vault: cache, now: { self.now }, calendar: { .current })
+        let purchase = try await session.buyProduct(identifier: CardAccess.lifetimeID)
+        await access.refreshEntitlements()
+        XCTAssertEqual(access.tier, .lifetime)
+        XCTAssertFalse(access.offlineCacheAvailable)
+        await purchase.finish()
+
+        cache.writable = true
+        await access.restore()
+        XCTAssertEqual(access.message, .lifetimeRestored)
+        XCTAssertTrue(access.offlineCacheAvailable)
+    }
+
     func testLifetimeRefundRemovesOfflineHostingButPreservesTheCurrentGame() async throws {
         let access = open()
         XCTAssertTrue(access.beginPractice(key: "big-two", save: Data([1])))

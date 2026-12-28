@@ -264,19 +264,24 @@ those rooms before creating a new one.
 
 Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to compare adjacent levels with paired openings and replay checks.
 
-Each game remembers Easy, Medium or Hard locally, starting at Medium.
+All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
+Ultimate uses a separate, bounded search. Go also uses [bundled g170 weights](../../Games/Board/Go/Weights.md).
+During active Ultimate play, a thermometer notice appears on the device running the computer opponent when iOS reports serious or critical heat. Search and time budgets drop to one quarter or one eighth. The selected difficulty stays on Ultimate and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
+In nearby Chinese Checkers with computer seats, the host also sees the warning in the room and while watching live, even when the human players are all guests.
+See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md), the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) and the [Junqi Flip and Gomoku update](../../QA/BoardGames/Benchmark/Defense.md) for results and limitations.
+Practice works offline. Each game remembers its own selection locally, starting at Medium.
 Select a level in game setup or in the move menu during a game. The
 host also controls the level of any computer seats in Chinese Checkers.
 A change applies to the next computer decision and keeps the saved game.
 
-| Game | Easy | Medium | Hard |
-| --- | --- | --- | --- |
-| Gomoku | Block straight fours | Block broken lines and forks | Search forcing fours and compare replies |
-| Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures |
-| Chinese Checkers | Prefer short routes | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes |
-| Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines |
-| Chess | One ply with a threat check | Two plies with a recapture estimate | Three plies with a queen safety check |
-| Go | Prefer captures and avoid self-atari | Save threatened chains | Pressure weak groups and check recaptures |
+| Game | Easy | Medium | Hard | Expert | Ultimate |
+| --- | --- | --- | --- | --- | --- |
+| Gomoku | Spread out as Black and block straight fours | Defend more actively and block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks | Search forcing lines and extend White’s defense against forks |
+| Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures | Find checking forks, improve mobility and avoid repetition | Deepen checks, escapes and contested exchanges |
+| Chinese Checkers | Limit opening jumps and allow longer routes later | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races | Plan several turns and anticipate rivals’ routes |
+| Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and weigh possible reveals using public history |
+| Chess | Check threats one ply ahead and take more risks with a material lead | Two plies with a recapture estimate | Three plies with a queen safety check | Three plies with full recapture risk on defended captures | Deepen tactics, resolve captures and evaluate king safety |
+| Go | Prefer captures, avoid self-atari and give White more space on smaller boards | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space | Read ladders and use a ten-block network to guide search and finish captures |
 
 ## Go
 
@@ -284,8 +289,9 @@ Choose 9×9, 13×13 or 19×19. Each size has its own practice save. All sizes
 share one difficulty preference and the same daily allowance as other games.
 To finish, pass on consecutive turns. Mark dead groups, check the area score
 and accept on both sides. Any change cancels the previous approval. Resume
-play if the players disagree. In practice the computer follows a pass with
-a pass and accepts the human’s markings.
+play if the players disagree. Easy through Expert always pass after you
+pass. Ultimate may finish a capture first if passing would lose on the
+unmarked board. You can play or pass again. All levels accept your markings.
 
 ## Chess
 

@@ -18,17 +18,36 @@ three sizes. A rematch swaps the seats and preserves the size.
 Easy favors captures and avoids unnecessary self-atari. Medium also
 saves endangered chains and threatens adjacent groups. Hard applies
 pressure to groups with two liberties and checks immediate recaptures.
+Expert also rescues groups with two liberties when a move brings them to
+four or more, favors open space and increases pressure on 9×9.
+A per-turn chain index shares liberty counts between candidate moves.
+The rules engine checks captures and validates the selected move against superko.
 To account for White's komi, Black contests space earlier on 9×9.
+On Easy, Black prefers supported fights on that board and White gives
+no bonus for contact alone. Easy White also gives less weight to contact
+on 13×13 during the first 56 actions. Captures keep their full value.
 On larger boards Black adjusts the priority of connections and contact.
 On 19×19, Medium restores its usual connection priority after 241 actions.
 Legal moves and scoring rules are identical at every level.
 
-To avoid long cycles of failed invasions, after one action per intersection
+For Easy through Expert, to avoid long cycles of failed invasions, after one action per intersection
 the opponent only captures or extends into neutral space with support and
 at least two liberties. After twice as many actions it only captures or
-passes. Players can still make any legal move. The computer passes after
-a human pass and accepts the human's scoring proposal. Play out uncertain
-groups before scoring. The opponent cannot adjudicate life and death.
+passes. These levels always reply to a pass with a pass.
+
+Ultimate uses the [ten-block network](Weights.md) and a bounded tree search.
+It reads ladders, considers the expected lead and ranks captures by ownership.
+A proposed cleanup move is evaluated again before it can replace a preferred
+move. The search has up to 64, 14 and 9 visits on 9×9, 13×13 and 19×19,
+respectively. Low Power Mode and thermal pressure reduce these limits.
+
+If a human passes, Ultimate passes back when ahead on the current board.
+When behind, it may take a legal capture or close a liberty of an opposing
+group it expects to capture. Play then returns to the human. It passes back
+if no such move exists or the game reaches twice the board area in actions.
+No computer level marks stones dead. Two consecutive passes still start
+review and the computer accepts the human's proposal. Players can still
+make any legal move, revise marks or resume play.
 
 Run the engine tests with `swift test --package-path Games/Board/Go` or the
 app's `BoardGamesCI` scheme. Saved positions replay confirmed actions to

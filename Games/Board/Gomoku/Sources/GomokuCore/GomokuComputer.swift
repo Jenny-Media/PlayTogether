@@ -3,9 +3,15 @@ import BoardKit
 extension GomokuGame {
     /// Considers every legal point. Equal scores prefer the center, then row-major order.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> GomokuPoint? {
+        let advanced = difficulty == .hard || difficulty == .expert
         guard let stone = turn else { return nil }
         let center = Self.size / 2
         if moves.isEmpty { return GomokuPoint(row: center, column: center) }
+
+        if difficulty == .ultimate {
+            var search = GomokuSearch(self)
+            return search.choose(for: stone)
+        }
 
         var best: GomokuPoint?
         var bestRank = (-1, 0, 0)
@@ -32,22 +38,33 @@ extension GomokuGame {
                 }
                 let dx = column - center
                 let dy = row - center
-                var weight = attack.score + (difficulty == .easy ? defense.score / 2 : defense.score)
-                if difficulty == .hard {
-                    weight += attack.pressure + defense.pressure
+                var weight: Int
+                if advanced {
+                    weight = attack.score + defense.score + attack.pressure + defense.pressure
+                } else {
+                    let easy = difficulty == .easy
+                    let block = stone == .black ? defense.score * 3 / 2 : defense.score * 13 / 10
+                    weight = attack.score + (easy ? defense.score / 2 : block)
+                    // Let White develop. Reward a wider front only where
+                    // there's already a line to extend or defend.
+                    if stone == .black, attack.score + defense.score > 0 {
+                        weight += min(abs(dx) + abs(dy), 6) * (easy ? 9 : 5)
+                    }
                 }
                 let rank = (priority, attack.wins ? 0 : weight, -(dx * dx + dy * dy))
-                if difficulty == .hard { candidates.append((point, rank)) }
+                if advanced { candidates.append((point, rank)) }
                 if rank > bestRank {
                     best = point
                     bestRank = rank
                 }
             }
         }
-        guard difficulty == .hard, bestRank.0 < 2 else { return best }
+        guard advanced, bestRank.0 < 2 else { return best }
         candidates.sort { $0.rank > $1.rank }
-        var budget = 14
-        if let win = forcingWin(points: candidates.map(\.point), forcedBlock: nil, depth: 4, budget: &budget) {
+        let expert = difficulty == .expert
+        var budget = expert ? 48 : 14
+        let points = candidates.map(\.point)
+        if let win = forcingWin(points: points, forcedBlock: nil, depth: expert ? 7 : 4, budget: &budget) {
             return win
         }
         if bestRank.0 == 1 { return best }
@@ -55,10 +72,10 @@ extension GomokuGame {
         // Compare the strongest answers to the leading moves. A forced block
         // gives us the initiative, even when the first move scores less.
         var value = Int.min
-        for (point, rank) in candidates.prefix(8) {
+        for (point, rank) in candidates.prefix(expert ? 12 : 8) {
             var next = self
             guard next.place(point, by: stone) else { continue }
-            let attack = threats(at: point, for: stone).0
+            let (attack, defense) = threats(at: point, for: stone)
             let forced = attack.nextWins.first
             var continuations = 0
             var risk = 0
@@ -70,7 +87,19 @@ extension GomokuGame {
             // Count ways to create an open four. The opponent can occupy
             // one of these points, so multiple continuations are valuable.
             let initiative = min(continuations, 4) * 80 + attack.pressure * 2 + attack.score
-            let net = rank.1 + initiative - risk + (forced == nil ? 0 : 60)
+            var net = rank.1 + initiative - risk + (forced == nil ? 0 : 60)
+            if expert {
+                // A plausible attack can still let the opponent force a win
+                // along a different line. Check replies constrained by our four.
+                var replyBudget = 24
+                if next.forcingWin(points: points, forcedBlock: forced, depth: 4, budget: &replyBudget) != nil {
+                    net -= 50_000
+                }
+                // Favor moves that also break an opposing line. Preserve a
+                // developing threat over spending a four for a single reply.
+                net += continuations * 90 + defense.score * 2
+                if forced == nil { net += 250 }
+            }
             if net > value { value = net; best = point }
         }
         return best

@@ -1,4 +1,5 @@
 import PlayTogetherAccess
+import PlayTogetherUI
 import StoreKit
 import SwiftUI
 
@@ -6,7 +7,6 @@ struct CardPurchaseView: View {
     let access: CardAccess
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
-    @Environment(\.locale) private var locale
 
     private var needsProducts: Bool {
         access.tier != .lifetime &&
@@ -22,10 +22,7 @@ struct CardPurchaseView: View {
                         offers
                     }
                     feedback
-                    Button("恢复购买") { Task { await access.restore() } }
-                        .buttonStyle(.bordered)
-                        .disabled(access.busy)
-                        .accessibilityIdentifier("purchase-restore")
+                    RestorePurchases(access: access).buttonStyle(.bordered)
                 }
                 .controlSize(.large)
                 .frame(maxWidth: 520, alignment: .leading)
@@ -51,9 +48,7 @@ struct CardPurchaseView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 14) {
-            status
-                .font(.headline)
-                .accessibilityIdentifier("access-status")
+            CardAccessStatus(access: access).font(.headline)
             Label("加入朋友的附近牌局和断线重连均免费。", systemImage: "person.2")
             Label("每天可免费新开 \(CardPolicy.dailyLimit) 局电脑陪练。继续上次的牌局不扣次数。", systemImage: "cpu")
             Divider()
@@ -64,18 +59,6 @@ struct CardPurchaseView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    @ViewBuilder private var status: some View {
-        switch access.tier {
-        case .free:
-            Text("今日剩余免费陪练局数：\(access.remainingPractice)")
-        case .trial(let ends):
-            let date = ends.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
-            Text("免费体验将于 \(date) 到期")
-        case .lifetime:
-            Label("已永久解锁完整版", systemImage: "checkmark.seal.fill")
-        }
     }
 
     @ViewBuilder private var offers: some View {
@@ -104,7 +87,7 @@ struct CardPurchaseView: View {
             }
             .disabled(access.busy || access.loadingProducts)
         }
-        if access.trialEligibility == .unverified {
+        if access.trialEligibility == .unverified, access.message != .trialHistoryUnverified {
             Text(AccessMessage.trialHistoryUnverified.cardText).font(.subheadline)
         } else if access.trialEligibility == .used, access.tier == .free {
             Text("免费体验已结束。恢复购买不会重新开始计时。").font(.subheadline)
@@ -127,13 +110,7 @@ struct CardPurchaseView: View {
         } else if access.loadingProducts {
             ProgressView("正在获取 App Store 价格…")
         }
-        if let message = access.message, message != .trialHistoryUnverified {
-            Text(message.cardText).accessibilityIdentifier("purchase-message")
-        }
-        if !access.offlineCacheAvailable {
-            Text("无法在本机保存解锁记录。离线游玩前，请先联网恢复购买。")
-                .font(.footnote).foregroundStyle(.secondary)
-        }
+        CardAccessFeedback(access: access)
         if needsProducts && !access.loadingProducts {
             if let message = access.catalogMessage {
                 Text(message.cardText).accessibilityIdentifier("purchase-catalog-message")
@@ -141,6 +118,92 @@ struct CardPurchaseView: View {
             Button("重新获取价格") { Task { await access.loadProducts() } }
                 .disabled(access.busy)
                 .accessibilityIdentifier("purchase-retry")
+        }
+    }
+}
+
+struct CardSettings: View {
+    let access: CardAccess
+    @Binding var nickname: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var showRestoreResult = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("我的昵称") {
+                    PlayerNicknameButton(nickname: $nickname, placeholder: Text("牌友"), identifier: "card-nickname", inForm: true)
+                }
+                Section("购买状态") {
+                    CardAccessStatus(access: access)
+                    RestorePurchases(access: access) { showRestoreResult = true }
+                    if access.busy { ProgressView("正在处理…") }
+                    CardAccessFeedback(access: access, showMessage: showRestoreResult)
+                }
+            }
+            .onAppear {
+                access.refreshClock()
+                // A restore can outlive the Settings sheet that started it.
+                if access.isRestoring { showRestoreResult = true }
+            }
+            .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("关闭") { dismiss() }.accessibilityIdentifier("card-settings-close")
+                }
+            }
+        }
+    }
+}
+
+private struct RestorePurchases: View {
+    let access: CardAccess
+    var started: () -> Void = {}
+
+    var body: some View {
+        Button("恢复购买") {
+            started()
+            Task { await access.restorePurchases() }
+        }
+        .disabled(access.busy)
+        .accessibilityIdentifier("purchase-restore")
+    }
+}
+
+private struct CardAccessStatus: View {
+    let access: CardAccess
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        status.accessibilityIdentifier("access-status")
+    }
+
+    @ViewBuilder private var status: some View {
+        switch access.tier {
+        case .free:
+            Text("今日剩余免费陪练局数：\(access.remainingPractice)")
+        case .trial(let ends):
+            let date = ends.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
+            Text("免费体验将于 \(date) 到期")
+        case .lifetime:
+            Label("已永久解锁完整版", systemImage: "checkmark.seal.fill")
+        }
+    }
+}
+
+private struct CardAccessFeedback: View {
+    let access: CardAccess
+    var showMessage = true
+
+    var body: some View {
+        if showMessage, let message = access.message {
+            Text(message.cardText).accessibilityIdentifier("purchase-message")
+        }
+        if !access.offlineCacheAvailable {
+            Text("无法在本机保存解锁记录。离线游玩前，请先联网恢复购买。")
+                .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("purchase-offline-warning")
         }
     }
 }
