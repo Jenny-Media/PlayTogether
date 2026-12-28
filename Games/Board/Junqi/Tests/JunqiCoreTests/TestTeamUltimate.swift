@@ -24,8 +24,8 @@ final class TeamUltimateTests: XCTestCase {
 
     func testReplyModelsRequireAPlayingSeatAndDoNotReadOtherArmies() throws {
         let unready = JunqiGame(variant: .teamHidden)
-        XCTAssertNil(TeamReply.move(in: unready.view(for: 0), model: .partner))
-        XCTAssertNil(TeamReply.move(in: try opening(.hidden).view(for: 0), model: .opponent))
+        XCTAssertTrue(TeamReply.moves(in: unready.view(for: 0), model: .partner).isEmpty)
+        XCTAssertTrue(TeamReply.moves(in: try opening(.hidden).view(for: 0), model: .opponent).isEmpty)
         var differences = 0
         for seat in 0..<4 {
             let game = try opening(start: seat)
@@ -33,13 +33,13 @@ final class TeamUltimateTests: XCTestCase {
             let view = game.view(for: seat)
             let same = changed.view(for: seat)
             XCTAssertEqual(view, same)
-            XCTAssertNil(TeamReply.move(in: game.view(for: nil), model: .opponent))
-            XCTAssertNil(TeamReply.move(in: game.view(for: (seat + 1) % 4), model: .partner))
-            XCTAssertEqual(TeamReply.move(in: view, model: nil), view.computerMove(difficulty: .expert))
+            XCTAssertTrue(TeamReply.moves(in: game.view(for: nil), model: .opponent).isEmpty)
+            XCTAssertTrue(TeamReply.moves(in: game.view(for: (seat + 1) % 4), model: .partner).isEmpty)
+            XCTAssertEqual(TeamReply.moves(in: view, model: nil).first, view.computerMove(difficulty: .expert))
             let position = try XCTUnwrap(TeamReply.Position(view))
             for model in [TeamReply.partner, .opponent] {
-                let result = try XCTUnwrap(TeamReply.move(in: view, model: model))
-                XCTAssertEqual(result, TeamReply.move(in: same, model: model))
+                let result = try XCTUnwrap(TeamReply.moves(in: view, model: model).first)
+                XCTAssertEqual(TeamReply.moves(in: same, model: model), [result])
                 var host = game
                 XCTAssertTrue(host.play(result, by: seat))
                 // Compare the SIMD ranking with an independent wide accumulator.
@@ -56,7 +56,7 @@ final class TeamUltimateTests: XCTestCase {
                 }
                 XCTAssertEqual(result, expected)
             }
-            if TeamReply.move(in: view, model: .partner) != TeamReply.move(in: view, model: .opponent) {
+            if TeamReply.moves(in: view, model: .partner) != TeamReply.moves(in: view, model: .opponent) {
                 differences += 1
             }
         }

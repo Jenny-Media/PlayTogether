@@ -122,6 +122,12 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
             let root = prototype.variant == .teamHidden ? position.game
                 : try replay("boxed-brigade", prototype.variant, 0, swaps: changes, moves: Array(advance)).game
             try prototype.checkDefense(root, expected: .move(from: 263, to: 280))
+            if prototype.variant == .teamOpen {
+                for start in 0..<4 {
+                    let rotated = try replay("boxed-brigade", .teamOpen, start, swaps: changes, moves: Array(advance))
+                    try prototype.checkEarlyDefense(rotated.game, flag: rotateTeamPoint(flag, start))
+                }
+            }
         }
         var sim = position.branch
         let view = sim.view(for: 2)

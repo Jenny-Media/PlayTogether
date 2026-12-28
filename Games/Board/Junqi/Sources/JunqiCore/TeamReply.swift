@@ -24,8 +24,9 @@ enum TeamReply {
     /// A response is based only on the active player's updated observation.
     /// Known flags precede possible flags. In an emergency the original
     /// Expert policy handles all remaining choices.
-    static func move(in actor: JunqiView, model: Self?, sample: Int = 0) -> JunqiMove? {
-        guard let position = Position(actor) else { return nil }
+    /// Return one move per distinct possible flag target in Team Open.
+    static func moves(in actor: JunqiView, model: Self?) -> [JunqiMove] {
+        guard let position = Position(actor) else { return [] }
         let weights = model?.weights
         var attempts = [(point: Int, move: JunqiMove)]()
         var best: JunqiMove?
@@ -34,7 +35,7 @@ enum TeamReply {
             for t in actor.targets(from: p) {
                 let move = JunqiMove.move(from: p, to: t)
                 if let owner = actor.pieces[t]?.owner, position.flags[owner].contains(t) {
-                    if position.flags[owner].count == 1 { return move }
+                    if position.flags[owner].count == 1 { return [move] }
                     // A second attacker on the same headquarters does
                     // not make it a more likely flag location.
                     if !attempts.contains(where: { $0.point == t }) { attempts.append((t, move)) }
@@ -47,8 +48,11 @@ enum TeamReply {
                 if score > value { value = score; best = move }
             }
         }
-        if !attempts.isEmpty { return attempts[sample % attempts.count].move }
-        return model == nil ? actor.computerMove(difficulty: .expert) : best
+        if let first = attempts.first {
+            return actor.variant == .teamOpen ? attempts.map(\.move) : [first.move]
+        }
+        if model == nil { best = actor.computerMove(difficulty: .expert) }
+        return best.map { [$0] } ?? []
     }
 
     struct Position {

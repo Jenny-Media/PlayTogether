@@ -51,6 +51,39 @@ struct TeamUltimate {
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
         let priorities = moves.map { plan?.priority($0) ?? 0 }
         var scores = Array(repeating: 0, count: moves.count)
+        // Each complete deal must account for all the flag targets a
+        // responding player could try, even if time runs out immediately
+        // afterwards. Average at each fork so a later choice cannot give
+        // an earlier branch extra weight. Each line ends within one round.
+        func rollout(_ world: JunqiSimulator, move: JunqiMove, ply: Int, priority: Int) -> Int? {
+            var line = world
+            var action = move
+            for step in ply..<4 {
+                guard work < maxTransitions, !budget.shouldStop, let actor = line.turn,
+                      line.play(action, by: actor) else { return nil }
+                work += 1
+                if line.result != nil { return value(of: line, urgent: urgent) }
+                if step == 3 { return value(of: line, urgent: urgent) + priority }
+                guard work < maxTransitions, !budget.shouldStop, let next = line.turn else { return nil }
+                let response: TeamReply = step == 1 ? .partner : .opponent
+                let replies = TeamReply.moves(in: line.view(for: next), model: urgent ? nil : response)
+                guard let first = replies.first else { return nil }
+                if replies.count == 1 {
+                    action = first
+                    continue
+                }
+                var sum = 0
+                for reply in replies {
+                    guard let score = rollout(line, move: reply, ply: step + 1, priority: priority) else {
+                        return nil
+                    }
+                    sum += score
+                }
+                return sum / replies.count
+            }
+            return nil
+        }
+
         // A visible partner is fixed by deployment evidence. In Team Hidden
         // compare the two possible partner flags in complete sample pairs
         // until the history determines which one is real.
@@ -73,32 +106,10 @@ struct TeamUltimate {
                 break
             }
             for i in moves.indices {
-                var line = world
-                var action = moves[i]
-                for ply in 0..<4 {
-                    guard work < maxTransitions, !budget.shouldStop, let actor = line.turn else { return decision() }
-                    if ply > 0 {
-                        // Fresh projection after the preceding move, including
-                        // disclosures and any newly blocked routes.
-                        let response: TeamReply = ply == 2 ? .partner : .opponent
-                        let projected = line.view(for: actor)
-                        // A Team Open partner flag is known to us, but
-                        // the opponents may have two possible targets.
-                        // Vary their guesses independently across samples
-                        // without giving them our private flag locations.
-                        let guess = view.variant == .teamOpen ? index >> (ply - 1) : 0
-                        guard let reply = TeamReply.move(in: projected, model: urgent ? nil : response,
-                                                        sample: guess) else {
-                            return decision()
-                        }
-                        action = reply
-                    }
-                    guard !budget.shouldStop, line.play(action, by: actor) else { return decision() }
-                    work += 1
-                    if line.result != nil { break }
+                guard let score = rollout(world, move: moves[i], ply: 0, priority: priorities[i]) else {
+                    return decision()
                 }
-                scores[i] += value(of: line, urgent: urgent)
-                if line.result == nil { scores[i] += priorities[i] }
+                scores[i] += score
             }
             guard !budget.shouldStop else { break }
             // Neither half of an unresolved pair gets a vote on its own.

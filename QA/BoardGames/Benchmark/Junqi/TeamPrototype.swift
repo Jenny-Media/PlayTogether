@@ -63,6 +63,31 @@ final class PrototypeChecks {
         print("Prototype defense", game.startingSeat, game.moveCount, checked)
     }
 
+    /// At ply 250 the fourth seat can try either partner headquarters.
+    /// Only the trade removes that attacker. Interrupt both at a complete
+    /// deal and one transition before the next deal can affect the result.
+    func checkEarlyDefense(_ game: JunqiGame, flag: Int) throws {
+        let start = game.startingSeat
+        let actor = game.view(for: game.turn)
+        let trade = JunqiMove.move(from: rotateTeamPoint(263, start), to: rotateTeamPoint(280, start))
+        guard variant == .teamOpen, actor.variant == variant, let policy = TeamUltimate(view: actor),
+              actor.flagCandidates()[start] == [flag] else { throw Problem("Expected visible partner flag") }
+        // 17 root moves, four seats, plus a second headquarters attack on
+        // each of the 16 lines where the attacker survives.
+        let work = 17 * 4 + 16
+        for deals in 1...4 {
+            for limit in [work * deals, work * (deals + 1) - 1] {
+                var rng = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))
+                let budget = PracticeBudget(thermalState: .critical, lowPower: false)
+                guard let choice = policy.choose(using: &rng, budget: budget, maxTransitions: limit),
+                      choice.move == trade, choice.transitions == limit, choice.completedDeals == deals else {
+                    throw Problem("Missed early defense at start \(start), flag \(flag), limit \(limit)")
+                }
+            }
+        }
+        print("Passed early defense", start, flag, "after 1–4 deals and during the following deal")
+    }
+
     func report() {
         for heat in times.keys.sorted() {
             guard let values = times[heat]?.sorted(), let max = values.last else { continue }
