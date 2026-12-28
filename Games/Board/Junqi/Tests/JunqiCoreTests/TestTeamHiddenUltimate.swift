@@ -228,6 +228,36 @@ final class TeamHiddenUltimateTests: XCTestCase {
         XCTAssertEqual(game.result, .draw)
     }
 
+    func testCancellationDuringSamplingSuppressesEvenACompletedDecision() async throws {
+        struct Interruptible: RandomNumberGenerator {
+            var stream = Repeatable()
+            var draws = 0
+            var cancelAt = Int.max
+
+            mutating func next() -> UInt64 {
+                draws += 1
+                if draws == cancelAt { withUnsafeCurrentTask { $0?.cancel() } }
+                return stream.next()
+            }
+        }
+        let view = try opening().view(for: 0)
+        let policy = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        // Measure how many random numbers the first complete pair needs.
+        // Cancel on the next draw, without depending on sampler internals.
+        let work = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
+        var measured = Interruptible()
+        let first = try XCTUnwrap(policy.choose(using: &measured, maxTransitions: work))
+        XCTAssertEqual(first.completedDeals, 2)
+        let stop = measured.draws + 1
+        let (answer, cancelled) = await Task.detached {
+            var interrupted = Interruptible(cancelAt: stop)
+            let answer = policy.choose(using: &interrupted)
+            return (answer, Task.isCancelled)
+        }.value
+        XCTAssertTrue(cancelled)
+        XCTAssertNil(answer)
+    }
+
     func testExpiryUsesNoDrawAndCancellationSuppressesTheFallback() async throws {
         let view = try opening().view(for: 0)
         let prototype = try XCTUnwrap(TeamHiddenUltimate(view: view))
