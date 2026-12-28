@@ -249,14 +249,11 @@ struct FlipUltimate {
             // the plan. Spend the deeper budget on an actual flag race.
             let horizon = (enemyFlag || ownFlag) ? 6 : 2
             let left = 2 * JunqiSimulator.movesPerSeat - root.view.moveCount
-            // When the search can reach scoring, preserve the safest
-            // draw and never add positional bonuses to terminal scores.
-            // Apply this to the fallback before the first iteration too.
-            let finishing = left <= 1 + horizon
-            let pressure = finishing ? [] : control()
+            // The fallback still needs the positional and repetition
+            // preferences when a deep iteration may not finish.
+            let pressure = control()
             for move in root.moves {
-                let cost = finishing ? 0 : rootCost(move, control: pressure)
-                guard let option = assess(move, cost: cost) else { return nil }
+                guard let option = assess(move, cost: rootCost(move, control: pressure)) else { return nil }
                 if option.wins == max(1, root.count) { return move }
                 options.append(option)
             }
@@ -265,7 +262,7 @@ struct FlipUltimate {
             // Only a direct attack on a known flag can justify risking
             // our own flag as the one bad draw. Its actual probability
             // is included in both the initial and refined expectations.
-            let canRace = !finishing && root.count >= 4 && enemyFlag && !ownFlag &&
+            let canRace = left > 1 + horizon && root.count >= 4 && enemyFlag && !ownFlag &&
                 root.outcomes.contains { $0.piece.owner == seat && $0.piece.rank?.mobile == true }
             options.removeAll { item in
                 if canRace, case let .flip(p) = item.move, pressure[p] > 0, item.losses == 1 { return false }
@@ -291,7 +288,9 @@ struct FlipUltimate {
                 var next = options
                 for i in options.indices {
                     guard let score = score(options[i], depth: depth) else { return choice }
-                    next[i].score = score
+                    // Only remove the preference once this iteration
+                    // reaches the limit. Stable ties retain the earlier order.
+                    next[i].score = score - (1 + depth >= left ? 0 : options[i].cost)
                 }
                 next.sort { $0.score > $1.score }
                 options = next
@@ -307,9 +306,9 @@ struct FlipUltimate {
                 guard let child = play(root, option.move),
                       let reply = search(child, actor: 1 - seat, depth: depth, ply: 1,
                                          alpha: -bound, beta: bound) else { return nil }
-                return -reply - option.cost
+                return -reply
             }
-            return chance(root, option.move, actor: seat, depth: depth, ply: 1).map { $0 - option.cost }
+            return chance(root, option.move, actor: seat, depth: depth, ply: 1)
         }
 
         /// Never carry a cutoff from one public reveal to another.

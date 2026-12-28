@@ -197,6 +197,53 @@ final class FlipUltimateTests: XCTestCase {
         }
     }
 
+    func testFallbackStillPrefersBlockingTheFlagCampToRepeatingAnUnrelatedMove() throws {
+        let cards = """
+        1army 1division 0commander 1brigade 1mine 0division 1regiment 1regiment 0engineer 1battalion
+        1company 0bomb 1mine 1company 1platoon 0army 1platoon 1engineer 1engineer 1engineer
+        1division 1platoon 0division 1brigade 1bomb 0company 0brigade 0brigade 1bomb 1flag
+        1commander 0company 0mine 0company 1mine 0mine 0flag 0mine 0regiment 0battalion
+        0regiment 0battalion 0platoon 0platoon 0platoon 1battalion 0engineer 0engineer 1company 0bomb
+        """
+        let deck = cards.split(whereSeparator: { $0.isWhitespace }).map {
+            JunqiPiece(owner: Int($0.prefix(1)), rank: JunqiRank(rawValue: String($0.dropFirst())))
+        }
+        var game = try XCTUnwrap(JunqiSimulator(variant: .flip, startingSeat: 0, deck: deck))
+        func play(_ move: JunqiMove) throws {
+            let seat = try XCTUnwrap(game.turn)
+            XCTAssertTrue(game.play(move, by: seat))
+        }
+        for point in board.home(for: 0) + board.home(for: 1) { try play(.flip(point)) }
+        for (p, t) in [(19, 23), (40, 36), (15, 21), (36, 40), (22, 17), (40, 36)] {
+            try play(.move(from: p, to: t))
+        }
+        for _ in 0..<45 {
+            for (p, t) in [(16, 11), (36, 40), (11, 16), (40, 36)] {
+                try play(.move(from: p, to: t))
+            }
+        }
+        XCTAssertEqual(game.moveCount, 236)
+        let policy = try XCTUnwrap(FlipUltimate(view: game.view(for: 0)))
+        for heat in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
+            for limit in [0, Int.max] {
+                let budget = PracticeBudget(thermalState: heat, lowPower: false)
+                let answer = try XCTUnwrap(policy.choose(budget: budget, stopAfter: limit))
+                XCTAssertEqual(answer.move, .move(from: 18, to: 13))
+            }
+        }
+        // Repeating 16→11 lets the commander shelter in camp 13. No
+        // remaining reply prevents the flag capture on the final ply.
+        try play(.move(from: 16, to: 11))
+        try play(.move(from: 9, to: 13))
+        XCTAssertEqual(game.legalPlays.count, 49)
+        for reply in game.legalPlays {
+            var branch = game
+            XCTAssertTrue(branch.play(reply, by: 0))
+            XCTAssertTrue(branch.play(.move(from: 13, to: 12), by: 1))
+            XCTAssertEqual(branch.result, .win(1))
+        }
+    }
+
     func testMandatoryPassCanExhaustEvenTheNominalAllowance() throws {
         var mobile = (0...1).map { _ in Array(JunqiRank.armySet.filter(\.mobile).reversed()) }
         let points = board.home(for: 0) + board.home(for: 1)
