@@ -1,7 +1,7 @@
 import BoardKit
 
 /// Search our move and the next reply. Extend through the rotation
-/// for direct flag attacks and the loss of our last movable piece.
+/// when flags or legal moves can be lost before our next turn.
 struct TeamTactics {
     private static let victory = TeamDefense.full
     private let board: JunqiBoard
@@ -9,8 +9,7 @@ struct TeamTactics {
     private let seat, next, partner, turns: Int
     private let armies: [HiddenArmy]
     private let rivals, allies, goals, homes: [Int]
-    private let laterAttackers: [Int]
-    private let mobileUnits: Int
+    private let laterAttackers, partners: [Int]
 
     init?(view: JunqiView, seat: Int) {
         guard let armies = view.teamArmies() else { return nil }
@@ -30,10 +29,11 @@ struct TeamTactics {
         }
         rivals = pieces(seat + 1)
         allies = pieces(seat)
-        mobileUnits = allies.count {
-            view.pieces[$0]?.owner == seat && view.pieces[$0]?.rank?.mobile == true
-                && !view.board.headquarters.contains($0)
-        }
+        let team = (seat + 2) % 4
+        let support = allies.filter { view.pieces[$0]?.owner == team }
+        // Try a guaranteed legal partner move before speculative routes.
+        partners = support.filter { armies[team].options[$0].allSatisfy(\.mobile) }
+            + support.filter { !armies[team].options[$0].allSatisfy(\.mobile) }
         goals = rivals.filter(flag)
         homes = allies.filter(flag)
 
@@ -53,12 +53,21 @@ struct TeamTactics {
         var best: JunqiMove?, high = Int.min
         for p in allies where view.pieces[p]?.owner == seat {
             guard let rank = view.pieces[p]?.rank else { continue }
-            for t in view.targets(from: p) {
+            let targets = view.targets(from: p)
+            // Try protected retreats early. Keep the normal point order for ties.
+            let ordered = targets.filter(board.camps.contains) + targets.filter { !board.camps.contains($0) }
+            var localTarget = Int.max
+            for t in ordered {
                 let action = JunqiMove.move(from: p, to: t)
                 if budget.shouldStop { return Task.isCancelled ? nil : best ?? action }
-                let value = evaluate(p, t, rank)
+                let value = evaluate(p, t, rank, best: high, budget: budget)
+                if budget.shouldStop { return Task.isCancelled ? nil : best ?? action }
                 if value == Int.max { return action }
-                if value > high { high = value; best = action }
+                if value > high || (value == high && localTarget != Int.max && t < localTarget) {
+                    high = value
+                    best = action
+                    localTarget = t
+                }
             }
         }
         return Task.isCancelled ? nil : best
@@ -69,7 +78,7 @@ struct TeamTactics {
         return targets.map { abs(p / w - $0 / w) + abs(p % w - $0 % w) }.min() ?? 20
     }
 
-    private func evaluate(_ p: Int, _ t: Int, _ rank: JunqiRank) -> Int {
+    private func evaluate(_ p: Int, _ t: Int, _ rank: JunqiRank, best: Int, budget: PracticeBudget) -> Int {
         let owner = view.pieces[t]?.owner
         let defenders = owner.map { armies[$0].options[t] } ?? []
         var sum = 0, wins = 0, trades = 0, losses = 0, flags = 0
@@ -88,7 +97,8 @@ struct TeamTactics {
             var position = view.pieces
             JunqiBattle.apply(result, from: p, to: t, on: &position)
             let army = owner.map { armies[$0].after(result, attacking: t, with: rank) }
-            let response = reply(on: position, conditioned: army, owner: owner, destination: t)
+            let response = reply(on: position, conditioned: army, owner: owner, destination: t,
+                                 best: defenders.isEmpty ? best : Int.min, budget: budget)
             if !response.mobile {
                 forcedLoss = false
                 return Self.victory
@@ -96,7 +106,8 @@ struct TeamTactics {
             certain = false
             if response.loss == Self.victory { return -Self.victory }
             forcedLoss = false
-            if response.stranded { return Self.victory - 2 * response.loss }
+            // With no possible return, survival means a partner win.
+            if response.mustWin { return Self.victory - 2 * response.loss }
             if response.loss > 0 { return -max(response.loss, response.flagRisk) }
             if turns <= 2 { return -response.flagRisk }
             let before = distance(p, goals)
@@ -134,12 +145,10 @@ struct TeamTactics {
     private func independentExits(_ position: [JunqiPiece?], owner: Int, army: HiddenArmy) -> Bool {
         var exits = 0, firstTarget: Int?
         var independent = false
-        var probe = position
         for p in (owner == partner ? allies : rivals) where position[p]?.owner == owner {
             let options = army.options[p]
             guard options.allSatisfy(\.mobile) else { continue }
-            probe[p] = JunqiPiece(owner: owner, rank: .platoon)
-            let targets = board.targets(from: p, for: owner, pieces: probe)
+            let targets = board.exits(from: p, for: owner, pieces: position)
             guard let first = targets.first else { continue }
             exits += 1
             if firstTarget == nil { firstTarget = first }
@@ -153,12 +162,10 @@ struct TeamTactics {
     /// no ordinary exit has no engineer exit either.
     private func blocked(_ position: [JunqiPiece?], owner: Int, army: HiddenArmy) -> Int {
         var exits = [Int]()
-        var probe = position
         for p in (owner == partner ? allies : rivals) where position[p]?.owner == owner {
             let options = army.options[p]
             guard options.contains(where: \.mobile) else { continue }
-            probe[p] = JunqiPiece(owner: owner, rank: .platoon)
-            guard !board.targets(from: p, for: owner, pieces: probe).isEmpty else { continue }
+            guard !board.exits(from: p, for: owner, pieces: position).isEmpty else { continue }
             if !options.contains(.mine) { return 0 }
             exits.append(p)
         }
@@ -179,16 +186,75 @@ struct TeamTactics {
         mutating func add(_ result: JunqiBattle?) {
             counts[result, default: 0] += result == .flagCaptured ? flagWeight : 1
         }
+
+        init(ranks: [JunqiRank], detour: Bool, victims: [JunqiRank]) {
+            self.init(attackers: ranks.count, victims: victims)
+            for rank in ranks where rank.mobile && (!detour || rank == .engineer) {
+                if victims.isEmpty { add(nil) }
+                for victim in victims { add(.resolve(rank, against: victim)) }
+            }
+        }
+
+        func movers(for result: JunqiBattle?, ranks: [JunqiRank], detour: Bool,
+                    victims: [JunqiRank]) -> [JunqiRank] {
+            ranks.filter { rank in
+                rank.mobile && (!detour || rank == .engineer) &&
+                    (victims.isEmpty || victims.contains { JunqiBattle.resolve(rank, against: $0) == result })
+            }
+        }
     }
 
-    /// Even if we have no next move, our partner can still win on the
-    /// preceding turn by leaving the fourth player without a legal move.
-    private func partnerBlockade(_ position: [JunqiPiece?], fourth: Int, later: HiddenArmy,
-                                 opponent: HiddenArmy, movedTo: Int, movers: [JunqiRank]) -> Int {
-        guard !independentExits(position, owner: fourth, army: later) else { return 0 }
+    /// The fourth player wins by taking a known flag or by leaving us
+    /// without a legal move. If they have no move, our partner won first.
+    private func fourthRisk(_ position: [JunqiPiece?], origins: [Int], fourth: Int,
+                            later: HiddenArmy, movedTo: Int, movers: [JunqiRank]) -> Int {
+        if laterAttackers.contains(where: { position[$0]?.owner == fourth }) { return Self.victory }
+        let mobility = TeamMobility(board: board, position: position, seat: seat, origins: origins)
+        if mobility.secure { return 0 }
+        var risk = 0
+        var probe = position
+        for p in rivals where position[p]?.owner == fourth && !board.headquarters.contains(p) {
+            guard mobility.canThreaten(from: p, board: board) else { continue }
+            let ranks = later.options[p]
+            guard ranks.contains(where: \.mobile) else { continue }
+            let engineer = ranks.contains(.engineer)
+            probe[p] = JunqiPiece(owner: fourth, rank: engineer ? .engineer : .platoon)
+            let targets = board.targets(from: p, for: fourth, pieces: probe)
+            var ordinary: [Int]?
+            for t in targets where mobility.needsCheck(at: t) {
+                if engineer && ordinary == nil {
+                    probe[p] = JunqiPiece(owner: fourth, rank: .platoon)
+                    ordinary = board.targets(from: p, for: fourth, pieces: probe)
+                }
+                let detour = ordinary?.contains(t) == false
+                let victims: [JunqiRank]
+                if let rank = position[t]?.rank { victims = [rank] }
+                else if position[t]?.owner == partner { victims = t == movedTo ? movers : armies[partner].options[t] }
+                else { victims = [] }
+                let outcomes = Outcomes(ranks: ranks, detour: detour, victims: victims)
+                var loss = 0
+                for (battle, count) in outcomes.counts {
+                    var after = position
+                    JunqiBattle.apply(battle, from: p, to: t, on: &after)
+                    if battle == .flagCaptured || !view.canPlay(seat, on: after) { loss += count }
+                }
+                risk = max(risk, loss * Self.victory / outcomes.total)
+                if risk == Self.victory { return risk }
+            }
+            probe[p] = position[p]
+        }
+        return risk
+    }
+
+    /// Select one partner action, accounting for any uncertain ranks
+    /// needed to reach the destination, survive combat or win first.
+    private func partnerSurvival(_ position: [JunqiPiece?], origins: [Int], fourth: Int, later: HiddenArmy,
+                                 opponent: HiddenArmy, movedTo: Int, movers: [JunqiRank],
+                                 budget: PracticeBudget) -> Int {
         var best = 0
         var probe = position
-        for p in allies where position[p]?.owner == partner {
+        for p in partners where position[p]?.owner == partner {
+            if budget.shouldStop { break }
             let ranks = armies[partner].options[p]
             guard ranks.contains(where: \.mobile) else { continue }
             probe[p] = JunqiPiece(owner: partner, rank: .platoon)
@@ -206,28 +272,28 @@ struct TeamTactics {
                 if position[t]?.owner == fourth { victims = later.options[t] }
                 else if position[t]?.owner == next { victims = t == movedTo ? movers : opponent.options[t] }
                 else { victims = [] }
-                var outcomes = Outcomes(attackers: ranks.count, victims: victims)
-                for rank in ranks where rank.mobile && (!detour || rank == .engineer) {
-                    if victims.isEmpty { outcomes.add(nil) }
-                    for victim in victims { outcomes.add(.resolve(rank, against: victim)) }
-                }
+                let outcomes = Outcomes(ranks: ranks, detour: detour, victims: victims)
                 var value = 0
                 for (battle, count) in outcomes.counts {
+                    if battle == .flagCaptured { value += count * Self.victory; continue }
                     var after = position
                     JunqiBattle.apply(battle, from: p, to: t, on: &after)
-                    let win = battle == .flagCaptured ? Self.victory : blocked(after, owner: fourth, army: later)
-                    value += count * win
+                    let survivors = outcomes.movers(for: battle, ranks: ranks, detour: detour, victims: victims)
+                    let risk = fourthRisk(after, origins: origins, fourth: fourth, later: later,
+                                          movedTo: t, movers: survivors)
+                    value += count * (Self.victory - risk)
                 }
                 best = max(best, value / outcomes.total)
                 if best == Self.victory { return best }
             }
+            probe[p] = position[p]
         }
         return best
     }
 
     private struct Reply {
         var mobile = false
-        var stranded = false
+        var mustWin = false
         var loss = 0
         var flagRisk = 0
         var damage = 0
@@ -235,20 +301,19 @@ struct TeamTactics {
     }
 
     private func reply(on position: [JunqiPiece?], conditioned: HiddenArmy?, owner defender: Int?,
-                       destination: Int) -> Reply {
+                       destination: Int, best: Int, budget: PracticeBudget) -> Reply {
         var result = Reply()
         let fourth = (seat + 3) % 4
         let later = (defender == fourth ? conditioned : nil) ?? armies[fourth]
         let opponent = (defender == next ? conditioned : nil) ?? armies[next]
         let attackers = laterAttackers.filter { position[$0]?.owner == fourth }
-        // A unit in headquarters can never leave. Keep temporary
-        // obstructions separate from permanently losing every mobile unit.
-        let survived = position[destination]?.owner == seat && !board.headquarters.contains(destination)
-        let units = mobileUnits - (survived ? 0 : 1)
-        result.stranded = turns >= 4 && units == 0
-        let lastUnit = turns >= 4 && units == 1
+        // A moved piece may now occupy a square outside our original list.
+        let origins = allies.filter { position[$0]?.owner == seat } + [destination]
+        let mobility = TeamMobility(board: board, position: position, seat: seat, origins: origins)
+        let vulnerable = turns >= 4 && mobility.independent < 4
+        result.mustWin = vulnerable && !mobility.canRecover
         let checkAlly = turns > 1 && !independentExits(position, owner: partner, army: armies[partner])
-        let extend = result.stranded || !attackers.isEmpty
+        let extend = vulnerable || !attackers.isEmpty
         // An attacked headquarters was a decoy if play continued.
         func makeDefense() -> TeamDefense {
             let flags = goals.compactMap { t -> (Int, Bool)? in
@@ -260,7 +325,7 @@ struct TeamTactics {
             return TeamDefense(board: board, position: position, partner: partner,
                                army: armies[partner], flags: flags, attackers: attackers, later: later)
         }
-        var defense = extend ? makeDefense() : nil
+        let defense = extend ? makeDefense() : nil
         var probe = position
         for p in rivals {
             guard let owner = position[p]?.owner, owner % 2 != seat % 2,
@@ -286,9 +351,7 @@ struct TeamTactics {
                     if result.loss == Self.victory { return result }
                     continue
                 }
-                let exposed = lastUnit && victim?.owner == seat && victim?.rank?.mobile == true
-                    && !board.headquarters.contains(t)
-                let check = owner == next && (checkAlly || extend || exposed)
+                let check = owner == next && (checkAlly || extend)
                 if !check && near > 2 && (victim == nil || (owner != next && t != destination)) { continue }
                 if engineer && ordinary == nil {
                     probe[p] = JunqiPiece(owner: owner, rank: .platoon)
@@ -323,21 +386,21 @@ struct TeamTactics {
                         if outcome == .flagCaptured { loss += count * Self.victory; continue }
                         var after = position
                         JunqiBattle.apply(outcome, from: p, to: t, on: &after)
-                        let stranded = result.stranded || (exposed && after[t]?.owner != seat)
                         let risk: Int
-                        if stranded || !attackers.isEmpty {
-                            if defense == nil { defense = makeDefense() }
-                            var cover = defense?.coverage(on: after, mustWin: stranded) ?? 0
-                            if stranded && cover < Self.victory {
-                                let movers = options.filter { rank in
-                                    rank.mobile && (!detour || rank == .engineer) &&
-                                        (victims.isEmpty || victims.contains { JunqiBattle.resolve(rank, against: $0) == outcome })
-                                }
-                                let blockade = partnerBlockade(after, fourth: fourth, later: later,
-                                                               opponent: opponent, movedTo: t, movers: movers)
-                                cover = max(cover, blockade)
+                        if vulnerable && TeamMobility(board: board, position: after, seat: seat,
+                                                       origins: origins).independent < 3 {
+                            if budget.shouldStop { return result }
+                            if result.mustWin && independentExits(after, owner: fourth, army: later) {
+                                // Even a blockade cannot stop the fourth player.
+                                risk = Self.victory - (defense?.coverage(on: after, mustWin: true) ?? 0)
+                            } else {
+                                let movers = outcomes.movers(for: outcome, ranks: options, detour: detour, victims: victims)
+                                let cover = partnerSurvival(after, origins: origins, fourth: fourth, later: later,
+                                                            opponent: opponent, movedTo: t, movers: movers, budget: budget)
+                                risk = Self.victory - cover
                             }
-                            risk = Self.victory - cover
+                        } else if !attackers.isEmpty, let defense {
+                            risk = Self.victory - defense.coverage(on: after, mustWin: false)
                         } else {
                             risk = checkAlly ? blocked(after, owner: partner, army: armies[partner]) : 0
                         }
@@ -345,7 +408,10 @@ struct TeamTactics {
                     }
                     let chance = loss / outcomes.total
                     result.loss = max(result.loss, chance)
+                    // On a quiet move, a positive loss estimate bounds
+                    // the score even before route penalties.
                     if result.loss == Self.victory { return result }
+                    if !result.mustWin && result.loss > 0 && -result.loss < best { return result }
                 }
                 // The flag must be in one of two headquarters. Conditional
                 // on that, the decoy has many possible ranks.

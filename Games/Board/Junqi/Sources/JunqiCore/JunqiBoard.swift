@@ -149,18 +149,29 @@ public struct JunqiBoard: Sendable {
 
     private static let armyCounts = Dictionary(grouping: JunqiRank.armySet, by: { $0 }).mapValues(\.count)
 
-    func targets(from start: Int, for seat: Int, pieces: [JunqiPiece?]) -> [Int] {
+    /// Cheap geometric rejection before enumerating a masked attack.
+    func mayReach(from p: Int, to t: Int) -> Bool {
+        roads[p].contains(t) || (!rails[p].isEmpty && !rails[t].isEmpty)
+    }
+
+    private func canEnter(_ destination: Int, for seat: Int, pieces: [JunqiPiece?]) -> Bool {
+        guard let piece = pieces[destination] else { return true }
+        guard let owner = piece.owner, !camps.contains(destination) else { return false }
+        return owner % 2 != seat % 2
+    }
+
+    /// Every railway route, even an engineer's, starts with a legal road
+    /// step. The caller checks rank mobility, including for masked pieces.
+    func exits(from start: Int, for seat: Int, pieces: [JunqiPiece?]) -> [Int] {
         guard roads.indices.contains(start), pieces.count == roads.count,
-              pieces[start]?.owner == seat, let rank = pieces[start]?.rank, rank.mobile,
-              !headquarters.contains(start) else { return [] }
+              pieces[start]?.owner == seat, !headquarters.contains(start) else { return [] }
+        return roads[start].filter { canEnter($0, for: seat, pieces: pieces) }
+    }
 
-        func enter(_ destination: Int) -> Bool {
-            guard let piece = pieces[destination] else { return true }
-            guard let owner = piece.owner, !camps.contains(destination) else { return false }
-            return owner % 2 != seat % 2
-        }
-
-        var result = Set(roads[start].filter(enter))
+    func targets(from start: Int, for seat: Int, pieces: [JunqiPiece?]) -> [Int] {
+        guard pieces.indices.contains(start), let rank = pieces[start]?.rank, rank.mobile else { return [] }
+        var result = Set(exits(from: start, for: seat, pieces: pieces))
+        guard !result.isEmpty else { return [] }
         if !rails[start].isEmpty {
             var visited: Set<Int> = [start]
             var stack = [start]
@@ -169,7 +180,7 @@ public struct JunqiBoard: Sendable {
                     if rank != .engineer && next / columns != start / columns && next % columns != start % columns {
                         continue
                     }
-                    guard visited.insert(next).inserted, enter(next) else { continue }
+                    guard visited.insert(next).inserted, canEnter(next, for: seat, pieces: pieces) else { continue }
                     result.insert(next)
                     if pieces[next] == nil { stack.append(next) }
                 }
