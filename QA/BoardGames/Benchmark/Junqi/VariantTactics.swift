@@ -1,9 +1,11 @@
 import Foundation
 
 private struct VariantCase: Decodable {
-    enum Goal: String, Decodable { case win, defend, approach, safeFlip }
+    enum Goal: String, Decodable { case win, defend, approach, safeFlip, coverFlag }
     let name: String
     let goal: Goal
+    let mode: JunqiVariant?
+    let defense: [Int]?
     let armies: [[JunqiRank]]?
     let deck: [String]?
     let moves: [[Int]]
@@ -55,6 +57,15 @@ private struct VariantCase: Decodable {
                 guard case let .win(s) = next.result, s % 2 == seat % 2 else {
                     throw Problem("Missed win in \(name) with \(action)")
                 }
+            case .coverFlag:
+                guard let defense, defense.count == 2,
+                      action == .move(from: point(defense[0]), to: point(defense[1])),
+                      next.view(for: seat).pieces[point(defense[1])] == nil else {
+                    throw Problem("Missed flag defense in \(name) with \(action)")
+                }
+                // The hidden ranks can change the outcome elsewhere on the
+                // board. Check the full reply cycle on the recorded deal.
+                if count == 0 { try verifyDefense(next, team: seat % 2) }
             case .defend, .safeFlip:
                 if goal == .safeFlip {
                     // Both assignments are possible. A bomb on 59 would
@@ -96,7 +107,9 @@ private struct VariantCase: Decodable {
                 }
             }
         } else {
-            for i in layouts.indices where i != 0 && !(variant == .teamOpen && i == 2) {
+            for i in layouts.indices {
+                let owner = (start + i) % 4
+                if owner == seat || (variant == .teamOpen && owner % 2 == seat % 2) { continue }
                 for a in 0..<25 {
                     for b in (a + 1)..<25 where layouts[i][a] != layouts[i][b] {
                         var layout = layouts
@@ -111,6 +124,37 @@ private struct VariantCase: Decodable {
     }
 }
 
+/// A defense must survive every next-seat reply on the recorded board.
+/// For each reply the partner needs at least one move that avoids a win
+/// by the fourth seat. Use the host rules, independent of the evaluator.
+private func verifyDefense(_ game: JunqiGame, team: Int) throws {
+    func anyMove(_ state: JunqiGame, satisfying test: (JunqiGame) throws -> Bool) throws -> Bool {
+        guard let player = state.turn else { return false }
+        let view = state.view(for: player)
+        for p in view.board.points {
+            for t in view.targets(from: p) {
+                var after = state
+                guard after.play(.move(from: p, to: t), by: player) else { throw Problem("Illegal team reply") }
+                if try test(after) { return true }
+            }
+        }
+        return false
+    }
+    func lost(_ state: JunqiGame) -> Bool {
+        if case let .win(winner) = state.result { return winner % 2 != team }
+        return false
+    }
+    guard game.turn != nil else { throw Problem("Expected a playable defense") }
+    let forced = try anyMove(game) { reply in
+        if reply.result != nil { return lost(reply) }
+        return try !anyMove(reply) { answer in
+            if answer.result != nil { return !lost(answer) }
+            return try !anyMove(answer, satisfying: lost)
+        }
+    }
+    if forced { throw Problem("Defense allows a forced loss before our next turn") }
+}
+
 func variantTactics() throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let data = try Data(contentsOf: path.appendingPathComponent("variants.json"))
@@ -119,7 +163,8 @@ func variantTactics() throws {
     var total = 0, checks = 0
     for fixture in cases {
         let variants: [JunqiVariant] = fixture.deck == nil ? [.teamOpen, .teamHidden] : [.flip]
-        for variant in variants {
+        if let mode = fixture.mode, !variants.contains(mode) { throw Problem("Wrong mode for \(fixture.name)") }
+        for variant in variants where fixture.mode == nil || fixture.mode == variant {
             for start in variant == .flip ? [0] : [0, 3] {
                 checks += try fixture.check(variant, start: start)
                 total += 1
