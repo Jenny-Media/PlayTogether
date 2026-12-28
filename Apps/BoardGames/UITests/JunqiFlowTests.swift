@@ -164,7 +164,7 @@ final class JunqiFlowTests: XCTestCase {
         XCTAssertTrue(junqi.waitForExistence(timeout: 8))
         junqi.tap()
         XCTAssertTrue(app.staticTexts["军棋"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.switches["board-loupe"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["board-loupe"].exists)
         capture("junqi-home")
         return app
     }

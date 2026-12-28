@@ -173,6 +173,99 @@ final class BoardRoundTests: XCTestCase {
         XCTAssertFalse(press.canReveal(at: 11, point: 31))
     }
 
+    #if !os(visionOS)
+    @MainActor
+    func testMagnifierKeepsOriginalInputUntilLiftOrCancellation() {
+        final class Contact: UITouch {
+            var device: UITouch.TouchType = .direct
+            var stage: UITouch.Phase = .began
+            var point = CGPoint(x: 50, y: 50)
+            override var type: UITouch.TouchType { device }
+            override var phase: UITouch.Phase { stage }
+            override func location(in view: UIView?) -> CGPoint { point }
+        }
+
+        let probe = BoardInputProbe.Probe(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let observer = UITapGestureRecognizer()
+        var inputs: [UITouch.TouchType] = []
+        probe.onContact = { inputs.append($0) }
+        func begin(_ touch: Contact) {
+            XCTAssertFalse(probe.gestureRecognizer(observer, shouldReceive: touch))
+        }
+
+        let outside = Contact()
+        outside.point.x = -10
+        begin(outside)
+        XCTAssertTrue(inputs.isEmpty)
+
+        let finger = Contact()
+        begin(finger)
+        finger.stage = .moved
+        finger.point.x = 110
+        let pencil = Contact()
+        pencil.device = .pencil
+        begin(pencil)
+        XCTAssertEqual(inputs, [.direct])
+
+        finger.stage = .ended
+        let nextPencil = Contact()
+        nextPencil.device = .pencil
+        begin(nextPencil)
+        nextPencil.stage = .stationary
+        begin(Contact())
+        XCTAssertEqual(inputs, [.direct, .pencil])
+
+        nextPencil.stage = .cancelled
+        begin(Contact())
+        XCTAssertEqual(inputs, [.direct, .pencil, .direct])
+    }
+
+    func testMagnifierDistinguishesUntouchedDefaultFromSavedOnAndOff() throws {
+        let name = "LoupeTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(BoardLoupeMode.legacyChoice(in: defaults), .automatic)
+        for (saved, expected) in [(true, BoardLoupeMode.always), (false, .off)] {
+            defaults.set(saved, forKey: "board.loupe")
+            XCTAssertEqual(BoardLoupeMode.legacyChoice(in: defaults), expected)
+            XCTAssertEqual(defaults.object(forKey: "board.loupe") as? Bool, saved)
+        }
+        XCTAssertNotEqual(BoardLoupeMode.key, "board.loupe")
+    }
+
+    func testMagnifierFollowsRenderedSpacingAcrossGamesAndResizes() {
+        func automatic(_ lines: Int, _ width: CGFloat) -> Bool {
+            let grid = BoardGrid(rows: lines, columns: lines, style: .intersections,
+                                 size: CGSize(width: width, height: width))
+            return BoardLoupeMode.automatic.allowsMagnification(
+                cell: CGSize(width: grid.step, height: grid.step), input: .direct, available: true)
+        }
+        XCTAssertTrue(automatic(15, 390))
+        XCTAssertFalse(automatic(15, 700))
+        XCTAssertFalse(automatic(9, 700))
+        XCTAssertFalse(automatic(13, 700))
+        XCTAssertTrue(automatic(19, 700))
+        XCTAssertFalse(automatic(19, 850))
+        for spacing in [CGFloat(39.99), 40, 60] {
+            let cell = CGSize(width: spacing, height: spacing)
+            XCTAssertEqual(BoardLoupeMode.automatic.allowsMagnification(cell: cell, input: .direct, available: true),
+                           spacing < 40)
+            XCTAssertTrue(BoardLoupeMode.always.allowsMagnification(cell: cell, input: .direct, available: true))
+            XCTAssertFalse(BoardLoupeMode.off.allowsMagnification(cell: cell, input: .direct, available: true))
+        }
+    }
+
+    func testMagnifierNeverAppearsForPrecisionInputOrMacEvenWhenAlwaysIsSelected() {
+        let cell = CGSize(width: 20, height: 20)
+        for mode in BoardLoupeMode.allCases {
+            XCTAssertFalse(mode.allowsMagnification(cell: cell, input: .direct, available: false))
+            for type: UITouch.TouchType? in [nil, .pencil, .indirectPointer, .indirect] {
+                XCTAssertFalse(mode.allowsMagnification(cell: cell, input: type, available: true))
+            }
+        }
+    }
+    #endif
+
     func testMagnifierCentersFlippedTargetsAndStaysInsideBoard() {
         for size in [CGSize(width: 250, height: 242), CGSize(width: 358, height: 358),
                      CGSize(width: 700, height: 810)] {

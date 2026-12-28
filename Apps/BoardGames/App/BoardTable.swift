@@ -260,9 +260,9 @@ struct BoardTable: View {
                 DifficultyPicker(title: title).id(title).pickerStyle(.menu)
             }
             #if !os(visionOS)
-            if title != .junqi {
+            if title != .junqi && BoardLoupeMode.available {
                 Divider()
-                BoardLoupeToggle()
+                BoardLoupePicker()
             }
             #endif
         } label: {

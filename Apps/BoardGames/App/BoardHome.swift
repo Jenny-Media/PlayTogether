@@ -667,7 +667,7 @@ private struct HomeSettings: View {
                         BoardMovePicker()
                     }
                     #if !os(visionOS)
-                    BoardLoupeToggle()
+                    if BoardLoupeMode.available { BoardLoupePicker() }
                     #endif
                     Toggle("落子音效", isOn: $sounds)
                         .accessibilityIdentifier("board-sounds")
@@ -675,7 +675,9 @@ private struct HomeSettings: View {
                     Text("对弈偏好")
                 } footer: {
                     #if !os(visionOS)
-                    Text("军棋不使用落点放大镜。")
+                    if BoardLoupeMode.available {
+                        Text("自动模式仅在棋格较小时放大指尖下的落点。军棋不使用落点放大镜。")
+                    }
                     #endif
                 }
                 Section {

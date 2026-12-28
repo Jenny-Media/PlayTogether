@@ -1,12 +1,98 @@
 import SwiftUI
-
 #if !os(visionOS)
-struct BoardLoupeToggle: View {
-    @AppStorage("board.loupe") private var enabled = true
+import UIKit
+
+enum BoardLoupeMode: String, CaseIterable {
+    case automatic, always, off
+
+    // Reuse the isolated move-controls namespace in UI tests. A new selection
+    // takes precedence over the legacy Boolean without overwriting that key.
+    static let key = BoardMoveMode.key + ".loupe"
+    static let initial: Self = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--isolated-practice") { return .automatic }
+        #endif
+        return legacyChoice(in: .standard)
+    }()
+
+    static func legacyChoice(in defaults: UserDefaults) -> Self {
+        guard let saved = defaults.object(forKey: "board.loupe") as? Bool else { return .automatic }
+        return saved ? .always : .off
+    }
+
+    static let available = !ProcessInfo.processInfo.isiOSAppOnMac && !ProcessInfo.processInfo.isMacCatalystApp
+
+    func allowsMagnification(cell: CGSize, input: UITouch.TouchType?, available: Bool = Self.available) -> Bool {
+        let spacing = min(cell.width, cell.height)
+        guard available, input == .direct, spacing > 0 else { return false }
+        switch self {
+        case .automatic: return spacing < 40
+        case .always: return true
+        case .off: return false
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .automatic: "自动"
+        case .always: "始终开启"
+        case .off: "不放大"
+        }
+    }
+}
+
+struct BoardLoupePicker: View {
+    @AppStorage(BoardLoupeMode.key) private var mode = BoardLoupeMode.initial
 
     var body: some View {
-        Toggle("落点放大镜", isOn: $enabled)
-            .accessibilityIdentifier("board-loupe")
+        Picker("落点放大镜", selection: $mode) {
+            ForEach(BoardLoupeMode.allCases, id: \.self) { option in
+                Text(option.label).tag(option)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("board-loupe")
+        .accessibilityValue(Text(mode.label))
+    }
+}
+
+/// SwiftUI's drag location doesn't identify the input device. Observe the
+/// initial contact inside this board, then decline every touch so the
+/// board's existing buttons and drags retain full control of the gesture.
+struct BoardInputProbe: UIViewRepresentable {
+    @Binding var input: UITouch.TouchType?
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ view: Probe, context: Context) {
+        view.onContact = { input = $0 }
+    }
+
+    final class Probe: UIView, UIGestureRecognizerDelegate {
+        var onContact: ((UITouch.TouchType) -> Void)?
+        private let observer = UITapGestureRecognizer()
+        private weak var owner: UITouch?
+
+        override func willMove(toWindow window: UIWindow?) {
+            owner = nil
+            observer.view?.removeGestureRecognizer(observer)
+            super.willMove(toWindow: window)
+            observer.delegate = self
+            window?.addGestureRecognizer(observer)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard bounds.contains(touch.location(in: self)) else { return false }
+            // The observer declines every touch, so it gets no end callbacks.
+            // UIKit keeps the original touch's phase current through lift or
+            // cancellation, even when a drag leaves the board and comes back.
+            if let owner, owner !== touch, owner.phase != .ended, owner.phase != .cancelled {
+                return false
+            }
+            owner = touch
+            onContact?(touch.type)
+            return false
+        }
     }
 }
 #endif
@@ -73,14 +159,22 @@ struct BoardWithLoupe<Board: View>: View {
     // Keep the board's own landing marks, without a second copy above the hand.
     var body: some View { draw(.aiming) }
     #else
-    @AppStorage("board.loupe") private var enabled = true
+    @AppStorage(BoardLoupeMode.key) private var mode = BoardLoupeMode.initial
+    @State private var input: UITouch.TouchType?
     @Environment(\.scenePhase) private var phase
     @State private var visible = false
 
-    private var tracking: Bool { enabled && phase == .active && focus != nil }
+    private var tracking: Bool {
+        focus != nil && phase == .active && mode.allowsMagnification(cell: cell, input: input)
+    }
 
     var body: some View {
         draw(visible && tracking ? .aiming : .normal)
+            .background {
+                if BoardLoupeMode.available && mode != .off {
+                    BoardInputProbe(input: $input).allowsHitTesting(false)
+                }
+            }
             .overlay {
                 if visible, tracking, let focus {
                     GeometryReader { proxy in
