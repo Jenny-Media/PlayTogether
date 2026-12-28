@@ -6,8 +6,9 @@ the default match driver. [Phase 5](TeamHiddenMatches.md) has a separate
 build for matches against the frozen policy at `229a151`.
 
 This page describes the original search at `9b40395`. The current
-opt-in entry point adds [route planning](TeamRoutes.md) between defensive
-emergencies. The checks below exercise whichever version is checked out.
+opt-in entry point adds [route planning](TeamRoutes.md) and
+[reply prediction](TeamReplies.md) between defensive emergencies.
+The checks below exercise whichever version is checked out.
 
 ## Run the checks
 

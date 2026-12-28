@@ -2,7 +2,8 @@
 
 The opt-in search at `d94adc2` adds positional play to the
 [Phase 4 search](Prototype.md). The regular Ultimate selector and
-Easy through Expert are unchanged.
+Easy through Expert are unchanged. See [reply prediction](TeamReplies.md)
+for the subsequent search and its separate validation deals.
 
 ## What happened before the losses
 
