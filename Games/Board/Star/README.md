@@ -68,11 +68,19 @@ game the result records which player resigned and awards no winner.
 
 The computer checks adjacent steps and searches reachable landings in
 order of fewest jumps. All levels take a winning move. Otherwise Easy
-uses at most three jumps in a duel and two in a multiplayer race.
+uses at most two jumps for the first 28 rounds of a duel and one jump
+for the first 16 rounds of a multiplayer race. After that it can use one
+more jump in either format.
 Medium weighs progress toward open camp holes across full routes.
 In duels, both levels keep trailing marbles closer to the middle.
 Hard prioritizes deep camp holes and gives extra weight to central routes
 and trailing pieces when four or six players share the board.
+With two, three or four seats, Expert compares the five leading routes
+using the longest forward jump left for any of its marbles. Hard uses
+this estimate with six seats. In a six-seat race, Expert instead plays
+each candidate on a copy, predicts one Medium reply for each intervening
+seat and scores its best follow-up at 60% of its normal static value.
+The forecast skips blocked players and stops at a win or draw.
 Recent reversals carry a penalty. Equal choices follow a fixed traversal order.
 
 Saves contain the seat count, opening seat, routes and any off-board end

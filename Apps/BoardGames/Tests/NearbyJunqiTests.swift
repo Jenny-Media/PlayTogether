@@ -112,7 +112,12 @@ final class NearbyJunqiTests: XCTestCase {
                     guest.background()
                     try await until { host.snapshot?.phase == .paused }
                     guest.foreground()
-                    try await until { clients.allSatisfy { $0.snapshot?.phase == .playing } }
+                    // The guest keeps its last playing snapshot while reconnecting.
+                    // Wait for the new connection before submitting its deployment.
+                    try await until {
+                        guest.status == .joined && guest.snapshot?.canAct == true &&
+                            clients.allSatisfy { $0.snapshot?.phase == .playing }
+                    }
                 }
                 for viewer in 0..<variant.seatCount {
                     guard case .junqi(let view) = clients[viewer].snapshot?.game?.position else {

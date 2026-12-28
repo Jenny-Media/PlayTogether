@@ -101,7 +101,12 @@ Computer decisions use the acting seat's projection. Easy prefers nearby
 captures and avoids known losing battles in Open. Medium weighs visible
 battles, escapes from danger in Flip and uses camps to approach a possible
 flag in Hidden. Hard checks visible recaptures, guards the flag and
-reserves engineers and bombs for possible mines in the back two rows. Reconnecting players
+reserves engineers and bombs for possible mines in the back two rows.
+Expert considers follow-up attacks, guards revealed flags and estimates
+unknown defenders from the starting army and possible mine rows. In
+Team Open it preserves routes for the partner's visible engineers and
+strong pieces. Flip also checks for newly exposed lines to the flag.
+Reconnecting players
 get the same projection as a continuously connected player.
 
 Move zero is the opening after deployment. The replay contains the

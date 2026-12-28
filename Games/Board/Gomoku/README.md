@@ -18,9 +18,14 @@ one placement or resignation. The caller decides when to offer undo.
 
 All levels open in the center and take an immediate win. Easy builds its
 own lines and blocks straight fours. Medium also blocks broken fours and looks for moves
-that create or prevent two winning replies. Hard looks for forcing fours
+that create or prevent two winning replies. On both levels Black spreads
+play across the board when extending or blocking a line. Medium gives
+defense extra weight for both colors. Hard looks for forcing fours
 up to four attacking moves deep, with a budget of 14 search positions.
 It compares replies to the eight leading candidates in quiet positions.
+Expert searches up to seven attacks with a 48-position budget. It checks
+the twelve leading candidates for forcing counterattacks, budgeting up to
+24 positions and four opposing attacks per candidate.
 Equal initial scores favor the center, then the first point in row order.
 
 Run `swift test` from this directory to test the package.

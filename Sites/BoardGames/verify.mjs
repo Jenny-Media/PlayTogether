@@ -14,6 +14,12 @@ export function verify(origin, paths, email) {
   const dailyLimit = {
     'zh-Hans': '新开五局', 'zh-Hant': '新開五局', en: 'five free computer games', es: 'cinco partidas al día'
   }
+  const practice = {
+    'zh-Hans': ['五档难度', '专家', '终极'],
+    'zh-Hant': ['五種難度', '專家', '終極'],
+    en: ['five levels', 'Expert', 'Ultimate'],
+    es: ['cinco niveles', 'Experto', 'Supremo']
+  }
   const sitemap = readFileSync('public/sitemap.xml', 'utf8')
   assert.equal(pages.size, 16)
   let links = 0
@@ -37,13 +43,22 @@ export function verify(origin, paths, email) {
       }
       if (!section) {
         assert(html.includes(dailyLimit[lang]), path+' missing free practice allowance')
+        assert(html.includes(practice[lang][0]), path+' missing practice level count')
         const image = '/assets/board-home-'+lang+'.png'
         assert(html.includes(image))
         const png = readFileSync('public'+image)
         assert.equal(png.toString('ascii', 1, 4), 'PNG')
         assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1170, 2532], image)
       }
-      if (section==='rules/') assert.equal(html.match(/<figcaption>/g)?.length, 6)
+      if (section==='rules/') {
+        assert.equal(html.match(/<figcaption>/g)?.length, 6)
+        const intro = html.split('<main id="main"')[1].split('<div class="jump">')[0]
+        const go = html.split('<section id="go"')[1].split('</section>')[0]
+        for (const level of practice[lang].slice(1)) {
+          assert(intro.includes(level), path+' missing '+level)
+          assert(go.includes(level), path+' missing Go pass guidance for '+level)
+        }
+      }
       if (section==='support/') {
         assert.equal(html.match(/<details><summary>/g)?.length, 9)
         const nearby = html.split('id="nearby">')[1].split('</ol>')[0]

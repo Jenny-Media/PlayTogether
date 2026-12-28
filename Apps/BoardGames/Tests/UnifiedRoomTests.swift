@@ -513,6 +513,10 @@ final class UnifiedRoomTests: XCTestCase {
         XCTAssertNil(host.snapshot?.game?.position)
         XCTAssertEqual(host.snapshot?.game?.spectator?.title, .star)
         XCTAssertNotNil(host.snapshot?.watchableRound)
+        XCTAssertTrue(host.showsHostedHeatNotice(limited: true, level: .ultimate))
+        XCTAssertFalse(host.showsHostedHeatNotice(limited: false, level: .ultimate))
+        XCTAssertFalse(host.showsHostedHeatNotice(limited: true, level: .expert))
+        XCTAssertFalse(first.showsHostedHeatNotice(limited: true, level: .ultimate))
         XCTAssertEqual(host.snapshot?.roomID, ad.id)
         XCTAssertEqual(host.localAdvertisement?.record["game"], setup.unifiedTitle)
         host.listener.cancel()
@@ -543,6 +547,7 @@ final class UnifiedRoomTests: XCTestCase {
         #endif
         try host.stopUnifiedRound(epoch: XCTUnwrap(host.snapshot?.unified?.epoch))
         try await until { first.snapshot?.phase == .lobby && second.snapshot?.phase == .lobby }
+        XCTAssertFalse(host.showsHostedHeatNotice(limited: true, level: .ultimate))
         XCTAssertEqual(host.snapshot?.unified?.members.count, 3)
     }
 

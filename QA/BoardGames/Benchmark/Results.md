@@ -1,5 +1,7 @@
 # First difficulty calibration
 
+This historical report used the earlier target. See [four-level calibration](AllExpert.md) for the current 60–75% target and results.
+
 The six standard modes passed both adjacent-level checks on the development set and again on separate openings and deals. The reserved runs across all 15 modes covered 8,064 games. Each of the 30 comparisons had a lower 95% bootstrap bound above 50%. These intervals are per comparison. Some steps remain steep, and individual seats can favor the lower level.
 
 ## Standard modes

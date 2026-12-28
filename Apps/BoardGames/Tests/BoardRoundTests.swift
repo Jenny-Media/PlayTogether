@@ -105,6 +105,7 @@ final class BoardRoundTests: XCTestCase {
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {
         XCTAssertEqual(BoardTitle.chess.difficultyKey, "chess.difficulty")
         XCTAssertEqual(Set(BoardTitle.allCases.map(\.difficultyKey)).count, BoardTitle.allCases.count)
+        XCTAssertEqual(BoardDifficulty.allCases, [.easy, .medium, .hard, .expert, .ultimate])
         for title in BoardTitle.allCases {
             for level in BoardDifficulty.allCases {
                 var game = title.newRound()
@@ -125,7 +126,7 @@ final class BoardRoundTests: XCTestCase {
             var game = title.newRound()
             var easyDiffers = false
             var hardDiffers = false
-            // Easy and Medium first diverge on move 28 of the two-player Star opening.
+            // Allow enough rounds for the two-player Star opening to develop multi-jump routes.
             let limit = title == .star ? 32 : 16
             for _ in 0..<limit {
                 let position = game.view(for: 0)

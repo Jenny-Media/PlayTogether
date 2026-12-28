@@ -1,5 +1,7 @@
 # Go color balance and second difficulty calibration
 
+This historical report used the earlier target. See [four-level calibration](AllExpert.md) for the current 60–75% target and results.
+
 All 12 adjacent-level scores for the six standard modes fell between 60% and 70%. That is up from 6 of 12. Across all 15 modes, 23 of 30 scores met the target, up from 11. All 30 passed the progression check.
 
 The mean distance outside the target fell from 2.80 to 0.29 percentage points, counting in-range scores as zero. Six of the seven remaining misses are within 1.1 points. The largest remaining gap is six-player Chinese Checkers, where Hard scored 53.5% against Medium.
@@ -67,7 +69,7 @@ Across both sets of 19×19 Hard openings, the gap changed from 24.5 points favor
 
 ## Reproduce the main run
 
-Use Apple Swift 6.4.4 in release mode. The table lists each mode's skip and pair count. The commands save each batch in a new directory. The older commit accepts the same sampling flags, without `--max-go-gap`. Time per decision varies with host load and is not a device measurement.
+Use Apple Swift 6.4.4 in release mode at `12d7274` for this calibration or `4893742` for the baseline. The table lists each mode's skip and pair count. The commands save each batch in a new directory. The older commit accepts the same sampling flags, without `--max-go-gap`. Time per decision varies with host load and is not a device measurement.
 
 ```sh
 swift build -c release --package-path QA/BoardGames/Benchmark
