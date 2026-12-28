@@ -54,9 +54,12 @@ struct TeamUltimate {
         }
         guard let preferred = moves.firstIndex(of: fallback) else { return nil }
         let urgent = TeamRoutes.needsDefense(view)
-        let survival = urgent ? TeamSurvival(view: view, seat: seat, flags: locations, model: model,
-                                             moves: moves, preferred: preferred) : nil
-        if let survival { best = moves[survival.emergency] }
+        // A move can close the partner's last exit even if the initial
+        // occupancy looked quiet. Keep terminal checks independent of the
+        // heuristic that selects the reply policy.
+        let survival = TeamSurvival(view: view, seat: seat, flags: locations, model: model,
+                                    moves: moves, preferred: preferred)
+        best = moves[survival.emergency]
         guard maxTransitions > 0, !stopped() else { return decision() }
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
         let priorities = moves.map { plan?.priority($0) ?? 0 }
@@ -130,9 +133,8 @@ struct TeamUltimate {
             // rank that strands a unit or defeats an interception. Keep
             // the public defense until the whole thermal batch is ready.
             if urgent && completed < limit { continue }
-            var leader = preferred
-            if let survival, !survival.admits(preferred) { leader = survival.emergency }
-            for i in moves.indices where scores[i] > scores[leader] && survival?.admits(i) != false {
+            var leader = survival.admits(preferred) ? preferred : survival.emergency
+            for i in moves.indices where scores[i] > scores[leader] && survival.admits(i) {
                 leader = i
             }
             best = moves[leader]

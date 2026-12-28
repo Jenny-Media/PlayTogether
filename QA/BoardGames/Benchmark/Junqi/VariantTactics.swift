@@ -59,6 +59,7 @@ struct VariantCase: Decodable {
             throw Problem("Failed projected decision in \(name)")
         }
 
+        if let prototype, matchHeat == nil { try prototype.terminal.checkOutcomes(host) }
         if let prototype, matchHeat == nil, goal == .stayMobile || goal == .defend {
             try prototype.checkEarlySurvival(host, name: name)
         }

@@ -11,6 +11,7 @@ final class PrototypeChecks {
     private var transitions = 0
     private var interruptions = 0
     private(set) var defenses = 0
+    let terminal = TeamTerminalChecks()
 
     func move(_ actor: JunqiView, thermal: ProcessInfo.ThermalState = .nominal,
               seed: UInt64 = 42) throws -> JunqiMove {
@@ -36,6 +37,7 @@ final class PrototypeChecks {
     }
 
     func checkDefense(_ game: JunqiGame, swap: JunqiGame? = nil, expected: JunqiMove? = nil) throws {
+        try terminal.checkOutcomes(game)
         guard let seat = game.turn else { throw Problem("Missing active team player") }
         let actor = game.view(for: seat)
         var checked = [JunqiMove]()
@@ -208,6 +210,8 @@ final class PrototypeChecks {
         }
         print("Simulated transitions", transitions)
         print("Passed", interruptions, "urgent search cutoffs")
+        print("Checked", terminal.forecasts, "forecasts and", terminal.answers, "host replies")
+        print("Passed", terminal.endgames, "terminal positions and", terminal.stops, "cutoffs")
     }
 }
 
@@ -221,6 +225,7 @@ func teamPrototype(_ variant: JunqiVariant) throws {
         throw Problem("Missing or duplicate \(variant) positions")
     }
     let checks = PrototypeChecks(variant: variant)
+    try checks.terminal.run(variant: variant, fixtures: fixtures)
     try teamSafety(prototype: checks)
     var layouts = 0
     for fixture in fixtures {
