@@ -18,6 +18,47 @@ final class TeamHiddenUltimateTests: XCTestCase {
         return game
     }
 
+    func testReplyModelsRequireAPlayingSeatAndDoNotReadOtherArmies() throws {
+        let unready = JunqiGame(variant: .teamHidden)
+        XCTAssertNil(TeamReply.move(in: unready.view(for: 0), model: .partner))
+        XCTAssertNil(TeamReply.move(in: try opening(.hidden).view(for: 0), model: .opponent))
+        var differences = 0
+        for seat in 0..<4 {
+            let game = try opening(start: seat)
+            let changed = try opening(start: seat, swapHiddenFlags: true)
+            let view = game.view(for: seat)
+            let same = changed.view(for: seat)
+            XCTAssertEqual(view, same)
+            XCTAssertNil(TeamReply.move(in: game.view(for: nil), model: .opponent))
+            XCTAssertNil(TeamReply.move(in: game.view(for: (seat + 1) % 4), model: .partner))
+            XCTAssertEqual(TeamReply.move(in: view, model: nil), view.computerMove(difficulty: .expert))
+            let position = try XCTUnwrap(TeamReply.Position(view))
+            for model in [TeamReply.partner, .opponent] {
+                let result = try XCTUnwrap(TeamReply.move(in: view, model: model))
+                XCTAssertEqual(result, TeamReply.move(in: same, model: model))
+                var host = game
+                XCTAssertTrue(host.play(result, by: seat))
+                // Compare the SIMD ranking with an independent wide accumulator.
+                var high = Int64.min, expected: JunqiMove?
+                let weights = model.weights
+                for p in view.board.points {
+                    for t in view.targets(from: p) {
+                        let features = position.features(from: p, to: t)
+                        var score: Int64 = 0
+                        for i in 0..<32 { score += Int64(features[i]) * Int64(weights[i]) }
+                        XCTAssertNotNil(Int32(exactly: score))
+                        if score > high { high = score; expected = .move(from: p, to: t) }
+                    }
+                }
+                XCTAssertEqual(result, expected)
+            }
+            if TeamReply.move(in: view, model: .partner) != TeamReply.move(in: view, model: .opponent) {
+                differences += 1
+            }
+        }
+        XCTAssertGreaterThan(differences, 0)
+    }
+
     func testRoutesRespectRailBendsAndHeadquarters() {
         // Isolate the geometry on an empty board. The west HQ at 119
         // has one road to the rail at 120. An engineer can reach that

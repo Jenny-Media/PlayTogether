@@ -78,7 +78,9 @@ struct TeamHiddenUltimate {
                     if ply > 0 {
                         // Fresh projection after the preceding move, including
                         // disclosures and any newly blocked routes.
-                        guard let reply = Self.respond(in: line.view(for: actor), urgent: urgent) else {
+                        let response: TeamReply = ply == 2 ? .partner : .opponent
+                        let projected = line.view(for: actor)
+                        guard let reply = TeamReply.move(in: projected, model: urgent ? nil : response) else {
                             return decision()
                         }
                         action = reply
@@ -122,44 +124,6 @@ struct TeamHiddenUltimate {
             }
         }
         return closest
-    }
-
-    /// Take known flags first. In a tactical emergency use the original
-    /// Expert defense after testing possible flag captures. Otherwise
-    /// estimate a fast response to pressure on either teammate.
-    private static func respond(in actor: JunqiView, urgent: Bool) -> JunqiMove? {
-        guard let player = actor.turn else { return nil }
-        let board = actor.board
-        let flags = actor.flagCandidates()
-        let goals = flags[(player + 1) % 4] + flags[(player + 3) % 4]
-        let homes = flags[player] + flags[(player + 2) % 4]
-        var attempt, best: JunqiMove?
-        var value = Int.min
-        for p in board.points where actor.pieces[p]?.owner == player {
-            guard let rank = actor.pieces[p]?.rank, rank.mobile else { continue }
-            let before = board.distance(p, toAny: goals)
-            for t in actor.targets(from: p) {
-                let move = JunqiMove.move(from: p, to: t)
-                if let owner = actor.pieces[t]?.owner, flags[owner].contains(t) {
-                    if flags[owner].count == 1 { return move }
-                    if attempt == nil { attempt = move }
-                }
-                if urgent || attempt != nil { continue }
-                let after = board.distance(t, toAny: goals)
-                let advance = before - after
-                var score = -25 * after + (advance > 0 ? rank.strength * 12 : 0)
-                if rank == .engineer { score += 60 * advance }
-                if board.camps.contains(t) { score += 80 }
-                if after == 1 { score += 1_200 }
-                if actor.pieces[t] != nil {
-                    let danger = board.distance(t, toAny: homes)
-                    score += (rank == .bomb ? 310 : 52 * rank.strength) - 150
-                    score += danger == 1 ? 4_500 : max(0, 5 - danger) * 120
-                }
-                if score > value { value = score; best = move }
-            }
-        }
-        return attempt ?? (urgent ? actor.computerMove(difficulty: .expert) : best)
     }
 
     /// The payoff counts material in the sampled world only after all
