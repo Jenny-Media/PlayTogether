@@ -51,6 +51,19 @@ final class HiddenDuelTests: XCTestCase {
         XCTAssertEqual(army.blockadeValue(at: [5, 6, 7, 8], victory: 100), 0)
     }
 
+    func testBlockadeNeedsOneAssignmentCoveringEveryExit() throws {
+        let mine = HiddenArmy.mask { $0 == .mine }
+        var domains = HiddenArmy.initial
+        domains[0] = mine
+        domains[2] = mine
+        let army = HiddenArmy(slots: Array(domains.indices), allowed: try XCTUnwrap(HiddenArmy.support(domains)))
+        XCTAssertTrue(army.canBlockade(at: []))
+        XCTAssertTrue(army.canBlockade(at: [0, 2, 4]))
+        XCTAssertTrue(army.canBlockade(at: [5]))
+        XCTAssertFalse(army.canBlockade(at: [4, 5]))
+        XCTAssertFalse(army.canBlockade(at: [10]))
+    }
+
     func testPublicDeductionsNeverExcludeRealRanksDuringPlay() throws {
         var generator = Seeded()
         for opener in [0, 1] {

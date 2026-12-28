@@ -197,7 +197,11 @@ struct HiddenUltimate {
             comparison.append(row, likelihood: likelihood)
         }
         guard !budget.shouldStop else { return decision() }
-        choice = options[comparison.decide(incumbent: incumbent)].move
+        let proposal = options[comparison.decide(incumbent: incumbent)].move
+        if proposal != choice && duel.allowsReplacement(of: choice, with: proposal) {
+            guard !budget.shouldStop else { return decision() }
+            choice = proposal
+        }
         completed = limit
         return decision()
     }

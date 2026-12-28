@@ -4,6 +4,7 @@ import Foundation
 /// Exercise the match stream, short thermal deadlines and other independent
 /// streams. Recheck each different move on every indistinguishable layout.
 final class HiddenChecks {
+    private var alternatives = 0
     private var times = [[UInt64]](repeating: [], count: 4)
 
     func moves(_ actor: JunqiView) throws -> [JunqiMove] {
@@ -16,7 +17,7 @@ final class HiddenChecks {
         let heats = [ProcessInfo.ThermalState.nominal, .nominal, .serious, .critical]
         var choices = [JunqiMove]()
         var modes = [(0, stream), (1, stream), (2, stream), (3, stream)]
-        for seed: UInt64 in [0, 1, 2, 3, 4, 42, 921, 1412, 1815, 2337] {
+        for seed: UInt64 in [0, 1, 2, 3, 4, 42, 53, 63, 82, 95, 112, 149, 225, 921, 1412, 1815, 2337] {
             modes.append((0, seed))
             modes.append((3, seed))
         }
@@ -38,11 +39,28 @@ final class HiddenChecks {
             }
             if !choices.contains(result.move) { choices.append(result.move) }
         }
-        if !choices.contains(early.move) { choices.append(early.move) }
+        // Also challenge the guard directly. A proposal need never have
+        // won the sampled comparison to be checked against every layout.
+        guard let seat = actor.turn, let duel = HiddenDuel(view: actor, seat: seat) else {
+            throw Problem("Missing public rank solver")
+        }
+        var allowed = [early.move]
+        for p in actor.board.points {
+            for t in actor.targets(from: p) {
+                let proposal = JunqiMove.move(from: p, to: t)
+                if proposal != early.move && duel.allowsReplacement(of: early.move, with: proposal) {
+                    allowed.append(proposal)
+                    alternatives += 1
+                }
+            }
+        }
+        guard choices.allSatisfy(allowed.contains) else { throw Problem("Unprotected Hidden decision") }
+        for move in allowed where !choices.contains(move) { choices.append(move) }
         return choices
     }
 
     func report() {
+        print("Checked", alternatives, "permitted alternatives in addition to incumbents")
         for (i, values) in times.enumerated() {
             let sorted = values.sorted()
             print(["nominal", "low power", "serious", "critical"][i], "decisions", sorted.count,

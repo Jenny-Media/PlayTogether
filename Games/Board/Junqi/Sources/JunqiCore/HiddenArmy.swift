@@ -102,17 +102,22 @@ struct HiddenArmy {
     }
 
     /// Outside HQ, every unit with an exit would have to be a mine for
-    /// the game to end now. Reject impossible combinations exactly, then
-    /// approximate the odds by drawing without replacement from eligible slots.
-    func blockadeValue(at exits: [Int], victory: Int) -> Int {
-        guard exits.count <= Self.mines.nonzeroBitCount else { return 0 }
+    /// the game to end now. Test their joint feasibility, including slots
+    /// that are already known to hold mines.
+    func canBlockade(at exits: [Int]) -> Bool {
+        guard exits.count <= Self.mines.nonzeroBitCount else { return false }
         var blocked = allowed
         for p in exits {
             let slot = slots[p]
             blocked[slot] &= Self.mines
-            if blocked[slot] == 0 { return 0 }
+            if blocked[slot] == 0 { return false }
         }
-        guard Self.support(blocked) != nil else { return 0 }
+        return Self.support(blocked) != nil
+    }
+
+    /// For uncertain exits only, estimate odds by drawing without replacement.
+    func blockadeValue(at exits: [Int], victory: Int) -> Int {
+        guard canBlockade(at: exits) else { return 0 }
         let (remaining, slots) = uncertainMines
         guard remaining >= exits.count, slots >= exits.count else { return 0 }
         var value = victory

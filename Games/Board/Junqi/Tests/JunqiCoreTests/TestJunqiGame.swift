@@ -406,6 +406,11 @@ final class JunqiGameTests: XCTestCase {
         XCTAssertEqual(Set(view.possibleRanks()[27]), [.engineer])
         XCTAssertEqual(view.replay(at: 34)?.possibleRanks(), before.possibleRanks())
         XCTAssertEqual(view.computerMove(difficulty: .ultimate), .move(from: 22, to: 27))
+        let duel = try XCTUnwrap(HiddenDuel(view: view, seat: 1))
+        let incumbent = try XCTUnwrap(duel.choose(budget: PracticeBudget()))
+        XCTAssertEqual(incumbent, .move(from: 22, to: 27))
+        XCTAssertTrue(view.targets(from: 0).contains(5))
+        XCTAssertFalse(duel.allowsReplacement(of: incumbent, with: .move(from: 0, to: 5)))
     }
 
     func testUltimateRecognizesARecaptureOnAnOccupiedSquare() throws {
@@ -421,6 +426,10 @@ final class JunqiGameTests: XCTestCase {
         let capture = JunqiMove.move(from: 27, to: 32)
         let decision = try XCTUnwrap(view.computerMove(difficulty: .ultimate))
         XCTAssertNotEqual(decision, capture)
+        let duel = try XCTUnwrap(HiddenDuel(view: view, seat: 1))
+        XCTAssertFalse(duel.allowsReplacement(of: decision, with: capture))
+        XCTAssertTrue(view.targets(from: 11).contains(10))
+        XCTAssertTrue(duel.allowsReplacement(of: decision, with: .move(from: 11, to: 10)))
         XCTAssertTrue(game.play(capture, by: 1))
         XCTAssertEqual(game.view(for: 1).pieces[32]?.rank, .regiment)
         XCTAssertTrue(game.play(.move(from: 31, to: 32), by: 0))

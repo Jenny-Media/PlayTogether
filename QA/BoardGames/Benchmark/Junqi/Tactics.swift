@@ -9,10 +9,17 @@ struct Fixture: Decodable {
     let armies: [[JunqiRank]]
     let moves: [[Int]]
 
-    func restore(_ deployment: [[JunqiRank]]) -> JunqiGame? {
-        var game = JunqiGame(variant: .hidden)
-        for (seat, ranks) in deployment.enumerated() {
-            guard game.play(.deploy(ranks), by: seat) else { return nil }
+    func rotated() -> Fixture {
+        let last = JunqiGame(variant: .hidden).view(for: nil).pieces.count - 1
+        func turn(_ p: Int) -> Int { last - p }
+        return Fixture(name: name + " rotated", goal: goal, target: target?.map(turn),
+                       armies: armies.reversed(), moves: moves.map { $0.map(turn) })
+    }
+
+    func restore(_ deployment: [[JunqiRank]], start: Int = 0) -> JunqiGame? {
+        var game = JunqiGame(variant: .hidden, startingSeat: start)
+        for seat in [start, 1 - start] {
+            guard deployment.indices.contains(seat), game.play(.deploy(deployment[seat]), by: seat) else { return nil }
         }
         for move in moves {
             guard move.count == 2, let seat = game.turn,
@@ -63,8 +70,8 @@ struct Fixture: Decodable {
         return true
     }
 
-    func check(hidden: HiddenChecks?) throws -> (Int, Int) {
-        guard armies.count == 2, let g = restore(armies), let s = g.turn else {
+    func check(hidden: HiddenChecks?, start: Int = 0) throws -> (Int, Int) {
+        guard armies.count == 2, let g = restore(armies, start: start), let s = g.turn else {
             throw Problem("Invalid fixture \(name)")
         }
         let view = g.view(for: s)
@@ -90,7 +97,7 @@ struct Fixture: Decodable {
                 if i != j && armies[enemy][i] == armies[enemy][j] { continue }
                 var variant = armies
                 variant[enemy].swapAt(i, j)
-                guard let game = restore(variant), game.view(for: s) == view else { continue }
+                guard let game = restore(variant, start: start), game.view(for: s) == view else { continue }
                 if hidden != nil {
                     let actor = game.view(for: s)
                     var rng = DealGenerator(seed: DealGenerator.duelSeed(ply: actor.moveCount))
@@ -122,13 +129,18 @@ func tactics(hidden: HiddenChecks? = nil) throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let cases = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: path.appendingPathComponent("positions.json")))
     guard cases.count >= 30, Set(cases.map(\.name)).count == cases.count else { throw Problem("Empty or duplicate cases") }
-    var total = 0, failures = 0, missed = 0
+    var total = 0, failures = 0, missed = 0, positions = 0
     for test in cases {
-        let (count, failed) = try test.check(hidden: hidden)
-        total += count
-        failures += failed
-        if failed > 0 { missed += 1 }
+        for start in 0..<(hidden == nil ? 1 : 2) {
+            let fixture = start == 0 ? test : test.rotated()
+            let (count, failed) = try fixture.check(hidden: hidden, start: start)
+            guard count > 0 else { throw Problem("No legal deployment for " + fixture.name) }
+            positions += 1
+            total += count
+            failures += failed
+            if failed > 0 { missed += 1 }
+        }
     }
-    print("Passed \(cases.count - missed)/\(cases.count) positions, \(total - failures)/\(total) legal deployments")
+    print("Passed \(positions - missed)/\(positions) positions, \(total - failures)/\(total) legal deployments")
     if missed > 0 { throw Problem("Tactical regressions in \(missed) positions") }
 }

@@ -138,6 +138,9 @@ struct HiddenDuel {
         var exits = [Int]()
         var wins = false
         var forcedWin = false
+        // Sum of rank-copy fractions that can take or trade the mover,
+        // one term per origin. A pressure estimate, not a probability.
+        var coverage = 0.0
         var damage = 0
         var recapture = 0
     }
@@ -198,11 +201,14 @@ struct HiddenDuel {
                     continue
                 }
                 var forcesLoss = checkMobility && guaranteed
-                var damage = 0, tested = Set<JunqiBattle?>()
+                var removals = 0, damage = 0, tested = Set<JunqiBattle?>()
                 for attacker in options where attacker.mobile && (!detour || attacker == .engineer) {
                     let battle = victim.map { JunqiBattle.resolve(attacker, against: $0) }
                     // A surviving intruder can attack the flag next turn.
                     if danger == 1 && (battle == nil || battle == .attackerWins) { damage += 2_500 }
+                    if t == destination && (battle == .attackerWins || battle == .bothRemoved) {
+                        removals += 1
+                    }
                     if let victim {
                         if battle == .attackerWins { damage += victim.material }
                         if battle == .bothRemoved { damage += max(0, victim.material - attacker.material / 2) }
@@ -218,11 +224,65 @@ struct HiddenDuel {
                     }
                 }
                 if forcesLoss { reply.forcedWin = true; return reply }
+                if removals > 0 { reply.coverage += Double(removals) / Double(options.count) }
                 let risk = damage / options.count
                 reply.damage = max(reply.damage, risk)
                 if t == destination { reply.recapture = max(reply.recapture, risk) }
             }
         }
         return reply
+    }
+}
+
+extension HiddenDuel {
+    /// Only the simulator may propose a change. A batch missing a rare
+    /// deployment does not establish that a tactical opportunity is gone
+    /// or that an opponent's reply is impossible.
+    func allowsReplacement(of incumbent: JunqiMove, with proposal: JunqiMove) -> Bool {
+        canYield(incumbent) && canChallenge(proposal)
+    }
+
+    private func outcomes(_ rank: JunqiRank, at point: Int) -> Set<JunqiBattle?> {
+        let defenders = army.options[point]
+        if defenders.isEmpty { return [nil] }
+        return Set(defenders.map { JunqiBattle.resolve(rank, against: $0) })
+    }
+
+    private func canYield(_ move: JunqiMove) -> Bool {
+        guard case let .move(from, to) = move, let rank = view.pieces[from]?.rank else { return false }
+        let battles = outcomes(rank, at: to)
+        if battles.contains(.flagCaptured) { return false }
+        for battle in battles {
+            var position = view.pieces
+            JunqiBattle.apply(battle, from: from, to: to, on: &position)
+            let possible = army.after(battle, attacking: to, with: rank)
+            // One feasible deployment must be able to close *all* exits.
+            let exits = rivals.filter { !board.exits(from: $0, for: 1 - seat, pieces: position).isEmpty }
+            if possible.canBlockade(at: exits) { return false }
+            // Keep a certain capture with no recapture or winning reply
+            // while a material advantage still matters before the move cap.
+            if battles == [.attackerWins] && turns > 2 {
+                let reply = bestReply(on: position, destination: to, army: possible)
+                if !reply.wins && reply.coverage == 0 { return false }
+            }
+        }
+        return true
+    }
+
+    private func canChallenge(_ move: JunqiMove) -> Bool {
+        guard case let .move(from, to) = move, let rank = view.pieces[from]?.rank else { return false }
+        let battles = outcomes(rank, at: to)
+        if battles == [.defenderWins] { return false }
+        if turns == 1 { return true }
+        for battle in battles where battle != .flagCaptured {
+            var position = view.pieces
+            JunqiBattle.apply(battle, from: from, to: to, on: &position)
+            let possible = army.after(battle, attacking: to, with: rank)
+            let reply = bestReply(on: position, destination: to, army: possible)
+            // Reject any possible immediate loss. For material, use a
+            // softer cutoff of one full attacker's worth of pressure.
+            if reply.wins || reply.coverage >= 1 { return false }
+        }
+        return true
     }
 }
