@@ -25,6 +25,17 @@
       [74,57],[40,23],[42,59],[27,26],[57,41],[23,24],[59,42],[26,9]
     ]
   },
+  {"name":"two-cards","goal":"safeFlip",
+    "deck":["1division","1mine","0commander","0flag","1bomb","0division","1brigade","0brigade","0division","1division","0platoon","1commander","1mine","0regiment","1regiment","0brigade","1brigade","0battalion","0company","0regiment","1battalion","1battalion","1company","0battalion","1regiment","0bomb","0mine","1platoon","0mine","1mine","1bomb","0army","0bomb","1engineer","0engineer","1engineer","1army","0engineer","0engineer","1flag","0mine","1engineer","0company","1platoon","0platoon","1company","0company","0platoon","1company","1platoon"],
+    "moves":[
+      [55],[56],[57],[58],[50],[51],[52],[53],[54],[47],[49],[40],
+      [41],[43],[44],[35],[37],[39],[30],[31],[32],[33],[34],[4],
+      [3],[2],[1],[0],[9],[8],[7],[6],[5],[14],[12],[10],
+      [19],[18],[16],[15],[24],[22],[20],[29],[28],[27],[26],[25],
+      [7,2],[9,4],[5,6],[15,10],[19,14],[25,20],[27,22],[29,24],[37,32],[26,28],[35,30],[31,33],
+      [39,34],[41,40],[43,44],[51,52],[53,54],[55,50],[8,7],[12,7],[57,52],[47,52]
+    ]
+  },
   {"goal":"win","name":"final-mine",
     "deck":["0division","0flag","1commander","1mine","0mine","1division","0brigade","1brigade","1division","0division","0mine","0commander","0mine","1regiment","0regiment","1brigade","0brigade","1battalion","1company","1regiment","0battalion","0battalion","0company","1battalion","0regiment","1bomb","1flag","0platoon","0bomb","1platoon","0bomb","1army","1bomb","0engineer","1engineer","0engineer","0army","1engineer","1engineer","1mine","1mine","0engineer","1company","0platoon","1platoon","0company","1company","1platoon","0company","0platoon"],
     "moves":[

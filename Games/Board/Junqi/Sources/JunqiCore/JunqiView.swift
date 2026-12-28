@@ -334,3 +334,10 @@ extension JunqiView {
         return count
     }
 }
+
+extension JunqiView {
+    func teamArmies() -> [HiddenArmy]? {
+        guard seatCount == 4, let viewer, viewer == turn, !deploying else { return nil }
+        return TeamEvidence.armies(board: board, opening: opening, history: history)
+    }
+}

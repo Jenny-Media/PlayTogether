@@ -14,8 +14,8 @@ extension JunqiRank {
     }
 }
 
-/// Open and Flip use visible-piece exchanges. Unknown flips spend a turn
-/// without guessing a rank. The final piece can be deduced from public play.
+/// Open and Flip share the visible search. In Flip the final two cards
+/// are searched as chance outcomes. Earlier reveals use the public inventory.
 struct JunqiTactics {
     private static let flipHorizon = 3
     private let view: JunqiView
@@ -28,7 +28,7 @@ struct JunqiTactics {
     init(view: JunqiView) {
         self.view = view
         board = view.board
-        flip = JunqiFlip(view: view, board: board)
+        flip = JunqiFlip(view: view, board: board, budget: budget)
         remaining = budget.limit(2000)
     }
 
@@ -50,7 +50,8 @@ struct JunqiTactics {
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,
-                                 _ balance: Int, _ alpha: Int, _ beta: Int) -> Int? {
+                                 _ balance: Int, _ alpha: Int, _ beta: Int,
+                                 last: (point: Int, piece: JunqiPiece)? = nil) -> Int? {
         guard remaining > 0, !budget.shouldStop else { return nil }
         remaining -= 1
         let turnsLeft = view.seatCount * JunqiGame.movesPerSeat - view.moveCount - ply
@@ -115,7 +116,7 @@ struct JunqiTactics {
                     if flipping && ply == 0, let ownFlag, board.camps.contains(to),
                        board.links.contains(where: {
                            ($0.from == to && $0.to == ownFlag) || ($0.to == to && $0.from == ownFlag)
-                       }) { gain += 150 }
+                       }) { gain += 2500 }
                 }
                 if flipping && ply == 0 && battle == nil && flag == nil {
                     // Cover more concealed positions before spending a turn
@@ -138,13 +139,56 @@ struct JunqiTactics {
         if best >= beta { return best }
         var decision: JunqiMove?
         var deferredFlip: Int?
-        if !quietSearch && coveredCount > 0 {
+        // When a visible attacker can take our flag, no reveal can
+        // remove it. At the root search only actual escapes when possible.
+        var mustDefend = false
+        if flipping && ply == 0, let ownFlag {
+            let danger = board.points.filter { pieces[$0]?.owner == enemy }
+            func exposed(_ position: [JunqiPiece?]) -> Bool {
+                danger.contains { board.targets(from: $0, for: enemy, pieces: position).contains(ownFlag) }
+            }
+            if exposed(pieces) {
+                let safe = moves.filter { move in
+                    var position = pieces
+                    JunqiBattle.apply(move.battle, from: move.from, to: move.to, on: &position)
+                    return !exposed(position)
+                }
+                if !safe.isEmpty {
+                    if choice == nil { choice = safe[0].move }
+                    mustDefend = true
+                    moves = safe
+                }
+            }
+        }
+        if !quietSearch, coveredCount == 2, !mustDefend, let pair = flip?.pair {
+            // Evaluate both possible cards *before* comparing stations.
+            // Each reveal is public, so the opponent knows the last card.
+            // A bound for one branch cannot prune the other branch.
+            for i in 0...1 {
+                var sum = 0
+                for j in 0...1 {
+                    var next = pieces
+                    next[pair.points[i]] = pair.cards[j]
+                    let lastCard = (pair.points[1 - i], pair.cards[1 - j])
+                    guard let reply = search(next, enemy, depth - 1, ply + 1, -balance,
+                                             -200_000, 200_000, last: lastCard) else { return nil }
+                    sum -= reply
+                }
+                if sum / 2 > best {
+                    best = sum / 2
+                    decision = .flip(pair.points[i])
+                }
+                if best >= beta { return best }
+            }
+        } else if !quietSearch && coveredCount > 0 && !mustDefend {
             // Evaluate the opportunity cost of flipping before assuming a quiet
             // move is free. An unrevealed flag can be anywhere in Flip.
             let gain = (flag == nil ? 0 : -60) + (ownFlag == nil ? 0 : 10)
                 + (ply == 0 ? flip?.value ?? 0 : 0)
             var next = pieces
-            if coveredCount == 1, let flip, let piece = flip.knownPiece {
+            if let last {
+                next[last.point] = last.piece
+            } else if coveredCount == 1, let flip, let piece = flip.knownPiece {
                 next[flip.point] = piece
             }
             guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
@@ -165,14 +209,10 @@ struct JunqiTactics {
         for candidate in moves.prefix(ply == 0 || turnsLeft == 1 ? moves.count : (depth > 0 ? 9 : 4)) {
             if quietSearch && candidate.gain <= best { continue }
             var next = pieces
-            next[candidate.from] = nil
-            switch candidate.battle {
-            case .bothRemoved: next[candidate.to] = nil
-            case .defenderWins: break
-            default: next[candidate.to] = pieces[candidate.from]
-            }
+            JunqiBattle.apply(candidate.battle, from: candidate.from, to: candidate.to, on: &next)
             let gain = candidate.gain
-            guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain, gain - beta, gain - best) else { return nil }
+            guard let reply = search(next, enemy, depth - 1, ply + 1, -balance - gain,
+                                     gain - beta, gain - best, last: last) else { return nil }
             if gain - reply > best {
                 best = gain - reply
                 decision = candidate.move

@@ -1,7 +1,7 @@
 import Foundation
 
 private struct VariantCase: Decodable {
-    enum Goal: String, Decodable { case win, defend, approach }
+    enum Goal: String, Decodable { case win, defend, approach, safeFlip }
     let name: String
     let goal: Goal
     let armies: [[JunqiRank]]?
@@ -44,6 +44,10 @@ private struct VariantCase: Decodable {
         var count = 0
         func verify(_ game: JunqiGame) throws {
             guard game.view(for: seat) == view else { return }
+            guard game.computerMove(difficulty: .ultimate) == action else {
+                throw Problem("Decision changed under identical projection in \(name)")
+            }
+            if variant.seatCount == 4 { try checkTeamEvidence(game, action: action) }
             var next = game
             guard next.play(action, by: seat) else { throw Problem("Illegal move in \(name)") }
             switch goal {
@@ -51,8 +55,14 @@ private struct VariantCase: Decodable {
                 guard case let .win(s) = next.result, s % 2 == seat % 2 else {
                     throw Problem("Missed win in \(name) with \(action)")
                 }
-            case .defend:
-                guard case .move = action else { throw Problem("Unsafe reveal in \(name)") }
+            case .defend, .safeFlip:
+                if goal == .safeFlip {
+                    // Both assignments are possible. A bomb on 59 would
+                    // take our flag at 58 on the opponent's very next turn.
+                    guard action == .flip(45) else { throw Problem("Exposed flag in \(name)") }
+                } else if case .flip = action {
+                    throw Problem("Unsafe reveal in \(name)")
+                }
                 if let enemy = next.turn {
                     let rival = next.view(for: enemy)
                     for p in board.points {

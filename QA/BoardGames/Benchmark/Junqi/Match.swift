@@ -48,6 +48,7 @@ struct Match: Encodable {
                 }
                 times.append(DispatchTime.now().uptimeNanoseconds - start)
                 action = choice
+                if host.seatCount == 4 { try checkTeamEvidence(host, action: choice) }
                 switch action {
                 case let .move(a, b): reference = .move(from: a, to: b)
                 case let .flip(p): reference = .flip(p)
@@ -73,5 +74,29 @@ struct Match: Encodable {
         }
         self.game = host
         self.nanos = times
+    }
+}
+
+// Test-only oracle. Obtain the engine's masked evidence first, then inspect
+// each owner's true ranks. No oracle data reaches a decision or its timer.
+func checkTeamEvidence(_ host: JunqiGame, action: JunqiMove) throws {
+    guard let seat = host.turn, case let .move(a, b) = action else { throw Problem("Missing team move") }
+    let view = host.view(for: seat)
+    guard let armies = view.teamArmies(), let rank = view.pieces[a]?.rank else {
+        throw Problem("Missing team evidence")
+    }
+    for owner in 0..<4 where owner != seat {
+        let truth = host.view(for: owner)
+        let army = armies[owner]
+        var conditioned = army
+        if truth.pieces[b]?.owner == owner, let other = truth.pieces[b]?.rank {
+            conditioned = army.after(.resolve(rank, against: other), attacking: b, with: rank)
+        }
+        for p in view.board.points where truth.pieces[p]?.owner == owner {
+            guard let actual = truth.pieces[p]?.rank,
+                  army.options[p].contains(actual), conditioned.options[p].contains(actual) else {
+                throw Problem("Excluded a real rank at \(p) on turn \(host.moveCount)")
+            }
+        }
     }
 }

@@ -2,7 +2,7 @@
 /// Each bit represents one physical rank copy in the opposing army.
 struct HiddenArmy {
     private static let ranks = JunqiRank.armySet
-    private static func mask(_ matches: (JunqiRank) -> Bool) -> UInt32 {
+    static func mask(_ matches: (JunqiRank) -> Bool) -> UInt32 {
         ranks.indices.reduce(0) { matches(ranks[$1]) ? $0 | (1 << $1) : $0 }
     }
 
@@ -10,7 +10,7 @@ struct HiddenArmy {
     private static let engineer = mask { $0 == .engineer }
     private static let mines = mask { $0 == .mine }
     private static let flag = mask { $0 == .flag }
-    private static let initial: [UInt32] = (0..<25).map { index in
+    static let initial: [UInt32] = (0..<25).map { index in
         mask { rank in
             switch rank {
             case .flag: index == 1 || index == 3
@@ -75,7 +75,7 @@ struct HiddenArmy {
         return HiddenArmy(slots: slots, allowed: feasible)
     }
 
-    private init(slots: [Int], allowed: [UInt32]) {
+    init(slots: [Int], allowed: [UInt32]) {
         self.slots = slots
         self.allowed = allowed
         options = Self.ranksByPoint(slots, allowed)
