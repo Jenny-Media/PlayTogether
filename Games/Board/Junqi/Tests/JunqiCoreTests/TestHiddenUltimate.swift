@@ -68,6 +68,32 @@ final class HiddenUltimateTests: XCTestCase {
         }
     }
 
+    func testExactlyOneAttackersWorthOfPressureBlocksReplacement() throws {
+        var game = JunqiGame(variant: .hidden)
+        let own: [JunqiRank] = [
+            .battalion, .mine, .company, .flag, .mine, .mine, .division, .company, .platoon, .commander,
+            .bomb, .bomb, .company, .army, .platoon, .battalion, .brigade, .regiment, .engineer, .engineer,
+            .platoon, .engineer, .division, .brigade, .regiment,
+        ]
+        let opponent: [JunqiRank] = [
+            .mine, .flag, .mine, .bomb, .mine, .company, .engineer, .regiment, .company, .division,
+            .commander, .division, .regiment, .brigade, .bomb, .engineer, .platoon, .platoon, .battalion,
+            .company, .brigade, .battalion, .engineer, .platoon, .army,
+        ]
+        XCTAssertTrue(game.play(.deploy(own), by: 0))
+        XCTAssertTrue(game.play(.deploy(opponent), by: 1))
+        for (from, to) in [(30,36),(27,21),(47,42),(25,35),(40,35),(12,17),(52,46),
+                           (17,23),(42,47),(22,27),(47,42),(23,22),(42,47),(18,23)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = game.view(for: 0)
+        let duel = try XCTUnwrap(HiddenDuel(view: view, seat: 0))
+        let prior = try XCTUnwrap(duel.choose(budget: nominal))
+        XCTAssertEqual(prior, .move(from: 41, to: 40))
+        // After 32→27 the five origins contribute 3/18 + 5/20 + 5/20 + 3/18 + 3/18.
+        XCTAssertFalse(duel.allowsReplacement(of: prior, with: .move(from: 32, to: 27)))
+    }
+
     func testExpiryAndCancellationDuringSampling() async throws {
         struct Interruptible: RandomNumberGenerator {
             var stream = Repeatable()

@@ -140,7 +140,10 @@ struct HiddenDuel {
         var forcedWin = false
         // Sum of rank-copy fractions that can take or trade the mover,
         // one term per origin. A pressure estimate, not a probability.
-        var coverage = 0.0
+        // LCM of 1...25. Every feasible number of rank copies divides
+        // this unit exactly, including when several fractions total one.
+        static let full: Int64 = 26_771_144_400
+        var coverage: Int64 = 0
         var damage = 0
         var recapture = 0
     }
@@ -224,7 +227,9 @@ struct HiddenDuel {
                     }
                 }
                 if forcesLoss { reply.forcedWin = true; return reply }
-                if removals > 0 { reply.coverage += Double(removals) / Double(options.count) }
+                if removals > 0 {
+                    reply.coverage += (Reply.full / Int64(options.count)) * Int64(removals)
+                }
                 let risk = damage / options.count
                 reply.damage = max(reply.damage, risk)
                 if t == destination { reply.recapture = max(reply.recapture, risk) }
@@ -281,7 +286,7 @@ extension HiddenDuel {
             let reply = bestReply(on: position, destination: to, army: possible)
             // Reject any possible immediate loss. For material, use a
             // softer cutoff of one full attacker's worth of pressure.
-            if reply.wins || reply.coverage >= 1 { return false }
+            if reply.wins || reply.coverage >= Reply.full { return false }
         }
         return true
     }
