@@ -197,7 +197,7 @@ final class FlipUltimateTests: XCTestCase {
         }
     }
 
-    func testFallbackStillPrefersBlockingTheFlagCampToRepeatingAnUnrelatedMove() throws {
+    func testFourPlyDefenseFollowsTheAttackOnEitherFlankDespiteTheSameRepetition() throws {
         let cards = """
         1army 1division 0commander 1brigade 1mine 0division 1regiment 1regiment 0engineer 1battalion
         1company 0bomb 1mine 1company 1platoon 0army 1platoon 1engineer 1engineer 1engineer
@@ -208,6 +208,14 @@ final class FlipUltimateTests: XCTestCase {
         let deck = cards.split(whereSeparator: { $0.isWhitespace }).map {
             JunqiPiece(owner: Int($0.prefix(1)), rank: JunqiRank(rawValue: String($0.dropFirst())))
         }
+        try checkFlank(deck, commander: 9, camp: 13, losing: .move(from: 16, to: 11))
+        var reversed = deck
+        reversed.swapAt(30, 34) // Exchange the commander at 9 with the mine at 5.
+        reversed.swapAt(2, 12)
+        try checkFlank(reversed, commander: 5, camp: 11, losing: .move(from: 18, to: 13))
+    }
+
+    private func checkFlank(_ deck: [JunqiPiece], commander: Int, camp: Int, losing: JunqiMove) throws {
         var game = try XCTUnwrap(JunqiSimulator(variant: .flip, startingSeat: 0, deck: deck))
         func play(_ move: JunqiMove) throws {
             let seat = try XCTUnwrap(game.turn)
@@ -224,22 +232,38 @@ final class FlipUltimateTests: XCTestCase {
         }
         XCTAssertEqual(game.moveCount, 236)
         let policy = try XCTUnwrap(FlipUltimate(view: game.view(for: 0)))
+        var verified = [JunqiMove]()
         for heat in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
             for limit in [0, Int.max] {
                 let budget = PracticeBudget(thermalState: heat, lowPower: false)
                 let answer = try XCTUnwrap(policy.choose(budget: budget, stopAfter: limit))
-                XCTAssertEqual(answer.move, .move(from: 18, to: 13))
+                guard !verified.contains(answer.move) else { continue }
+                verified.append(answer.move)
+                var defended = game
+                XCTAssertTrue(defended.play(answer.move, by: 0))
+                for attack in defended.legalPlays {
+                    var next = defended
+                    XCTAssertTrue(next.play(attack, by: 1))
+                    XCTAssertNil(next.result)
+                    let defense = try XCTUnwrap(FlipUltimate(view: next.view(for: 0))?.choose(budget: nominal))
+                    XCTAssertTrue(next.play(defense.move, by: 0))
+                    for last in next.legalPlays {
+                        var end = next
+                        XCTAssertTrue(end.play(last, by: 1))
+                        XCTAssertEqual(end.result, .draw)
+                    }
+                }
             }
         }
-        // Repeating 16→11 lets the commander shelter in camp 13. No
-        // remaining reply prevents the flag capture on the final ply.
-        try play(.move(from: 16, to: 11))
-        try play(.move(from: 9, to: 13))
+        // The misplaced defense lets the commander shelter in camp.
+        // No remaining reply prevents the capture on the final ply.
+        try play(losing)
+        try play(.move(from: commander, to: camp))
         XCTAssertEqual(game.legalPlays.count, 49)
         for reply in game.legalPlays {
             var branch = game
             XCTAssertTrue(branch.play(reply, by: 0))
-            XCTAssertTrue(branch.play(.move(from: 13, to: 12), by: 1))
+            XCTAssertTrue(branch.play(.move(from: camp, to: 12), by: 1))
             XCTAssertEqual(branch.result, .win(1))
         }
     }

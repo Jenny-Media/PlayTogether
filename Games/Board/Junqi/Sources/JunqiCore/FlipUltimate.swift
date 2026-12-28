@@ -257,7 +257,6 @@ struct FlipUltimate {
                 if option.wins == max(1, root.count) { return move }
                 options.append(option)
             }
-            preparing = false
             guard let least = options.map(\.losses).min() else { return nil }
             // Only a direct attack on a known flag can justify risking
             // our own flag as the one bad draw. Its actual probability
@@ -275,6 +274,14 @@ struct FlipUltimate {
             options.sort { $0.score > $1.score }
             guard var choice = options.first?.move else { return nil }
             if options.count == 1 { return choice }
+
+            // With at most one card left its identity is public. At the
+            // last two turns per player we can compare actual outcomes
+            // without assigning any value to a camp or a repeated route.
+            if left <= 4 && root.count <= 1 {
+                return finish(options, fallback: choice, plies: left)
+            }
+            preparing = false
 
             // Keep the best reveal locations and all visible moves.
             // Use identical depths and complete card inventories at the
@@ -299,6 +306,54 @@ struct FlipUltimate {
                 if options[0].score >= win - 12 { break }
             }
             return choice
+        }
+
+        /// A narrow proof search with three scores: win, draw, loss.
+        /// First secure a non-losing move. Once we have one, looking
+        /// for a win is optional and respects the interruption cutoff.
+        mutating func finish(_ options: [Candidate], fallback: JunqiMove, plies: Int) -> JunqiMove {
+            let safetyLimit = work + budget.limit(65_536)
+            var draw: JunqiMove?
+            for option in options {
+                let ceiling = draw == nil ? safetyLimit : min(stopAfter, safetyLimit)
+                guard let child = knownPlay(root, option.move, ceiling: ceiling),
+                      let result = outcome(child, actor: 1 - seat, alpha: -1,
+                                           beta: draw == nil ? 1 : 0, ceiling: ceiling) else {
+                    // Earlier alternatives either lost or secured a draw.
+                    // Prefer an unresolved move to a proven loss.
+                    return draw ?? option.move
+                }
+                if result < 0 {
+                    completed = plies - 1
+                    return option.move
+                }
+                if result == 0 && draw == nil { draw = option.move }
+            }
+            completed = plies - 1
+            return draw ?? fallback
+        }
+
+        mutating func knownPlay(_ position: FlipPosition, _ move: JunqiMove, ceiling: Int) -> FlipPosition? {
+            guard work < ceiling, !budget.shouldStop else { return nil }
+            if case .flip = move { return play(position, move, card: position.outcomes.first?.piece) }
+            return play(position, move)
+        }
+
+        mutating func outcome(_ position: FlipPosition, actor: Int, alpha: Int, beta: Int, ceiling: Int) -> Int? {
+            switch position.view.result {
+            case .win(let winner): return winner == actor ? 1 : -1
+            case .draw: return 0
+            case nil: break
+            }
+            var best = -1
+            for move in position.moves {
+                guard let child = knownPlay(position, move, ceiling: ceiling),
+                      let reply = outcome(child, actor: 1 - actor, alpha: -beta, beta: -max(best, alpha),
+                                          ceiling: ceiling) else { return nil }
+                best = max(best, -reply)
+                if best >= beta { break }
+            }
+            return best
         }
 
         mutating func score(_ option: Candidate, depth: Int) -> Int? {
