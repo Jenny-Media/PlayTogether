@@ -334,6 +334,33 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testLevelChessTapsClearRaisedPiecesAfterTurningBoard() {
+        let rig = FreeBoardRig(geometry: .init(title: .chess, aspect: 1))
+        rig.place(head: matrix_identity_float4x4)
+        let step = CGFloat(rig.geometry.width) / 8.64
+        let reach = abs(CGFloat(rig.root.position.z)) + 3.5 * sqrt(CGFloat(2)) * step
+        let drop = abs(CGFloat(rig.root.position.y)) - CGFloat(rig.geometry.playHeight)
+        XCTAssertLessThan(reach / drop, 2.25)
+        let game = ChessGame()
+        for row in [6, 7] {
+            let limit = ChessBodyTargets.clearance(at: .init(row: row, column: 4), in: game, destinations: [])
+            XCTAssertLessThan(limit, 0.3, "Both the king and its pawn must leave the other selectable")
+        }
+        let source = ChessPoint(row: 3, column: 4)
+        for (dr, dc) in [(-1, 0), (0, 1), (1, 1), (0, -2), (-2, 1), (-3, 0)] {
+            let to = ChessPoint(row: source.row + dr, column: source.column + dc)
+            let limit = ChessBodyTargets.clearance(at: source, in: game, destinations: [to])
+            for kind in [ChessKind.king, .pawn] {
+                let hit = ChessBodyTargets(piece: .init(side: .white, kind: kind), step: 1,
+                                            selected: true, clearance: limit)
+                XCTAssertGreaterThan(hit.depth(0), YashiPiece.lift)
+                let extent = hit.depth(hit.count - 1) * reach / drop + 0.35
+                XCTAssertLessThan(extent, sqrt(CGFloat(dr * dr + dc * dc)))
+            }
+        }
+    }
+
+    @MainActor
     func testFreeBoardLevelPlacementAndRimOnlyManipulation() throws {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         let yaw = simd_quatf(angle: .pi / 2, axis: [0, 1, 0])

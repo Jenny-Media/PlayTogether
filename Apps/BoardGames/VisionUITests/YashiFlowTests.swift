@@ -226,9 +226,17 @@ import XCTest
             XCTAssertTrue(app.buttons[point].wait(for: \.isHittable, toEqual: true, timeout: 5))
             switch title {
             case "chess":
+                // A level board used to route a pawn tap to the crown one rank nearer.
+                tap("chess-point-7-4", in: app)
+                XCTAssertTrue(app.buttons["chess-point-7-4"].wait(for: \.isSelected, toEqual: true, timeout: 4))
+                tap("chess-point-6-3", in: app)
+                XCTAssertTrue(app.buttons["chess-point-6-3"].wait(for: \.isSelected, toEqual: true, timeout: 4))
                 tap("chess-point-6-4", in: app)
-                XCTAssertTrue(app.buttons["chess-point-5-4"].isEnabled)
-                XCTAssertTrue(app.buttons["chess-point-4-4"].isEnabled)
+                XCTAssertTrue(app.buttons["chess-point-6-4"].wait(for: \.isSelected, toEqual: true, timeout: 4))
+                // Wait for the spatial accessibility tree to publish both legal targets.
+                for square in ["chess-point-5-4", "chess-point-4-4"] {
+                    XCTAssertTrue(app.buttons[square].wait(for: \.isEnabled, toEqual: true, timeout: 5), square)
+                }
                 assertUnavailable(app.buttons["chess-point-5-3"])
                 tap("chess-point-4-4", in: app)
             case "xiangqi":

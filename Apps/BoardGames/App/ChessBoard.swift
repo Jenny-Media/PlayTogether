@@ -111,7 +111,7 @@ struct ChessBoard: View {
                             capture: legal.contains(square) && selection.captures(at: square, from: origin, in: game),
                             immobile: legal.isEmpty, preview: target == square && legal.contains(square)
                         )
-                        squareView(cell, projection: projection, grid: grid, layer: layer)
+                        squareView(cell, destinations: legal, projection: projection, grid: grid, layer: layer)
                     }
                     if layer == .normal, let drag, let origin, let piece = game.piece(at: origin), target != nil {
                         ChessToken(piece: piece)
@@ -153,7 +153,8 @@ struct ChessBoard: View {
         .sensoryFeedback(.selection, trigger: drag?.source) { _, next in next != nil }
     }
 
-    @ViewBuilder private func squareView(_ cell: ChessCell, projection: ChessGame?, grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
+    @ViewBuilder private func squareView(_ cell: ChessCell, destinations: Set<ChessPoint>,
+                                        projection: ChessGame?, grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
         let point = cell.point
         let position = BoardPoint(row: point.row, column: point.column)
         let area = grid.hitTarget(position)
@@ -200,7 +201,8 @@ struct ChessBoard: View {
                     #if os(visionOS)
                     .overlay {
                         if freeBoardOverlay, enabled, !changed, let piece = cell.piece {
-                            ChessBodyTargets(piece: piece, step: grid.step, selected: cell.selected)
+                            let clearance = ChessBodyTargets.clearance(at: point, in: game, destinations: destinations)
+                            ChessBodyTargets(piece: piece, step: grid.step, selected: cell.selected, clearance: clearance)
                         }
                     }
                     #endif

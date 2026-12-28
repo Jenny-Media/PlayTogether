@@ -72,6 +72,7 @@ struct ChessBodyTargets: View {
     let piece: ChessPiece
     let step: CGFloat
     let selected: Bool
+    var clearance: CGFloat = .infinity
 
     // Normalized mesh heights from casework.py, checked against the USDZ.
     var height: CGFloat {
@@ -86,11 +87,34 @@ struct ChessBodyTargets: View {
         return mesh * YashiPiece.chessDepth
     }
 
-    var count: Int { Int(ceil(height / 0.23)) }
+    // Turning a free board can put *any* neighbor behind the king's crown.
+    // Reserve a line to each other selectable center. At the starting pose
+    // a ray travels at most 2.25 cells horizontally per cell of height.
+    // The widest hit disk has radius 0.35. Beyond three cells even the
+    // lifted king cannot interfere. Always keep the square itself tappable.
+    static func clearance(at point: ChessPoint, in game: ChessGame, destinations: Set<ChessPoint>) -> CGFloat {
+        guard let side = game.turn else { return .infinity }
+        var nearest = 10
+        for row in -3...3 {
+            for column in -3...3 {
+                let squared = row * row + column * column
+                guard squared > 0, squared < nearest else { continue }
+                let other = ChessPoint(row: point.row + row, column: point.column + column)
+                if destinations.contains(other) || game.piece(at: other)?.side == side {
+                    nearest = squared
+                }
+            }
+        }
+        return nearest == 10 ? .infinity : (sqrt(CGFloat(nearest)) - 0.35) / 2.25
+    }
+
+    private var base: CGFloat { 0.01 + (selected ? YashiPiece.lift : 0) }
+    var targetHeight: CGFloat { min(height, max(0, clearance - base)) }
+    var count: Int { Int(ceil(targetHeight / 0.23)) }
 
     func depth(_ index: Int) -> CGFloat {
         let level = (CGFloat(index) + 0.5) / CGFloat(max(1, count))
-        return step * (0.01 + height * level + (selected ? YashiPiece.lift : 0))
+        return step * (base + targetHeight * level)
     }
 
     var body: some View {
