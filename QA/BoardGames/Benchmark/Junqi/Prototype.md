@@ -2,7 +2,8 @@
 
 Phase 4 evaluates moves through the shared Junqi simulator. The prototype
 has its own entry point and does not change app difficulty selection or
-the match driver. The frozen policy at 229a151 remains available.
+the default match driver. [Phase 5](TeamHiddenMatches.md) has a separate
+build for matches against the frozen policy at `229a151`.
 
 ## Run the checks
 
@@ -66,8 +67,10 @@ limit allows deterministic interruption tests.
   ply 222 the partner swap checks information isolation only. One layout
   already loses regardless of the move.
 - The host checks for a forced loss on each recorded defense after the
-  choice. Every next-seat reply must allow a partner answer that avoids
-  a fourth-seat victory. This tests the available defense. A simulated
+  choice. This includes the original `ally` deal at all four rotations
+  since `131193e`. Every next-seat reply on the original deal must allow
+  a partner answer that avoids a fourth-seat victory. Equivalent `ally`
+  swaps check immediate replies. This tests the available defense. A simulated
   or real partner may choose a different reply. The fixed test inputs
   require full searches except for immediate identified flag captures.
 

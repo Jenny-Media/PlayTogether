@@ -1,6 +1,6 @@
 # Junqi tactical and paired checks
 
-This macOS driver builds Swift sources outside the app. The reference module comes from the exact reviewed version of PR #109 at `8ff41cc`. Fetch that commit if it is missing from a shallow checkout. Both opponents use its original Junqi sources with the common BoardKit difficulty and time budget. Run from the repository root with Swift 6 and Python 3.
+This macOS driver builds Swift sources outside the app. By default the reference module comes from the exact reviewed version of PR #109 at `8ff41cc`. Fetch that commit if it is missing from a shallow checkout. Both opponents use its original Junqi sources with the common BoardKit difficulty and time budget. Run from the repository root with Swift 6 and Python 3.
 
 ```sh
 lab=QA/BoardGames/Benchmark/Junqi
@@ -15,9 +15,12 @@ The [five-variant simulator comparison](Simulator/README.md) uses its own
 build script and a separate frozen reference at `229a151`. The older
 `8ff41cc` opponents remain available for strength comparisons.
 
-Run the [Phase 4 Team Hidden prototype](Prototype.md) separately with
-`"$out/junqi" --team-prototype`. It is opt-in for tactical checks only.
-The standard tactics run and paired match commands keep their existing policies.
+Run the [Team Hidden prototype tactics](Prototype.md) separately with
+`"$out/junqi" --team-prototype`. For [Phase 5 paired matches](TeamHiddenMatches.md)
+use the dedicated `--team-match` build pinned to `229a151`. The ordinary
+tactical and match commands keep their original policies and reference.
+The Phase 5 run uses seeds 49,501–49,564. Reserve different deals for
+fresh validation.
 
 ## Hidden positions
 
