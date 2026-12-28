@@ -11,8 +11,10 @@ opt-in entry point adds [route planning](TeamRoutes.md) and
 The [Team Open extension](TeamOpen.md) also checks both team variants
 with the move-count random stream used in paired games. Current
 [defensive searches](TeamOpen.md#interrupted-team-searches-at-76ec0bb)
-keep the emergency move until the full batch is complete. The checks
-below exercise whichever version is checked out.
+keep the emergency move until the full batch is complete. A
+[turn-order check](TeamOpen.md#turn-order-and-mobility-at-a4e2c87)
+also guards against immediate flag capture in the final choice. The
+checks below exercise whichever version is checked out.
 
 ## Run the checks
 

@@ -285,3 +285,27 @@ package tests, 35 BoardBenchmark tests and 17 Python driver tests passed.
 The 11 targeted Debug tests also passed.
 The CIs, timings and correctness checks apply to the tested cases and
 machine. They do not measure strength against humans or on-device speed.
+
+## Hidden recapture threshold at `9f43acf`
+
+The public guard sums fractions of supported rank copies that could
+take or trade the proposed mover. This is an exposure measure. It can
+exceed one. At ply 14 in the regression, three contributions of 3/18
+and two of 5/20 total exactly one. Floating-point summation previously
+put the result just below one, permitting 32→27. On that deal either
+22→27 or 23→27 removes the attacking division in a trade.
+
+Each denominator is at most 25. Counting in units of 1/26,771,144,400
+makes all those fractions exact. The search kept 41→40 under nominal
+and critical heat, with the same 27,257 and 18,408 transitions as before.
+The package test reconstructs the position and checks the cutoff directly.
+
+The tactical run passed all 60 positions, 5,554 layouts and 136 permitted
+alternatives. The 2,280 timed decisions took at most 174 ms on the Mac.
+The repeat on 46,501–46,628 matched all 512 games, 22,692 decisions and
+work counts. These are the same paired results reported above, with
+no new independent strength observations. Median, p95 and maximum were
+59.5, 130.0 and 320.3 ms. A separate replay again confirmed all 420,232
+rank checks and examined all 164,627 responses to the 4,888 substitutions.
+No immediate wins were discarded or immediate defeats allowed on those
+deals. The earlier uncertainty around strength and quiet draws remains.

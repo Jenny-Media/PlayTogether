@@ -5,7 +5,7 @@ other's ranks. The opt-in policy at `317f0ba` shares the
 [rotation search](Prototype.md), [route costs](TeamRoutes.md) and
 [reply models](TeamReplies.md) with Team Hidden. The app selector and
 Easy through Expert remain unchanged. See the
-[latest emergency decisions and reruns](#interrupted-team-searches-at-76ec0bb)
+[latest checks and paired results](#turn-order-and-mobility-at-a4e2c87)
 for both team variants.
 
 ## What information reaches a seat
@@ -420,3 +420,105 @@ One worker then repeated a middle decision from each of the 128
 deployments and the ten slowest decisions per mode. All 276 moves
 and work counts matched. The slowest repeats were 2,886 ms in Team
 Open and 2,455 ms in Team Hidden. Mobile timings remain unmeasured.
+
+## Turn order and mobility at `a4e2c87`
+
+The earlier emergency ranking treated attacks on the same flag alike,
+even if the partner could act before one of the attacks. It could also
+trade away the acting seat's last piece with an exit.
+
+| Ply | Earlier failure on the original board | Defense in both modes |
+| ---: | --- | --- |
+| 44 | 247→264 discloses the flag. Even 263→264 permits the next seat to win with 280→281. | 263→280 removes the immediate attacker. The partner can answer the later threat. |
+| 206 | 261→262 leaves no legal move for the acting seat. The opponent can force a loss before it plays again. | 261→245 keeps the bomb in a camp. The partner has a surviving response to each reply. |
+
+The new check uses only the actor's view and its deployment evidence.
+For each legal move, group the possible defenders by battle result.
+Apply each result on that view using the shared combat rules. Count
+exposed flag placements once per possible partner headquarters, even
+when two attackers reach the same flag. The next seat acts first.
+The partner can respond before the fourth seat acts. A flag win or
+certain blockade of the next seat ends the line, and attacks beyond
+the move cap do not count.
+
+Before the samples are ready, prefer less immediate flag exposure, then
+less risk of losing all exits, then less exposure to the fourth seat.
+If only one piece can move, prefer a camp on a tie. Expert breaks
+remaining ties when available. Rank copies weight the alternatives.
+This is a local estimate. A blocked piece can regain an exit, and the
+partner may have other ways to win or fail to find a defense.
+
+All moves still get the same sampled deals. When one move prevents
+every immediate flag capture, the completed search can choose only among
+such moves. The simulation still decides between competing partial
+defenses when none is complete, and may count partner wins before a
+later threat or immobilization. The check would have excluded none of
+the 48,882 recorded moves from the preceding two validation batches.
+
+### Regressions
+
+The permanent driver plays both new lines from legal deployments and
+rotates them through all four starting seats. The host checks that
+every opponent reply leaves a surviving partner answer on that deal,
+including when the search expires before the first sample. The driver
+also checks interruptions within and between deals.
+
+| Mode | Positions | Related layouts | Defenses | Urgent cutoffs | Critical maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Team Open | 40/40 | 13,520 | 28/28 | 672/672 | 429 ms |
+| Team Hidden | 40/40 | 19,864 | 28/28 | 672/672 | 384 ms |
+
+Separate host checks found no misses or partial batches across 8,704
+searches. These used the ten fixtures and seven additional layouts per
+mode, four rotations, seeds 0–31 and both nominal and critical heat.
+A further 56 searches with an injected 895 ms pause retained a defense
+through the critical refinement deadline. The longest took 995 ms
+including the pause. Cancellation while drawing the first or third
+sample returned no decision at all four Team Open starts.
+These checks use macOS and injected thermal states. They measure
+specific positions and correlated variations.
+
+The existing policies passed all 30 Hidden and 49 Flip and team
+positions. The Open prototype passed 60 positions, as did the
+[Hidden prototype](Duels.md#hidden-recapture-threshold-at-9f43acf).
+The five-mode simulator matched 500,618 plays and 500 existing AI
+decisions. The information driver verified 18,120 sampled deployments.
+All 90 Junqi and 35 BoardBenchmark Release tests, 24 targeted Debug
+tests and 17 Python tests passed.
+
+### Fresh team validation
+
+Freeze both team policies before testing. Play each of 128 deployments
+per mode from both sides against each opponent at 229a151, with
+12 workers on one mode at a time. A draw earns half a point.
+Resample whole pairs 5,000 times with seed 109 for 95% intervals.
+The point targets are 55% against Ultimate and 80% against Expert.
+
+| Mode | Seeds | Opponent | Wins / draws / losses | Score | Paired interval | Side 0 / 1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Team Open | 48,601–48,728 | Ultimate | 161 / 0 / 95 | 62.89% | 57.03–68.36% | 65.63 / 60.16% |
+| Team Open | 48,601–48,728 | Expert | 221 / 0 / 35 | 86.33% | 82.42–90.23% | 89.06 / 83.59% |
+| Team Hidden | 48,801–48,928 | Ultimate | 157 / 0 / 99 | 61.33% | 55.86–66.80% | 60.94 / 61.72% |
+| Team Hidden | 48,801–48,928 | Expert | 222 / 0 / 34 | 86.72% | 82.03–90.63% | 85.94 / 87.50% |
+
+All four scores and lower interval endpoints exceeded the targets.
+The 256 new deployments were distinct from one another and from 640
+archived deployments. The frozen referee reproduced all 1,024 results.
+The opponents are fixed computer policies. These comparisons do not
+estimate difficulty for people or isolate the benefit of a particular
+change on different deals.
+
+| Mode | Decisions | Median / p95 / maximum ms | Above 2 s | Above 8 s |
+| --- | ---: | ---: | ---: | ---: |
+| Team Open | 24,451 | 202 / 1,026 / 4,283 | 83 | 0 |
+| Team Hidden | 24,369 | 201 / 1,019 / 3,940 | 59 | 0 |
+
+The two modes took 226 and 203 known flags respectively. Every other
+search completed 32 deals. No emergency fallback occurred in these
+matches. The fallback checks above use deliberate interruptions.
+
+One worker repeated a middle decision on each deployment and the ten
+slowest decisions per mode. All 276 moves and work counts matched.
+The longest repeats took 2,725 ms in Team Open and 2,599 ms in Team
+Hidden. These are Mac results. No phone performance measurements were
+taken. Both policies remain opt-in.
