@@ -45,6 +45,7 @@ struct StarBoardView: View {
     @Environment(\.scenePhase) private var phase
     @Namespace private var boardSpace
     #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.boardDragPlane) private var dragPlane
     #endif
     @GestureState private var drag: Drag? = nil
@@ -70,6 +71,9 @@ struct StarBoardView: View {
                            valid: drag == nil || hole == origin || hovered != nil) { layer in
                 ZStack {
                     StarSurface(grid: grid, orientation: orientation, game: game, showsCampNumbers: showsCampNumbers)
+                    #if os(visionOS)
+                        .opacity(freeBoardOverlay ? 0 : 1)
+                    #endif
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                     #if os(visionOS)
@@ -236,28 +240,24 @@ private enum StarInk {
 }
 
 struct StarMark {
+    let seat: Int
     let color: Color
     let icon: String
     let label: LocalizedStringKey
 
     static func forSeat(_ seat: Int) -> Self {
         switch seat {
-        case 0: .init(color: Color(red: 0.73, green: 0.08, blue: 0.15), icon: "diamond.fill", label: "红色菱形")
-        case 1: .init(color: Color(red: 0.04, green: 0.30, blue: 0.76), icon: "star.fill", label: "蓝色星形")
-        case 2: .init(color: Color(red: 0.02, green: 0.43, blue: 0.26), icon: "triangle.fill", label: "绿色三角形")
-        case 3: .init(color: Color(red: 0.68, green: 0.29, blue: 0.02), icon: "heart.fill", label: "橙色心形")
-        case 4: .init(color: Color(red: 0.50, green: 0.18, blue: 0.70), icon: "moon.fill", label: "紫色月牙")
-        default: .init(color: Color(red: 0.00, green: 0.39, blue: 0.50), icon: "square.fill", label: "青色方形")
+        case 0: .init(seat: seat, color: Color(red: 0.73, green: 0.08, blue: 0.15), icon: "diamond.fill", label: "红色菱形")
+        case 1: .init(seat: seat, color: Color(red: 0.04, green: 0.30, blue: 0.76), icon: "star.fill", label: "蓝色星形")
+        case 2: .init(seat: seat, color: Color(red: 0.02, green: 0.43, blue: 0.26), icon: "triangle.fill", label: "绿色三角形")
+        case 3: .init(seat: seat, color: Color(red: 0.68, green: 0.29, blue: 0.02), icon: "heart.fill", label: "橙色心形")
+        case 4: .init(seat: seat, color: Color(red: 0.50, green: 0.18, blue: 0.70), icon: "moon.fill", label: "紫色月牙")
+        default: .init(seat: seat, color: Color(red: 0.00, green: 0.39, blue: 0.50), icon: "square.fill", label: "青色方形")
         }
     }
 
     func marble(_ diameter: CGFloat) -> some View {
-        let surface = RadialGradient(colors: [.white.opacity(0.66), .clear, .black.opacity(0.36)],
-                                     center: UnitPoint(x: 0.30, y: 0.19),
-                                     startRadius: 0, endRadius: diameter * 0.84)
-        return Circle().fill(color)
-            .overlay { Circle().fill(surface) }
-            .overlay { Circle().strokeBorder(.black.opacity(0.24), lineWidth: diameter * 0.03) }
+        Image("AtelierMarble\(seat)").resizable().interpolation(.high)
             .overlay {
                 Image(systemName: icon).resizable().scaledToFit()
                     .foregroundStyle(.white).shadow(color: .black.opacity(0.28), radius: 1)
@@ -374,36 +374,18 @@ struct StarSurface: View {
         let step = grid.step
         let edge = RoundedRectangle(cornerRadius: step * 0.61, style: .continuous)
         let honey = Color(red: 1, green: 0.88, blue: 0.67)
-        let birch = Color(red: 0.90, green: 0.69, blue: 0.43)
         let ink = Color(red: 0.31, green: 0.18, blue: 0.08)
         let goals = (0 ..< 6).map { camp in
             (0 ..< game.seatCount).first { game.targetCamp(for: $0) == camp }
         }
-        #if !os(visionOS)
-        let wood = edge.fill(LinearGradient(colors: [honey, birch], startPoint: .topLeading, endPoint: .bottomTrailing))
-        #else
-        let wood = Group {
-            YashiCarving(outline: .star)
-        }
-        #endif
+        let wood = YashiCarving(outline: .star)
+            #if !os(visionOS)
+            .background { Image(uiImage: BoardTimber.walnut).resizable().clipShape(edge) }
+            #endif
         return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
-                    #if !os(visionOS)
-                    for i in 0 ..< 80 {
-                        let y = size.height * (CGFloat(i) + 0.5) / 80
-                        let bow = cos(CGFloat(i) * 0.32) * step * 0.32
-                        var line = Path()
-                        line.move(to: CGPoint(x: 0, y: y))
-                        line.addCurve(to: CGPoint(x: size.width, y: y + bow * 0.3),
-                                      control1: CGPoint(x: size.width * 0.40, y: y + bow),
-                                      control2: CGPoint(x: size.width * 0.68, y: y - bow))
-                        let tint = i.isMultiple(of: 3) ? ink.opacity(0.055) : .white.opacity(0.13)
-                        context.stroke(line, with: .color(tint), lineWidth: step * 0.044)
-                    }
-                    #endif
-
                     for camp in 0 ..< 6 {
                         let color = goals[camp].map { StarMark.forSeat($0).color } ?? ink
                         let triangle = campOutline(camp)

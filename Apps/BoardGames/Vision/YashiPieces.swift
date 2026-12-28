@@ -273,15 +273,7 @@ struct YashiPiece: Equatable {
         case .tile(let seat): return prototype(seat.map { "Block\($0)" } ?? "Concealed")
         case .marble(let seat): return prototype("Marble\(seat)")
         case .chess(let piece):
-            let letter = switch piece.kind {
-            case .king: "K"
-            case .queen: "Q"
-            case .knight: "N"
-            case .rook: "R"
-            case .bishop: "B"
-            case .pawn: "P"
-            }
-            return prototype((piece.side == .white ? "Light" : "Dark") + letter)
+            return prototype(piece.modelName)
         }
     }
 }
@@ -291,9 +283,18 @@ extension EnvironmentValues {
     @Entry var yashiInscriptionOnly = false
 }
 
-/// The glass window owns one set of real SwiftUI input targets. RealityKit
-/// contributes depth without creating a second set of gestures or AX elements.
+/// A RealityView attachment is its own hosting hierarchy. Report piece
+/// positions directly instead of relying on a preference crossing that boundary.
+@MainActor @Observable final class FreePieceProjection {
+    var pieces = [YashiPiece]()
+}
+
+extension EnvironmentValues {
+    @Entry var freeProjection: FreePieceProjection?
+}
+
 struct YashiRelief: View {
+    @Environment(\.freeProjection) private var projection
     let pieces: [YashiPiece]
     var goban = false
     var margin: CGFloat = 0
@@ -301,6 +302,16 @@ struct YashiRelief: View {
     @Environment(\.physicalMetrics) private var metrics
 
     var body: some View {
+        if let projection {
+            Color.clear
+                .onChange(of: pieces, initial: true) {
+                    if projection.pieces != pieces { projection.pieces = pieces }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+        } else { windowModels }
+    }
+
+    private var windowModels: some View {
         GeometryReader { proxy in
             YashiContactShadows(pieces: pieces)
             RealityView { content in

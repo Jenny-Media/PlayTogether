@@ -84,6 +84,34 @@
           }
         }
       }
+    },
+    "NSWorldSensingUsageDescription": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用来识别桌面、地面和墙面，让移动中的棋盘自动贴合。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用來辨識桌面、地面和牆面，讓移動中的棋盤自動貼合。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect tables, floors and walls so the board can snap into place when you move it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detecta mesas, suelos y paredes para ajustar el tablero al moverlo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

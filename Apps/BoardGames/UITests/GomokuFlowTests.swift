@@ -153,6 +153,31 @@ final class GomokuFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["go-point-8-8"].isEnabled)
     }
 
+    func testPlayingSetArtworkAndBoardTargets() throws {
+        try requireHostFixture()
+        let app = launch(setup: false, standardText: true, host: true)
+        for (title, point) in [("xiangqi", "xq-point-9-0"), ("chess", "chess-point-7-0"),
+                               ("star", "star-point--4-6"), ("junqi", "jq-point-30"),
+                               ("go", "go-point-0-0"), ("gomoku", "point-7-7")] {
+            app.openBoardSetup(title)
+            if title == "star" { app.segmentedControls.buttons["6 人"].tap() }
+            app.startBoardGame("local")
+            let cell = app.buttons[point]
+            XCTAssertTrue(cell.waitForExistence(timeout: 6), title)
+            XCTAssertTrue(cell.isHittable, title)
+            XCTAssertTrue(app.frame.contains(cell.frame), title)
+            if title == "gomoku" {
+                let original = cell.frame
+                for target in ["7-7","7-8","6-7","8-7","6-6","6-8"] {
+                    app.tapBoardAction("point-" + target)
+                }
+                XCTAssertEqual(cell.frame, original)
+            }
+            capture("playing-set-" + title)
+            if title != "gomoku" { app.tapBoardAction("match-leave") }
+        }
+    }
+
     func testInstantAndConfirmPlacementKeepBoardStable() throws {
         let app = launch()
         app.startBoardGame("local")

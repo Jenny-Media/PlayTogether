@@ -15,6 +15,7 @@ struct JunqiRailBoard: View {
     let tap: (Int) -> Void
     @Namespace private var boardSpace
     #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.boardDragPlane) private var dragPlane
     #endif
     @State private var press: JunqiPress?
@@ -30,6 +31,9 @@ struct JunqiRailBoard: View {
             let target = drag.flatMap { grid.hitTest($0.location) }
             ZStack {
                 JunqiSurface(grid: grid).accessibilityHidden(true)
+                    #if os(visionOS)
+                        .opacity(freeBoardOverlay ? 0 : 1)
+                    #endif
                 #if os(visionOS)
                 YashiRelief(pieces: YashiPositions.junqi(position, grid: grid), outline: board.columns == 5 ? nil : .cross)
                 #endif
@@ -45,7 +49,7 @@ struct JunqiRailBoard: View {
                         .position(grid.center(point))
                         #if os(visionOS)
                         .environment(\.yashiInscriptionOnly, !lifting && queuedPoint != point)
-                        .offset(z: grid.height * 0.21)
+                        .offset(z: freeBoardOverlay ? 0 : grid.height * 0.21)
                         #endif
                     if cell.visible {
                         button(for: cell, grid: grid)
@@ -141,6 +145,7 @@ private struct RevealTarget: View {
     let point: Int
     @Binding var press: JunqiPress?
     let reveal: () -> Void
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.boardDragPlane) private var plane
     @GestureState private var tracking = false
     @State private var started = false
@@ -150,7 +155,8 @@ private struct RevealTarget: View {
         // its rotated bounds. Track the hold in the tile's own SwiftUI plane.
         GeometryReader { proxy in
             let bounds = CGRect(origin: .zero, size: proxy.size)
-            Color.clear
+            // A fully clear RealityView attachment can miss a stationary pinch.
+            Color.white.opacity(freeBoardOverlay ? 0.015 : 0)
                 .contentShape(Rectangle())
                 .gesture(
                     // A stationary drag keeps its first sample timestamp at
@@ -165,7 +171,7 @@ private struct RevealTarget: View {
                                 guard press == nil else { return }
                                 press = JunqiPress(point: point, start: value.time.timeIntervalSinceReferenceDate)
                             }
-                            if !bounds.contains(plane.sample(value).location) { clearPress() }
+                            if !withinTile(value, bounds: bounds) { clearPress() }
                         }
                         .onEnded { gesture in
                             defer {
@@ -173,7 +179,7 @@ private struct RevealTarget: View {
                                 clearPress()
                             }
                             guard gesture.first == true, let value = gesture.second,
-                                  press?.target == point, bounds.contains(plane.sample(value).location) else { return }
+                                  press?.target == point, withinTile(value, bounds: bounds) else { return }
                             reveal()
                         }
                 )
@@ -184,6 +190,14 @@ private struct RevealTarget: View {
                 clearPress()
             }
         }
+    }
+
+    private func withinTile(_ value: DragGesture.Value, bounds: CGRect) -> Bool {
+        // The targeted entity already identifies the tile. In a freestanding
+        // attachment a redirected pinch can start outside its projected bounds.
+        guard freeBoardOverlay else { return bounds.contains(plane.sample(value).location) }
+        let origin = bounds.contains(value.startLocation) ? value.startLocation : CGPoint(x: bounds.midX, y: bounds.midY)
+        return bounds.contains(CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height))
     }
 
     private func clearPress() {
@@ -434,11 +448,8 @@ private struct JunqiTile: View {
         let rim = RoundedRectangle(cornerRadius: unit * 0.13)
         let gold = Color(red: 1, green: 0.89, blue: 0.58)
         let compact = grid.board.columns > 5
-        let color = team.color
-        let bevel = LinearGradient(colors: [.white.opacity(0.34), .clear, .black.opacity(0.3)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-        rim.fill(color)
-            .overlay { rim.fill(bevel) }
+        Image(piece.owner.map { "AtelierBlock\($0)" } ?? "AtelierConcealed")
+            .resizable().interpolation(.high)
             #if os(visionOS)
             .opacity(inscriptionOnly ? 0 : 1)
             #endif
@@ -459,7 +470,7 @@ private struct JunqiTile: View {
             }
             .overlay(alignment: .topLeading) {
                 if piece.owner != nil {
-                    Image(systemName: team.symbol).font(.system(size: unit * 0.25))
+                    Image(systemName: teamSymbol).font(.system(size: unit * 0.25))
                         .foregroundStyle(gold).padding(unit * 0.04)
                 }
             }
@@ -467,13 +478,12 @@ private struct JunqiTile: View {
             .shadow(color: .black.opacity(0.42), radius: unit * 0.055, y: unit * 0.06)
     }
 
-    private var team: (color: Color, symbol: String) {
+    private var teamSymbol: String {
         switch piece.owner {
-        case 0: (Color(red: 0.70, green: 0.07, blue: 0.12), "diamond.fill")
-        case 1: (Color(red: 0.04, green: 0.27, blue: 0.70), "star.fill")
-        case 2: (Color(red: 0.02, green: 0.40, blue: 0.24), "triangle.fill")
-        case 3: (Color(red: 0.64, green: 0.26, blue: 0.02), "heart.fill")
-        default: (Color(red: 0.09, green: 0.17, blue: 0.18), "star.fill")
+        case 0: "diamond.fill"
+        case 2: "triangle.fill"
+        case 3: "heart.fill"
+        default: "star.fill"
         }
     }
 }

@@ -137,6 +137,7 @@ import SwiftUI
 
     init(_ game: BoardTitle, locale: Locale, prototype: Prototype? = nil) {
         self.game = game
+        defer { installTargets() }
         base.addChild(hinge)
         base.addChild(contents)
         let upper = prototype?.model.findEntity(named: "Upper")
@@ -180,6 +181,30 @@ import SwiftUI
         case .junqi: tiles()
         }
         setOpen(true, animated: false)
+    }
+
+    /// Hit the wood in its own coordinates. The lid follows its hinge during
+    /// an exchange. Neither the table nor the empty air above it is a button.
+    private func installTargets() {
+        let group = HoverEffectComponent.GroupID()
+        var highlight = HoverEffectComponent.HighlightHoverEffectStyle.default
+        highlight.strength = 0.32
+        func target(_ part: Entity, size: SIMD3<Float>, center: SIMD3<Float>) {
+            let shape = ShapeResource.generateBox(size: size).offsetBy(translation: center)
+            part.components.set(CollisionComponent(shapes: [shape], filter: .init(group: [], mask: [])))
+            part.components.set(InputTargetComponent())
+            part.components.set(HoverEffectComponent(.highlight(highlight, groupID: group)))
+        }
+        if isAuthored, let shell = base.findEntity(named: "Case"), let lid = hinge.findEntity(named: "Lid") {
+            for piece in [shell, lid] {
+                let bounds = piece.visualBounds(relativeTo: piece)
+                target(piece, size: bounds.extents, center: bounds.center)
+            }
+        } else {
+            let size = SIMD3<Float>(1, Self.shortEdge, Self.wall)
+            target(base, size: size, center: [0, 0, Self.wall / 2])
+            target(hinge, size: size, center: [0, -Self.shortEdge / 2, Self.wall / 2])
+        }
     }
 
     func setOpen(_ open: Bool, animated: Bool) {

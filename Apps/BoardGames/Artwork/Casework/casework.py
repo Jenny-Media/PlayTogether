@@ -28,13 +28,13 @@ parser.add_argument("--art", type=Path, help="loft.png and lake.png for an optio
 parser.add_argument("--width", type=int, default=2048)
 parser.add_argument("--threads", type=int, default=8)
 parser.add_argument("--render", choices=["pass", "study", "both"])
-parser.add_argument("--mobile", action="store_true", help="Render the Go playing surface and transparent stones")
+parser.add_argument("--mobile", action="store_true", help="Render the playing surface or transparent mobile pieces")
 parser.add_argument("--save", action="store_true")
 parser.add_argument("--size", type=int, default=2048)
 parser.add_argument("--samples", type=int, default=13)
 opt = parser.parse_args()
-if opt.mobile and (opt.game != "go-table" or opt.render):
-    parser.error("--mobile is a separate go-table pass")
+if opt.mobile and (opt.game not in ("go-table", "pieces") or opt.render):
+    parser.error("--mobile requires go-table or pieces without --render")
 if opt.game == "go-table" and opt.render and not opt.art:
     parser.error("Go comparison renders require an --art directory")
 SINGLE_LID = opt.game != "chess"
@@ -1883,7 +1883,11 @@ else:
     frame()
     displays[opt.game]()
 lights()
-if opt.game == "go-table" and (opt.render or opt.mobile):
+if opt.game == "pieces" and opt.mobile:
+    from mobile_pieces import render_pieces
+
+    render_pieces(sys.modules[__name__], assemble())
+elif opt.game == "go-table" and (opt.render or opt.mobile):
     from go_table import render_go
 
     render_go(sys.modules[__name__], assemble())

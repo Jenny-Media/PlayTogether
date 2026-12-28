@@ -68,7 +68,7 @@ final class BoardIdleTimerTests: XCTestCase {
         var result = round
         try result.apply(.gomoku(.resign), by: 0)
         #if os(visionOS)
-        let study = YashiStudy()
+        let freeBoard = FreeBoardSpace()
         #endif
 
         func show(_ phase: ScenePhase, playing: Bool = true) async throws {
@@ -77,7 +77,7 @@ final class BoardIdleTimerTests: XCTestCase {
                 .id(playing)
                 .environment(\.scenePhase, phase)
                 #if os(visionOS)
-                .environment(study)
+                .environment(freeBoard)
                 #endif
             host.rootView = AnyView(table)
             try await check(playing && phase == .active)
@@ -102,6 +102,28 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    @MainActor
+    func testSharedBoardFinishesAndPieceArtworkAreBundled() throws {
+        for name in ["Kaya", "Walnut"] {
+            XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "png"))
+        }
+        for wood in [BoardTimber.kaya, BoardTimber.walnut] {
+            XCTAssertGreaterThan(try XCTUnwrap(wood.cgImage).width, 800)
+        }
+        let chess = ["Dark", "Light"].flatMap { side in "KQRBNP".map { side + String($0) } }
+        let marbles = (0..<6).map { "Marble\($0)" }
+        let tiles = (0..<4).map { "Block\($0)" }
+        let pieces = chess + marbles + tiles + ["PearDisk", "Slate", "ShellStone", "Concealed"]
+        for name in pieces.map({ "Atelier" + $0 }) + ["GoKaya", "GoShell", "GoSlate"] {
+            XCTAssertNotNil(UIImage(named: name)?.cgImage, name)
+        }
+        #if os(visionOS)
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSWorldSensingUsageDescription"))
+        #else
+        XCTAssertNil(Bundle.main.infoDictionary?["NSWorldSensingUsageDescription"])
+        #endif
+    }
+
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {
         XCTAssertEqual(BoardTitle.chess.difficultyKey, "chess.difficulty")
         XCTAssertEqual(Set(BoardTitle.allCases.map(\.difficultyKey)).count, BoardTitle.allCases.count)

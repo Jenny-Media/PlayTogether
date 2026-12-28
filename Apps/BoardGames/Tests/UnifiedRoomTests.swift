@@ -442,7 +442,7 @@ final class UnifiedRoomTests: XCTestCase {
         let hall = UnifiedRoomHall(session: host, access: access, exit: {}, history: .constant(nil))
             .environment(\.scenePhase, .active)
             #if os(visionOS)
-            .environment(YashiStudy())
+            .environment(FreeBoardSpace())
             #endif
         window.rootViewController = UIHostingController(rootView: hall)
         window.isHidden = false
@@ -1138,7 +1138,7 @@ final class UnifiedRoomTests: XCTestCase {
         window.rootViewController = UIHostingController(
             rootView: view.environment(\.locale, Locale(identifier: "zh-Hans")).tint(Color.jade)
                 #if os(visionOS)
-                .environment(YashiStudy())
+                .environment(FreeBoardSpace())
                 #endif
         )
         window.isHidden = false

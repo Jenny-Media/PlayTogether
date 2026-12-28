@@ -120,10 +120,16 @@ struct BoardSpectator: View {
         layout.modifier(LiveTableDisplay(playing: LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
     }
 
+    #if os(visionOS)
+    private var freeBoard: FreeBoardInputs {
+        FreeBoardInputs(position: position, cursor: cursor)
+    }
+    #endif
+
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
         YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView,
-                   session: session) {
+                   session: session, freeBoard: freeBoard) {
             board
         } header: {
             HStack(spacing: 16) {
@@ -143,6 +149,10 @@ struct BoardSpectator: View {
                     .accessibilityLabel(Text("房间成员", tableName: "Yashi")).accessibilityIdentifier("watch-roster")
             }.lineLimit(1).yashiPill()
         } tools: {
+            Menu { FreeBoardCommands() } label: {
+                Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("yashi-more")
             previous
             if position.moveCount > 0 {
                 YashiTimeline(count: position.moveCount, cursor: cursor) { i in

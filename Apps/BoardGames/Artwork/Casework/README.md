@@ -1,6 +1,6 @@
-# 雅室 · Vision Pro cases and game boards
+# Vision Pro cases and game boards
 
-Home uses six hinged cases. RealityKit applies the localized title and lighting, then animates the hinge independently for each window. Go uses GoTable.usdz. The other five games use BoardAtelier.usdz. Only the BoardGamesVision target bundles these resources.
+Home uses six hinged cases. RealityKit applies the localized title and lighting, then animates the hinge independently for each window. Go uses GoTable.usdz. The other five games use BoardAtelier.usdz. Only the BoardGamesVision target bundles the USDZ models.
 
 | Game | Home asset | Contents |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ BoardAtelier uses three extruded profiles and 28 reusable, grid-relative models.
 
 To experiment with a different pour, run `.venv/bin/python "$source_dir/settle.py" 716` from the scratch directory. It records frame 120 of Blender’s rigid-body simulation to pour-716.json there. The export reads the file next to casework.py. Keep the approved pose until a new one has been visually reviewed.
 
-Run YashiTests and YashiFlowTests after replacing the assets. Inspect all six cases and boards in passthrough and 雅室, including the closed pose, game changes, localized titles, and reflections on dark pieces. Use a physical headset to judge stereo depth and comfort.
+Run YashiTests and YashiFlowTests after replacing the assets. Inspect all six cases and boards in passthrough and an Apple environment, including the closed pose, game changes, localized titles, and reflections on dark pieces. Use a physical headset to judge stereo depth and comfort.
 
 
 ## Go tabletop
@@ -65,3 +65,24 @@ one unit wide with its foot at the origin. GoSlate and GoShell span 0.93 of one
 intersection spacing. Never bake a grid, marks or a position into these resources.
 The simulator, mobile UI test and preview share a 30-move position. Changes to that
 fixture should update YashiCapture.swift, GoFlowTests.swift and go_table.py together.
+
+## Shared playing pieces
+
+From the scratch directory above, run the following command.
+
+~~~sh
+.venv/bin/python "$source_dir/casework.py" pieces --mobile --threads 5 --samples 28
+~~~
+
+The pass produces 26 transparent PNGs using the same profiles, lighting and
+materials as BoardAtelier. Keep the filenames in the matching Atelier image
+sets in Resources/Assets.xcassets. Chess uses a low orthographic camera so
+the carvings remain distinct at phone size. Increased contrast retains the
+outlined silhouettes. The other pieces use overhead cameras. Ranks, text,
+camp symbols, legal moves and scoring remain live, including during replay.
+
+Both targets use the original Kaya and Walnut textures from Vision. The
+free board seats the playable surface inside a rectangular walnut frame
+with four dedicated edge grips. Check the six native captures after a
+material change. Confirm that both Go stone colors and the black chess
+pieces remain distinct, and that concealed Army tiles have identical backs.

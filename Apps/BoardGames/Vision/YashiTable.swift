@@ -57,6 +57,25 @@ extension EnvironmentValues {
     @Entry var yashiCovered = false
 }
 
+/// Match the icon, hover region and single glass surface at every text size.
+struct YashiRoundButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 25, weight: .semibold))
+            .foregroundStyle(.white.opacity(enabled ? 1 : 0.45))
+            .frame(width: 68, height: 68)
+            .background(.black.opacity(configuration.isPressed ? 0.42 : 0.22), in: Circle())
+            .glassBackgroundEffect(in: Circle())
+            .contentShape(.interaction, Circle())
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.highlight, isEnabled: enabled)
+            .fixedSize()
+    }
+}
+
 extension View {
     func yashiPill() -> some View {
         self.padding(.horizontal, 12).padding(.vertical, 9)
@@ -180,16 +199,22 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
     var aspect: CGFloat = 1
     @Binding var pose: YashiPose
     let session: GroupSession?
+    let freeBoard: FreeBoardInputs
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
     @ViewBuilder let tools: () -> Tools
-    @Environment(YashiStudy.self) private var study
     @Environment(\.yashiCovered) private var covered
     @State private var adjustments = false
-    @State private var id = UUID()
-    @State private var mount = YashiMount()
 
     var body: some View {
+        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()))) {
+            layout(free: true)
+        } fallback: {
+            layout(free: false)
+        }
+    }
+
+    private func layout(free: Bool) -> some View {
         GeometryReader { outer in
             let area = CGSize(width: outer.size.width, height: outer.size.height - 180)
             let layout = YashiLayout(area, pose: pose, title: title, aspect: aspect, covered: covered)
@@ -213,31 +238,34 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 .font(.title3).frame(height: 78)
-                .offset(y: layout.headerOffset)
-                GeometryReader { proxy in
-                    table(layout)
-                        .offset(z: covered ? 0 : layout.lift)
-                        .offset(y: covered ? 0 : layout.distance)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("yashi-board")
+                .offset(y: free ? 0 : layout.headerOffset)
+                if !free {
+                    GeometryReader { proxy in
+                        table(layout)
+                            .offset(z: covered ? 0 : layout.lift)
+                            .offset(y: covered ? 0 : layout.distance)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("yashi-board")
+                    }
                 }
                 HStack(spacing: 12) {
-                    HStack(spacing: 12) {
-                        if !adjustments { YashiEnvironmentButton().labelStyle(.iconOnly) }
-                        Button {
-                            adjustments.toggle()
-                        } label: {
-                            if adjustments {
-                                Label("完成", systemImage: "checkmark")
-                            } else {
-                                Label { Text("查看棋盘", tableName: "Yashi") } icon: { Image(systemName: "rotate.3d") }
-                                    .labelStyle(.iconOnly)
+                    if !free && title != .xiangqi {
+                        HStack(spacing: 12) {
+                            Button {
+                                adjustments.toggle()
+                            } label: {
+                                if adjustments {
+                                    Label("完成", systemImage: "checkmark")
+                                } else {
+                                    Label { Text("查看棋盘", tableName: "Yashi") } icon: { Image(systemName: "rotate.3d") }
+                                        .labelStyle(.iconOnly)
+                                }
                             }
-                        }
-                        .accessibilityIdentifier(watching ? (adjustments ? "watch-done" : "watch-adjust") : "yashi-inspect")
-                    }.yashiPill()
-                    if adjustments { viewTools.yashiPill() }
+                            .accessibilityIdentifier(watching ? (adjustments ? "watch-done" : "watch-adjust") : "yashi-inspect")
+                        }.yashiPill()
+                    }
+                    if !free && adjustments { viewTools.yashiPill() }
                     else {
                         HStack(spacing: 10) { tools() }
                             .foregroundStyle(Color.white, Color.white.opacity(0.91))
@@ -248,10 +276,12 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 .font(.title3).frame(height: 86)
-                .offset(y: covered ? 0 : layout.toolOffset)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .offset(y: free || covered ? 0 : layout.toolOffset)
                 .tint(.white.opacity(0.16))
-                .offset(z: covered ? 0 : layout.controlDepth)
+                .offset(z: free || covered ? 0 : layout.controlDepth)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -271,14 +301,9 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
         return ZStack {
             if !covered {
                 ZStack {
-                    YashiDesk(unit: layout.extent, width: layout.deskWidth, depth: layout.deskDepth, mount: mount)
+                    YashiDesk(unit: layout.extent, width: layout.deskWidth, depth: layout.deskDepth)
                         .frame(width: layout.deskWidth, height: layout.deskDepth)
                         .offset(y: layout.deskCenter)
-                        .onAppear { study.gameTables[id] = mount }
-                        .onDisappear {
-                            mount.window?.isEnabled = true
-                            study.gameTables.removeValue(forKey: id)
-                        }
                     if !layout.goban || layout.supportHeight > 1 {
                         YashiStand(height: layout.supportHeight)
                             .frame(width: layout.extent, height: layout.extent)

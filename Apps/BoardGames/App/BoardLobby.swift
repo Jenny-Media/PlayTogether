@@ -165,9 +165,6 @@ struct BoardLobby: View {
                         if session.isHost { endLegacy = true } else { exit() }
                     }.accessibilityIdentifier("nearby-leave")
                 }
-                #if os(visionOS)
-                ToolbarItem(placement: .topBarTrailing) { YashiEnvironmentButton() }
-                #endif
             }
         }
         .alert("结束房间？", isPresented: $endLegacy) {

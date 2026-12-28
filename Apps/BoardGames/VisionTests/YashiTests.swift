@@ -6,11 +6,98 @@ import JunqiCore
 @testable import PlayTogetherKit
 import RealityKit
 import StarCore
+import SwiftUI
 import XCTest
 import XiangqiCore
 @testable import BoardGames
 
 final class YashiTests: XCTestCase {
+    @MainActor
+    func testReleaseRequiresValidPreviewForAllSixGames() {
+        let level = simd_quatf(angle: -.pi / 2, axis: [1,0,0])
+        let table = BoardSurface(kind: .table, extent: .init(translation: [0,0.8,0]), width: 1, height: 1)
+        let floor = BoardSurface(kind: .floor, extent: .identity, width: 2, height: 2)
+        let wall = BoardSurface(kind: .wall, extent: .init(rotation: level.inverse), width: 2, height: 2)
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let foot = geometry.footprint
+            let board = Entity()
+            let snap = BoardPlacement(footprint: foot, surfaces: [UUID(): table, UUID(): floor, UUID(): wall])
+            for surface in [table, floor, wall] {
+                let normal = surface.extent.rotation.act([0,1,0])
+                let contact = surface.extent.translation + normal * foot.footDepth
+                let held = contact + normal * 0.03
+                board.transform = Transform(rotation: surface.kind == .wall ? Transform.identity.rotation : level, translation: held)
+                snap.begin(board)
+                XCTAssertTrue(snap.preview.isEnabled, "\(title.rawValue) \(surface.kind)")
+                XCTAssertLessThan(simd_distance(snap.preview.position, contact), 0.0001)
+                XCTAssertTrue(snap.preview.children.allSatisfy { !$0.components.has(InputTargetComponent.self) })
+                XCTAssertEqual(board.position, held)
+                snap.release(cancelled: true)
+                snap.end(board)
+                XCTAssertEqual(board.position, held)
+                snap.begin(board)
+                snap.release(cancelled: false)
+                snap.end(board)
+                XCTAssertLessThan(simd_distance(board.position, contact), 0.0001)
+                XCTAssertFalse(snap.preview.isEnabled)
+                snap.begin(board)
+                board.position += normal * 0.09
+                snap.update(board)
+                XCTAssertFalse(snap.preview.isEnabled)
+                snap.release(cancelled: false)
+                snap.end(board)
+                XCTAssertGreaterThan(simd_distance(board.position, contact), 0.08)
+            }
+            board.transform = Transform(rotation: level, translation: [0,0.08,0])
+            snap.begin(board)
+            snap.stop()
+            snap.release(cancelled: false)
+            snap.end(board)
+            XCTAssertFalse(snap.preview.isEnabled)
+            XCTAssertEqual(board.position.y, 0.08, accuracy: 0.001)
+        }
+    }
+
+    func testTableAndFloorSnapAtFeetPreservingScaleAndHeading() throws {
+        let foot = BoardFootprint(width: 0.51, height: 0.56, footDepth: 0.051)
+        let forward = simd_quatf(angle: -.pi/2, axis: [1,0,0])
+        let yaw = simd_quatf(angle: 0.4, axis: [0,1,0])
+        for kind in [BoardSurface.Kind.floor, .table] {
+            let h: Float = kind == .table ? 0.8 : 0
+            let surface = BoardSurface(kind: kind, extent: Transform(translation: [0,h,0]), width: 1, height: 1)
+            var held = Transform(scale: .init(repeating: 1.2), rotation: yaw * forward,
+                                 translation: [0,h+0.1,0])
+            let result = try XCTUnwrap(surface.target(for: held, footprint: foot))
+            XCTAssertEqual(result.translation.y, h+0.051*1.2, accuracy: 0.0001)
+            XCTAssertEqual(result.scale, held.scale)
+            XCTAssertEqual(simd_distance(result.rotation.act([1,0,0]), held.rotation.act([1,0,0])), 0, accuracy: 0.001)
+            held.rotation *= simd_quatf(angle: 0.14, axis: [1,0,0])
+            let level = try XCTUnwrap(surface.target(for: held, footprint: foot))
+            XCTAssertEqual(level.rotation.act([0,0,1]).y, 1, accuracy: 0.001)
+            held.translation.x = 0.13 // the rotated rim would hang off
+            XCTAssertNil(surface.target(for: held, footprint: foot))
+            held.translation.x = 0
+            held.translation.y += 0.015 // lifted away
+            XCTAssertNil(surface.target(for: held, footprint: foot))
+            held.translation.y -= 0.015
+            held.rotation *= simd_quatf(angle: 0.2, axis: [1,0,0])
+            XCTAssertNil(surface.target(for: held, footprint: foot))
+        }
+    }
+
+    func testWallMountFacesOutAndStandsUpright() throws {
+        let foot = BoardFootprint(width: 0.51, height: 0.56, footDepth: 0.051)
+        let wall = BoardSurface(kind: .wall, extent: Transform(rotation: simd_quatf(angle: .pi/2, axis: [1,0,0]),
+                                                               translation: [1,1,-1]), width: 1, height: 1)
+        var held = Transform(rotation: simd_quatf(angle: 0.5, axis: [0,0,1]), translation: [1,1.1,-0.93])
+        let result = try XCTUnwrap(wall.target(for: held, footprint: foot))
+        XCTAssertEqual(result.translation.z, -0.949, accuracy: 0.0001)
+        XCTAssertEqual(result.rotation.act([0,1,0]).y, 1, accuracy: 0.001)
+        held.rotation = simd_quatf(angle: .pi, axis: [0,1,0])
+        XCTAssertNil(wall.target(for: held, footprint: foot))
+    }
+
     @MainActor
     func testDisplayOnlyPresentsLastChoice() async throws {
         let display = YashiDisplay()
@@ -42,6 +129,14 @@ final class YashiTests: XCTestCase {
             let box = try XCTUnwrap(display.current)
             XCTAssertEqual(box.game, title)
             XCTAssertTrue(box.isAuthored, title.rawValue)
+            for name in ["Case", "Lid"] {
+                let part = try XCTUnwrap(box.base.findEntity(named: name))
+                XCTAssertNotNil(part.components[InputTargetComponent.self])
+                XCTAssertEqual(part.components[CollisionComponent.self]?.shapes.count, 1)
+                XCTAssertNotNil(part.components[HoverEffectComponent.self])
+            }
+            XCTAssertNil(box.contents.components[HoverEffectComponent.self])
+            XCTAssertNil(display.root.components[CollisionComponent.self])
             if box.isAuthored {
                 let open = box.hinge.visualBounds(relativeTo: box.base)
                 XCTAssertGreaterThan(open.max.z, 0.73, title.rawValue)
@@ -156,38 +251,105 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testStudyClosesIfLastWindowDisappearsDuringPresentation() {
-        let study = YashiStudy()
-        let id = UUID()
-        study.windows.insert(id)
-        study.transitioning = true
-        study.windows.remove(id)
-        XCTAssertFalse(study.shouldClose)
-        study.visible = true
-        XCTAssertTrue(study.shouldClose)
-        study.windows.insert(id)
-        XCTAssertFalse(study.shouldClose)
-        study.visible = false
-        study.isolatedPassthrough = true
-        study.windows.remove(id)
-        XCTAssertTrue(study.shouldClose)
+    func testXiangqiFocusStaysOnEachIntersectionFromEitherSeat() {
+        for flipped in [false, true] {
+            let grid = BoardGrid(rows: 10, columns: 9, style: .intersections,
+                                 size: CGSize(width: 960, height: 1060), flipped: flipped)
+            for index in 0..<90 {
+                let point = BoardPoint(row: index / 9, column: index % 9)
+                let hit = grid.hitTarget(point)
+                let intersection = grid.center(point)
+                for occupied in [true, false] {
+                    let marker = XiangqiFocus(grid: grid, point: point, occupied: occupied, legal: true)
+                    XCTAssertEqual(hit.minX + marker.center.x, intersection.x, accuracy: 0.001)
+                    XCTAssertEqual(hit.minY + marker.center.y, intersection.y, accuracy: 0.001)
+                    XCTAssertEqual(hit.minX + marker.activation.x * hit.width, intersection.x, accuracy: 0.001)
+                    XCTAssertEqual(hit.minY + marker.activation.y * hit.height, intersection.y, accuracy: 0.001)
+                    XCTAssertEqual(marker.diameter, occupied ? 96 : 52, accuracy: 0.001)
+                    XCTAssertEqual(marker.capture, occupied)
+                }
+            }
+        }
     }
 
     @MainActor
-    func testLeavingStudyRestoresEachWindowEvenIfSceneHasAlreadyGone() {
-        let study = YashiStudy()
-        let desks = [YashiDeskModel(), YashiDeskModel()]
-        study.visible = true
-        for desk in desks {
-            let mount = YashiMount()
-            mount.window = desk
-            study.gameTables[UUID()] = mount
-            desk.isEnabled = false
+    func testFreeBoardLevelPlacementAndRimOnlyManipulation() throws {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        let yaw = simd_quatf(angle: .pi / 2, axis: [0, 1, 0])
+        let pitch = simd_quatf(angle: -0.47, axis: [1, 0, 0])
+        let pose = Transform(rotation: yaw * pitch, translation: [2, 1.5, 1])
+        XCTAssertFalse(FreeBoardRig.usable(matrix_identity_float4x4))
+        XCTAssertTrue(FreeBoardRig.usable(pose.matrix))
+        rig.place(head: pose.matrix)
+        XCTAssertEqual(rig.root.position.x, 1.37, accuracy: 0.001)
+        XCTAssertEqual(rig.root.position.y, 1.16, accuracy: 0.001)
+        XCTAssertEqual(rig.root.position.z, 1, accuracy: 0.001)
+        XCTAssertEqual(rig.root.orientation.act([0, 0, 1]).y, 1, accuracy: 0.001)
+        XCTAssertFalse(rig.root.components.has(CollisionComponent.self))
+        XCTAssertFalse(rig.heldEdge.isEnabled)
+        rig.lock(false, holding: true)
+        XCTAssertTrue(rig.heldEdge.isEnabled)
+        rig.lock(false)
+        XCTAssertFalse(rig.heldEdge.isEnabled)
+        XCTAssertLessThan(rig.underside.visualBounds(relativeTo: rig.root).max.z, -0.035)
+        XCTAssertEqual(rig.underside.children.filter { !$0.children.isEmpty }.count, 4)
+        func checkDecoration(_ entity: Entity) {
+            XCTAssertFalse(entity.components.has(InputTargetComponent.self))
+            XCTAssertFalse(entity.components.has(CollisionComponent.self))
+            for child in entity.children { checkDecoration(child) }
         }
-        study.leaveStudy()
-        XCTAssertFalse(study.visible)
-        XCTAssertTrue(desks.allSatisfy { $0.isEnabled })
-        XCTAssertEqual(study.gameTables.count, 2)
+        checkDecoration(rig.heldEdge)
+        checkDecoration(rig.underside)
+        XCTAssertEqual(rig.grips.children.count, 4)
+        for rail in rig.grips.children {
+            let bounds = rail.visualBounds(relativeTo: rig.root)
+            XCTAssertTrue(abs(bounds.center.x) - bounds.extents.x / 2 >= rig.geometry.width / 2 - 0.001 ||
+                          abs(bounds.center.y) - bounds.extents.y / 2 >= rig.geometry.height / 2 - 0.001)
+            XCTAssertTrue(rail.components[ManipulationComponent.HitTarget.self]?.redirectedEntity === rig.root)
+        }
+        let behavior = try XCTUnwrap(rig.root.components[ManipulationComponent.self])
+        XCTAssertEqual(behavior.releaseBehavior, .stay)
+        XCTAssertEqual(behavior.dynamics.scalingBehavior, .unconstrained)
+        XCTAssertEqual(behavior.dynamics.secondaryRotationBehavior, .unconstrained)
+        rig.root.scale = SIMD3(repeating: 1.7)
+        rig.lock(true, holding: true)
+        XCTAssertFalse(rig.heldEdge.isEnabled)
+        XCTAssertFalse(rig.root.components.has(ManipulationComponent.self))
+        XCTAssertTrue(rig.grips.children.allSatisfy { $0.components[InputTargetComponent.self]?.isEnabled == false })
+        rig.place(head: matrix_identity_float4x4)
+        XCTAssertEqual(rig.root.scale, SIMD3(repeating: 1))
+        XCTAssertFalse(rig.root.components.has(ManipulationComponent.self))
+        rig.lock(false)
+        XCTAssertTrue(rig.root.components.has(ManipulationComponent.self))
+    }
+
+    @MainActor
+    func testExitingDuringPresentationAndSystemDismissalReleaseTheBoard() async {
+        let space = FreeBoardSpace()
+        let id = UUID()
+        let view = FreeBoardFrame(inputs: .init(position: BoardTitle.xiangqi.newRound().view(for: 0)),
+                                  surface: AnyView(EmptyView()))
+        var dismissals = 0
+        await space.present(id, board: view, locale: .current, covered: false) {
+            space.leave(id) { XCTFail("Still presenting") }
+            return true
+        } dismiss: { dismissals += 1 }
+        XCTAssertEqual(dismissals, 1)
+        XCTAssertNil(space.board)
+        await space.present(id, board: view, locale: .current, covered: false) { false } dismiss: { XCTFail() }
+        XCTAssertNil(space.owner)
+        XCTAssertFalse(space.busy)
+        await space.present(id, board: view, locale: .current, covered: false) { true } dismiss: { XCTFail() }
+        XCTAssertTrue(space.opened)
+        space.locked = true
+        space.update(UUID(), board: view, locale: .current, covered: true)
+        XCTAssertFalse(space.covered)
+        space.update(id, board: view, locale: .current, covered: true)
+        XCTAssertTrue(space.covered)
+        XCTAssertTrue(space.locked)
+        space.didClose()
+        XCTAssertNil(space.owner)
+        XCTAssertNil(space.board)
     }
 
     @MainActor
@@ -490,7 +652,6 @@ final class YashiTests: XCTestCase {
         XCTAssertEqual(layer.children.count, 1)
         XCTAssertNotNil(YashiCraft.wood)
         XCTAssertNotNil(YashiCraft.walnutMap)
-        XCTAssertNotNil(YashiCraft.image("Stillwater"))
     }
 
     @MainActor

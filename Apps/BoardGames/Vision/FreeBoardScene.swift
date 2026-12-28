@@ -1,0 +1,460 @@
+import ARKit
+import BoardKit
+import GomokuCore
+import StarCore
+import RealityKit
+import SwiftUI
+
+/// Use the same local grid and silhouette on every device. Only this rig
+/// converts drawing units to metres and adds manipulable rails.
+struct FreeBoardGeometry: Hashable {
+    let title: BoardTitle
+    let aspect: CGFloat
+    var size: CGSize {
+        let width: CGFloat = title == .xiangqi ? 960 : 1080
+        return CGSize(width: width, height: width / aspect)
+    }
+    var width: Float { min(0.46, 0.54 * Float(aspect)) }
+    var unit: Float { width / Float(size.width) }
+    var height: Float { Float(size.height) * unit }
+    var rim: Float { 0.025 }
+    var depth: Float { width * 0.096 }
+    var back: Float { depth + 0.002 }
+    var margin: CGFloat { title == .chess ? size.width * 0.32 / 8.64 : 0 }
+    var field: CGSize { CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin) }
+    var footprint: BoardFootprint { .init(width: width+2*rim, height: height+2*rim, footDepth: back+0.005) }
+
+    func inkHeight(_ pieces: [YashiPiece]) -> Float {
+        guard let first = pieces.first else { return 0.001 }
+        let step = Float(first.size.height) * unit
+        switch first.kind {
+        case .disk: return step * 0.22
+        case .stone: return step * 0.425
+        case .tile: return step * 0.215
+        case .marble: return step * 0.705
+        case .chess: return 0.001
+        }
+    }
+}
+
+/// The mesh, visible grid and touch targets share this single transform.
+/// Coordinates are local to this device, even for a networked game.
+@MainActor final class FreeBoardRig: ObservableObject {
+    let geometry: FreeBoardGeometry
+    let root = Entity()
+    let grips = Entity()
+    let heldEdge = Entity()
+    let underside = Entity()
+    var models: YashiModelLayer?
+    var subscriptions = [EventSubscription]()
+    private var fallback: AnchorEntity?
+    let world = Entity()
+    let placement: BoardPlacement
+
+    init(geometry: FreeBoardGeometry) {
+        self.geometry = geometry
+        placement = BoardPlacement(footprint: geometry.footprint)
+        root.isEnabled = false
+        world.addChild(root)
+        world.addChild(placement.preview)
+        root.addChild(grips)
+        root.addChild(heldEdge)
+        root.addChild(underside)
+        let w = geometry.width, h = geometry.height, r = geometry.rim
+        // Only the outside rails redirect gestures. No collision surface on
+        // the parent can intercept a piece tap or a drag across the river.
+        let walnut = YashiCraft.finish(UIColor(red: 0.32, green: 0.17, blue: 0.09, alpha: 1),
+                                       roughness: 0.4, wood: true)
+        var hover = HoverEffectComponent.HighlightHoverEffectStyle.default
+        hover.strength = 0.24
+        let gold = UnlitMaterial(color: .init(red: 1, green: 0.79, blue: 0.38, alpha: 1))
+        func rail(_ size: SIMD3<Float>, _ center: SIMD3<Float>) {
+            let grip = ModelEntity(mesh: .generateBox(size: size, cornerRadius: 0.004), materials: [walnut])
+            grip.position = center
+            grip.components.set(CollisionComponent(shapes: [.generateBox(size: size)]))
+            grip.components.set(InputTargetComponent())
+            grip.components.set(HoverEffectComponent(.highlight(hover)))
+            grip.components.set(ManipulationComponent.HitTarget(redirectedEntity: root))
+            grips.addChild(grip)
+
+            // One continuous line on either face signals that the entire
+            // board is in hand. These inlays never intercept input.
+            let line: Float = 0.002
+            let span: SIMD3<Float> = size.x > size.y ? [w+r+line, line, line] : [line, h+r+line, line]
+            let mesh = MeshResource.generateBox(size: span, cornerRadius: line / 2)
+            for z: Float in [0.001, -geometry.back] {
+                let inlay = ModelEntity(mesh: mesh, materials: [gold])
+                inlay.position = [center.x, center.y, z]
+                heldEdge.addChild(inlay)
+            }
+        }
+        let depth = geometry.depth
+        for direction: Float in [-1, 1] {
+            rail([w + 2*r, r, depth], [0, direction * (h + r) / 2, 0.001 - depth/2])
+            rail([r, h, depth], [direction * (w + r) / 2, 0, 0.001 - depth/2])
+        }
+        finishBack()
+        lock(false)
+    }
+
+    func lock(_ locked: Bool, holding: Bool = false) {
+        heldEdge.isEnabled = holding && !locked
+        if locked {
+            placement.cancel()
+            root.components.remove(ManipulationComponent.self)
+        } else if !root.components.has(ManipulationComponent.self) {
+            var manipulation = ManipulationComponent()
+            manipulation.releaseBehavior = .stay
+            manipulation.dynamics.translationBehavior = .unconstrained
+            manipulation.dynamics.primaryRotationBehavior = .unconstrained
+            manipulation.dynamics.secondaryRotationBehavior = .unconstrained
+            manipulation.dynamics.scalingBehavior = .unconstrained
+            manipulation.dynamics.inertia = .zero
+            root.components.set(manipulation)
+        }
+        for grip in grips.children where grip.components[InputTargetComponent.self]?.isEnabled == locked {
+            grip.components[InputTargetComponent.self]?.isEnabled = !locked
+        }
+    }
+
+    static func usable(_ head: simd_float4x4) -> Bool {
+        let p = head.columns.3
+        return p.x.isFinite && p.y.isFinite && p.z.isFinite && head != matrix_identity_float4x4
+    }
+
+    // Ignore head pitch and roll. A downward glance must not tip the board.
+    static func placement(head: simd_float4x4) -> Transform {
+        let up = SIMD3<Float>(0, 1, 0)
+        let back = head.columns.2
+        let yaw = atan2(back.x, back.z)
+        let facing = simd_quatf(angle: yaw, axis: up)
+        let p = head.columns.3
+        return Transform(rotation: facing * simd_quatf(angle: -.pi/2, axis: [1,0,0]),
+                         translation: SIMD3(p.x, p.y, p.z) + facing.act([0, -0.34, -0.63]))
+    }
+
+    func place(head: simd_float4x4?) {
+        fallback?.removeFromParent()
+        fallback = nil
+        if let head {
+            world.addChild(root)
+            root.transform = Self.placement(head: head)
+        } else {
+            // World tracking can be temporarily unavailable. Take one pose
+            // instead of following the wearer's head throughout the game.
+            let once = AnchorEntity(.head, trackingMode: .once)
+            world.addChild(once)
+            once.addChild(root)
+            root.transform = Self.placement(head: matrix_identity_float4x4)
+            fallback = once
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--test-wall") {
+            // Exercise the same placement math with a known vertical surface.
+            // The simulator does not deliver classified room planes.
+            let upright = simd_quatf(angle: .pi / 2, axis: [1,0,0])
+            let facing = root.orientation * upright
+            let center = root.position + facing.act([0,0,-0.48])
+            let wall = BoardSurface(kind: .wall, extent: Transform(rotation: facing * upright,
+                                                                   translation: center), width: 2, height: 2)
+            let held = Transform(rotation: facing, translation: center + facing.act([0,0,geometry.footprint.footDepth + 0.02]))
+            if let mount = wall.target(for: held, footprint: geometry.footprint) { root.transform = mount }
+        }
+        // Reproducible oblique view of the real board for the capture harness.
+        // Rotate about the eye only in this isolated fixture, never a live game.
+        if BoardAccess.isolatedHostFixture, let scene = ProcessInfo.processInfo.environment["YASHI_SCENE"],
+           (scene.hasSuffix("Tilt") || ["xiangqiHeld", "xiangqiBack"].contains(scene)) {
+            let center = head?.columns.3 ?? SIMD4<Float>(0,0,0,1)
+            let eye = SIMD3(center.x, center.y, center.z)
+            let axis = root.orientation.act([1,0,0])
+            let tilt = simd_quatf(angle: .pi / 6, axis: axis)
+            root.position = eye + tilt.act(root.position - eye)
+            root.orientation = tilt * root.orientation
+            if scene == "xiangqiBack" {
+                root.orientation *= simd_quatf(angle: .pi / 7, axis: [1,0,0]) * simd_quatf(angle: .pi, axis: [0,1,0])
+            }
+        }
+        #endif
+        root.isEnabled = true
+    }
+
+    func attach(_ entity: ViewAttachmentEntity, height: Float) {
+        if entity.parent !== root { root.addChild(entity) }
+        let width = entity.attachment.bounds.extents.x
+        if width > 0 { entity.scale = .init(repeating: geometry.width / width) }
+        entity.position.z = height
+    }
+}
+
+struct FreeBoardScene: View {
+    @Environment(FreeBoardSpace.self) private var space
+
+    var body: some View {
+        if let owner = space.owner, let frame = space.board {
+            let position = frame.inputs.position
+            let geometry = FreeBoardGeometry(title: position.title, aspect: position.boardAspect)
+            FreeBoardView(frame: frame, geometry: geometry)
+                .id(geometry)
+                .id(owner)
+                .onDisappear {
+                    // An old space can finish closing after a rematch has opened.
+                    if space.owner == owner { space.didClose() }
+                }
+        }
+    }
+}
+
+private struct FreeBoardView: View {
+    @Environment(FreeBoardSpace.self) private var space
+    @StateObject private var rig: FreeBoardRig
+    let frame: FreeBoardFrame
+
+    init(frame: FreeBoardFrame, geometry: FreeBoardGeometry) {
+        self.frame = frame
+        _rig = StateObject(wrappedValue: FreeBoardRig(geometry: geometry))
+    }
+
+    @State private var projection = FreePieceProjection()
+    @State private var moving = false
+    @State private var placed: Int?
+    @AppStorage(BoardPlacement.key) private var autoSnap = true
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        let geometry = rig.geometry
+        let size = geometry.size
+        let pieces = projection.pieces
+        let visible = !space.covered && phase == .active && space.board != nil
+        let sense = placed == space.reset && autoSnap && visible && !space.locked
+        RealityView { content, attachments in
+            // Establish the hierarchy before the asynchronous model load. The
+            // system can already be measuring the SwiftUI attachments then.
+            content.add(rig.world)
+            content.add(YashiCraft.windowLight())
+            if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: 0.0003) }
+            if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.inkHeight(pieces)) }
+            let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
+            models.scale = .init(repeating: geometry.unit)
+            rig.models = models
+            rig.root.addChild(models)
+            rig.subscriptions = [
+                content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
+                    moving = true
+                    rig.placement.begin(event.entity)
+                },
+                content.subscribe(to: ManipulationEvents.DidUpdateTransform.self, on: rig.root) { event in
+                    rig.placement.update(event.entity)
+                },
+                content.subscribe(to: ManipulationEvents.WillRelease.self, on: rig.root) { event in
+                    rig.placement.release(cancelled: event.wasCancelled)
+                },
+                content.subscribe(to: ManipulationEvents.WillEnd.self, on: rig.root) { event in
+                    rig.placement.end(event.entity)
+                    moving = false
+                }
+            ]
+        } update: { _, attachments in
+            rig.world.isEnabled = visible
+            rig.lock(space.locked, holding: visible && moving)
+            rig.models?.display(pieces, in: geometry.field, margin: geometry.margin)
+            if let grid = attachments.entity(for: "grid") {
+                rig.attach(grid, height: 0.0003)
+            }
+            if let surface = attachments.entity(for: "play") {
+                rig.attach(surface, height: geometry.inkHeight(pieces))
+            }
+        } attachments: {
+            Attachment(id: "grid") {
+                FreeBoardFace(inputs: frame.inputs, geometry: geometry)
+                    .frame(width: size.width, height: size.height)
+                    .overlay {
+                        YashiContactShadows(pieces: pieces)
+                            .frame(width: geometry.field.width, height: geometry.field.height)
+                    }
+                    .environment(\.locale, space.locale)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            Attachment(id: "play") {
+                frame.surface
+                    .frame(width: size.width, height: size.height)
+                    .environment(\.locale, space.locale)
+                    .environment(\.freeBoardOverlay, true)
+                    .environment(\.yashiAngled, true)
+                    .id(moving)
+                    .allowsHitTesting(visible && !moving)
+                    .disabled(!visible || moving)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("free-" + geometry.title.rawValue)
+                    .environment(\.freeProjection, projection)
+            }
+        }
+        .task(id: space.reset) {
+            let request = space.reset
+            rig.placement.cancel()
+            defer { if !Task.isCancelled { placed = request } }
+            #if DEBUG && targetEnvironment(simulator)
+            if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.environment["YASHI_SCENE"] == "xiangqiHeld" {
+                moving = true
+            }
+            #endif
+            // Start in reach before requesting optional world sensing.
+            let session = ARKitSession()
+            let tracking = WorldTrackingProvider()
+            defer { session.stop() }
+            if WorldTrackingProvider.isSupported {
+                do {
+                    try await session.run([tracking])
+                    // The provider can initially report a tracked identity
+                    // transform before it has resolved the floor origin.
+                    for _ in 0..<35 {
+                        try Task.checkCancellation()
+                        if tracking.state == .running,
+                           let head = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), head.isTracked,
+                           FreeBoardRig.usable(head.originFromAnchorTransform) {
+                            rig.place(head: head.originFromAnchorTransform)
+                            return
+                        }
+                        try await Task.sleep(for: .milliseconds(30))
+                    }
+                } catch is CancellationError { return }
+                catch { /* Fall through to the one-shot head anchor. */ }
+            }
+            if !Task.isCancelled { rig.place(head: nil) }
+        }
+        .task(id: sense) {
+            guard sense, rig.root.parent === rig.world else { return }
+            await rig.placement.observe(space: space)
+        }
+        .onChange(of: sense) { if !sense { rig.placement.stop() } }
+        .onChange(of: visible && !space.locked) { _, movable in
+            if !movable { rig.placement.cancel() }
+            if !movable { moving = false }
+        }
+        .onDisappear {
+            moving = false
+            rig.subscriptions.removeAll()
+            rig.placement.stop()
+        }
+    }
+}
+
+/// The board surface sits under the pieces. SwiftUI supplies the markings
+/// and interactive targets in a second attachment above them.
+private struct FreeBoardFace: View {
+    let inputs: FreeBoardInputs
+    let geometry: FreeBoardGeometry
+
+    var body: some View {
+        let size = geometry.size
+        switch inputs.position {
+        case .xiangqi: XiangqiSurface(step: size.width / 9.6)
+        case .go(let match): intersections(match.board.size.rawValue, goban: true)
+        case .gomoku: intersections(GomokuGame.size, goban: false)
+        case .chess:
+            ChessSurface(grid: BoardGrid(rows: 8, columns: 8, style: .squares, size: geometry.field,
+                                         flipped: inputs.flipped))
+        case .star(let match):
+            StarSurface(grid: StarBoard(size: size, clockwiseSteps: inputs.orientation),
+                        orientation: inputs.orientation, game: match.board, showsCampNumbers: true)
+                .background { Image(uiImage: YashiCraft.walnut).resizable() }
+        case .junqi(let view):
+            let rotation = view.board.displayRotation(viewer: view.viewer, flipped: inputs.flipped)
+            JunqiSurface(grid: JunqiGrid(board: view.board, size: size, rotation: rotation))
+                .background { Image(uiImage: YashiCraft.walnut).resizable() }
+        }
+    }
+
+    @ViewBuilder private func intersections(_ n: Int, goban: Bool) -> some View {
+        if case .detail(let sector) = inputs.focus {
+            let region = YashiRegion(side: n, sector: sector, flipped: inputs.flipped)
+            let grid = BoardGrid(rows: region.count, columns: region.count, style: .intersections, size: geometry.size)
+            ZStack { YashiRegionSurface(region: region, grid: grid, goban: goban) }
+        } else {
+            let grid = BoardGrid(rows: n, columns: n, style: .intersections, size: geometry.size, flipped: inputs.flipped)
+            if goban { GoSurface(grid: grid) }
+            else { WoodSurface(grid: grid) }
+        }
+    }
+}
+
+private extension FreeBoardRig {
+    // A single grain-matched back over the four rails and the bottom of
+    // the square slab. Work in outward-facing coordinates on the reverse.
+    func finishBack() {
+        let w = geometry.width + 2 * geometry.rim - 0.005
+        let h = geometry.height + 2 * geometry.rim - 0.005
+        underside.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0])
+        underside.position.z = -geometry.back
+        let border = YashiCraft.finish(.init(red: 0.26, green: 0.12, blue: 0.065, alpha: 1), roughness: 0.48)
+        let backing = ModelEntity(mesh: .generateBox(size: [w,h,0.008], cornerRadius: 0.004), materials: [border])
+        backing.position.z = -0.004
+        underside.addChild(backing)
+
+        var veneer = YashiCraft.finish(.white, roughness: 0.52, wood: true)
+        if let texture = Self.backMap ?? YashiCraft.walnutMap { veneer.baseColor.texture = .init(texture) }
+        let face = ModelEntity(mesh: .generatePlane(width: w-0.008, height: h-0.008, cornerRadius: 0.009),
+                               materials: [veneer])
+        face.position.z = 0.0003
+        underside.addChild(face)
+
+        let brass = YashiCraft.finish(.init(red: 0.82, green: 0.57, blue: 0.26, alpha: 1),
+                                      roughness: 0.43, metal: true)
+        let felt = YashiCraft.finish(.init(red: 0.09, green: 0.12, blue: 0.105, alpha: 1), roughness: 0.96)
+        let socket = YashiCraft.turned([(0,0), (0.016,0), (0.016,0.001), (0.014,0.0025), (0,0.0025)], sides: 36)
+        let pad = YashiCraft.turned([(0,0.002), (0.013,0.002), (0.013,0.004), (0.012,0.005), (0,0.005)], sides: 36)
+        for x: Float in [-1, 1] {
+            for y: Float in [-1, 1] {
+                let foot = ModelEntity(mesh: socket, materials: [brass])
+                foot.position = [x * (w/2 - 0.038), y * (h/2 - 0.038), 0]
+                foot.addChild(ModelEntity(mesh: pad, materials: [felt]))
+                underside.addChild(foot)
+            }
+        }
+    }
+
+    // Cache one continuous walnut texture, including the fine brass lines,
+    // the corner key pattern and the same vermilion seal as the game shelf.
+    static let backMap: TextureResource? = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: 1024, height: 1120)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let c = renderer.cgContext
+            let bounds = CGRect(origin: .zero, size: size)
+            YashiCraft.walnut.draw(in: bounds)
+            let gold = UIColor(red: 0.94, green: 0.76, blue: 0.45, alpha: 0.87)
+            gold.setStroke()
+            c.setLineWidth(2)
+            c.stroke(bounds.insetBy(dx: 18, dy: 18))
+            c.translateBy(x: size.width/2, y: size.height/2)
+            for x: CGFloat in [-1,1] {
+                for y: CGFloat in [-1,1] {
+                    c.saveGState()
+                    c.scaleBy(x: x, y: y)
+                    c.addLines(between: [CGPoint(x: 0,y: 529), CGPoint(x: 399,y: 529),
+                                         CGPoint(x: 399,y: 447), CGPoint(x: 481,y: 447),
+                                         CGPoint(x: 481,y: 0)])
+                    c.strokePath()
+                    c.stroke(CGRect(x: 378, y: 426, width: 42, height: 42))
+                    c.restoreGState()
+                }
+            }
+            for radius: CGFloat in [104, 96, 81] {
+                c.setLineWidth(radius == 96 ? 4 : 2)
+                c.strokeEllipse(in: CGRect(x: -radius, y: -radius, width: radius*2, height: radius*2))
+            }
+            let seal = UIBezierPath(roundedRect: CGRect(x: -52, y: -52, width: 104, height: 104), cornerRadius: 15)
+            UIColor(red: 0.62, green: 0.17, blue: 0.09, alpha: 0.94).setFill()
+            seal.fill()
+            seal.stroke()
+            let mark = NSAttributedString(string: "雅", attributes: [
+                .font: UIFont(name: "Songti SC Bold", size: 84) ?? UIFont.systemFont(ofSize: 84, weight: .medium),
+                .foregroundColor: UIColor(red: 1, green: 0.89, blue: 0.67, alpha: 1)
+            ])
+            mark.draw(at: CGPoint(x: -mark.size().width/2, y: -mark.size().height/2))
+        }
+        guard let cg = image.cgImage else { return nil }
+        return try? TextureResource(image: cg, options: .init(semantic: .color))
+    }()
+}

@@ -13,6 +13,18 @@ struct GoWood: View {
     }
 }
 
+struct GoSurface: View {
+    let grid: BoardGrid
+
+    var body: some View {
+        GoWood().overlay {
+            Canvas { context, _ in
+                drawIntersections(grid, in: &context, ink: Color(red: 0.24, green: 0.13, blue: 0.055))
+            }
+        }
+    }
+}
+
 private struct GoStone: View {
     let black: Bool
     let diameter: CGFloat
@@ -26,6 +38,9 @@ private struct GoStone: View {
 }
 
 struct GoBoard: View {
+    #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
+    #endif
     let game: GoGame
     let flipped: Bool
     let enabled: Bool
@@ -145,11 +160,10 @@ struct GoBoard: View {
         if let preview, let side = game.turn { projection.play(.place(preview), by: side) }
         let removed = preview != nil ? projection.lastCaptures : []
         return ZStack {
-            GoWood().overlay {
-                Canvas { context, _ in
-                    drawIntersections(grid, in: &context, ink: Color(red: 0.24, green: 0.13, blue: 0.055))
-                }
-            }
+            GoSurface(grid: grid)
+                #if os(visionOS)
+                .opacity(freeBoardOverlay ? 0 : 1)
+                #endif
             #if os(visionOS)
             if layer != .lens {
                 YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed)), goban: true)
@@ -172,7 +186,7 @@ struct GoBoard: View {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)
                             .frame(width: step * 0.38, height: step * 0.38).position(center)
                             #if os(visionOS)
-                            .offset(z: layer == .lens ? 0 : step * 0.46)
+                            .offset(z: freeBoardOverlay || layer == .lens ? 0 : step * 0.46)
                             #endif
                     }
                 } else if let owner = score?.territory[i] {

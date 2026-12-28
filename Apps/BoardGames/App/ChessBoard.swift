@@ -65,6 +65,7 @@ struct ChessBoard: View {
     var pendingMove: ChessMove? = nil
     let play: (ChessMove) -> Void
     #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.yashiAngled) private var angled
     #endif
     @GestureState private var contact: CGPoint?
@@ -125,6 +126,9 @@ struct ChessBoard: View {
                 // Keep the notation rim outside the eight playable files.
                 .background {
                     ChessSurface(grid: grid)
+                    #if os(visionOS)
+                        .opacity(freeBoardOverlay ? 0 : 1)
+                    #endif
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                 }

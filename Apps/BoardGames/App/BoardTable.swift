@@ -222,9 +222,6 @@ struct BoardTable: View {
             Text(mode.label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Spacer()
-            #if os(visionOS)
-            YashiEnvironmentButton().labelStyle(.iconOnly)
-            #endif
             if !tabletop || !sideTools { moveMenu }
             Button {
                 cancelMove()
@@ -347,26 +344,18 @@ struct BoardTable: View {
 
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
-        if spatialNeedsPanel {
-            HStack(spacing: 24) {
-                if usePanelMagnifier {
-                    spatialSurface.aspectRatio(1, contentMode: .fit)
-                } else {
-                    FittedBoard(aspect: aspect) { surface }
-                }
-                VStack(spacing: 12) {
-                    toolbar()
-                    if usePanelMagnifier {
-                        magnify
-                    }
-                    panel
-                }
-                .padding(24)
-                .frame(width: 465)
-                .glassBackgroundEffect(in: .rect(cornerRadius: 40))
-            }.padding(30)
-        } else {
+        // One mounted table across text sizes, results, requests and reconnection.
+        // Additional controls can sit beside it without replacing the board.
+        HStack(spacing: 16) {
             spatialPlay
+            if spatialNeedsPanel {
+                panel
+                    .padding(22)
+                    .frame(width: 410)
+                    .frame(maxHeight: 680)
+                    .glassBackgroundEffect(in: .rect(cornerRadius: 40))
+                    .accessibilityIdentifier("yashi-details")
+            }
         }
         #else
         MatchPanes(placement: placement, watching: false) {
@@ -675,6 +664,18 @@ struct BoardTable: View {
         .accessibilityElement(children: .combine)
     }
 
+    #if os(visionOS)
+    private var xiangqiPreview: XiangqiMove? {
+        if case .xiangqi(.play(let move)) = pending?.move { return move }
+        return nil
+    }
+
+    private func clearReplacedPreview() {
+        if selection.origin != xiangqiPreview?.from { pending = nil }
+    }
+
+    #endif
+
     private var surface: some View {
         Group {
             switch position {
@@ -969,7 +970,7 @@ struct BoardTable: View {
     BoardTable(title: .gomoku, mode: .local, nearby: .forGroups(),
                 access: BoardAccess(keychainService: nil), purchase: {}, exit: {})
         #if os(visionOS)
-        .environment(YashiStudy())
+        .environment(FreeBoardSpace())
         #endif
 }
 
@@ -977,11 +978,7 @@ struct BoardTable: View {
 private extension BoardTable {
     var spatialNeedsPanel: Bool {
         deploying || finished || proposal != nil || saveFailed || moveFailed ||
-        !connected || (online && nearby.yashiRecovery.needsPanel) || nearby.error == .moveRejected || textSize.isAccessibilitySize
-    }
-
-    var usePanelMagnifier: Bool {
-        (textSize.isAccessibilitySize || scoringGo) && canMagnify && canPlay && proposal == nil
+        !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
     }
 
     var canMagnify: Bool {
@@ -1028,9 +1025,16 @@ private extension BoardTable {
         }.accessibilityIdentifier("yashi-focus")
     }
 
+    var freeBoard: FreeBoardInputs {
+        FreeBoardInputs(position: position, flipped: flipped, orientation: starOrientation,
+                        playable: canPlay, focus: focus, selection: selection, chess: chessSelection,
+                        route: route, pick: pick, deployment: deployment, pending: pending?.id,
+                        revision: online ? playRevision : nil)
+    }
+
     var spatialPlay: some View {
         YashiTable(title: title, watching: false, aspect: aspect, pose: $tableView,
-                   session: online ? nearby : nil) {
+                   session: online ? nearby : nil, freeBoard: freeBoard) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
@@ -1043,9 +1047,12 @@ private extension BoardTable {
                     Label(unified ? "房间" : "返回", systemImage: unified ? "person.3" : "chevron.left")
                         .labelStyle(.iconOnly)
                 }
-                .accessibilityIdentifier("match-leave").tint(.white.opacity(0.16)).yashiPill()
+                .accessibilityIdentifier("match-leave")
+                .buttonStyle(YashiRoundButton())
                 HStack(spacing: 20) {
-                    if case .go(let match) = position, scoringGo {
+                    if spatialNeedsPanel {
+                        Text(title.name).font(.headline)
+                    } else if case .go(let match) = position, scoringGo {
                         GoStatus(game: match.board)
                         Group {
                             if online && nearby.pendingAction { Text("正在确认落子…") }
@@ -1087,40 +1094,23 @@ private extension BoardTable {
                         participant(first: false)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16).frame(minHeight: 52)
                 .lineLimit(1).minimumScaleFactor(0.75)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .yashiPill()
                 Button { history = BoardHistory(position: position, flipped: flipped, orientation: starOrientation) } label: {
                     Label("复盘", systemImage: "clock.arrow.circlepath").labelStyle(.iconOnly)
                 }
                 .accessibilityIdentifier("review-board")
                 .disabled(position.moveCount == 0 || pending != nil)
-                .yashiPill()
+                .buttonStyle(YashiRoundButton())
             }
         } tools: {
-            if canMagnify { magnify }
-            roundUndo.labelStyle(.iconOnly).disabled(pending != nil || (online && nearby.pendingAction))
-            if scoringGo {
-                Button("确认计分") { play(.go(.play(.accept))) }
-                    .buttonStyle(.borderedProminent).tint(Color.jade)
-                    .accessibilityIdentifier("go-accept").disabled(!canPlay)
-                Button("继续对弈") { play(.go(.play(.resume))) }
-                    .accessibilityIdentifier("go-resume").disabled(!canPlay)
-            } else if case .go = position {
-                Button("停一手") { play(.go(.play(.pass))) }
-                    .accessibilityIdentifier("go-pass").disabled(!canPlay || pending != nil)
-            } else if case .star(let match) = position, !computerTurn && !hasConfirmation {
-                StarRouteControls(game: match.board, allowsInput: canPlay, selection: $route)
-                    .dynamicTypeSize(.xxLarge)
-            } else if title == .junqi {
-                junqiControls.dynamicTypeSize(.xxLarge).frame(maxWidth: hasConfirmation ? 275 : 490)
-            }
-            if hasConfirmation {
-                confirmation().frame(width: 310).tint(Color.jade)
-            }
-            if !scoringGo { moveMenu }
+            if canMagnify && !finished { magnify }
+            if !spatialNeedsPanel { spatialTurnActions }
+            if !scoringGo && !finished { moveMenu }
             Menu {
+                FreeBoardCommands()
                 Button {
                     cancelMove()
                     if title == .star { rotation = (rotation + 1) % 6 }
@@ -1128,23 +1118,26 @@ private extension BoardTable {
                 } label: { Label("翻转棋盘", systemImage: "arrow.triangle.2.circlepath") }
                 .accessibilityIdentifier("flip-board")
                 Button { showingRecord = true } label: { Label("最近落子", systemImage: "list.number") }
-                if (title == .xiangqi || title == .chess) && mode != .computer {
-                    Button("提议和棋") { play(position.offer(.request(.draw))) }
-                        .disabled(pending != nil || (online && nearby.pendingAction))
-                        .accessibilityIdentifier("offer-draw")
+                if !spatialNeedsPanel {
+                    if (title == .xiangqi || title == .chess) && mode != .computer {
+                        Button("提议和棋") { play(position.offer(.request(.draw))) }
+                            .disabled(pending != nil || (online && nearby.pendingAction))
+                            .accessibilityIdentifier("offer-draw")
+                    }
+                    Button("认输", role: .destructive) {
+                        resignRevision = playRevision
+                        prompt = .resign
+                    }.disabled((title == .junqi && !canPlay) || pending != nil || (online && nearby.pendingAction))
+                    .accessibilityIdentifier(title.rawValue + "-resign")
                 }
-                Button("认输", role: .destructive) {
-                    resignRevision = playRevision
-                    prompt = .resign
-                }.disabled((title == .junqi && !canPlay) || pending != nil || (online && nearby.pendingAction))
-                .accessibilityIdentifier(title.rawValue + "-resign")
             } label: {
                 Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("yashi-more")
         }
-        .environment(\.yashiCovered, covered || history != nil || roomDetails || prompt != nil ||
-                     showingRecord || !chessSelection.promotionChoices.isEmpty)
+        .onChange(of: selection.origin) { if title == .xiangqi { clearReplacedPreview() } }
+        .environment(\.yashiCovered, covered || history != nil || roomDetails || prompt != nil || chooseNext ||
+                     roundUI.editing != nil || roundUI.purchase || showingRecord || !chessSelection.promotionChoices.isEmpty)
         .onChange(of: covered) { if covered { showingRecord = false } }
         .sheet(isPresented: $showingRecord) {
             ScrollView {
@@ -1153,6 +1146,28 @@ private extension BoardTable {
                                  starOrientation: starOrientation, flipped: flipped)
                 Button("关闭") { showingRecord = false }
             }.padding(30)
+        }
+    }
+
+    @ViewBuilder var spatialTurnActions: some View {
+        roundUndo.labelStyle(.iconOnly).disabled(pending != nil || (online && nearby.pendingAction))
+        if scoringGo {
+            Button("确认计分") { play(.go(.play(.accept))) }
+                .buttonStyle(.borderedProminent).tint(Color.jade)
+                .accessibilityIdentifier("go-accept").disabled(!canPlay)
+            Button("继续对弈") { play(.go(.play(.resume))) }
+                .accessibilityIdentifier("go-resume").disabled(!canPlay)
+        } else if case .go = position {
+            Button("停一手") { play(.go(.play(.pass))) }
+                .accessibilityIdentifier("go-pass").disabled(!canPlay || pending != nil)
+        } else if case .star(let match) = position, !computerTurn && !hasConfirmation {
+            StarRouteControls(game: match.board, allowsInput: canPlay, selection: $route)
+                .dynamicTypeSize(.xxLarge)
+        } else if title == .junqi {
+            junqiControls.dynamicTypeSize(.xxLarge).frame(maxWidth: hasConfirmation ? 275 : 490)
+        }
+        if hasConfirmation {
+            confirmation().frame(width: 310).tint(Color.jade)
         }
     }
 }

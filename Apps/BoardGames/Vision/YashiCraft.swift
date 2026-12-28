@@ -102,9 +102,9 @@ import SwiftUI
         guard let path = Bundle.main.path(forResource: name, ofType: "png") else { return nil }
         return UIImage(contentsOfFile: path)
     }
-    static let walnut = image("Walnut") ?? grain
+    static let walnut = BoardTimber.walnut
     static let walnutMap = try? TextureResource.load(named: "Walnut.png")
-    static let grain = image("Kaya") ?? UIImage()
+    static let grain = BoardTimber.kaya
     static let wood = try? TextureResource.load(named: "Kaya.png")
     static func finish(_ color: UIColor, roughness: Float, wood: Bool = false,
                        metal: Bool = false) -> PhysicallyBasedMaterial {
@@ -244,25 +244,6 @@ struct YashiBowl: View {
     }
 }
 
-struct YashiGrain: View {
-    let radius: CGFloat
-    var body: some View {
-        let edge = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Image(uiImage: YashiCraft.grain).resizable()
-            .saturation(0.86)
-            .colorMultiply(Color(red: 1, green: 0.945, blue: 0.90))
-            .overlay {
-                LinearGradient(colors: [.white.opacity(0.22), .clear, Color.brown.opacity(0.13)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            }
-            .clipShape(edge)
-            .overlay {
-                edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.82), .clear, .brown.opacity(0.68)],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
-            }
-    }
-}
-
 struct YashiContactShadows: View {
     let pieces: [YashiPiece]
     var body: some View {
@@ -378,7 +359,6 @@ struct YashiContactShadows: View {
 struct YashiDesk: View {
     let unit: CGFloat
     let width, depth: CGFloat
-    let mount: YashiMount
     @Environment(\.physicalMetrics) private var metrics
 
     var body: some View {
@@ -387,7 +367,6 @@ struct YashiDesk: View {
             content.add(YashiCraft.windowLight())
         } update: { content in
             guard unit > 0, let desk = content.entities.compactMap({ $0 as? YashiDeskModel }).first else { return }
-            mount.window = desk
             desk.fit(width: Float(width / unit), depth: Float(depth / unit),
                      unit: Float(metrics.convert(unit, to: .meters)))
         }

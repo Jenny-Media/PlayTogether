@@ -108,6 +108,7 @@ private struct YashiRegionView: View {
     let legal: (BoardPoint) -> Bool
     let select: (BoardPoint) -> Void
     @Environment(\.scenePhase) private var phase
+    @Environment(\.freeBoardOverlay) private var free
     @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
@@ -121,9 +122,10 @@ private struct YashiRegionView: View {
                 return YashiPiece(.stone(black: dark), center, grid.step, ghost: marked(region.point(at: index)))
             }
             ZStack {
-                if goban { GoWood() }
-                else { YashiGrain(radius: grid.step * 0.18) }
-                lines(grid).allowsHitTesting(false).accessibilityHidden(true)
+                if !free {
+                    YashiRegionSurface(region: region, grid: grid, goban: goban)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
                 YashiRelief(pieces: pieces, goban: goban)
                 ForEach(indices, id: \.self) { i in
                     let p = region.point(at: i)
@@ -146,7 +148,7 @@ private struct YashiRegionView: View {
                             Image(systemName: "xmark").font(.system(size: grid.step * 0.5, weight: .bold))
                                 .foregroundStyle(.red)
                                 .offset(x: center.x - b.midX, y: center.y - b.midY)
-                                .offset(z: grid.step * 0.31)
+                                .offset(z: free ? 0 : grid.step * 0.31)
                                 .accessibilityHidden(true).allowsHitTesting(false)
                         }
                     }
@@ -162,7 +164,21 @@ private struct YashiRegionView: View {
         return dark ? Text("黑子") : Text("白子")
     }
 
-    private func lines(_ grid: BoardGrid) -> some View {
+}
+
+struct YashiRegionSurface: View {
+    let region: YashiRegion
+    let grid: BoardGrid
+    let goban: Bool
+    @Environment(\.yashiBearing) private var bearing
+
+    var body: some View {
+        if goban { GoWood() }
+        else { YashiGrain(radius: grid.step * 0.18) }
+        lines
+    }
+
+    private var lines: some View {
         Canvas { context, size in
             let ink = Color(red: 0.22, green: 0.12, blue: 0.05)
             let step = grid.step

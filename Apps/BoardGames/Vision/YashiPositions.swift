@@ -65,6 +65,7 @@ enum YashiPositions {
 }
 
 struct YashiMarbleMarks: View {
+    @Environment(\.freeBoardOverlay) private var free
     let game: StarGame
     let grid: StarBoard
     let origin: StarPoint?
@@ -75,7 +76,7 @@ struct YashiMarbleMarks: View {
                 Image(systemName: StarMark.forSeat(seat).icon)
                     .font(.system(size: grid.step * 0.28, weight: .bold))
                     .foregroundStyle(.white)
-                    .offset(z: grid.step * (origin == point ? 0.81 : 0.70))
+                    .offset(z: free ? 0 : grid.step * (origin == point ? 0.81 : 0.70))
                     .position(grid.center(point))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
