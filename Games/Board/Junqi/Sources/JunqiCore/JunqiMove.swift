@@ -81,3 +81,15 @@ public enum JunqiResult: Equatable, Codable, Sendable {
     case win(Int)
     case draw
 }
+
+extension JunqiBattle {
+    /// Apply the public outcome identically in replays and projected positions.
+    static func apply(_ result: Self?, from: Int, to: Int, on cells: inout [JunqiPiece?]) {
+        switch result {
+        case nil, .attackerWins, .flagCaptured: cells[to] = cells[from]
+        case .bothRemoved: cells[to] = nil
+        case .defenderWins: break
+        }
+        cells[from] = nil
+    }
+}

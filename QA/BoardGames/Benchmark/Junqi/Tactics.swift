@@ -71,6 +71,7 @@ struct Fixture: Decodable {
         guard roundTrip == view, let action = roundTrip.computerMove(difficulty: .ultimate) else {
             throw Problem("No move after restoring \(name)")
         }
+        guard let inference = roundTrip.hiddenArmy() else { throw Problem("No inference in \(name)") }
         var checked = 0, failed = 0
         // Vary the rival layout while holding ALL public information fixed.
         // Each single swap of two unequal ranks gives a distinct deployment.
@@ -84,6 +85,14 @@ struct Fixture: Decodable {
                 guard let game = restore(variant), game.view(for: s) == view else { continue }
                 guard game.computerMove(difficulty: .ultimate) == action else {
                     throw Problem("Different decision for the same view in \(name)")
+                }
+                // Test-only oracle. Inference is complete before inspecting
+                // the restored layout and must still admit its actual ranks.
+                let rival = game.view(for: enemy)
+                for p in view.board.points where view.pieces[p]?.owner == enemy {
+                    guard let rank = rival.pieces[p]?.rank, inference.options[p].contains(rank) else {
+                        throw Problem("Excluded a real rank at \(p) in \(name)")
+                    }
                 }
                 checked += 1
                 if !passes(action, in: game) { failed += 1 }

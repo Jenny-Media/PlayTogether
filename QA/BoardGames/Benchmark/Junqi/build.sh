@@ -7,6 +7,10 @@ lab=QA/BoardGames/Benchmark/Junqi
 out=${1:?Supply an empty build directory outside the checkout}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
+if [[ -n "$(ls -A "$out")" ]]; then
+    echo "Build directory must be empty" >&2
+    exit 1
+fi
 rev=8ff41cc3fb5d0d4713c120da1189fbeeab0d63e0
 kit=Packages/BoardKit/Sources/BoardKit
 core=Games/Board/Junqi/Sources/JunqiCore

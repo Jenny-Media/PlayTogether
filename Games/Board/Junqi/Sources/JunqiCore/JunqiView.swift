@@ -122,12 +122,7 @@ public struct JunqiView: Equatable, Codable, Sendable {
         case .flipped(let point):
             pieces[point] = step.flipped
         case .moved(let from, let to, let battle):
-            switch battle {
-            case nil, .attackerWins, .flagCaptured: pieces[to] = pieces[from]
-            case .bothRemoved: pieces[to] = nil
-            case .defenderWins: break
-            }
-            pieces[from] = nil
+            JunqiBattle.apply(battle, from: from, to: to, on: &pieces)
             for point in step.flags {
                 pieces[point] = JunqiPiece(owner: pieces[point]?.owner, rank: .flag)
             }
@@ -319,5 +314,23 @@ extension JunqiView {
             }
         }
         return ranks
+    }
+}
+
+extension JunqiView {
+    // The duel solver has no access to the host or the opposing projection.
+    func hiddenArmy() -> HiddenArmy? {
+        guard variant == .hidden, let viewer, viewer == turn, !deploying else { return nil }
+        return HiddenArmy(enemy: 1 - viewer, board: board, opening: opening, history: history)
+    }
+
+    /// Count repeated quiet routes only within the current material balance.
+    func repeatedRoute(from: Int, to: Int) -> Int {
+        var count = 0
+        for step in history.suffix(32).reversed() {
+            guard case let .moved(a, b, battle) = step.event, battle == nil else { break }
+            if a == from && b == to { count += 1 }
+        }
+        return count
     }
 }
