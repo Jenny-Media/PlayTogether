@@ -186,6 +186,7 @@ private struct RowInput: UIViewRepresentable {
     final class InputView: UIView, UIGestureRecognizerDelegate {
         var input: RowInput?
         private var start: CGPoint?
+        private var origin = CGPoint.zero
         private let drag = UIPanGestureRecognizer()
 
         override init(frame: CGRect) {
@@ -203,7 +204,10 @@ private struct RowInput: UIViewRepresentable {
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             let point = touch.location(in: self)
-            if drag.state == .possible { start = point }
+            if drag.state == .possible {
+                start = point
+                origin = touch.location(in: window)
+            }
             return bounds.contains(point)
         }
 
@@ -220,10 +224,11 @@ private struct RowInput: UIViewRepresentable {
         @objc private func dragged() {
             switch drag.state {
             case .began, .changed, .ended:
-                let movement = drag.translation(in: window)
-                if start != nil && hypot(movement.x, movement.y) < HandStroke.minimumDistance { return }
-                input?.pan(start, drag.location(in: window),
-                           CGSize(width: movement.x, height: movement.y), drag.state == .ended)
+                // UIKit can omit the distance travelled before recognition, especially on iPad.
+                let point = drag.location(in: window)
+                let movement = CGSize(width: point.x - origin.x, height: point.y - origin.y)
+                if start != nil && hypot(movement.width, movement.height) < HandStroke.minimumDistance { return }
+                input?.pan(start, point, movement, drag.state == .ended)
                 start = nil
             case .cancelled, .failed: input?.cancel()
             default: break
