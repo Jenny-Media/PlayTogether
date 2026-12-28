@@ -1,5 +1,7 @@
 # Board Games strength benchmark
 
+The [Hidden Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents.
+
 The [Hidden Junqi Ultimate comparison](JunqiUltimateDefense.md) covers blocked pieces and guaranteed flag defenses.
 
 The [earlier results](ImmediateReplies.md) cover the shared Chess and Xiangqi search, reduced budgets in Xiangqi and Junqi Expert defending the flag in Hidden and Open. The [previous checks](PracticeDefense.md) cover Junqi defense, expired searches in Junqi and Go, and the Chess learner’s en passant captures. The [previous comparison](LastReveal.md) covers Junqi’s last known piece and external engine names. The [endgame results](EndgameReview.md) cover immediate wins, Flip endgames and report validation.

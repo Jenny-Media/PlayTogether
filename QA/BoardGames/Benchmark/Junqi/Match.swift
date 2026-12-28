@@ -1,0 +1,67 @@
+import BoardKit
+import Foundation
+import FrozenJunqi
+
+// Same SplitMix64 and Hidden deployments as BoardBenchmark. Seeds are
+// one-based. Each opponent gets exactly the same deals in both seats.
+struct DealGenerator: RandomNumberGenerator {
+    var seed: UInt64
+    mutating func next() -> UInt64 {
+        seed &+= 0x9e3779b97f4a7c15
+        var z = seed
+        z = (z ^ (z >> 30)) &* 0xbf58476d1ce4e5b9
+        z = (z ^ (z >> 27)) &* 0x94d049bb133111eb
+        return z ^ (z >> 31)
+    }
+}
+
+struct Match: Encodable {
+    let seed, seat: Int
+    let opponent: BoardDifficulty
+    let game: JunqiGame
+    let points: Double
+    let nanos: [UInt64]
+
+    init(seed: Int, seat: Int, opponent: BoardDifficulty) throws {
+        self.seed = seed
+        self.seat = seat
+        self.opponent = opponent
+        var random = DealGenerator(seed: UInt64(seed))
+        var host = JunqiGame(variant: .hidden)
+        let board = JunqiBoard(variant: .hidden)
+        for s in 0...1 {
+            let ranks = board.deployment(for: s, using: &random)
+            guard host.play(.deploy(ranks), by: s) else { throw Problem("Illegal layout") }
+        }
+        // Keep an independent copy under the pinned rules. Only translate
+        // coordinates after deployment. Neither engine receives the host.
+        var old = try JSONDecoder().decode(FrozenJunqi.JunqiGame.self, from: JSONEncoder().encode(host))
+        var times = [UInt64]()
+        while let s = host.turn {
+            guard old.turn == s else { throw Problem("Turn disagreement") }
+            let from, to: Int
+            if s == seat {
+                let start = DispatchTime.now().uptimeNanoseconds
+                guard case let .move(a, b)? = host.view(for: s).computerMove(difficulty: .ultimate) else {
+                    throw Problem("No candidate move")
+                }
+                times.append(DispatchTime.now().uptimeNanoseconds - start)
+                (from, to) = (a, b)
+            } else {
+                guard case let .move(a, b)? = old.view(for: s).computerMove(difficulty: opponent) else {
+                    throw Problem("No reference move")
+                }
+                (from, to) = (a, b)
+            }
+            guard host.play(.move(from: from, to: to), by: s),
+                  old.play(.move(from: from, to: to), by: s) else { throw Problem("Illegal move") }
+        }
+        switch (host.result, old.result) {
+        case (.draw, .draw): points = 0.5
+        case let (.win(a), .win(b)) where a == b: points = a == seat ? 1 : 0
+        default: throw Problem("Result disagreement")
+        }
+        self.game = host
+        self.nanos = times
+    }
+}
