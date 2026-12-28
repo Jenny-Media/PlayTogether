@@ -5,7 +5,7 @@ other's ranks. The opt-in policy at `317f0ba` shares the
 [rotation search](Prototype.md), [route costs](TeamRoutes.md) and
 [reply models](TeamReplies.md) with Team Hidden. The app selector and
 Easy through Expert remain unchanged. See the
-[latest checks and paired results](#turn-order-and-mobility-at-a4e2c87)
+[latest checks and paired results](#terminal-outcomes-at-b425203)
 for both team variants.
 
 ## What information reaches a seat
@@ -522,3 +522,142 @@ slowest decisions per mode. All 276 moves and work counts matched.
 The longest repeats took 2,725 ms in Team Open and 2,599 ms in Team
 Hidden. These are Mac results. No phone performance measurements were
 taken. Both policies remain opt-in.
+
+## Terminal outcomes at b425203
+
+Check every legal move before sampling, even in a quiet position.
+A capture can end the game by taking a flag or leaving the next
+opponent without a legal move. Conversely, one reply can remove the
+partner's last exit. The game then ends before the partner can act.
+
+`TeamSurvival` compares these outcomes on the acting player's projection.
+`TeamHandover` checks ordinary and turning railway routes, empty camps,
+and the partner's exits after a possible exchange. It uses the shared
+movement and battle rules and checks whether the remaining mines could
+occupy all the exits together. It can skip the reply scan when two
+known movers have independent steps.
+
+Keep a certain win first. Otherwise compare immediate exposure,
+including when every move has some risk. The search still gives all
+moves the same sampled worlds. Only moves tied on these first two
+criteria may replace the initial choice. With at most two turns left,
+keep a safe winning attempt over a certain draw. The initial comparison
+stops rewarding shelter or future mobility when fewer than four turns
+remain. The rules still check for victory before drawing at the cap.
+
+Rank copies and possible flag locations give a local ordering of risk.
+Several ranks supported separately can be incompatible together.
+A move marked exposed can work on the actual deal. The check makes
+no promise about what happens after the next opponent's turn.
+
+### Terminal regressions
+
+The two `--team-prototype` commands now replay [legal endgames](team-endgames.json)
+and continuations of `last-mobile-bomb`. The test host explores every
+move and next reply to check for wins, immediate defeats and draws.
+Only the actor's view reaches the search. Coordinates below use the
+original orientation.
+
+* Team Open at ply 172 has one defense in 47 moves. Playing 176 → 108
+  prevents 105 → 112 from immobilizing the partner.
+* In both modes at ply 176, only 195 → 144 prevents a known engineer
+  from turning along the railway to remove the partner's last bomb.
+* Team Open at plies 152 and 479 has a unique winning trade, 263 → 246.
+  It leaves the opponent unable to move, even on the last turn.
+* In both modes at ply 478, 120 → 119 is the sole win. Exchanging the
+  two hidden headquarters leaves the actor's entire view unchanged.
+  Every move then draws, including the same attack.
+
+The driver tests all four rotations with seed 42 and the match stream,
+at nominal, serious and critical heat. It stops each comparison before
+any search transition, a quarter through and one transition short.
+Each position must also pass a complete search. Rotations and related
+layouts are correlated checks.
+
+| Mode | Tactics | Related layouts | Defenses | Urgent cutoffs | Endgames | Endgame cutoffs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Team Open | 40/40 | 13,520 | 28/28 | 672/672 | 24/24 | 432/432 |
+| Team Hidden | 40/40 | 19,864 | 28/28 | 672/672 | 12/12 | 216/216 |
+
+Across these positions the host checked 4,376 move forecasts against
+294,340 replies. An immediate win must win, a safe move must allow no
+immediate defeat and a loss must admit a winning reply. The host makes
+no assertion about which unknown ranks an exposed move will encounter.
+
+The separate defense sweep covered 17 layouts per mode, four rotations,
+32 random streams and two thermal budgets. All 8,704 searches kept a
+defense. None returned a partial batch. All 56 checks with an injected
+895 ms delay also kept their defense. The slowest took 977 ms including
+the delay. Across four Team Open starts, cancellation during either
+the first or the third sample suppressed the decision in all eight
+cases. These checks use injected thermal states on a Mac.
+
+The simulator matched the frozen rules for 500,618 plays and 500
+existing AI decisions across five modes. The information checks
+validated 18,120 sampled deployments. The existing policies passed
+30 Hidden and 49 Flip and team positions. The Open and Hidden
+prototypes passed 60 each. All 90 Junqi and 35 BoardBenchmark
+Release tests, 22 targeted Debug tests and 17 driver tests passed.
+
+### Comparison with the previous build
+
+On seeds 49,501–49,508 the teams played both sides against both
+opponents. All 64 development games matched `a4e2c87` move for move,
+including the work counts on 2,248 candidate turns. These deals give
+no evidence of a strength gain.
+
+Across both sides of the previous 1,024 validation games the simulator
+checked 4,360,168 legal moves and 194,878,960 replies. No definite
+forecast contradicted the replayed deal. Of 48,820 previous candidate
+choices, one fell outside the new selection. At ply 67 of Team Hidden
+48,836 on side 1 against Ultimate, the opponent could win immediately
+after any of 26 moves. The replacement also lost on that deal.
+
+### Paired validation of b425203
+
+Reproduce with the [team match build](TeamHiddenMatches.md#reproduction).
+Use two empty result paths. These seeds are now used.
+
+~~~sh
+python3 -B "$lab/compare.py" "$out/matches/team-match" 46701 128 "$out/teamOpen" \
+    --team-prototype --variant teamOpen --jobs 12
+python3 -B "$lab/compare.py" "$out/matches/team-match" 46851 128 "$out/teamHidden" \
+    --team-prototype --variant teamHidden --jobs 12
+~~~
+
+The candidate and ranges were fixed before playing. Each deployment
+ran from both sides against both opponents at `229a151`. A draw earns
+half a point. Intervals are 95% percentiles from 5,000 resamples of
+whole deployment pairs with seed 109. The targets apply to the point
+scores, 55% against Ultimate and 80% against Expert.
+
+| Mode | Seeds | Opponent | Wins / draws / losses | Score | Paired interval | Side 0 / 1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Team Open | 46,701–46,828 | Ultimate | 159 / 0 / 97 | 62.11% | 56.25–67.97% | 59.38 / 64.84% |
+| Team Open | 46,701–46,828 | Expert | 220 / 0 / 36 | 85.94% | 81.64–89.84% | 83.59 / 88.28% |
+| Team Hidden | 46,851–46,978 | Ultimate | 151 / 0 / 105 | 58.98% | 53.12–64.45% | 60.94 / 57.03% |
+| Team Hidden | 46,851–46,978 | Expert | 221 / 0 / 35 | 86.33% | 82.03–90.23% | 89.06 / 83.59% |
+
+Both modes met the point targets. Team Hidden's interval against Ultimate
+includes scores below 55%. The 256 new deployments were distinct from
+one another and from 896 previous deployments. The frozen referee
+reproduced all 1,024 results. Differences between batches on different
+deals cannot establish that one version is stronger.
+
+Across 99,025 turns by both sides the simulator checked 4,415,481
+legal moves and 196,636,142 replies. The replayed positions contradicted
+none of the definite forecasts. Another 11,022 moves were classified as
+exposed and excluded from that assertion. All 49,632 candidate decisions
+satisfied the new selection criteria.
+
+| Mode | Decisions | Median / p95 / maximum ms | Above 2 s | Above 8 s |
+| --- | ---: | ---: | ---: | ---: |
+| Team Open | 25,112 | 203 / 1,061 / 4,873 | 110 | 0 |
+| Team Hidden | 24,520 | 197 / 993 / 4,074 | 61 | 0 |
+
+Team Open took 221 known flags and Team Hidden took 211. All other
+decisions completed 32 deals. One worker repeated a middle decision
+per deployment and the ten slowest decisions in each mode. All 276
+moves and work counts matched. The longest repeats took 3,155 ms and
+2,705 ms respectively. These timings come from a Mac. Neither policy
+has been activated in the app or measured on a phone.

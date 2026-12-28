@@ -13,8 +13,10 @@ with the move-count random stream used in paired games. Current
 [defensive searches](TeamOpen.md#interrupted-team-searches-at-76ec0bb)
 keep the emergency move until the full batch is complete. A
 [turn-order check](TeamOpen.md#turn-order-and-mobility-at-a4e2c87)
-also guards against immediate flag capture in the final choice. The
-checks below exercise whichever version is checked out.
+also guards against immediate flag capture in the final choice.
+[Terminal checks](TeamOpen.md#terminal-outcomes-at-b425203) cover wins,
+partner immobilization and the last turns before a draw in both modes.
+The checks below exercise whichever version is checked out.
 
 ## Run the checks
 

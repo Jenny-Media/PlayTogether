@@ -23,7 +23,10 @@ The [route planner](TeamRoutes.md), [learned replies](TeamReplies.md)
 and [Team Open search](TeamOpen.md) use the same drivers. For Team Open
 use `--team-prototype teamOpen` with the tactical binary and
 `--team-prototype --variant teamOpen` with the Python runner.
-Treat team seeds 48,401–48,528, 48,601–48,728, 48,801–48,928,
+Both tactical commands include the
+[terminal checks](TeamOpen.md#terminal-outcomes-at-b425203).
+Treat team seeds 46,701–46,828, 46,851–46,978, 48,401–48,528,
+48,601–48,728, 48,801–48,928,
 49,301–49,428, 49,501–49,564,
 49,601–49,664, 49,701–49,828 and 49,851–49,978 as used.
 
