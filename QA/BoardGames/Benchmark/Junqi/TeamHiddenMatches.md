@@ -6,6 +6,10 @@ the app. The match driver at `c838d87` builds both opponents from
 [simulator comparison](Simulator/README.md). The default driver still
 uses the older `8ff41cc` opponents.
 
+For the subsequent candidate see [Team Hidden routes](TeamRoutes.md).
+Its results have a separate validation range. To reproduce the original
+search with the repaired runner, use revision `d4bf393` for these commands.
+
 ## Reproduction
 
 From the repository root, with the full reference commit available locally,
