@@ -51,7 +51,7 @@
   "all": "All rules",
   "players": "players",
   "play": "Set up a table",
-  "screen": "Card Games home screen showing Big Two, Create Room, Join Room and Play vs. Computer",
+  "screen": "Card Games Home with the Settings gear at the top right and options to create a room, join a room or practice Big Two.",
   "steps": [
     [
       "Choose a game",
@@ -103,11 +103,11 @@
     ],
     [
       "How do I restore access?",
-      "Go online with the Apple Account used for the purchase. On Home, open Full access and tap Restore Purchases. Restoring a trial keeps its original start date."
+      "Connect to the internet and use the Apple Account you used for the purchase. On Home, tap the gear to open Settings, then tap Restore Purchases. Restoring a trial keeps its original end date."
     ],
     [
       "Why can’t I see a price?",
-      "Make sure your device is online and purchases are allowed. Open Full access and retry loading the price. Both offers depend on the App Store returning a price."
+      "Check your internet connection and make sure in-app purchases are allowed. On Home, tap Full access or, during a trial, On trial. If you see Reload Prices, tap it. With lifetime access, the purchase button disappears. You can check your status in Settings."
     ]
   ],
   "emailHelp": "Tell us the game, device model, iOS version and what happened. Leave out invitation codes, private cards and payment details.",

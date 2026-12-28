@@ -51,7 +51,7 @@
   "all": "Todas las reglas",
   "players": "jugadores",
   "play": "Prepara la mesa",
-  "screen": "Pantalla inicial de Juegos de cartas con Big Two, Crear sala, Unirse a sala y Contra la computadora.",
+  "screen": "Pantalla de inicio con el engranaje de Ajustes arriba a la derecha y opciones para crear una sala, unirse a una o practicar Big Two.",
   "steps": [
     [
       "Elige un juego",
@@ -103,11 +103,11 @@
     ],
     [
       "¿Cómo restauro una compra?",
-      "Conéctate a internet con la cuenta de Apple de la compra. Abre Versión completa y toca Restaurar compras. Restaurar la prueba no cambia la fecha de inicio."
+      "Conéctate a internet y usa la cuenta de Apple con la que hiciste la compra. En la pantalla de inicio, toca el engranaje para abrir Ajustes y luego toca Restaurar compras. La prueba mantiene su fecha de vencimiento original."
     ],
     [
       "¿Por qué no aparece el precio?",
-      "Comprueba la conexión y que se permitan las compras en la app. Vuelve a cargar el precio en Versión completa. Ambas ofertas necesitan el precio del App Store."
+      "Comprueba la conexión a internet y que se permitan las compras en la app. En la pantalla de inicio, toca Versión completa o, si estás en el periodo de prueba, En prueba. Si aparece Volver a cargar precios, toca esa opción. Con el desbloqueo permanente, el botón de compra desaparece. Puedes comprobar tu acceso en Ajustes."
     ]
   ],
   "emailHelp": "Indica el juego, modelo de dispositivo, versión del sistema y qué ocurrió. Omite códigos de invitación, cartas privadas y datos de pago.",
