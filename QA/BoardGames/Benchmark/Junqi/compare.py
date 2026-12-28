@@ -21,30 +21,37 @@ def launch(task):
         return subprocess.Popen([binary, *args], stdout=stream)
 
 
-def run_matches(tasks, workers):
-    # A parent-only SIGINT can arrive between spawning a child and
+def run_matches(tasks, workers, *, cli=False):
+    # A parent-only signal can arrive between spawning a child and
     # recording its handle. Defer it until we can reap every child, and
-    # keep cleanup safe from repeated interrupts. Only the CLI thread
-    # owns the process's default interrupt handler.
-    interrupted = False
+    # keep cleanup safe from repeated interrupts. Background shells can
+    # start the CLI with SIGINT ignored. Embedded callers keep their
+    # own custom handlers.
+    interrupted = None
 
     def request_stop(signum, frame):
         nonlocal interrupted
-        interrupted = True
+        if interrupted is None:
+            interrupted = signum
 
     def check_stop():
-        if interrupted:
+        if interrupted == signal.SIGTERM:
+            raise SystemExit(128 + signal.SIGTERM)
+        if interrupted is not None:
             raise KeyboardInterrupt
 
-    handle = (threading.current_thread() is threading.main_thread()
-              and signal.getsignal(signal.SIGINT) is signal.default_int_handler)
-    if handle:
-        signal.signal(signal.SIGINT, request_stop)
+    previous = {}
     try:
+        if cli:
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                previous[sig] = signal.signal(sig, request_stop)
+        elif (threading.current_thread() is threading.main_thread()
+              and signal.getsignal(signal.SIGINT) is signal.default_int_handler):
+            previous[signal.SIGINT] = signal.signal(signal.SIGINT, request_stop)
         _schedule(tasks, workers, check_stop)
     finally:
-        if handle:
-            signal.signal(signal.SIGINT, signal.default_int_handler)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
     check_stop()
 
 
@@ -67,22 +74,28 @@ def _schedule(tasks, workers, check_stop):
     by_seed = {}
     try:
         while running or not exhausted:
-            while len(running) < workers and not exhausted:
-                task = next(queue, None)
-                if task is None:
-                    exhausted = True
-                    break
-                check_stop()
-                running[launch(task)] = task
             check_stop()
+            # A sibling can finish while we validate a replay. Poll again
+            # before every new launch, including while filling free slots.
             finished = [child for child in running if child.poll() is not None]
-            if not finished and running:
-                time.sleep(0.05)
+            if not finished:
+                if len(running) < workers and not exhausted:
+                    task = next(queue, None)
+                    if task is None:
+                        exhausted = True
+                    else:
+                        check_stop()
+                        running[launch(task)] = task
+                elif running:
+                    time.sleep(0.05)
+                continue
+            for child in finished:
+                check_stop()
+                if child.returncode:
+                    raise subprocess.CalledProcessError(child.returncode, child.args)
             for child in finished:
                 check_stop()
                 level, start, count, path, _, variant, prototype = running.pop(child)
-                if child.returncode:
-                    raise subprocess.CalledProcessError(child.returncode, child.args)
                 # Check the completed block before scheduling more work.
                 layouts = validate(checked_rows(path), level, start, count, variant, prototype)[0]
                 for seed, layout in enumerate(layouts, start):
@@ -307,7 +320,7 @@ def main():
     binary = args.binary.resolve()
     tasks = ((level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
               binary, variant, prototype) for i in blocks for level in levels)
-    run_matches(tasks, args.jobs)
+    run_matches(tasks, args.jobs, cli=True)
     # Read completed jobs in seed order regardless of finish order.
     for level in levels:
         paths = (out / f"{level}-{i}.jsonl" for i in blocks)

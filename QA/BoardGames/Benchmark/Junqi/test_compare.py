@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 import os
 import signal
 import subprocess
+import sys
+import time
 
 import compare
 
@@ -143,6 +145,70 @@ class ComparisonTests(unittest.TestCase):
         job.terminate.assert_called_once()
         job.wait.assert_called_once()
 
+    def test_failure_during_validation_prevents_the_next_launch(self):
+        first, sibling = Mock(returncode=0), Mock(returncode=17)
+        first.poll.side_effect = [None, 0]
+        sibling.poll.return_value = None
+
+        def finish_first(paths):
+            yield from self.records[:2]
+            sibling.poll.return_value = 17
+
+        tasks = [("ultimate", i, 1, None, "driver", "teamHidden", True) for i in range(1, 4)]
+        with patch("compare.launch", side_effect=[first, sibling]) as launch, \
+                patch("compare.rows", side_effect=finish_first):
+            with self.assertRaises(subprocess.CalledProcessError) as failure:
+                compare.run_matches(tasks, 2)
+        self.assertEqual(failure.exception.returncode, 17)
+        self.assertEqual(launch.call_count, 2)
+
+    def test_cli_restores_inherited_signal_handlers(self):
+        prior = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGINT, prior)
+        term = signal.getsignal(signal.SIGTERM)
+        compare.run_matches([], 1, cli=True)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+        self.assertIs(signal.getsignal(signal.SIGTERM), term)
+
+    def test_background_cli_reaps_running_jobs_on_parent_only_signals(self):
+        # Model the ignored SIGINT inherited from a background shell.
+        entry = ("import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_IGN); "
+                 "os.execv(sys.executable, [sys.executable, '-B', *sys.argv[1:]])")
+        script = Path(compare.__file__).resolve()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(sig=sig), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                worker = root / "player"
+                worker.write_text("""#!/usr/bin/env python3
+import os, signal, time
+from pathlib import Path
+def stop(sig, frame):
+    Path(f'{os.getpid()}.stop').touch()
+    raise SystemExit(3)
+signal.signal(signal.SIGTERM, stop)
+Path(f'{os.getpid()}.start').touch()
+time.sleep(5)
+""")
+                worker.chmod(0o700)
+                with subprocess.Popen([sys.executable, "-c", entry, script, worker, "1", "3", "out",
+                                       "--jobs", "2"], cwd=root, start_new_session=True,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE) as parent:
+                    try:
+                        end = time.monotonic() + 4
+                        while len(list(root.glob("*.start"))) < 2 and time.monotonic() < end:
+                            time.sleep(0.01)
+                        self.assertEqual(len(list(root.glob("*.start"))), 2)
+                        parent.send_signal(sig)
+                        output, _ = parent.communicate(timeout=4)
+                        self.assertNotEqual(parent.returncode, 0)
+                        self.assertEqual(output, b"")
+                        self.assertEqual(len(list((root / "out").glob("*.jsonl"))), 2)
+                        self.assertEqual({p.stem for p in root.glob("*.stop")},
+                                         {p.stem for p in root.glob("*.start")})
+                    finally:
+                        if parent.poll() is None:
+                            parent.kill()
+
     def use_cli_interrupt_handler(self):
         # Background shells can ignore SIGINT. unittest -c also replaces
         # the handler. Exercise the foreground CLI contract in either case.
@@ -171,7 +237,7 @@ class ComparisonTests(unittest.TestCase):
     def test_parent_interrupt_while_validating_a_legacy_block_stops_at_that_record(self):
         self.use_cli_interrupt_handler()
         finished, sibling = Mock(returncode=0), Mock()
-        finished.poll.return_value = 0
+        finished.poll.side_effect = [None, 0]
         sibling.poll.side_effect = [None, None, AssertionError("Sibling not reaped")]
         tasks = [("ultimate", i, 2, None, "driver", "teamHidden", False) for i in (1, 3, 5)]
 
