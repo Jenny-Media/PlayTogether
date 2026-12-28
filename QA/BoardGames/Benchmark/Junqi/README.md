@@ -23,8 +23,8 @@ The [route planner](TeamRoutes.md), [learned replies](TeamReplies.md)
 and [Team Open search](TeamOpen.md) use the same drivers. For Team Open
 use `--team-prototype teamOpen` with the tactical binary and
 `--team-prototype --variant teamOpen` with the Python runner.
-Treat 49,501–49,564, 49,601–49,664, 49,701–49,828 and 49,851–49,978 as
-used. Use other seeds for new validation.
+Treat 49,301–49,428, 49,501–49,564, 49,601–49,664, 49,701–49,828 and
+49,851–49,978 as used. Use other seeds for new validation.
 
 ## Hidden positions
 
