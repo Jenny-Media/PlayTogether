@@ -203,3 +203,9 @@ losing replies and recaptures using publicly supported ranks.
 Interrupted batches leave the tactical move in place.
 Use an independent random stream for Hidden. Both policies use the
 shared simulator and remain separate from the app selector.
+
+The [Flip prototype](../../../QA/BoardGames/Benchmark/Junqi/Flip.md)
+reconstructs the remaining cards from public reveals, including units
+that have left the board. Each simulated reveal requires an explicit
+outcome drawn from that inventory. Only the opt-in QA driver selects
+this search. See the [results by variant](../../../QA/BoardGames/Benchmark/Junqi/Ultimate.md).

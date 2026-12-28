@@ -15,6 +15,12 @@ The [five-variant simulator comparison](Simulator/README.md) uses its own
 build script and a separate frozen reference at `229a151`. The older
 `8ff41cc` opponents remain available for strength comparisons.
 
+See the [five-mode results](Ultimate.md) for the latest local comparisons.
+The [Flip reveal search](Flip.md) uses `--duel-prototype flip` with
+the ordinary tactical binary and `--duel-prototype --variant flip` with
+the Python runner and the `--duel-match` build. Flip seeds 42,001–43,024,
+47,001–48,024 and 48,501–49,524 have already been used.
+
 Run the [Team Hidden prototype tactics](Prototype.md) separately with
 `"$out/junqi" --team-prototype`. For [Phase 5 paired matches](TeamHiddenMatches.md)
 use the dedicated `--team-match` build pinned to `229a151`. The ordinary
