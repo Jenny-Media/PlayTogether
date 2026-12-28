@@ -264,3 +264,37 @@ tested random streams. With the match workers idle the full tactical run
 passed all 40 rotated positions and 11 defenses per mode, including
 13,520 Team Open and 19,864 Team Hidden layouts. Maximum time in the
 critical checks was 314 ms for Team Open and 216 ms for Team Hidden.
+
+### Locked comparisons at `42fb5e5`
+
+Repeat the same 48,401–48,528 Team Open and 49,701–49,828 Team Hidden
+deployments with the dedicated team driver and 12 workers. The following
+scores use each deal once per pairing. Reruns add no independent games.
+
+| Variant | Opponent at `229a151` | Wins / draws / losses | Score | Paired 95% interval |
+| --- | --- | ---: | ---: | ---: |
+| Team Open | Ultimate | 155 / 0 / 101 | 60.55% | 54.69–66.41% |
+| Team Open | Expert | 230 / 0 / 26 | 89.84% | 85.94–93.36% |
+| Team Hidden | Ultimate | 155 / 0 / 101 | 60.55% | 54.69–66.41% |
+| Team Hidden | Expert | 215 / 0 / 41 | 83.98% | 78.91–88.67% |
+
+All four point estimates passed. The lower ends for both Ultimate
+comparisons and for Team Hidden against Expert remain below the target.
+
+| Variant | Decisions | Median / p95 / maximum ms | Above 2 s | Above 8 s |
+| --- | ---: | ---: | ---: | ---: |
+| Team Open | 24,357 | 200 / 1,003 / 4,219 | 74 | 0 |
+| Team Hidden | 24,525 | 193 / 1,015 / 3,779 | 90 | 0 |
+
+All 1,024 game histories matched the first run exactly. The measured
+difference in work was confined to the earlier timeout. That decision
+completed 32 samples in 4,219 ms, with the same move. This run had less
+competing work, so the timing difference cannot be attributed to the new
+cutoff alone. Neither mode used a fallback or partial comparison here.
+
+The frozen replay verified all results. Both match hosts agreed on
+legality and outcomes and the rank checks found no excluded actual
+pieces. One worker repeated 128 middle decisions and the ten slowest per
+variant. All moves and work counts matched. The longest repeats took
+2,808 ms for Team Open and 2,438 ms for Team Hidden. These measurements
+are from the Mac, without mobile performance data.

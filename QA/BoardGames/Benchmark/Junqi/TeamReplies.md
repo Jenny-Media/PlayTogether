@@ -129,3 +129,6 @@ Expert. A separate frozen replay verified all outcomes. On a shared Mac
 the median, p95 and maximum were 280, 1,542 and 7,201 ms. A single worker
 repeated 128 middle decisions and the ten slowest ones. Each move and
 work count matched. The slowest repeat took 2,810 ms.
+
+The [locked comparisons with the timing reserve](TeamOpen.md#locked-comparisons-at-42fb5e5)
+repeat these same deployments. No Team Hidden decision changed.
