@@ -174,6 +174,52 @@ final class BoardRoundTests: XCTestCase {
     }
 
     #if !os(visionOS)
+    @MainActor
+    func testMagnifierKeepsOriginalInputUntilLiftOrCancellation() {
+        final class Contact: UITouch {
+            var device: UITouch.TouchType = .direct
+            var stage: UITouch.Phase = .began
+            var point = CGPoint(x: 50, y: 50)
+            override var type: UITouch.TouchType { device }
+            override var phase: UITouch.Phase { stage }
+            override func location(in view: UIView?) -> CGPoint { point }
+        }
+
+        let probe = BoardInputProbe.Probe(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let observer = UITapGestureRecognizer()
+        var inputs: [UITouch.TouchType] = []
+        probe.onContact = { inputs.append($0) }
+        func begin(_ touch: Contact) {
+            XCTAssertFalse(probe.gestureRecognizer(observer, shouldReceive: touch))
+        }
+
+        let outside = Contact()
+        outside.point.x = -10
+        begin(outside)
+        XCTAssertTrue(inputs.isEmpty)
+
+        let finger = Contact()
+        begin(finger)
+        finger.stage = .moved
+        finger.point.x = 110
+        let pencil = Contact()
+        pencil.device = .pencil
+        begin(pencil)
+        XCTAssertEqual(inputs, [.direct])
+
+        finger.stage = .ended
+        let nextPencil = Contact()
+        nextPencil.device = .pencil
+        begin(nextPencil)
+        nextPencil.stage = .stationary
+        begin(Contact())
+        XCTAssertEqual(inputs, [.direct, .pencil])
+
+        nextPencil.stage = .cancelled
+        begin(Contact())
+        XCTAssertEqual(inputs, [.direct, .pencil, .direct])
+    }
+
     func testMagnifierDistinguishesUntouchedDefaultFromSavedOnAndOff() throws {
         let name = "LoupeTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
