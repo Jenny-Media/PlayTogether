@@ -1,6 +1,6 @@
 # Board Games strength benchmark
 
-The [Hidden Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents.
+The [Hidden Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents. See the [redesign results](Junqi/Results.md).
 
 The [Hidden Junqi Ultimate comparison](JunqiUltimateDefense.md) covers blocked pieces and guaranteed flag defenses.
 
