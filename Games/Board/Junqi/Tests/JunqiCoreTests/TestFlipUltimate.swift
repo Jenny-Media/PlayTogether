@@ -5,6 +5,7 @@ import XCTest
 
 final class FlipUltimateTests: XCTestCase {
     private let board = JunqiBoard(variant: .flip)
+    private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
 
     func testOnlyActiveFlipViewsCanCreatePositions() throws {
         for variant in JunqiVariant.allCases {
@@ -68,7 +69,7 @@ final class FlipUltimateTests: XCTestCase {
         XCTAssertEqual(rebuilt.view, after.view)
         XCTAssertEqual(rebuilt.outcomes, after.outcomes)
         let policy = try XCTUnwrap(FlipUltimate(view: after.view))
-        let expected = try XCTUnwrap(policy.choose())
+        let expected = try XCTUnwrap(policy.choose(budget: nominal))
         for swap in [false, true] {
             if swap { cards.swapAt(0, 1) }
             var game = JunqiGame(variant: .flip, startingSeat: 0, deck: cards)
@@ -76,7 +77,7 @@ final class FlipUltimateTests: XCTestCase {
             XCTAssertTrue(game.play(.flip(25), by: 1))
             XCTAssertTrue(game.play(trade, by: 0))
             XCTAssertEqual(game.view(for: 1), after.view)
-            XCTAssertEqual(FlipUltimate(view: game.view(for: 1))?.choose(), expected)
+            XCTAssertEqual(FlipUltimate(view: game.view(for: 1))?.choose(budget: nominal), expected)
         }
     }
 
@@ -113,22 +114,23 @@ final class FlipUltimateTests: XCTestCase {
     func testOpeningComparesUnknownCardsBeforeCommittingAReveal() throws {
         let view = JunqiGame(variant: .flip).view(for: 0)
         let policy = try XCTUnwrap(FlipUltimate(view: view))
-        let initial = try XCTUnwrap(policy.choose(stopAfter: 0))
+        let initial = try XCTUnwrap(policy.choose(budget: nominal, stopAfter: 0))
         XCTAssertEqual(initial.revealBranches, 50 * 24)
         XCTAssertEqual(initial.transitions, initial.revealBranches)
         XCTAssertEqual(initial.completedDepth, 0)
-        let partial = try XCTUnwrap(policy.choose(stopAfter: initial.transitions + 23))
+        let partial = try XCTUnwrap(policy.choose(budget: nominal, stopAfter: initial.transitions + 23))
         XCTAssertEqual(partial.transitions, initial.transitions + 23)
         XCTAssertEqual(partial.completedDepth, 0)
         XCTAssertEqual(partial.move, initial.move)
-        let full = try XCTUnwrap(policy.choose())
+        let full = try XCTUnwrap(policy.choose(budget: nominal))
         XCTAssertEqual(full.completedDepth, 2)
         XCTAssertEqual(full.revealBranches, initial.revealBranches)
-        XCTAssertEqual(policy.choose(), full)
-        let interrupted = try XCTUnwrap(policy.choose(stopAfter: full.transitions - 1))
+        XCTAssertEqual(policy.choose(budget: nominal), full)
+        let interrupted = try XCTUnwrap(policy.choose(budget: nominal, stopAfter: full.transitions - 1))
         XCTAssertEqual(interrupted.completedDepth, 1)
-        let critical = PracticeBudget(thermalState: .critical, lowPower: false)
-        XCTAssertEqual(policy.choose(budget: critical), initial)
+        for heat in [ProcessInfo.ThermalState.serious, .critical] {
+            XCTAssertEqual(policy.choose(budget: PracticeBudget(thermalState: heat, lowPower: false)), initial)
+        }
     }
 
     func testRaceWeighsASingleBadDrawAgainstTheOnlyImmediateApproach() throws {
@@ -137,13 +139,85 @@ final class FlipUltimateTests: XCTestCase {
             root = try XCTUnwrap(root.playing(.flip(p), revealing: JunqiPiece(owner: 1, rank: rank)))
         }
         let policy = try XCTUnwrap(FlipUltimate(view: root.view))
-        let action = try XCTUnwrap(policy.choose()?.move)
+        let action = try XCTUnwrap(policy.choose(budget: nominal)?.move)
         XCTAssertEqual(action, .flip(5))
         let bad = try XCTUnwrap(root.playing(action, revealing: JunqiPiece(owner: 0, rank: .flag)))
         XCTAssertEqual(bad.playing(.move(from: 10, to: 5))?.view.result, .win(1))
         let good = try XCTUnwrap(root.playing(action, revealing: JunqiPiece(owner: 0, rank: .army)))
         let after = try XCTUnwrap(good.playing(.move(from: 10, to: 5)))
         XCTAssertEqual(after.playing(.move(from: 5, to: 0))?.view.result, .win(0))
+    }
+
+    func testLastThreePliesPreserveADrawWhenTheCommanderCanStopEveryAttacker() throws {
+        var root = try XCTUnwrap(FlipPosition(view: JunqiGame(variant: .flip).view(for: 0)))
+        let shown: [(Int, Int, JunqiRank)] = [
+            (0, 0, .flag), (10, 0, .commander), (34, 1, .army), (15, 0, .army), (29, 0, .division)
+        ]
+        for (point, owner, rank) in shown {
+            root = try XCTUnwrap(root.playing(.flip(point), revealing: JunqiPiece(owner: owner, rank: rank)))
+        }
+        for _ in 0..<58 {
+            for (from, to) in [(34, 38), (15, 11), (38, 34), (11, 15)] {
+                root = try XCTUnwrap(root.playing(.move(from: from, to: to)))
+            }
+        }
+        XCTAssertEqual(root.view.moveCount, 237)
+        var losses = 0
+        for outcome in root.outcomes {
+            let after = try XCTUnwrap(root.playing(.flip(5), revealing: outcome.piece))
+            let defense = outcome.piece.owner == 1 ? JunqiMove.move(from: 10, to: 5) : .move(from: 15, to: 11)
+            let end = try XCTUnwrap(after.playing(defense))
+            if end.view.result == .win(0) {
+                losses += outcome.copies
+            } else {
+                // At least two cards remain, so only a flag capture could win now.
+                XCTAssertNil(end.view.result)
+                XCTAssertFalse(end.moves.contains { move in
+                    if case .move(_, 0) = move { return true }
+                    return false
+                })
+            }
+        }
+        XCTAssertEqual(losses, 1)
+        let policy = try XCTUnwrap(FlipUltimate(view: root.view))
+        for heat in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
+            for cutoff in [0, Int.max] {
+                let budget = PracticeBudget(thermalState: heat, lowPower: false)
+                let action = try XCTUnwrap(policy.choose(budget: budget, stopAfter: cutoff)?.move)
+                // The only possible loss on the opponent's turn is capturing
+                // our newly uncovered flag. Even that draw must be safe.
+                var card: JunqiPiece?
+                if case .flip = action { card = JunqiPiece(owner: 1, rank: .flag) }
+                let child = try XCTUnwrap(root.playing(action, revealing: card))
+                for move in child.moves {
+                    guard case .move = move else { continue }
+                    XCTAssertNotEqual(try XCTUnwrap(child.playing(move)).view.result, .win(0))
+                }
+            }
+        }
+    }
+
+    func testMandatoryPassCanExhaustEvenTheNominalAllowance() throws {
+        var mobile = (0...1).map { _ in Array(JunqiRank.armySet.filter(\.mobile).reversed()) }
+        let points = board.home(for: 0) + board.home(for: 1)
+        let deck = points.map { point -> JunqiPiece in
+            let owner = point % 2
+            let rank: JunqiRank
+            switch point {
+            case 1, 58: rank = .flag
+            case 0, 2, 6, 57, 59, 53: rank = .mine
+            default: rank = mobile[owner].removeLast()
+            }
+            return JunqiPiece(owner: owner, rank: rank)
+        }
+        var game = JunqiGame(variant: .flip, startingSeat: 0, deck: deck)
+        for point in points { XCTAssertTrue(game.play(.flip(point), by: try XCTUnwrap(game.turn))) }
+        let policy = try XCTUnwrap(FlipUltimate(view: game.view(for: 0)))
+        let initial = try XCTUnwrap(policy.choose(budget: nominal, stopAfter: 0))
+        XCTAssertGreaterThan(initial.transitions, 4_800)
+        XCTAssertEqual(initial.completedDepth, 0)
+        XCTAssertEqual(policy.choose(budget: nominal), initial)
+        XCTAssertEqual(policy.choose(budget: PracticeBudget(thermalState: .critical, lowPower: false)), initial)
     }
 
     func testExpiredDeadlineKeepsAFlagDefenseAndCancellationReturnsNothing() async throws {

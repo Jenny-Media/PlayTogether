@@ -22,11 +22,13 @@ weights nor an external engine are needed for Flip.
   every reply, including the last possible reveal.
 - Prefer a safe move. One deliberate exception applies when only the
   enemy flag is visible, a friendly mobile card remains, at least four
-  cards are covered and more than two plies remain. A reveal on a direct
+  cards are covered and the move limit lies beyond the flag search
+  horizon (one move plus six reply plies). A reveal on a direct
   ordinary attack route can risk exposing our own flag as the single
   losing draw. Its probability counts against the move. The player still
   gets a reply after a favorable draw. We never apply this exception to
-  an attack on our exposed flag.
+  an attack on our exposed flag. Within the horizon, omit root positional
+  bonuses and repetition costs even for the initial fallback.
 - Favor stations covered by friendly pieces. Penalize nearby unguarded
   stations and open approaches through camps. After the initial pass,
   compare up to four reveal sites and all remaining visible moves at
@@ -42,9 +44,10 @@ weights nor an external engine are needed for Flip.
 - A completed iteration replaces the previous choice. An interruption
   during refinement keeps the last complete choice. Task cancellation
   discards the answer. The mandatory root pass runs even if the budget
-  has expired. The normal 4,800 transition limit includes that work and
-  is reduced in low power and heat. The mandatory pass alone can exceed
-  the reduced work allowance.
+  has expired. Refinement starts only if the mandatory pass leaves room
+  in the 4,800-transition allowance, reduced in low power and heat.
+  Even at nominal power the mandatory pass itself can exceed that
+  allowance. A fully revealed test board required 6,026 transitions.
 
 ## Development
 

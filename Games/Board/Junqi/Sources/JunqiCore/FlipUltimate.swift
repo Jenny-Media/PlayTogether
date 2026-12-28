@@ -19,8 +19,9 @@ struct FlipUltimate {
         self.seat = seat
     }
 
-    /// The bounded root pass supplies a safe choice even on an expired
-    /// budget. The optional cutoff applies to refinement after that pass.
+    /// Always complete the root pass unless cancelled. Both work limits
+    /// apply to refinement, charging the root pass against the allowance
+    /// even when it has already exhausted the nominal budget.
     func choose(budget: PracticeBudget = PracticeBudget(), stopAfter: Int = .max) -> Decision? {
         var search = Search(root: root, seat: seat, budget: budget, stopAfter: stopAfter)
         guard let move = search.run(), !Task.isCancelled else { return nil }
@@ -241,23 +242,30 @@ struct FlipUltimate {
 
         mutating func run() -> JunqiMove? {
             var options = [Candidate]()
-            let pressure = control()
+            let cells = root.view.pieces
+            let enemyFlag = cells.contains(JunqiPiece(owner: 1 - seat, rank: .flag))
+            let ownFlag = cells.contains(JunqiPiece(owner: seat, rank: .flag))
+            // Before either flag is known, further flips rapidly change
+            // the plan. Spend the deeper budget on an actual flag race.
+            let horizon = (enemyFlag || ownFlag) ? 6 : 2
+            let left = 2 * JunqiSimulator.movesPerSeat - root.view.moveCount
+            // When the search can reach scoring, preserve the safest
+            // draw and never add positional bonuses to terminal scores.
+            // Apply this to the fallback before the first iteration too.
+            let finishing = left <= 1 + horizon
+            let pressure = finishing ? [] : control()
             for move in root.moves {
-                guard let option = assess(move, cost: rootCost(move, control: pressure)) else { return nil }
+                let cost = finishing ? 0 : rootCost(move, control: pressure)
+                guard let option = assess(move, cost: cost) else { return nil }
                 if option.wins == max(1, root.count) { return move }
                 options.append(option)
             }
             preparing = false
             guard let least = options.map(\.losses).min() else { return nil }
-            let left = 2 * JunqiSimulator.movesPerSeat - root.view.moveCount
             // Only a direct attack on a known flag can justify risking
             // our own flag as the one bad draw. Its actual probability
             // is included in both the initial and refined expectations.
-            // Never trade a certain draw at the limit for that risk.
-            let cells = root.view.pieces
-            let enemyFlag = cells.contains(JunqiPiece(owner: 1 - seat, rank: .flag))
-            let ownFlag = cells.contains(JunqiPiece(owner: seat, rank: .flag))
-            let canRace = left > 2 && root.count >= 4 && enemyFlag && !ownFlag &&
+            let canRace = !finishing && root.count >= 4 && enemyFlag && !ownFlag &&
                 root.outcomes.contains { $0.piece.owner == seat && $0.piece.rank?.mobile == true }
             options.removeAll { item in
                 if canRace, case let .flip(p) = item.move, pressure[p] > 0, item.losses == 1 { return false }
@@ -279,9 +287,7 @@ struct FlipUltimate {
                 if item.reveal { sites += 1; return sites > 4 }
                 return false
             }
-            // Before either flag is known, further flips rapidly change
-            // the plan. Spend the deeper budget on an actual flag race.
-            for depth in 1...((enemyFlag || ownFlag) ? 6 : 2) {
+            for depth in 1...horizon {
                 var next = options
                 for i in options.indices {
                     guard let score = score(options[i], depth: depth) else { return choice }
