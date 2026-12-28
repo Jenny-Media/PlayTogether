@@ -99,7 +99,10 @@ targets:
   CardGamesUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    sources:
+      - path: UITests
+      - path: PurchaseTests/CardGames.storekit
+        buildPhase: resources
     dependencies:
       - target: CardGames
     settings:
@@ -139,4 +142,4 @@ schemes:
       testPlans:
         - path: CardPurchases.xctestplan
           defaultPlan: true
-      targets: [CardPurchasesTests]
+      targets: [CardPurchasesTests, CardGamesUITests]

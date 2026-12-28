@@ -136,6 +136,26 @@ Debug UI tests with `--isolated-practice` keep guest seat history under
 the run ID in temporary storage. Use the same `CARDS_HOST_TEST` UUID
 across launches of one test.
 
+### Purchase regression tests
+
+Run the `CardGamesPurchases` scheme with the `CardPurchases` plan. It runs
+the purchase unit tests and only `CardPurchaseFlowTests` from the UI target.
+The regular `CardGames` plan excludes this flow. The UI test checks that the
+app receives an Xcode transaction before tapping purchase buttons. It uses
+isolated preferences, the English UI and the local US StoreKit catalog.
+
+For a reserved shared iOS simulator, use its UUID as `SIM`. Reuse the
+`.QA` suffix for the app and its matching test bundles. From the repo root,
+with the device lock held, run
+
+```bash
+xcodebuild -project Apps/CardGames/CardGames.xcodeproj \
+  -scheme CardGamesPurchases -testPlan CardPurchases \
+  -destination "platform=iOS Simulator,id=$SIM" \
+  -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+  VALIDATION_BUNDLE_SUFFIX=.QA test
+```
+
 The local StoreKit catalog mirrors the 14-day trial and US $4.99 lifetime unlock.
 A free player can start two practice hands a day. Joining, reconnecting
 and resuming a hand do not require payment. Home shows **Full access** for

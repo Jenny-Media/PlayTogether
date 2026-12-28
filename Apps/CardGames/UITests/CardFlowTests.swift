@@ -712,6 +712,32 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
     }
 
+    func testOneComputerInTheRoomEditorAndLobby() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        for (language, expected) in [("en", "2 people, 1 computer"), ("es", "2 personas, 1 computadora")] {
+            let app = launch(language, arguments: ["--ui-test-host"], hostRun: UUID())
+            app.buttons["card-choose"].tap()
+            app.buttons["game-landlord"].tap()
+            app.buttons["card-create"].tap()
+            let edit = app.buttons["card-edit-room"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            edit.tap()
+            let people = app.segmentedControls["card-people"]
+            XCTAssertTrue(people.waitForExistence(timeout: 4))
+            people.buttons.firstMatch.tap()
+            let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", expected)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 4))
+            capture("one-computer-" + language)
+            app.buttons["card-apply-room"].tap()
+            XCTAssertTrue(people.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("The local host entitlement fixture requires a Debug simulator build")
+        #endif
+    }
+
     func testHostRecoveryAcrossRelaunchAndIsolatedRuns() throws {
         let run = UUID()
         let app = try launchHost(run)

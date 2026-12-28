@@ -26,6 +26,15 @@
         "name": "CardPurchasesTests"
       },
       "parallelizable": false
+    },
+    {
+      "selectedTests": ["CardPurchaseFlowTests"],
+      "target": {
+        "containerPath": "container:CardGames.xcodeproj",
+        "identifier": "DD0C68791DFF6CABADADC9F8",
+        "name": "CardGamesUITests"
+      },
+      "parallelizable": false
     }
   ],
   "version": 1

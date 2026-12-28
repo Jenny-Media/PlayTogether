@@ -360,8 +360,36 @@
     },
     "%@ · %lld 位牌友，%lld 位电脑": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld people, %lld computers" } },
-        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %lld computadoras" } },
+        "en": {
+          "stringUnit": { "state": "translated", "value": "%@ · %lld people, %#@computers@" },
+          "substitutions": {
+            "computers": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%arg computer" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%arg computers" } }
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %#@computers@" },
+          "substitutions": {
+            "computers": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%arg computadora" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%arg computadoras" } }
+                }
+              }
+            }
+          }
+        },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友，%lld 位電腦" } }
       }
     },
@@ -2488,8 +2516,36 @@
     },
     "%@ · %lld 位牌友，%lld 位电脑 · 自定义": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "%@ · %lld people, %lld computers · Custom" } },
-        "es": { "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %lld computadoras · Personalizada" } },
+        "en": {
+          "stringUnit": { "state": "translated", "value": "%@ · %lld people, %#@computers@ · Custom" },
+          "substitutions": {
+            "computers": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%arg computer" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%arg computers" } }
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "stringUnit": { "state": "translated", "value": "%@ · %lld personas, %#@computers@ · Personalizada" },
+          "substitutions": {
+            "computers": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": { "stringUnit": { "state": "translated", "value": "%arg computadora" } },
+                  "other": { "stringUnit": { "state": "translated", "value": "%arg computadoras" } }
+                }
+              }
+            }
+          }
+        },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "%@ · %lld 位牌友，%lld 位電腦 · 自訂" } }
       }
     },
