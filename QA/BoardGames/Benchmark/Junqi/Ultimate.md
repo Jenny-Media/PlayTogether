@@ -65,7 +65,8 @@ Flip Ultimate move changed relative to `229a151`. The
 [information checks](Simulator/Information.md) passed on all 18,120
 sampled deployments. The default tactical suite passed all 30 Hidden
 and 49 team and Flip positions. The Junqi and benchmark Release packages
-passed 103 and 35 tests.
+passed 104 and 35 tests, including a Flip position where entering
+a protected camp would let the opponent capture the flag by rail.
 All 24 Python checks ran with both dedicated match binaries. They cover
 background signals and a worker failure during replay validation. No
 rules or information discrepancies were observed.

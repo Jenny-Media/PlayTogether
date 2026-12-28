@@ -27,6 +27,20 @@ final class JunqiVariantTests: XCTestCase {
         XCTAssertEqual(g.computerMove(difficulty: .ultimate), .move(from: 10, to: 5))
     }
 
+    func testFlipUltimateRejectsCampAttackThatOpensRailToOwnFlag() throws {
+        var g = try revealed([(5, 0, .flag), (6, 0, .commander), (7, 1, .army), (12, 1, .flag)])
+        // 6→11 would protect the attacker and threaten 12, but clearing
+        // the railway lets the opposing army capture 5 first.
+        var trap = g
+        XCTAssertTrue(trap.play(.move(from: 6, to: 11), by: 0))
+        XCTAssertTrue(trap.play(.move(from: 7, to: 5), by: 1))
+        XCTAssertEqual(trap.result, .win(1))
+
+        let move = try XCTUnwrap(g.computerMove(difficulty: .ultimate))
+        XCTAssertTrue(g.play(move, by: 0))
+        XCTAssertFalse(g.play(.move(from: 7, to: 5), by: 1))
+    }
+
     func testFlipUltimateCounterattacksWhenNoMoveCanSaveTheFlag() throws {
         var g = try revealed([(0, 0, .flag), (5, 1, .commander), (52, 0, .army), (49, 1, .flag)])
         let move = try XCTUnwrap(g.computerMove(difficulty: .ultimate))
