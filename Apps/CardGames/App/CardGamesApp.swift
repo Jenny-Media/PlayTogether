@@ -79,8 +79,10 @@ extension CardAccess {
             if isolatedHostFixture {
                 let arguments = ProcessInfo.processInfo.arguments
                 let trial = arguments.contains("--ui-test-trial")
-                access.simulateEntitlements(trial ? .init(trialStart: Date()) : .init(lifetime: true),
-                                            trialHistory: nil, simulateCacheFailure: arguments.contains("--ui-test-cache-failure"))
+                let unverified = arguments.contains("--ui-test-unverified-lifetime")
+                access.simulateEntitlements(trial ? .init(trialStart: Date()) : .init(lifetime: !unverified),
+                                            trialHistory: nil, simulateCacheFailure: arguments.contains("--ui-test-cache-failure"),
+                                            lifetimeUnverified: unverified)
             }
             #endif
             return access

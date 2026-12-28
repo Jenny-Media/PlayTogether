@@ -23,6 +23,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
     public nonisolated static var archiveKey: String { Policy.archiveKey }
     public private(set) var license: LicenseState
     public private(set) var trialEligibility: TrialEligibility = .checking
+    public private(set) var lifetimeVerificationFailed = false
     public private(set) var archive: Archive
     public private(set) var clock: Date
     public private(set) var products: [String: Product] = [:]
@@ -221,9 +222,11 @@ public final class PlayAccess<Policy: AccessPolicy> {
         guard entitlementRevision == revision else { await refreshEntitlements(readCurrent: readCurrent); return }
         let trialGrant = Self.grant(trial, for: Self.trialID, isCurrent: current[Self.trialID] != nil)
         let fullGrant = Self.grant(lifetime, for: Self.lifetimeID, isCurrent: current[Self.lifetimeID] != nil)
+        // A failed verification never grants access, but it isn't an empty purchase history.
+        let unverified = if case .unverified = lifetime { true } else { false }
         // Keep trial history even after a refund. The original start still controls expiry.
         reconcile(LicenseState(lifetime: fullGrant != nil, trialStart: trialGrant?.originalPurchaseDate),
-                  trialHistory: trial)
+                  trialHistory: trial, lifetimeUnverified: unverified)
     }
 
     private static func grant(_ result: VerificationResult<Transaction>?, for productID: String,
@@ -237,8 +240,12 @@ public final class PlayAccess<Policy: AccessPolicy> {
         return transaction
     }
 
-    private func reconcile(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?) {
+    private func reconcile(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?,
+                           lifetimeUnverified: Bool = false) {
         entitlementRevision += 1
+        // A foreground refresh may resolve a restore warning without a second tap.
+        if lifetimeVerificationFailed, !lifetimeUnverified, message == .unverified { message = nil }
+        lifetimeVerificationFailed = lifetimeUnverified
         var refreshed = current
         let trialChanged: Bool
         switch trialHistory {
@@ -263,6 +270,12 @@ public final class PlayAccess<Policy: AccessPolicy> {
         }
         offlineCacheAvailable = vault?.write(license, trialHistory: lastVerifiedTrial) ?? true
         refreshClock(savingArchive: trialChanged)
+        // A result from an earlier restore is only valid while the same access
+        // is still verified. Don't report a fresh restore on a passive refresh.
+        if let previous = message, [.lifetimeRestored, .trialRestored, .nothingToRestore].contains(previous),
+           previous != restoreResult {
+            message = lifetimeVerificationFailed ? .unverified : nil
+        }
     }
 
     private func recordVerifiedTrial(id: UInt64, start: Date) -> Bool {
@@ -275,8 +288,8 @@ public final class PlayAccess<Policy: AccessPolicy> {
     // Support the host app’s StoreKitTest fixtures across the package boundary.
     @_spi(Testing)
     public func simulateEntitlements(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?,
-                                     simulateCacheFailure: Bool = false) {
-        reconcile(current, trialHistory: trialHistory)
+                                     simulateCacheFailure: Bool = false, lifetimeUnverified: Bool = false) {
+        reconcile(current, trialHistory: trialHistory, lifetimeUnverified: lifetimeUnverified)
         if simulateCacheFailure { offlineCacheAvailable = false }
     }
 
@@ -418,9 +431,11 @@ public final class PlayAccess<Policy: AccessPolicy> {
 
     func applyUnverifiedPurchase(productID: String, purchasedProductID: String? = nil) {
         guard Self.owns(productID), purchasedProductID == nil || purchasedProductID == productID else { return }
+        entitlementRevision += 1
         message = .unverified
-        if productID == Self.trialID {
-            entitlementRevision += 1
+        if productID == Self.lifetimeID {
+            lifetimeVerificationFailed = true
+        } else {
             if trialEligibility != .used {
                 trialEligibility = .unverified
                 message = .trialHistoryUnverified
@@ -434,8 +449,10 @@ public final class PlayAccess<Policy: AccessPolicy> {
         entitlementRevision += 1
         pending.remove(productID)
         var trialChanged = false
-        if productID == Self.lifetimeID { license.lifetime = !revoked }
-        else {
+        if productID == Self.lifetimeID {
+            lifetimeVerificationFailed = false
+            license.lifetime = !revoked
+        } else {
             trialChanged = recordVerifiedTrial(id: originalID, start: start)
             trialEligibility = .used
             license.trialStart = revoked ? nil : archive.firstTrialStart
@@ -453,6 +470,16 @@ public final class PlayAccess<Policy: AccessPolicy> {
         }
     }
 
+    private var restoreResult: Message {
+        switch tier {
+        case .lifetime: .lifetimeRestored
+        // A valid trial keeps working even if the permanent upgrade couldn't be verified.
+        case _ where lifetimeVerificationFailed: .unverified
+        case .trial: .trialRestored
+        case .free: trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
+        }
+    }
+
     func restore(syncAndRefresh: () async throws -> Void) async {
         guard !busy else { return }
         operation = .restore
@@ -460,11 +487,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
         defer { operation = nil }
         do {
             try await syncAndRefresh()
-            switch tier {
-            case .lifetime: message = .lifetimeRestored
-            case .trial: message = .trialRestored
-            case .free: message = trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
-            }
+            message = restoreResult
         } catch { message = .restoreFailed }
     }
 }

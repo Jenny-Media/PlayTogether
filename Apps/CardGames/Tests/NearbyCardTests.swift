@@ -13,7 +13,7 @@ final class NearbyCardTests: XCTestCase {
         XCTAssertEqual(all.prefix(4).map(\.id), ["landlord", "runFast", "guandan", "big-two"])
         XCTAssertEqual(all.count, Variant.allCases.count + 1)
         XCTAssertEqual(Set(all), Set(Variant.allCases.map { CardTitle($0) } + [CardTitle()]))
-        let favorites = CardFavorites("runFast,goldenFlower,big-two")
+        let favorites = CardGameOrder(favorites: "runFast,goldenFlower,big-two")
         for seats in 2...6 {
             let lists = favorites.sections(seats: seats)
             let visible = lists.favorites + lists.others
@@ -21,21 +21,59 @@ final class NearbyCardTests: XCTestCase {
             XCTAssertFalse(visible.isEmpty)
             XCTAssertEqual(visible.count, supported.count)
             XCTAssertEqual(Set(visible), Set(supported))
-            XCTAssertEqual(lists.others, supported.filter { !favorites.games.contains($0) })
+            XCTAssertEqual(lists.others, supported.filter { !favorites.favorites.contains($0) })
         }
     }
 
     func testFavoritesRoundTripAndFilteredMovePreserveHiddenPositions() {
-        var list = CardFavorites("unknown,landlord,big-two,runFast,landlord,,goldenFlower")
-        XCTAssertEqual(list.stored, "landlord,big-two,runFast,goldenFlower")
-        list.move(from: [2], to: 0, seats: 3)
-        XCTAssertEqual(list.stored, "goldenFlower,big-two,landlord,runFast")
+        var list = CardGameOrder(favorites: "unknown,landlord,big-two,runFast,landlord,,goldenFlower")
+        XCTAssertEqual(list.storedFavorites, "landlord,big-two,runFast,goldenFlower")
+        list.move(.favorites, from: [2], to: 0, seats: 3)
+        XCTAssertEqual(list.storedFavorites, "goldenFlower,big-two,landlord,runFast")
         list.toggle(CardTitle(.landlord))
         XCTAssertEqual(list.sections(seats: nil).others.first, CardTitle(.landlord))
         list.toggle(CardTitle(.landlord))
-        list.move(from: [0], to: 4, seats: nil)
-        XCTAssertEqual(list.stored, "big-two,runFast,landlord,goldenFlower")
-        XCTAssertEqual(CardFavorites(list.stored).games, list.games)
+        list.move(.favorites, from: [0], to: 4, seats: nil)
+        XCTAssertEqual(list.storedFavorites, "big-two,runFast,landlord,goldenFlower")
+        XCTAssertEqual(CardGameOrder(favorites: list.storedFavorites).favorites, list.favorites)
+    }
+
+    func testReorderingWithoutFavoritesSurvivesPinningAndAddingNewTitles() {
+        var list = CardGameOrder(order: "missing,big-two,big-two,runFast")
+        XCTAssertEqual(list.order.prefix(2).map(\.id), ["big-two", "runFast"])
+        XCTAssertEqual(list.order.count, CardTitle.all.count)
+        XCTAssertEqual(Set(list.order), Set(CardTitle.all))
+        list.move(.others, from: [2], to: 0, seats: nil)
+        XCTAssertEqual(list.order.prefix(3).map(\.id), ["landlord", "big-two", "runFast"])
+        let before = list.order
+        list.toggle(CardTitle())
+        XCTAssertEqual(list.sections(seats: nil).others, before.filter { $0 != CardTitle() })
+        list = CardGameOrder(favorites: list.storedFavorites, order: list.storedOrder)
+        list.toggle(CardTitle())
+        XCTAssertEqual(list.sections(seats: nil).others, before)
+    }
+
+    func testFilteredMovesAndResetKeepPinnedAndHiddenSlots() {
+        var list = CardGameOrder(favorites: "thirteen,landlord,big-two")
+        let original = list
+        list.move(.others, from: [1], to: 0, seats: 4)
+        XCTAssertEqual(list.order.prefix(6).map(\.id), ["landlord", "runFast", "tractor", "big-two", "thirteen", "guandan"])
+        list.move(.favorites, from: [1], to: 0, seats: 4)
+        XCTAssertEqual(list.storedFavorites, "big-two,landlord,thirteen")
+        XCTAssertEqual(CardGameOrder(favorites: list.storedFavorites, order: list.storedOrder), list)
+        list.move(.favorites, from: [1], to: 0, seats: 3)
+        list.move(.others, from: [1], to: 0, seats: 3)
+        XCTAssertEqual(list.storedFavorites, "big-two,thirteen,landlord")
+        XCTAssertEqual(list.order[1], CardTitle(.shangyou))
+        list.reset(seats: 3)
+        XCTAssertEqual(list.storedFavorites, "big-two,landlord,thirteen")
+        XCTAssertEqual(list.order[1], CardTitle(.runFast))
+        XCTAssertEqual(list.order[2], CardTitle(.tractor))
+        list.reset(seats: nil)
+        XCTAssertEqual(list.storedFavorites, "landlord,big-two,thirteen")
+        XCTAssertEqual(Set(list.favorites), Set(original.favorites))
+        XCTAssertEqual(list.storedOrder, "")
+        XCTAssertEqual(list.sections(seats: nil).others, original.sections(seats: nil).others)
     }
 
     func testCardNicknameUsesChosenLanguageOnceAndKeepsExistingNames() throws {

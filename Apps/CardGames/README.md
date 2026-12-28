@@ -18,8 +18,11 @@ and the device. The [support and privacy links](../../Sites/CardGames/README.md)
 on Home follow your chosen game language.
 
 Tap the game name to choose from ten games. Big Two is the initial choice.
-Star a game to pin it, then use **Reorder** to drag favorites into place.
-Home and the waiting room share the same favorites. The seat filter counts
+Star games to pin them. **Reorder** lets you drag games within either section,
+even with no favorites. Unstarring a game returns it to its previous place.
+Home and the waiting room share the same order. **Reset to Default Order**
+keeps the stars and the selected game. With a seat filter, dragging and
+resetting affect only the visible games. The seat filter counts
 everyone at the table, including computer players. Choosing a game under a
 filter sets that table size. Home remembers the last game and seat count.
 

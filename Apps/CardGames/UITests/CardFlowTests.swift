@@ -2,6 +2,46 @@ import XCTest
 
 @MainActor
 final class CardFlowTests: XCTestCase {
+    func testReorderAllGamesAndResetInRoomWithoutChangingSelection() throws {
+        let app = try launchHost()
+        app.buttons["card-choose"].tap()
+        let sort = app.buttons["card-sort-games"]
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        let landlord = app.buttons["game-landlord"]
+        let bigTwo = app.buttons["game-big-two"]
+        XCTAssertTrue(bigTwo.isSelected)
+        XCTAssertLessThan(landlord.frame.minY, bigTwo.frame.minY)
+        sort.tap()
+        let reset = app.buttons["card-reset-order"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 3))
+        moveGame("big-two", before: "landlord", in: app)
+        capture("cards-reorder-all")
+        sort.tap()
+        XCTAssertLessThan(bigTwo.frame.minY, landlord.frame.minY)
+        XCTAssertFalse(app.buttons["favorite-big-two"].isSelected)
+        app.buttons["favorite-runFast"].tap()
+        app.buttons["card-picker-close"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 8))
+        app.buttons["card-create"].tap()
+        app.buttons["card-edit-room"].tap()
+        app.buttons["room-game"].tap()
+        XCTAssertTrue(sort.waitForExistence(timeout: 5))
+        XCTAssertTrue(bigTwo.isSelected)
+        XCTAssertLessThan(bigTwo.frame.minY, landlord.frame.minY)
+        sort.tap()
+        reset.tap()
+        sort.tap()
+        XCTAssertLessThan(landlord.frame.minY, bigTwo.frame.minY)
+        XCTAssertTrue(app.buttons["favorite-runFast"].isSelected)
+        XCTAssertTrue(bigTwo.isSelected)
+        capture("cards-reorder-reset")
+        app.buttons["card-picker-close"].tap()
+        app.buttons["card-apply-room"].tap()
+        leavePickerTestRoom(app)
+    }
+
     func testFavoritesFilterAndSelectedSeatsPersist() throws {
         let app = try launchHost()
         app.buttons["card-choose"].tap()
@@ -11,17 +51,13 @@ final class CardFlowTests: XCTestCase {
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         app.buttons["favorite-runFast"].tap()
         app.buttons["favorite-landlord"].tap()
-        let sort = app.buttons["card-sort-favorites"]
+        let sort = app.buttons["card-sort-games"]
         XCTAssertTrue(sort.waitForExistence(timeout: 4))
         XCTAssertLessThan(runFast.frame.minY, landlord.frame.minY)
         capture("cards-favorites")
         sort.tap()
         XCTAssertFalse(app.buttons["favorite-runFast"].exists)
-        let first = app.cells.containing(.button, identifier: "game-runFast").firstMatch
-        let second = app.cells.containing(.button, identifier: "game-landlord").firstMatch
-        let handle = CGVector(dx: 0.94, dy: 0.5)
-        second.coordinate(withNormalizedOffset: handle).press(forDuration: 0.4, thenDragTo:
-            first.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.2)))
+        moveGame("landlord", before: "runFast", in: app)
         sort.tap()
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         let filter = app.segmentedControls["card-seat-filter"]
@@ -44,12 +80,33 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(sort.waitForExistence(timeout: 4))
         XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
         app.buttons["favorite-runFast"].tap()
-        XCTAssertTrue(sort.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(sort.exists)
         landlord.tap()
         XCTAssertTrue(app.buttons["card-apply-room"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.segmentedControls["card-people"].buttons.count, 2)
         app.buttons["card-apply-room"].tap()
         XCTAssertTrue(app.buttons["card-edit-room"].waitForExistence(timeout: 5))
+        leavePickerTestRoom(app)
+    }
+
+    private func moveGame(_ id: String, before other: String, in app: XCUIApplication) {
+        let source = app.cells.containing(.any, identifier: "game-" + id).firstMatch
+        let target = app.cells.containing(.any, identifier: "game-" + other).firstMatch
+        // The native reorder handle has a fixed inset, even on a wide sheet.
+        let handle = source.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -26, dy: 0))
+        let destination = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.2))
+            .withOffset(CGVector(dx: -26, dy: 0))
+        handle.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.5)
+    }
+
+    private func leavePickerTestRoom(_ app: XCUIApplication) {
+        let leave = app.buttons["card-leave-lobby"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        leave.tap()
+        app.buttons["离开"].tap()
+        XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["card-recovery"].exists)
     }
 
     func testNicknameSaveAndCancelBeforeJoining() throws {
@@ -115,6 +172,24 @@ final class CardFlowTests: XCTestCase {
             }
             app.buttons["card-settings-close"].tap()
             app.terminate()
+        }
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
+    func testUnverifiedLifetimeWarningPersistsInSettings() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-unverified-lifetime"], hostRun: UUID())
+        let warning = app.staticTexts["purchase-lifetime-warning"]
+        for _ in 0..<2 {
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(warning.waitForExistence(timeout: 5))
+            XCTAssertTrue(warning.label.contains("无法验证永久解锁"))
+            XCTAssertFalse(app.staticTexts["purchase-message"].exists)
+            XCTAssertTrue(app.buttons["purchase-restore"].isEnabled)
+            app.buttons["card-settings-close"].tap()
+            XCTAssertTrue(warning.waitForNonExistence(timeout: 4))
         }
         #else
         throw XCTSkip("The access fixtures require a Debug simulator build")

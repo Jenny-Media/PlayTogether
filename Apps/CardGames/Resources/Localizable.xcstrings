@@ -134,6 +134,13 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "家庭稱呼" } }
       }
     },
+    "恢复默认排序": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reset to Default Order" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Restablecer orden original" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "回復預設排序" } }
+      }
+    },
     "我的收藏": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Favorites" } },
@@ -1478,6 +1485,13 @@
         "en": { "stringUnit": { "state": "translated", "value": "Couldn’t read your practice game" } },
         "es": { "stringUnit": { "state": "translated", "value": "No se pudo leer la partida de práctica" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法讀取陪練存檔" } }
+      }
+    },
+    "无法验证永久解锁，请轻点「恢复购买」。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Couldn’t verify your lifetime unlock. Tap Restore Purchases." } },
+        "es": { "stringUnit": { "state": "translated", "value": "No se pudo verificar el desbloqueo permanente. Toca Restaurar compras." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "無法驗證永久解鎖，請點一下「回復購買項目」。" } }
       }
     },
     "无法验证购买记录，请尝试恢复购买。": {

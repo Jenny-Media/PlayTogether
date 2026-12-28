@@ -64,6 +64,14 @@ for(const lang of ['zh-Hans','zh-Hant','en','es']){
   })
   const file = 'copy/'+lang+'-rules.json'
   const serialized = JSON.stringify(games,null,2)+'\n'
-  if(process.argv.includes('--check')) assert.equal(read(file),serialized,'Run node sync-rules.mjs')
+  if(process.argv.includes('--check')) {
+    assert.equal(read(file),serialized,'Run node sync-rules.mjs')
+    const {faq}=JSON.parse(read('copy/'+lang+'.json'))
+    // Lifetime owners have no offer button. Settings works for every access tier.
+    assert(faq.some(([,answer])=>answer.includes(tr('设置')) && answer.includes(tr('恢复购买'))
+      && !answer.includes(tr('完整版'))),lang+' restore instructions')
+    assert(faq.some(([,answer])=>['完整版','体验中','重新获取价格'].every(key=>answer.includes(tr(key)))),
+      lang+' price retry instructions')
+  }
   else writeFileSync(file,serialized)
 }
