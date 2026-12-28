@@ -87,3 +87,17 @@ test('the host gets a planner and guests get offline setup in their language', (
     assert.ok(read('privacy/' + prefix + 'index.html').includes('Vercel Web Analytics'));
   }
 });
+
+test('support points hosts to the planner and missing tables to the localized troubleshooting steps', () => {
+  for (const [prefix, dir, lang] of [['', 'zh', 'zh-Hans'], ['zh-hant/', 'tw', 'zh-Hant'], ['en/', 'en', 'en'], ['es/', 'en', 'en']]) {
+    const support = read('support/' + prefix + 'index.html');
+    for (const [section, target] of [
+      ['table', 'tools/mahjong-game-night-planner/'],
+      ['nearby', 'guides/play-mahjong-nearby-without-internet/#missing-table'],
+    ]) {
+      const body = support.split('<section id="' + section + '">')[1].split('</section>')[0];
+      assert.ok(body.includes('hreflang="' + lang + '" href="https://jenny.media/' + dir + '/apps/' + target + '"'), prefix + section);
+      assert.equal(body.includes('(en inglés)'), prefix === 'es/');
+    }
+  }
+});
