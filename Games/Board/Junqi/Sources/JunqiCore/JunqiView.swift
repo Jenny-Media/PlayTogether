@@ -341,8 +341,14 @@ extension JunqiView {
 
 extension JunqiView {
     func teamArmies() -> [HiddenArmy]? {
-        guard seatCount == 4, let viewer, viewer == turn, !deploying else { return nil }
-        return TeamEvidence.armies(board: board, opening: opening, history: history)
+        guard seatCount == 4 else { return nil }
+        return deploymentEvidence()?.armies
+    }
+
+    func deploymentEvidence() -> DeploymentEvidence? {
+        guard variant == .hidden || variant == .teamHidden || variant == .teamOpen,
+              let viewer, viewer == turn, ready else { return nil }
+        return DeploymentEvidence(seats: seatCount, board: board, opening: opening, history: history)
     }
 }
 

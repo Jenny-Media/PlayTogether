@@ -218,8 +218,15 @@ struct Run {
 
 do {
     let args = CommandLine.arguments
+    if args.count == 2 && args[1] == "--information" {
+        var runs = [InformationRun(.hidden, firstSeed: 150_001),
+                    InformationRun(.teamHidden, firstSeed: 160_001),
+                    InformationRun(.teamOpen, firstSeed: 170_001)]
+        for i in runs.indices { try runs[i].check() }
+        exit(0)
+    }
     guard args.count == 2, let mode = JunqiVariant(rawValue: args[1]) else {
-        throw Failure("Usage: check flip|hidden|open|teamHidden|teamOpen")
+        throw Failure("Usage: check --information|flip|hidden|open|teamHidden|teamOpen")
     }
     var run = Run(mode: mode)
     try run.check()

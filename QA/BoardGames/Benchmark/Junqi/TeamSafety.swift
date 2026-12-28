@@ -26,6 +26,12 @@ func teamSafety() throws {
         guard let branch = game.view(for: game.turn).simulation(armies: armies) else {
             throw Problem("Could not reconstruct a legal team deal")
         }
+        let actor = game.view(for: game.turn)
+        var rng = DealGenerator(seed: UInt64(1_000 + start))
+        guard let sampled = HiddenInformation(view: actor)?.sample(using: &rng),
+              sampled.view(for: game.turn) == actor, sampled.legalPlays == branch.legalPlays else {
+            throw Problem("Invalid sample for \(name) at ply \(game.moveCount)")
+        }
         return (game, branch)
     }
 
@@ -119,6 +125,20 @@ func teamSafety() throws {
             }
         }
     }
+
+    // Both actual layouts correspond to this projection. The sampler must
+    // retain both hypotheses until the trade makes the location public.
+    guard let observed, let model = HiddenInformation(view: observed) else { throw Problem("No flag model") }
+    var rng = DealGenerator(seed: 252)
+    var locations = Set<Int>()
+    for _ in 0..<32 {
+        guard let world = model.sample(using: &rng), world.view(for: 2) == observed,
+              let point = world.view(for: 0).pieces.firstIndex(of: JunqiPiece(owner: 0, rank: .flag)) else {
+            throw Problem("Lost the partner's flag in a sampled deal")
+        }
+        locations.insert(point)
+    }
+    guard locations == [279, 281] else { throw Problem("Lost a possible headquarters") }
 
     // An intervening move can close the partner's route. Check every
     // response in the exposed and protected branches of the same position.
