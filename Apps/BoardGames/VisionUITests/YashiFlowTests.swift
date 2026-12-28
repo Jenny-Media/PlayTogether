@@ -353,11 +353,15 @@ import XCTest
             let point = app.buttons["go-point-\(row)-\(column)"]
             XCTAssertTrue(point.waitForExistence(timeout: 15))
             XCTAssertTrue(point.isEnabled)
+            // An edge-on SwiftUI transform can leave even visible targets with empty AX frames.
+            XCTAssertGreaterThan(point.frame.height, 0)
+            XCTAssertTrue(point.frame.midY.isFinite)
             if sector >= 0 {
                 tap("yashi-focus", in: app)
                 tap("sector-\(sector)", in: app)
                 tap("precision-\(row)-\(column)", in: app)
             } else {
+                XCTAssertTrue(point.wait(for: \.isHittable, toEqual: true, timeout: 8))
                 point.tap()
             }
             XCTAssertTrue(point.waitForExistence(timeout: 5))

@@ -71,13 +71,21 @@ struct YashiPose: Equatable {
     var pitch = 47.0
     var yaw = 0.0
     var zoom = 0.94
+    // For Go the user adjusts degrees above the desk, starting at rest.
+    var goInclination = 0.0
+
+    // A 90° SwiftUI transform collapses every accessibility row to zero height.
+    // Cant the whole Go table together so the board stays flush on all four feet.
+    static let desktopPitch = 87.0
 
     static let spectator = YashiPose(pitch: 49, yaw: 19)
 
     // A tall back rank can hide its own pawns from a low viewing angle.
     static func maximumPitch(for title: BoardTitle) -> Double { title == .chess ? 37 : 51 }
 
-    func pitch(for title: BoardTitle) -> Double { min(pitch, Self.maximumPitch(for: title)) }
+    func pitch(for title: BoardTitle) -> Double {
+        title == .go ? Self.desktopPitch - goInclination : min(pitch, Self.maximumPitch(for: title))
+    }
 
     mutating func turn() {
         yaw += 90
@@ -88,31 +96,49 @@ struct YashiPose: Equatable {
 /// Dimensions are in points relative to one common desktop. Rotation and zoom
 /// change the board, never the supporting surface, bowls or controls.
 struct YashiLayout {
+    static let gridSeparation: CGFloat = 0.5
     let extent: CGFloat
     let span: CGFloat
     let angle: Double
     let turn: Double
     let inset: CGFloat
     let bowls: Bool
+    let goban: Bool
     var deskWidth: CGFloat { extent * 1.76 }
-    var deskDepth: CGFloat { extent * 1.40 }
-    var deskCenter: CGFloat { -extent * 0.23 }
-    // The outermost corner projects at most 0.396 of the extent downward.
-    // Only the board pivots. The study furniture stays on the level desk.
-    var supportHeight: CGFloat { extent * 0.41 }
-    var bowlX: CGFloat { extent * 0.706 }
-    var bowlY: CGFloat { extent * 0.168 }
-    var bowlWidth: CGFloat { extent * 0.197 }
-    var lift: CGFloat { extent * 0.274 }
+    var deskDepth: CGFloat { extent * (goban ? 1.05 : 1.40) }
+    var deskCenter: CGFloat { -extent * (goban ? 0.10 : 0.23) }
+    // Front feet meet the desk first. At higher tilt the beveled rim
+    // becomes the lowest point. Compute support after rotating the square.
+    var supportHeight: CGFloat {
+        guard goban else { return extent * 0.41 }
+        let bearing = turn * .pi / 180
+        let width = abs(cos(bearing)) + abs(sin(bearing))
+        let tip = (YashiPose.desktopPitch - angle) * .pi / 180
+        let feet = span * (0.425 * width + 0.04) * sin(tip)
+        let rim = span * ((0.5 * width) * sin(tip) - 0.03 * cos(tip))
+        return max(feet, rim)
+    }
+    var bowlX: CGFloat { extent * (goban ? 0.563 : 0.706) }
+    var bowlY: CGFloat { extent * (goban ? 0.09 : 0.168) }
+    var bowlWidth: CGFloat { extent * (goban ? 0.253 : 0.197) }
+    var lift: CGFloat { extent * (goban ? 0.385 : 0.274) }
     // Keep the control surface in front of the desk lip, even at its center.
-    var controlDepth: CGFloat { extent * 0.81 }
-    let distance: CGFloat
+    var controlDepth: CGFloat { extent * (goban ? 0.82 : 0.81) }
+    let headerOffset: CGFloat
+    let toolOffset: CGFloat
+    var distance: CGFloat {
+        goban ? extent * 0.365 - supportHeight : -extent * (chess ? 0.013 : 0.073)
+    }
+    let chess: Bool
 
     init(_ size: CGSize, pose: YashiPose, title: BoardTitle, aspect: CGFloat, covered: Bool) {
         extent = min(max(1, size.height), max(1, size.width) * 0.564, 808)
         turn = covered ? 0 : pose.yaw
         angle = covered ? 0 : pose.pitch(for: title)
-        distance = -extent * (title == .chess ? 0.013 : 0.073)
+        goban = title == .go && !covered
+        chess = title == .chess
+        headerOffset = goban ? max(0, size.height / 2 - extent * (0.03 + 0.012 * pose.goInclination)) : 0
+        toolOffset = goban ? extent * 0.37 - size.height / 2 - 51 : -extent * 0.298
         let theta = turn * .pi / 180
         let footprint = abs(cos(theta)) + abs(sin(theta))
         let foreshortening = cos(angle * .pi / 180)
@@ -121,8 +147,11 @@ struct YashiLayout {
         let clearance = title == .chess ? 0.716 : 0.792
         let upper = min(1.043 / (1 + (footprint - 1) * 0.66),
                         1.15 / footprint, clearance / (foreshortening * footprint))
-        span = covered ? extent * 0.73 : extent * upper * pose.zoom
-        inset = span * min(aspect, 1 / aspect) * 0.096
+        // Keep even the far 19×19 corner targets in front of the window plane.
+        // Moving the whole table closer instead would clip the front controls.
+        let tableFit = goban ? min(upper, 0.82 / footprint) : upper
+        span = covered ? extent * 0.73 : extent * tableFit * pose.zoom
+        inset = span * min(aspect, 1 / aspect) * 0.096 + (goban ? Self.gridSeparation : 0)
         bowls = (title == .go || title == .gomoku) && !covered
     }
 }
@@ -162,7 +191,6 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
         GeometryReader { outer in
             let area = CGSize(width: outer.size.width, height: outer.size.height - 180)
             let layout = YashiLayout(area, pose: pose, title: title, aspect: aspect, covered: covered)
-            let unit = layout.extent
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     header()
@@ -183,6 +211,7 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 .font(.title3).frame(height: 78)
+                .offset(y: layout.headerOffset)
                 GeometryReader { proxy in
                     table(layout)
                         .offset(z: covered ? 0 : layout.lift)
@@ -217,7 +246,7 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 .font(.title3).frame(height: 86)
-                .offset(y: covered ? 0 : -unit * 0.298)
+                .offset(y: covered ? 0 : layout.toolOffset)
                 .tint(.white.opacity(0.16))
                 .offset(z: covered ? 0 : layout.controlDepth)
             }
@@ -248,8 +277,10 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                             mount.window?.isEnabled = true
                             study.gameTables.removeValue(forKey: id)
                         }
-                    YashiStand(height: layout.supportHeight)
-                        .frame(width: layout.extent, height: layout.extent)
+                    if !layout.goban || layout.supportHeight > 1 {
+                        YashiStand(height: layout.supportHeight)
+                            .frame(width: layout.extent, height: layout.extent)
+                    }
                     // Project the soft shadow onto the fixed desktop.
                     ZStack {
                         ForEach(0..<8, id: \.self) { index in
@@ -267,14 +298,14 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     if layout.bowls {
                         ForEach([false, true], id: \.self) { black in
                             let d = layout.bowlWidth
-                            YashiBowl(black: black)
+                            YashiBowl(black: black, goban: layout.goban)
                                 .frame(width: d, height: d)
                                 .offset(x: (black ? 1 : -1) * layout.bowlX, y: layout.bowlY)
                         }
                     }
                 }
                 .frame(width: layout.extent, height: layout.extent)
-                .rotation3DEffect(.degrees(90), axis: (1,0,0))
+                .rotation3DEffect(.degrees(layout.goban ? YashiPose.desktopPitch : 90), axis: (1,0,0))
                 .offset(y: layout.supportHeight)
                 .allowsHitTesting(false)
             }
@@ -297,7 +328,8 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
     }
 
     private var tilt: Binding<Double> {
-        Binding(get: { pose.pitch(for: title) }, set: { pose.pitch = $0 })
+        if title == .go { return $pose.goInclination }
+        return Binding(get: { pose.pitch(for: title) }, set: { pose.pitch = $0 })
     }
 
     private var viewTools: some View {
@@ -311,7 +343,9 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                 .accessibilityLabel(Text("棋盘大小"))
                 .accessibilityIdentifier("yashi-zoom")
             Button {
-                if title == .chess {
+                if title == .go {
+                    pose.goInclination = pose.goInclination < 12 ? 12 : pose.goInclination < 35 ? 43 : 0
+                } else if title == .chess {
                     pose.pitch = pose.pitch(for: title) >= 35 ? 27 : pose.pitch < 31 ? 32 : 37
                 } else {
                     pose.pitch = pose.pitch >= 47 ? 32 : pose.pitch < 40 ? 42 : 50
@@ -319,13 +353,13 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "angle")
-                    Text(verbatim: "\(Int(pose.pitch(for: title)))°").monospacedDigit().frame(width: 48)
+                    Text(verbatim: "\(Int(tilt.wrappedValue))°").monospacedDigit().frame(width: 48)
                 }
             }
             .accessibilityLabel(Text("棋盘倾角", tableName: "Yashi"))
-            .accessibilityValue(Text(verbatim: "\(Int(pose.pitch(for: title)))°"))
+            .accessibilityValue(Text(verbatim: "\(Int(tilt.wrappedValue))°"))
             .accessibilityIdentifier("yashi-angle")
-            Slider(value: tilt, in: 27...YashiPose.maximumPitch(for: title), step: 1) { Text("棋盘倾角", tableName: "Yashi") }
+            Slider(value: tilt, in: title == .go ? 0...45 : 27...YashiPose.maximumPitch(for: title), step: 1) { Text("棋盘倾角", tableName: "Yashi") }
                 .labelsHidden().accessibilityIdentifier("yashi-tilt")
             Button { pose.turn() } label: {
                 Label { Text("旋转棋盘", tableName: "Yashi") } icon: { Image(systemName: "rotate.right") }

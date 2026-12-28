@@ -260,8 +260,8 @@ final class YashiTests: XCTestCase {
             (.go, 1, nil), (.gomoku, 1, nil), (.chess, 1, nil), (.xiangqi, 9.6 / 10.6, nil),
             (.star, 0.875, .star), (.junqi, 1, .cross), (.junqi, 0.76, nil)
         ]
-        let layer = await YashiModelLayer.atelierLayer()
         for (title, aspect, outline) in variants {
+            let layer = await YashiModelLayer.atelierLayer(goban: title == .go)
             let layout = YashiLayout(size, pose: .spectator, title: title, aspect: aspect, covered: false)
             let margin = title == .chess ? layout.span * 0.32 / 8.64 : 0
             let interior = CGSize(width: layout.span * aspect - 2 * margin, height: layout.span - 2 * margin)
@@ -272,13 +272,67 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testGobanRestsOnFeetAndClearsBowls() {
+        for size in [CGSize(width: 780, height: 490), CGSize(width: 1510, height: 904)] {
+            for inclination in [0.0, 1, 12, 30, 43, 45] {
+                for bearing in -180...180 {
+                    let pose = YashiPose(yaw: Double(bearing), zoom: 1, goInclination: inclination)
+                    let layout = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: false)
+                    let yaw = pose.yaw * .pi / 180
+                    let tip = inclination * .pi / 180
+                    let radius = (abs(cos(yaw)) + abs(sin(yaw))) * layout.span / 2
+                    let foot = radius * 0.85 + layout.span * 0.04
+                    XCTAssertEqual(layout.angle, YashiPose.desktopPitch - inclination, accuracy: 0.001)
+                    XCTAssertEqual(layout.distance + layout.supportHeight, layout.extent * 0.365, accuracy: 0.001)
+                    XCTAssertGreaterThanOrEqual(layout.supportHeight + 0.001, foot * sin(tip))
+                    if inclination == 0 { XCTAssertEqual(layout.supportHeight, 0, accuracy: 0.001) }
+                    // The corner cell extends from the rim to 1.3 grid steps.
+                    let far = radius * (1 - 1.3 / 19.6)
+                    let pitch = layout.angle * .pi / 180
+                    let centerDepth = layout.lift + layout.inset * cos(pitch)
+                    XCTAssertGreaterThan(centerDepth - far * sin(pitch), 0)
+                    XCTAssertLessThan(centerDepth + far * sin(pitch), layout.controlDepth)
+                    XCTAssertLessThan(radius, layout.bowlX - layout.bowlWidth / 2)
+                    XCTAssertLessThan(layout.bowlX + layout.bowlWidth / 2, layout.deskWidth / 2)
+                    XCTAssertLessThan(radius + abs(layout.deskCenter), layout.deskDepth / 2)
+                    XCTAssertGreaterThan(layout.controlDepth, layout.lift + layout.deskDepth / 2 + layout.deskCenter)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testPlayingSetUsesTurnedBowlsAndGoStones() async throws {
+        let kit = await YashiAtelier.go.value
+        let set = try XCTUnwrap(kit)
+        let board = try XCTUnwrap(set.board(nil))
+        let bounds = board.visualBounds(relativeTo: board)
+        XCTAssertEqual(bounds.max.z, 0, accuracy: 0.0001)
+        XCTAssertEqual(bounds.min.z, -0.096, accuracy: 0.0001)
+        XCTAssertEqual(bounds.extents.x, 1, accuracy: 0.0001)
+        for black in [true, false] {
+            let bowl = try XCTUnwrap(set.bowl(black: black))
+            let stone = try XCTUnwrap(set.piece(.stone(black: black)))
+            XCTAssertEqual(bowl.visualBounds(relativeTo: bowl).min.z, 0, accuracy: 0.0001)
+            XCTAssertEqual(bowl.visualBounds(relativeTo: bowl).extents.x, 1, accuracy: 0.001)
+            XCTAssertEqual(stone.visualBounds(relativeTo: stone).extents.x, 0.93, accuracy: 0.001)
+            XCTAssertEqual(stone.visualBounds(relativeTo: stone).min.z, 0, accuracy: 0.001)
+            for model in [bowl, stone, board] {
+                XCTAssertTrue(model.model?.materials.allSatisfy {
+                    ($0 as? PhysicallyBasedMaterial)?.baseColor.texture != nil
+                } == true)
+            }
+        }
+    }
+
+    @MainActor
     func testTableBoundsAtAllBearings() {
         for size in [CGSize(width: 780, height: 490), CGSize(width: 1510, height: 904)] {
             for degrees in 27...51 {
                 let pitch = Double(degrees)
                 for bearing in -180...180 {
                     let pose = YashiPose(pitch: pitch, yaw: Double(bearing), zoom: 1)
-                    let layout = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: false)
+                    let layout = YashiLayout(size, pose: pose, title: .gomoku, aspect: 1, covered: false)
                     let theta = pose.yaw * .pi / 180
                     let x = layout.bowlX, y = layout.bowlY, r = layout.bowlWidth * 0.5
                     let half = layout.span * 0.5
@@ -297,7 +351,7 @@ final class YashiTests: XCTestCase {
                     XCTAssertLessThanOrEqual(layout.deskWidth, size.width)
                     var small = pose
                     small.zoom = 0.75
-                    let smaller = YashiLayout(size, pose: small, title: .go, aspect: 1, covered: false)
+                    let smaller = YashiLayout(size, pose: small, title: .gomoku, aspect: 1, covered: false)
                     XCTAssertGreaterThan(layout.span, smaller.span)
                     XCTAssertEqual(smaller.bowlX, x)
                     XCTAssertEqual(smaller.deskWidth, layout.deskWidth)
@@ -319,7 +373,7 @@ final class YashiTests: XCTestCase {
             let layout = YashiLayout(size, pose: pose, title: title, aspect: 1, covered: false)
             XCTAssertEqual(layout.bowls, title == .go || title == .gomoku)
             XCTAssertEqual(layout.turn, pose.yaw)
-            XCTAssertEqual(layout.angle, title == .chess ? 37 : pose.pitch)
+            XCTAssertEqual(layout.angle, title == .go ? YashiPose.desktopPitch : title == .chess ? 37 : pose.pitch)
         }
     }
 
@@ -413,7 +467,7 @@ final class YashiTests: XCTestCase {
 
     @MainActor
     func testBatchedStonesRoundTripAndReuse() async throws {
-        let layer = await YashiModelLayer.atelierLayer()
+        let layer = await YashiModelLayer.atelierLayer(goban: true)
         let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
         let pieces = (0..<361).map { i in
             YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)
@@ -438,7 +492,7 @@ final class YashiTests: XCTestCase {
 
     @MainActor
     func testDenseBoardUpdateCost() async {
-        let layer = await YashiModelLayer.atelierLayer()
+        let layer = await YashiModelLayer.atelierLayer(goban: true)
         let grid = BoardGrid(rows: 19, columns: 19, style: .intersections, size: size)
         let stones = (0..<361).map { i in
             YashiPiece(.stone(black: i.isMultiple(of: 2)), grid.center(.init(row: i / 19, column: i % 19)), grid.step)

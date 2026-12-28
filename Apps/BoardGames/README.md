@@ -90,8 +90,13 @@ textures. CaseIcons.png supplies the small illustrated selector icons. All
 four resources belong to the spatial target only. The six hinged display cases and
 the reusable game models are authored in [Blender](Artwork/Casework/README.md).
 Home keeps a level desk and displays the selected case at an incline.
-During play, the board pivots on a central stand independently of the level desk and bowls. RealityKit
-also draws the bowls and nearby study geometry.
+During Go play, the board starts flush with the tabletop on four feet.
+The desk and board share a 3° slope relative to a horizontal window plane
+so that the projected accessibility targets retain height. The angle
+control tilts the board 0–45° above the desk. A stand appears as the board
+rises. The other five boards keep their original inclined stands.
+RealityKit draws the bowls and nearby study geometry. Go on iPhone and
+iPad uses overhead renders of the same set, with the existing touch controls.
 SwiftUI draws the markings, actions, projected move feedback and hit targets.
 The window carries a compact walnut stand. In the study a single visible
 match extends the stand into a desk using the window’s transform. The local

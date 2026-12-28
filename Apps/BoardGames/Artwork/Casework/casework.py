@@ -6,6 +6,7 @@ Run with Blender's bpy module from an empty working directory. See README.
 import argparse
 import math
 import random
+import sys
 import zipfile
 from math import cos, pi, sin
 from pathlib import Path
@@ -22,17 +23,22 @@ titles = {
     "star": "跳棋",
     "junqi": "军棋",
 }
-parser.add_argument("game", choices=list(titles) + ["pieces"])
+parser.add_argument("game", choices=list(titles) + ["pieces", "go-table"])
 parser.add_argument("--art", type=Path, help="loft.png and lake.png for an optional Cycles comparison")
 parser.add_argument("--width", type=int, default=2048)
 parser.add_argument("--threads", type=int, default=8)
 parser.add_argument("--render", choices=["pass", "study", "both"])
+parser.add_argument("--mobile", action="store_true", help="Render the Go playing surface and transparent stones")
 parser.add_argument("--save", action="store_true")
 parser.add_argument("--size", type=int, default=2048)
 parser.add_argument("--samples", type=int, default=13)
 opt = parser.parse_args()
+if opt.mobile and (opt.game != "go-table" or opt.render):
+    parser.error("--mobile is a separate go-table pass")
+if opt.game == "go-table" and opt.render and not opt.art:
+    parser.error("Go comparison renders require an --art directory")
 SINGLE_LID = opt.game != "chess"
-tag = dict(
+tag = "GoTable" if opt.game == "go-table" else dict(
     pieces="BoardAtelier",
     go="JuniperGo",
     chess="RegentChess",
@@ -573,13 +579,14 @@ def frame():
             dot("Case", gold, (edge * 107, -299, 81), 4, 0.43, spin(pi / 2))
 
 
-def go_set():
+def go_set(separate=False):
     import json
 
     from mathutils import Quaternion
 
     data = json.loads((Path(__file__).parent / "pour-716.json").read_text())
     for sign in (-1, 1):
+        part = ("GoSlateBowl" if sign < 0 else "GoShellBowl") if separate else "Set"
         x = sign * 222
         # Turned walnut bowls with a slim foot and an unslipped lip.
         profile = [
@@ -612,10 +619,10 @@ def go_set():
             (168, 218),
             (166, 215),
         ] + [tuple(q) for q in data["bowl"]]
-        turn("Set", bowls, (x, 0, 0), profile, 96)
+        turn(part, bowls, (x, 0, 0), profile, 96)
         for r, z in [(195.3, 197.2), (193.5, 200.4), (121, 54)]:
             turn(
-                "Set",
+                part,
                 lip,
                 (x, 0, 0),
                 [(r - 0.9, z - 1), (r + 0.6, z - 0.3), (r + 0.6, z + 0.25), (r - 0.9, z + 1)],
@@ -647,13 +654,17 @@ def go_set():
             (4, 11.65),
             (0.015, 11.8),
         ]
+        part = ("GoSlateBowl" if sign < 0 else "GoShellBowl") if separate else "Set"
+        if separate:
+            # Use the complete biconvex profile for the playing pieces.
+            turn("GoSlate" if sign < 0 else "GoShell", mat, (0, 0, 11.8), profile, 48, density=2)
         placed = [row for row in data["poses"] if row[0] == sign]
         assert len(placed) == (181 if sign < 0 else 180)
         for _, pos, q in placed:
             exposed = pos[2] > 169
             visibleProfile = profile[::2] if exposed else [profile[i] for i in (0, 5, 10, 15, 20)]
             turn(
-                "Set",
+                part,
                 mat,
                 pos,
                 visibleProfile,
@@ -1257,7 +1268,8 @@ def assemble():
         for ob in group:
             ob.select_set(True)
         bpy.context.view_layer.objects.active = group[0]
-        bpy.ops.object.join()
+        if len(group) > 1:
+            bpy.ops.object.join()
         joined = bpy.context.object
         joined.name = part
         joined.data.name = part + "Woodwork"
@@ -1313,6 +1325,8 @@ def package(groups):
         if opt.game == "pieces":
             ob.scale = (1, 1, 1)
             normalize(ob)
+        if opt.game == "go-table":
+            ob.scale = (1, 1, 1)
         ob.location = (0, 0, 0)
         ob.rotation_euler = (0, 0, 0)
     bpy.context.view_layer.update()
@@ -1855,7 +1869,11 @@ def normalize(ob):
     ob.data.transform(Matrix.Diagonal((*scales, 1)))
 
 
-if opt.game == "pieces":
+if opt.game == "go-table":
+    from go_table import build
+
+    build(sys.modules[__name__])
+elif opt.game == "pieces":
     if opt.render:
         parser.error("Tray renders require a game title")
     kit()
@@ -1865,7 +1883,11 @@ else:
     frame()
     displays[opt.game]()
 lights()
-if opt.render:
+if opt.game == "go-table" and (opt.render or opt.mobile):
+    from go_table import render_go
+
+    render_go(sys.modules[__name__], assemble())
+elif opt.render:
     if SINGLE_LID:
         ornament()
     render()
@@ -1873,6 +1895,10 @@ else:
     groups = assemble()
     if opt.game == "pieces":
         spread(groups)
+    if opt.game == "go-table":
+        from go_table import arrange
+
+        arrange(groups)
     package(groups)
     with zipfile.ZipFile(out / "Art" / f"{tag}.usdz") as bundle:
         if bundle.read("textures/" + tag + ".png") != (out / f"{tag}.png").read_bytes():

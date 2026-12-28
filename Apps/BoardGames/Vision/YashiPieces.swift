@@ -217,15 +217,21 @@ struct YashiPiece: Equatable {
 /// Meshes have a common Z-up grid space. Each board owns its entities and light
 /// receivers. Only immutable meshes and materials are shared between windows.
 @MainActor struct YashiAtelier {
-    static let shared = Task<YashiAtelier?, Never> { @MainActor in
-        let light = YashiCase.studioLight
-        guard let url = Bundle.main.url(forResource: "BoardAtelier", withExtension: "usdz"),
-              let library = try? await Entity(contentsOf: url) else { return nil }
-        YashiCase.tuneFinish(library)
-        return YashiAtelier(library: library, light: await light.value)
+    static let shared = load("BoardAtelier")
+    static let go = load("GoTable")
+
+    private static func load(_ name: String) -> Task<YashiAtelier?, Never> {
+        Task { @MainActor in
+            let light = YashiCase.studioLight
+            guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+                  let library = try? await Entity(contentsOf: url) else { return nil }
+            YashiCase.tuneFinish(library)
+            return YashiAtelier(library: library, goban: name == "GoTable", light: await light.value)
+        }
     }
 
     private let library: Entity
+    let goban: Bool
     let light: EnvironmentResource?
 
     private func prototype(_ name: String) -> ModelEntity? {
@@ -246,16 +252,23 @@ struct YashiPiece: Equatable {
     }
 
     func board(_ outline: YashiOutline?) -> ModelEntity? {
-        switch outline {
+        if goban { return prototype("Goban") }
+        return switch outline {
         case .star: prototype("StarBoard")
         case .cross: prototype("CrossBoard")
         case nil: prototype("SquareBoard")
         }
     }
 
+    func bowl(black: Bool) -> ModelEntity? {
+        prototype(black ? "GoSlateBowl" : "GoShellBowl")
+    }
+
     func piece(_ kind: YashiPiece.Kind) -> ModelEntity? {
         switch kind {
-        case .stone(let black): return prototype(black ? "Slate" : "ShellStone")
+        case .stone(let black):
+            if goban { return prototype(black ? "GoSlate" : "GoShell") }
+            return prototype(black ? "Slate" : "ShellStone")
         case .disk: return prototype("PearDisk")
         case .tile(let seat): return prototype(seat.map { "Block\($0)" } ?? "Concealed")
         case .marble(let seat): return prototype("Marble\(seat)")
@@ -282,6 +295,7 @@ extension EnvironmentValues {
 /// contributes depth without creating a second set of gestures or AX elements.
 struct YashiRelief: View {
     let pieces: [YashiPiece]
+    var goban = false
     var margin: CGFloat = 0
     var outline: YashiOutline?
     @Environment(\.physicalMetrics) private var metrics
@@ -290,7 +304,7 @@ struct YashiRelief: View {
         GeometryReader { proxy in
             YashiContactShadows(pieces: pieces)
             RealityView { content in
-                let layer = await YashiModelLayer.atelierLayer()
+                let layer = await YashiModelLayer.atelierLayer(goban: goban)
                 content.add(layer)
                 content.add(YashiCraft.windowLight())
             } update: { content in
@@ -302,6 +316,19 @@ struct YashiRelief: View {
                 // the miniature's rotation and distort the point scale.
                 layer.scale = .init(repeating: Float(metrics.convert(CGFloat(1), to: .meters)))
                 layer.display(pieces, in: size, margin: margin, outline: outline)
+            } placeholder: {
+                // Keep a restored position legible while the model library loads.
+                if goban {
+                    ForEach(pieces.indices, id: \.self) { i in
+                        let piece = pieces[i]
+                        if case .stone(let black) = piece.kind {
+                            Image(black ? "GoSlate" : "GoShell").resizable()
+                                .frame(width: piece.size.width * 0.93, height: piece.size.width * 0.93)
+                                .opacity(piece.ghost ? 0.48 : 1)
+                                .position(piece.center)
+                        }
+                    }
+                }
             }
         }
         .allowsHitTesting(false)
@@ -312,9 +339,9 @@ struct YashiRelief: View {
 @MainActor final class YashiModelLayer: Entity {
     private var kit: YashiAtelier?
 
-    static func atelierLayer() async -> YashiModelLayer {
+    static func atelierLayer(goban: Bool = false) async -> YashiModelLayer {
         let layer = YashiModelLayer()
-        layer.kit = await YashiAtelier.shared.value
+        layer.kit = await (goban ? YashiAtelier.go : YashiAtelier.shared).value
         if let light = layer.kit?.light {
             var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
             studio.inheritsRotation = false
@@ -359,8 +386,14 @@ struct YashiRelief: View {
             addChild(board)
             cut = outline
         }
-        slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
-                      Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
+        if kit?.goban == true {
+            slab?.scale = SIMD3(repeating: Float(size.width))
+            // Leave a thin separation between the solid wood and the live grid.
+            slab?.position.z = -Float(YashiLayout.gridSeparation)
+        } else {
+            slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
+                          Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
+        }
         for model in dense.values { model.removeFromParent() }
         dense.removeAll(keepingCapacity: true)
         var groups = [Bool: [Transform]]()

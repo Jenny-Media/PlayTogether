@@ -202,6 +202,7 @@ import SwiftUI
 /// This is separate from the input surface, including when the board is magnified.
 struct YashiBowl: View {
     let black: Bool
+    var goban = false
     @Environment(\.physicalMetrics) private var metrics
 
     var body: some View {
@@ -216,7 +217,20 @@ struct YashiBowl: View {
                     .offset(x: width * 0.052, y: width * 0.056)
                     .offset(z: 1.8)
                 RealityView { content in
-                    content.add(YashiCraft.bowl(black: black))
+                    if goban, let kit = await YashiAtelier.go.value, let bowl = kit.bowl(black: black) {
+                        if let light = kit.light {
+                            let source = Entity()
+                            var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
+                            studio.inheritsRotation = false
+                            source.components.set(studio)
+                            content.add(source)
+                            bowl.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0.055))
+                            bowl.components.set(ImageBasedLightReceiverComponent(imageBasedLight: source))
+                        }
+                        content.add(bowl)
+                    } else {
+                        content.add(YashiCraft.bowl(black: black))
+                    }
                     content.add(YashiCraft.windowLight())
                 } update: { content in
                     let scale = Float(metrics.convert(width, to: .meters))

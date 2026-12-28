@@ -1,6 +1,6 @@
 # 雅室 · Vision Pro cases and game boards
 
-Home uses six hinged cases. RealityKit applies the localized title and lighting, then animates the hinge independently for each window. The playing surface and live pieces use BoardAtelier.usdz. Only the BoardGamesVision target bundles these resources.
+Home uses six hinged cases. RealityKit applies the localized title and lighting, then animates the hinge independently for each window. Go uses GoTable.usdz. The other five games use BoardAtelier.usdz. Only the BoardGamesVision target bundles these resources.
 
 | Game | Home asset | Contents |
 | --- | --- | --- |
@@ -43,3 +43,25 @@ BoardAtelier uses three extruded profiles and 28 reusable, grid-relative models.
 To experiment with a different pour, run `.venv/bin/python "$source_dir/settle.py" 716` from the scratch directory. It records frame 120 of Blender’s rigid-body simulation to pour-716.json there. The export reads the file next to casework.py. Keep the approved pose until a new one has been visually reviewed.
 
 Run YashiTests and YashiFlowTests after replacing the assets. Inspect all six cases and boards in passthrough and 雅室, including the closed pose, game changes, localized titles, and reflections on dark pieces. Use a physical headset to judge stereo depth and comfort.
+
+
+## Go tabletop
+
+Use the same scratch directory and environment as above. The first command creates
+the native models. The second makes transparent overhead images for the shared Go
+view. The last command only produces review renders with the 13×13 simulator position.
+
+```sh
+.venv/bin/python "$source_dir/casework.py" go-table --size 2048 --samples 9
+usdchecker Art/GoTable.usdz
+.venv/bin/python "$source_dir/casework.py" go-table --mobile --width 1536 --samples 20
+.venv/bin/python "$source_dir/casework.py" go-table --render both --art /path/to/plates --width 2112 --samples 24 --save
+```
+
+Copy GoTable.usdz into Vision and the three GoKaya, GoSlate and GoShell PNGs into
+their matching image sets under Resources/Assets.xcassets. The board is one unit
+wide, with the playing surface at Z = 0 and four feet at Z = −0.096. Each bowl is
+one unit wide with its foot at the origin. GoSlate and GoShell span 0.93 of one
+intersection spacing. Never bake a grid, marks or a position into these resources.
+The simulator, mobile UI test and preview share a 30-move position. Changes to that
+fixture should update YashiCapture.swift, GoFlowTests.swift and go_table.py together.

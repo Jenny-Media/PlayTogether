@@ -76,7 +76,7 @@ struct YashiPrecision: View {
         switch position {
         case .go(let game):
             let n = game.board.size.rawValue
-            YashiRegionView(region: .init(side: n, sector: sector, flipped: flipped), enabled: enabled,
+            YashiRegionView(region: .init(side: n, sector: sector, flipped: flipped), enabled: enabled, goban: true,
                             marked: { game.board.dead.contains($0.row * n + $0.column) }) { p in
                 game.board.stones[p.row * n + p.column].map { $0 == .black }
             } legal: { p in
@@ -102,6 +102,7 @@ struct YashiPrecision: View {
 private struct YashiRegionView: View {
     let region: YashiRegion
     let enabled: Bool
+    var goban = false
     var marked: (BoardPoint) -> Bool = { _ in false }
     let black: (BoardPoint) -> Bool?
     let legal: (BoardPoint) -> Bool
@@ -120,9 +121,10 @@ private struct YashiRegionView: View {
                 return YashiPiece(.stone(black: dark), center, grid.step, ghost: marked(region.point(at: index)))
             }
             ZStack {
-                YashiGrain(radius: grid.step * 0.18)
+                if goban { GoWood() }
+                else { YashiGrain(radius: grid.step * 0.18) }
                 lines(grid).allowsHitTesting(false).accessibilityHidden(true)
-                YashiRelief(pieces: pieces)
+                YashiRelief(pieces: pieces, goban: goban)
                 ForEach(indices, id: \.self) { i in
                     let p = region.point(at: i)
                     let local = BoardPoint(row: i / n, column: i % n)
