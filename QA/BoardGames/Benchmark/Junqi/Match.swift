@@ -15,12 +15,36 @@ struct DealGenerator: RandomNumberGenerator {
     }
 }
 
+/// Present only in the prototype build. Track every candidate decision,
+/// including incomplete searches, without passing host state to the AI.
+struct SearchLog: Encodable {
+    let reference = MatchBuild.reference
+    var completedDeals = [Int]()
+    var transitions = [Int]()
+    var flagCaptures = 0
+    var fallbacks = 0
+
+    mutating func record(_ choice: TeamHiddenUltimate.Decision, in view: JunqiView) {
+        completedDeals.append(choice.completedDeals)
+        transitions.append(choice.transitions)
+        if choice.completedDeals == 0 {
+            if case let .move(_, to) = choice.move, let owner = view.pieces[to]?.owner,
+               view.flagCandidates()[owner] == [to] {
+                flagCaptures += 1
+            } else {
+                fallbacks += 1
+            }
+        }
+    }
+}
+
 struct Match: Encodable {
     let seed, seat: Int
     let opponent: BoardDifficulty
     let game: JunqiGame
     let points: Double
     let nanos: [UInt64]
+    let prototype: SearchLog?
 
     init(seed: Int, seat: Int, opponent: BoardDifficulty, variant: JunqiVariant) throws {
         self.seed = seed
@@ -37,18 +61,33 @@ struct Match: Encodable {
         // coordinates after deployment. Neither engine receives the host.
         var old = try JSONDecoder().decode(FrozenJunqi.JunqiGame.self, from: JSONEncoder().encode(host))
         var times = [UInt64]()
+        var log = SearchLog()
         while let s = host.turn {
             guard old.turn == s else { throw Problem("Turn disagreement") }
             let action: JunqiMove
             let reference: FrozenJunqi.JunqiMove
             if s % 2 == seat {
                 let start = DispatchTime.now().uptimeNanoseconds
-                guard let choice = host.view(for: s).computerMove(difficulty: .ultimate) else {
-                    throw Problem("No candidate move")
+                let actor = host.view(for: s)
+                if MatchBuild.prototype {
+                    // A separate stream per public ply, identical against
+                    // both opponents and independent of the deal generator.
+                    var search = DealGenerator(seed: 0x5445_414D_0000_0000 + UInt64(actor.moveCount))
+                    guard let policy = TeamHiddenUltimate(view: actor),
+                          let choice = policy.choose(using: &search) else {
+                        throw Problem("No prototype move at seed \(seed), side \(seat), ply \(actor.moveCount)")
+                    }
+                    times.append(DispatchTime.now().uptimeNanoseconds - start)
+                    action = choice.move
+                    log.record(choice, in: actor)
+                } else {
+                    guard let choice = actor.computerMove(difficulty: .ultimate) else {
+                        throw Problem("No candidate move")
+                    }
+                    times.append(DispatchTime.now().uptimeNanoseconds - start)
+                    action = choice
                 }
-                times.append(DispatchTime.now().uptimeNanoseconds - start)
-                action = choice
-                if host.seatCount == 4 { try checkTeamEvidence(host, action: choice) }
+                if host.seatCount == 4 { try checkTeamEvidence(host, action: action) }
                 switch action {
                 case let .move(a, b): reference = .move(from: a, to: b)
                 case let .flip(p): reference = .flip(p)
@@ -74,6 +113,7 @@ struct Match: Encodable {
         }
         self.game = host
         self.nanos = times
+        self.prototype = MatchBuild.prototype ? log : nil
     }
 }
 

@@ -9,17 +9,41 @@ import subprocess
 
 
 def run(task):
-    level, start, count, destination, binary, variant = task
+    level, start, count, destination, binary, variant, prototype = task
+    args = [level, str(start), str(count)]
+    args = ["--team-match", *args] if prototype else [*args, variant]
     with destination.open("xb") as stream:
-        subprocess.run([binary, level, str(start), str(count), variant], stdout=stream, check=True)
+        subprocess.run([binary, *args], stdout=stream, check=True)
     return destination
 
 
-def summary(records, level, start, pairs, variant):
+def check_prototype(record, counters):
+    log = record["prototype"]
+    if log["reference"] != "229a151d79b3ec268d788bdfb314c7d77577d7bc":
+        raise ValueError("Wrong frozen reference")
+    game = record["game"]
+    plies = len(game["actions"]) - 4
+    moves = (plies + 1 - record["seat"]) // 2
+    if game["startingSeat"] != 0 or not 1 <= plies <= 480 or record["points"] not in (0, 0.5, 1):
+        raise ValueError("Unexpected team record")
+    deals, work = log["completedDeals"], log["transitions"]
+    if any(len(values) != moves for values in (deals, work, record["nanos"])):
+        raise ValueError("Missing decision diagnostics")
+    if any(not 0 <= n <= 32 or t < 0 or (n and not t) for n, t in zip(deals, work)):
+        raise ValueError("Invalid prototype work")
+    flags, fallback = log["flagCaptures"], log["fallbacks"]
+    if flags not in (0, 1) or fallback < 0 or flags + fallback != deals.count(0):
+        raise ValueError("Inconsistent zero-deal decisions")
+    counters.update(full=deals.count(32), partial=sum(0 < n < 32 for n in deals),
+                    flags=flags, fallback=fallback, transitions=sum(work))
+
+
+def summary(records, level, start, pairs, variant, prototype=False):
     layouts = []
     totals = Counter()
     times = []
     scores = [[], []]
+    counters = Counter()
     for seed in range(start, start + pairs):
         for seat in (0, 1):
             r = next(records)
@@ -35,6 +59,10 @@ def summary(records, level, start, pairs, variant):
                 layouts.append(layout)
             elif layout != layouts[-1]:
                 raise ValueError("Different deployments in a pair")
+            if prototype:
+                check_prototype(r, counters)
+            elif "prototype" in r:
+                raise ValueError("Unexpected prototype record")
             totals[r["points"]] += 1
             scores[seat].append(r["points"])
             times.extend(r["nanos"])
@@ -49,6 +77,8 @@ def summary(records, level, start, pairs, variant):
           f"seats {sum(scores[0])/pairs:.2%} {sum(scores[1])/pairs:.2%} "
           f"median/p95/max ms {times[(len(times)-1)//2]/1e6:.3f} "
           f"{times[(95*len(times)-1)//100]/1e6:.3f} {times[-1]/1e6:.3f}", flush=True)
+    if prototype:
+        print(level, "decisions", len(times), dict(counters), flush=True)
     return layouts
 
 
@@ -66,20 +96,31 @@ def main():
     parser.add_argument("pairs", type=int)
     parser.add_argument("output", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--variant", choices=["hidden", "flip", "teamHidden", "teamOpen"], default="hidden")
+    parser.add_argument("--variant", choices=["hidden", "flip", "teamHidden", "teamOpen"], default=None)
+    parser.add_argument("--team-prototype", action="store_true",
+                        help="Use the team-match build with the frozen 229a151 opponents")
     args = parser.parse_args()
-    variant = args.variant
+    if args.team_prototype and args.variant not in (None, "teamHidden"):
+        parser.error("The team prototype only supports teamHidden")
+    variant = args.variant or ("teamHidden" if args.team_prototype else "hidden")
     start, pairs, out = args.first_seed, args.pairs, args.output
     if not (1 <= start <= start + pairs - 1 <= 50000 and args.jobs >= 1):
         parser.error("Invalid seed range or jobs")
     out.mkdir()
-    width = (pairs + args.jobs - 1) // args.jobs
+    # Distribute expensive pairs individually across workers. Interleave
+    # opponents so that both encounter similar host load.
+    width = 1 if args.team_prototype else (pairs + args.jobs - 1) // args.jobs
     layouts = None
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for level in ("ultimate", "expert"):
-            tasks = [(level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
-                      args.binary.resolve(), variant) for i in range(start, start + pairs, width)]
-            deals = summary(rows(pool.map(run, tasks)), level, start, pairs, variant)
+        jobs = {"ultimate": [], "expert": []}
+        for i in range(start, start + pairs, width):
+            for level, futures in jobs.items():
+                task = (level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
+                        args.binary.resolve(), variant, args.team_prototype)
+                futures.append(pool.submit(run, task))
+        for level, futures in jobs.items():
+            paths = (f.result() for f in futures)
+            deals = summary(rows(paths), level, start, pairs, variant, args.team_prototype)
             if layouts is not None and layouts != deals:
                 raise ValueError("Opponents faced different layouts")
             layouts = deals

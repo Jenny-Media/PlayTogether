@@ -7,7 +7,14 @@ struct Problem: Error, CustomStringConvertible {
 }
 
 do {
-    let args = CommandLine.arguments
+    var args = CommandLine.arguments
+    if MatchBuild.prototype {
+        guard args.count == 5, args[1] == "--team-match" else {
+            throw Problem("Usage: team-match --team-match expert|ultimate firstSeed pairs")
+        }
+        args.remove(at: 1)
+        args.append("teamHidden")
+    }
     if args.count == 1 {
         try tactics()
         try teamSafety()
@@ -30,7 +37,9 @@ do {
         for i in seed..<(seed + count) {
             for seat in 0...1 {
                 let match = try Match(seed: i, seat: seat, opponent: level, variant: mode)
-                print(String(decoding: try encoder.encode(match), as: UTF8.self))
+                var data = try encoder.encode(match)
+                data.append(10)
+                try FileHandle.standardOutput.write(contentsOf: data)
             }
         }
     }
