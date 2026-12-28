@@ -199,6 +199,8 @@ extension CardAccess {
     var purchaseFeedback: AccessMessage? {
         switch message {
         case .unverified where showsLifetimeWarning, .trialHistoryUnverified where showsTrialWarning: nil
+        // The home timer can expire a trial without a new StoreKit snapshot.
+        case .trialRestored where tier == .free: nil
         default: message
         }
     }

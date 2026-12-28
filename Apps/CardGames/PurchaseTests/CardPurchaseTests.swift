@@ -201,6 +201,7 @@ final class CardPurchaseTests: XCTestCase {
         await restored.restore()
         XCTAssertEqual(restored.message, .trialRestored)
         XCTAssertEqual(restored.tier, .trial(ends: end))
+        XCTAssertEqual(restored.purchaseFeedback, .trialRestored)
         XCTAssertTrue(restored.offlineCacheAvailable)
         await trial.finish()
 
@@ -210,6 +211,9 @@ final class CardPurchaseTests: XCTestCase {
         for _ in 0..<3 { XCTAssertTrue(offline.beginPractice(key: "big-two", save: Data([1]))) }
         XCTAssertEqual(offline.remainingPractice, 2)
         now = end
+        restored.refreshClock()
+        XCTAssertEqual(restored.tier, .free)
+        XCTAssertNil(restored.purchaseFeedback)
         XCTAssertFalse(offline.authorizeHosting())
         offline.savePractice(key: "big-two", save: Data([2]))
         let expired = open()
