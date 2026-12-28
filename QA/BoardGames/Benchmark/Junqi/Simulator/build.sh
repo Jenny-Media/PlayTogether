@@ -11,6 +11,7 @@ if [[ -n "$(ls -A "$out")" ]]; then
     exit 1
 fi
 rev=229a151d79b3ec268d788bdfb314c7d77577d7bc
+flipRev=51720c29bf2413473c4fa8c5e61feb5a9435824c
 kit=Packages/BoardKit/Sources/BoardKit
 core=Games/Board/Junqi/Sources/JunqiCore
 lab=QA/BoardGames/Benchmark/Junqi/Simulator
@@ -27,5 +28,10 @@ for source in BoardDifficulty.swift PracticeBudget.swift; do
 done
 module BoardKit "$out/$kit/BoardDifficulty.swift" "$out/$kit/PracticeBudget.swift"
 module FrozenJunqi "$out/$core"/*.swift
-swiftc "${flags[@]}" "$out/BoardKit.o" "$out/FrozenJunqi.o" "$core"/*.swift "$lab"/*.swift -o "$out/check"
-echo "Compiled against $rev"
+# Only the Flip Ultimate decision reference includes the camp defense fix.
+mkdir "$out/flip"
+git archive "$flipRev" "$core" | tar -x -C "$out/flip"
+module FrozenFlip "$out/flip/$core"/*.swift
+swiftc "${flags[@]}" "$out/BoardKit.o" "$out/FrozenJunqi.o" "$out/FrozenFlip.o" \
+    "$core"/*.swift "$lab"/*.swift -o "$out/check"
+echo "Compiled against $rev and Flip Ultimate $flipRev"

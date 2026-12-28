@@ -4,10 +4,15 @@ The reference is `229a151d79b3ec268d788bdfb314c7d77577d7bc`, locally tagged
 `junqi-ultimate-229a151`. The driver archives this exact commit and compiles
 its unmodified Junqi sources as a separate Swift module. It also verifies
 that both versions use identical BoardKit difficulty and budget sources.
-Only the test executable links the reference. The existing strength matches
-keep their original opponents.
+Only the test executable links the references. The existing strength matches
+keep their original opponents. For Flip Ultimate decisions alone, the driver
+also builds `51720c29bf2413473c4fa8c5e61feb5a9435824c`, which includes the
+[camp defense fix](../Flip.md#active-flip-ultimate-at-51720c2). It passes
+the same frozen player projection to both policies, reports every change
+from `229a151` and requires the current move to match the corrected policy.
+All other decisions and every rule check still use `229a151`.
 
-Run from the repository root with Swift 6 on macOS and the reference commit
+Run from the repository root with Swift 6 on macOS and both reference commits
 available locally. The output directories must be empty.
 
 ```sh
@@ -43,6 +48,13 @@ comparison rotates the acting seat and retries on another deal if play
 ends before a scheduled probe. Only the projected view goes to the policy.
 Seeds reproduce the sequence with the same Swift toolchain. A reported
 mismatch includes the mode, seed, starting seat and ply.
+
+## December 28, 2026 comparison
+
+Across the same 500,618 actions and 500 decisions, the rules, projections
+and all 400 Easy through Expert decisions matched `229a151`. Only one
+Ultimate probe changed. At Flip seed 100026, ply 102, the corrected policy
+chose 20→21 over 33→38. All 20 Flip Ultimate probes matched `51720c2`.
 
 ## December 27, 2026 results
 

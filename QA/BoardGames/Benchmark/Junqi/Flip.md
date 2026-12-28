@@ -1,9 +1,9 @@
 # Phase 7 Junqi Flip
 
-The local candidate at `7a33548` is opt-in through the benchmark driver.
-The app continues to use the existing policies at every level. The frozen
-opponents are the unmodified Swift sources at `229a151`. Neither model
-weights nor an external engine are needed for Flip.
+The candidate at `7a33548` is opt-in through the benchmark driver.
+Its opponents use the unmodified Swift sources at `229a151`. The
+[active tactical policy](#active-flip-ultimate-at-51720c2) has separate
+benchmarks below. Both run offline in Swift.
 
 ## Information and search
 
@@ -270,3 +270,45 @@ The ordinary match driver still uses the app policy and its original
 `8ff41cc` reference. For additional audit evidence the local validation
 archive retains the frozen replay program, visibility check, control
 games, analysis, raw paired replays and build hashes.
+
+## Active Flip Ultimate at 51720c2
+
+The tactical search checks for an unblockable attack from a protected
+camp before cutting off quiet moves or limiting the number of replies.
+It needs time for the capture and verifies that the opponent cannot
+take the other flag first. A positional bonus can no longer outweigh
+the difference between losing earlier and surviving longer.
+
+After 6→11, the move 14→13 set up a diagonal capture. It ranked tenth
+and the search stopped at nine. All 54 defenses then lost to 13→7. In deal 42665
+at ply 107, vacating camp 42 allowed either 36→42 or 46→42, followed by
+42→43 after all 27 defenses. The new choices 53→54 and 5→0 avoid those
+four-ply losses. The tests also check reduced budgets and a counterattack
+when no move can save the flag. They do not establish a forced win.
+
+Each batch used 1,024 decks from both sides against each opponent.
+Scores include half a point for a draw. Intervals use paired 95%
+bootstrap estimates. The first batch compares directly with the PR
+before the fix. The second repeats the [original decks](VariantResults.md).
+
+| First seed | Opponent | Wins / draws / losses | Score | 95% interval |
+| ---: | --- | ---: | ---: | ---: |
+| 43501 | Ultimate `aeb01bf` | 997 / 68 / 983 | 50.34% | 50.05–50.68% |
+| 43501 | Expert `aeb01bf` | 1,243 / 42 / 763 | 61.72% | 59.79–63.67% |
+| 48501 | Ultimate `8ff41cc` | 1,003 / 72 / 973 | 50.73% | 50.34–51.12% |
+| 48501 | Expert `8ff41cc` | 1,255 / 34 / 759 | 62.11% | 60.18–64.06% |
+
+The improvement is small. These are regression results for the app
+policy. The Phase 7 prototype remains below both strength targets.
+
+~~~sh
+set -e
+lab=QA/BoardGames/Benchmark/Junqi
+out=$(mktemp -d)
+sed 's/^rev=8ff41cc3fb5d0d4713c120da1189fbeeab0d63e0$/rev=aeb01bfb8ab85c581c427a37755a3fac8fce0e9c/' \
+    "$lab/build.sh" > "$out/pre-fix.sh"
+bash "$out/pre-fix.sh" "$out/direct"
+python3 -B "$lab/compare.py" "$out/direct/junqi" 43501 1024 "$out/paired" --jobs 6 --variant flip
+bash "$lab/build.sh" "$out/repeat"
+python3 -B "$lab/compare.py" "$out/repeat/junqi" 48501 1024 "$out/locked" --jobs 6 --variant flip
+~~~

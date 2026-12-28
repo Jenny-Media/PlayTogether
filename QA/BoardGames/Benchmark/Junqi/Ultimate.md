@@ -1,7 +1,8 @@
 # Junqi Ultimate results through Phase 7
 
-The redesign is local and opt-in. The app and default benchmark still use
-the existing policies at every level. All candidates use the same offline
+The five simulation candidates are opt-in. The app and default benchmark
+use the tactical policies, including the [Flip Ultimate camp defense
+fix](Flip.md#active-flip-ultimate-at-51720c2). All candidates use the same offline
 Swift rules simulator. No third-party engine, online service or download
 is required.
 
@@ -51,20 +52,20 @@ concurrent load on a Mac. None of the matches estimates human difficulty.
 
 ## Final regression checks
 
-The last gameplay change was `7a33548`. It changed one game history
+The last prototype change was `7a33548`. It changed one game history
 and no outcomes on the locked Flip deals. The four earlier rows use
 previously frozen results. The final report revalidated all 2,048 prior
 records and 86,838 decision logs. A separate repeat used the first
 deployment per mode against both opponents in both seats. All 16 game
 histories, outcomes and work counts matched across 756 decisions.
 
-At `85217d6` the [simulator](Simulator/README.md) replayed 500,618 actions across
-all five modes and matched 500 decisions by the active policies. The
+After the active Flip fix at `51720c2` the [simulator](Simulator/README.md)
+replayed 500,618 actions across all five modes. Of 500 decisions, only one
+Flip Ultimate move changed relative to `229a151`. The
 [information checks](Simulator/Information.md) passed on all 18,120
 sampled deployments. The default tactical suite passed all 30 Hidden
-and 49 team and Flip positions. The subsequent changes affect only
-the opt-in Flip finish, its tests, the benchmark scheduler and documentation.
-The final Junqi and benchmark Release packages passed 100 and 35 tests.
+and 49 team and Flip positions. The Junqi and benchmark Release packages
+passed 103 and 35 tests.
 All 24 Python checks ran with both dedicated match binaries. They cover
 background signals and a worker failure during replay validation. No
 rules or information discrepancies were observed.

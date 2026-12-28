@@ -12,14 +12,16 @@ python3 "$lab/compare.py" "$out/junqi" 23521 32 "$out/team" --variant teamHidden
 ```
 
 The [five-variant simulator comparison](Simulator/README.md) uses its own
-build script and a separate frozen reference at `229a151`. The older
+build script with the rules at `229a151` and a separate reference at
+`51720c2` for the corrected Flip Ultimate decisions only. The older
 `8ff41cc` opponents remain available for strength comparisons.
 
 See the [five-mode results](Ultimate.md) for the latest local comparisons.
 The [Flip reveal search](Flip.md) uses `--duel-prototype flip` with
 the ordinary tactical binary and `--duel-prototype --variant flip` with
 the Python runner and the `--duel-match` build. Flip seeds 40,001–41,024,
-42,001–43,024, 47,001–48,024 and 48,501–49,524 have already been used.
+42,001–43,024, 43,501–44,524, 47,001–48,024 and 48,501–49,524 have
+already been used.
 
 During scheduling, the CLI handles SIGINT and SIGTERM even when a
 background shell ignored SIGINT. It checks existing workers before

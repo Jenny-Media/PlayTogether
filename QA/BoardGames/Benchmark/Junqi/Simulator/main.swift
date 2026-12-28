@@ -1,5 +1,6 @@
 import BoardKit
 import Foundation
+import FrozenFlip
 import FrozenJunqi
 
 // The reference is a separately compiled, unmodified host. Never give the
@@ -159,9 +160,25 @@ struct Run {
                     let actor = sim.view(for: s)
                     guard actor.simulation(armies: armies, deck: deck) == sim else { throw fail("reconstruction") }
                     for level in BoardDifficulty.allCases {
-                        guard let expected = v.computerMove(difficulty: level),
-                              actor.computerMove(difficulty: level) == convert(expected) else {
-                            throw fail("decision \(level)")
+                        guard let original = v.computerMove(difficulty: level) else {
+                            throw fail("missing reference decision \(level)")
+                        }
+                        var expected = convert(original)
+                        if mode == .flip && level == .ultimate {
+                            // Give the corrected policy the same frozen projection, never the deck.
+                            let data = try JSONEncoder().encode(v)
+                            let view = try JSONDecoder().decode(FrozenFlip.JunqiView.self, from: data)
+                            guard let decision = view.computerMove(difficulty: level) else {
+                                throw fail("missing Flip Ultimate reference decision")
+                            }
+                            let corrected = try JSONDecoder().decode(JunqiMove.self, from: JSONEncoder().encode(decision))
+                            if corrected != expected {
+                                print("Flip Ultimate seed \(seed) ply \(probePly) changed from \(expected) to \(corrected)")
+                            }
+                            expected = corrected
+                        }
+                        guard sim.legalPlays.contains(expected), actor.computerMove(difficulty: level) == expected else {
+                            throw fail("decision \(level), expected \(expected)")
                         }
                         decisions += 1
                     }
