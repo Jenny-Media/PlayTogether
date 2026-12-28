@@ -17,7 +17,9 @@ class LadderTests(unittest.TestCase):
                     nodes="" if go else str(profile.budget), visits=str(profile.budget) if go else "",
                     networkSHA256=self.binaries["GO_NET"] if go else "", nnRandomize="false" if go else "",
                     skill="" if go else str(profile.skill), wins=str(pairs * 2 if pairs == 2 else 0),
-                    draws="0" if pairs == 2 else "1"
+                    draws="0" if pairs == 2 else "1", losses="0" if pairs == 2 else "1",
+                    firstPct="100" if pairs == 2 else "50", secondPct="100" if pairs == 2 else "0",
+                    meanGoMargin=("12.5" if pairs == 2 else "-7") if go else ""
                 ))
 
     def test_exact_coverage(self):
@@ -32,10 +34,14 @@ class LadderTests(unittest.TestCase):
 
     def test_short_batch_is_weighted_by_games(self):
         validate(self.rows, self.batches, "runner", self.binaries)
-        totals = summarize(self.rows, self.batches)
-        self.assertEqual(len(totals), 7)
-        for half_points in totals.values():
-            self.assertEqual(half_points, [9] * 5)  # Four wins, one draw and one loss.
+        totals = list(summarize(self.rows, self.batches))
+        self.assertEqual(len(totals), 35)
+        for row in totals:
+            self.assertEqual((row["wins"], row["draws"], row["losses"]), (4, 1, 1))
+            self.assertEqual(row["scorePct"], "75.000")
+            self.assertEqual(row["firstPct"], "83.333")
+            self.assertEqual(row["secondPct"], "66.667")
+            self.assertEqual(row["meanGoMargin"], "6.000" if row["game"] == "go13" else "")
 
     def test_reject_partial_or_mixed_runs(self):
         with self.assertRaises(ValueError):

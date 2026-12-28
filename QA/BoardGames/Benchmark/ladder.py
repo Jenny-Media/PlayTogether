@@ -113,15 +113,31 @@ def validate(rows, batches, native, binaries):
 
 
 def summarize(rows, batches):
-    totals = {}
-    for batch in batches:
-        key = (batch.game, batch.profile)
-        totals.setdefault(key, [0] * len(LEVELS))
-    # Count half-points from verified games. A short final batch has less weight.
+    """Pool counts, seat scores and point margins, never interval endpoints."""
+    groups = {}
     for i, row in enumerate(rows):
         batch = batches[i // len(LEVELS)]
-        totals[batch.game, batch.profile][i % len(LEVELS)] += 2 * int(row["wins"]) + int(row["draws"])
-    return totals
+        groups.setdefault((batch.game, batch.profile, row["level"]), []).append(row)
+    for (game, profile, level), parts in groups.items():
+        pairs = sum(int(p["pairs"]) for p in parts)
+        wins, draws, losses = (sum(int(p[k]) for p in parts) for k in ("wins", "draws", "losses"))
+        first = parts[0]
+        # The Swift reporter prints seat percentages to 0.001%. At <= 5000
+        # pairs this is precise enough to recover each integer half-point.
+        def seat(column):
+            points = sum(round(float(p[column]) * int(p["pairs"]) / 50) for p in parts)
+            return f"{50 * points / pairs:.3f}"
+
+        margin = ""
+        if profile.engine == "katago":
+            total = sum(float(p["meanGoMargin"]) * int(p["pairs"]) for p in parts)
+            margin = f"{total / pairs:.3f}"
+        result = {k: first[k] for k in ("game", "engine", "nodes", "visits", "skill", "level", "skip",
+                                         "nativeSHA256", "binarySHA256", "networkSHA256")}
+        result.update(pairs=pairs, wins=wins, draws=draws, losses=losses,
+                      scorePct=f"{25 * (2 * wins + draws) / pairs:.3f}",
+                      firstPct=seat("firstPct"), secondPct=seat("secondPct"), meanGoMargin=margin)
+        yield result
 
 
 def run(args):
@@ -152,10 +168,18 @@ def run(args):
             output.write(result.stdout)
     elif (args.output / "ladder.csv").read_text() != result.stdout:
         raise ValueError("Ladder CSV differs from verified reports")
+    summary = list(summarize(rows, batches))
+    if args.summary:
+        with args.summary.open("x", newline="") as out:
+            writer = csv.DictWriter(out, fieldnames=summary[0].keys(), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(summary)
     print("game engine setting", *LEVELS)
-    for (game, p), half_points in summarize(rows, batches).items():
-        print(game, p.engine, p.skill if p.skill is not None else p.budget,
-              *(f"{25 * n / args.pairs:.1f}" for n in half_points))
+    for i in range(0, len(summary), len(LEVELS)):
+        first = summary[i]
+        setting = first["skill"] or first["visits"] or first["nodes"]
+        scores = summary[i:i + len(LEVELS)]
+        print(first["game"], first["engine"], setting, *(s["scorePct"] for s in scores))
 
 
 def main():
@@ -165,6 +189,7 @@ def main():
     parser.add_argument("--pairs", type=int, default=32)
     parser.add_argument("--skip", type=int, required=True)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--summary", type=Path, help="write pooled counts, seat scores and Go margins to a new CSV")
     parser.add_argument("--batch-pairs", type=int, help="split every profile into batches of this many pairs")
     parser.add_argument("--games", nargs="+", choices=PROFILES, default=list(PROFILES))
     mode = parser.add_mutually_exclusive_group()

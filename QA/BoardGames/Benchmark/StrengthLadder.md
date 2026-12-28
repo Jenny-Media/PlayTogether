@@ -36,7 +36,7 @@ export STOCKFISH="$stockfish" FAIRY="$fairy" RAPFI="$rapfi" KATAGO="$katago" GO_
 python3 -B -m unittest discover -s "$qa" -p test_ladder.py
 out=$(mktemp -d) || exit 1
 python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --jobs 4
-python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --verify
+python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --verify --summary "$out/before.csv"
 ```
 
 These are repeat openings. Save the original executable and its bundle
@@ -55,7 +55,9 @@ engines can vary their play even against unchanged code.
   replay hash. The wrapper checks the complete matrix, binary identities,
   settings and exact offsets. `ladder.csv` has one row per level and batch,
   including per-batch confidence bounds, seat splits and mean Go margins.
-  Console scores pool half-points across batches. Never average intervals.
+  Console scores pool half-points across batches. `--summary FILE` exports
+  one row per setting and level with pooled counts, scores by seat and
+  point margins. Never average intervals.
 * `--collect` can regenerate a missing CSV from complete batches.
   `--verify` requires the existing CSV to agree with the checked runs.
   Both require the same local binaries and network. Neither starts opponents.
