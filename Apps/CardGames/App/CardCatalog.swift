@@ -9,7 +9,10 @@ struct CardTitle: Identifiable, Hashable, Sendable {
     var id: String { variant?.rawValue ?? "big-two" }
     var range: ClosedRange<Int> { variant?.seats ?? 4...4 }
     var seats: Int { min(range.upperBound, 4) }
-    static let all = [CardTitle()] + Variant.allCases.map { CardTitle($0) }
+    static let all: [CardTitle] = [
+        .init(.landlord), .init(.runFast), .init(.guandan), .init(),
+        .init(.thirteen), .init(.tractor), .init(.shangyou), .init(.fiftyK), .init(.redTen), .init(.goldenFlower)
+    ]
 
     var rulesets: [CardRuleset] { variant?.rulesets ?? [.standard, .lowAce] }
     var options: [CardRuleOption] { rulesets.compactMap(\.option) }

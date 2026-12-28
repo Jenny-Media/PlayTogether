@@ -491,11 +491,11 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "乙隊 · %lld 號位" } }
       }
     },
-    "仅在下次创建或加入房间时使用。": {
+    "创建房间或首次入座时使用新昵称。返回预留座位时仍用原昵称。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "This name will apply the next time you create or join a room." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Este apodo se usará la próxima vez que crees una sala o te unas a una." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "僅在下次建立或加入房間時使用。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "You’ll use this name when you host or take a new seat. Returning to a reserved seat keeps your original name." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Usarás este apodo al crear una sala u ocupar un asiento nuevo. Si vuelves a tu asiento reservado, conservarás el apodo anterior." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "建立房間或首次入座時使用新暱稱。回到預留座位時仍用原暱稱。" } }
       }
     },
     "仅支持翻棋": {

@@ -29,9 +29,12 @@ struct CardHome: View {
     let create: () -> Void
     let resumeHost: (() -> Void)?
     let resuming: Bool
-    @AppStorage("card.nickname", store: CardTestRun.defaults) private var nickname = ""
-    @State private var editingName = false
-    @State private var choosing = false
+    @AppStorage(CardNickname.storageKey, store: CardTestRun.defaults) private var nickname = ""
+    private enum Sheet: String, Identifiable {
+        case picker, settings
+        var id: String { rawValue }
+    }
+    @State private var sheet: Sheet?
     let nearby: () -> Void
     let practice: () -> Void
     let purchase: () -> Void
@@ -75,73 +78,86 @@ struct CardHome: View {
             }
         }
         .preferredColorScheme(.dark)
-    }
-
-    private var chooser: some View {
-        NavigationStack {
-            List(CardTitle.all) { game in
-                Button {
+        .task(id: access.tier) {
+            // A trial can end while the player leaves Home or Settings open.
+            guard case .trial(let ends) = access.tier else { return }
+            try? await Task.sleep(for: .seconds(max(0, ends.timeIntervalSinceNow)))
+            if !Task.isCancelled { access.refreshClock() }
+        }
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .picker:
+                let saved = Set(CardTitle.all.filter { access.practice(for: $0).resuming })
+                CardGamePicker(selected: selected, seats: seats, resumable: saved) { game, count in
                     selected = game
-                    seats = game.seats
-                    choosing = false
-                } label: {
-                    HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text(verbatim: game.name).font(.headline)
-                                if access.practice(for: game).resuming {
-                                    Image(systemName: "clock.arrow.circlepath").accessibilityLabel("继续上次的牌局")
-                                }
-                            }
-                            Text(game.summary).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if selected == game { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                    }.padding(.vertical, 5).contentShape(Rectangle())
+                    seats = count
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("game-" + game.id)
-                .accessibilityAddTraits(selected == game ? .isSelected : [])
-            }
-            .navigationTitle("选择玩法")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { choosing = false } }
+            case .settings:
+                CardSettings(access: access, nickname: $nickname)
             }
         }
+        .onOpenURL { _ in sheet = nil }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "suit.club.fill").foregroundStyle(gold).accessibilityHidden(true)
-            Text("同桌纸牌").font(.headline).foregroundStyle(.white)
-            Spacer(minLength: 0)
-            Button { editingName = true } label: {
-                Label("你的昵称", systemImage: "person.crop.circle").labelStyle(.iconOnly).font(.title2)
-                    .frame(minWidth: 38, minHeight: 44)
-            }
-            .tint(.white)
-            .alert("你的昵称", isPresented: $editingName) {
-                TextField("牌友", text: $nickname)
-                Button("确定") { nickname = CardNickname.clean(nickname) }
-            }
-            GameLanguageButton().tint(.white)
-            Button(action: purchase) {
-                Text("完整版")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(gold)
-                    .padding(.horizontal, 13).padding(.vertical, 8)
-                    .background(.white.opacity(0.08), in: Capsule())
-                    .frame(minHeight: 44)
-            }
-            .accessibilityIdentifier("card-access")
+        let title = Label {
+            Text("同桌纸牌").foregroundStyle(.white)
+        } icon: {
+            Image(systemName: "suit.club.fill").foregroundStyle(gold)
         }
+        .font(.headline)
+        let profile = PlayerNicknameButton(nickname: $nickname, placeholder: Text("牌友"), identifier: "card-nickname")
+            .buttonStyle(.borderless)
+        let controls = HStack(spacing: 0) {
+            GameLanguageButton()
+            Button { sheet = .settings } label: {
+                Label("设置", systemImage: "gearshape")
+                    .labelStyle(.iconOnly).font(.title3)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("card-settings")
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                title
+                Spacer(minLength: 2)
+                profile
+                controls
+                accessButton
+            }
+            VStack(spacing: 0) {
+                HStack { title; Spacer(); controls }
+                HStack { profile; Spacer(); accessButton }
+            }
+        }
+        .tint(.white)
+    }
+
+    @ViewBuilder private var accessButton: some View {
+        switch access.tier {
+        case .free: offer("完整版", color: gold)
+        case .trial: offer("体验中", color: Color(red: 0.54, green: 0.85, blue: 1))
+        case .lifetime: EmptyView()
+        }
+    }
+
+    private func offer(_ title: LocalizedStringKey, color: Color) -> some View {
+        Button(action: purchase) {
+            Text(title)
+                .font(.subheadline.bold())
+                .foregroundStyle(color)
+                .padding(.horizontal, 13).padding(.vertical, 8)
+                .background(.white.opacity(0.08), in: Capsule())
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("card-access")
     }
 
     private func hero(width: CGFloat, compact: Bool) -> some View {
         let faceWidth = min(width * 0.26, compact ? 65 : 102)
         return VStack(spacing: compact ? 7 : 14) {
             fan(width: faceWidth)
-            Button { choosing = true } label: {
+            Button { sheet = .picker } label: {
                 HStack(spacing: 10) {
                     Text(verbatim: selected.name).font(.system(.largeTitle, design: .serif, weight: .black))
                     Image(systemName: "chevron.up.chevron.down").font(.headline).foregroundStyle(gold)
@@ -152,7 +168,6 @@ struct CardHome: View {
             .foregroundStyle(.white)
             .accessibilityIdentifier("card-choose")
             .accessibilityHint("选择玩法")
-            .sheet(isPresented: $choosing) { chooser }
             if selected.range.count > 1 {
                 Picker("座位数", selection: $seats) {
                     ForEach(selected.range, id: \.self) { n in Text("\(n) 人").tag(n) }
@@ -292,7 +307,7 @@ struct CardRules: View {
                         CardRuleChanges(setup: setup, includeDefaults: true)
                     }
                 }
-                Section("开局") { Text(setup.overview) }
+                Section("开局") { Text(setup.overview).accessibilityIdentifier("card-overview") }
                 if game.variant == nil {
                     Section("牌型") {
                         Text("跟牌必须张数相同且更大。五张牌从小到大为顺子、同花、葫芦、四带一、同花顺。")

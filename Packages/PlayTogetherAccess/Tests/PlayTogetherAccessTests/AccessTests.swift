@@ -157,6 +157,29 @@ final class AccessTests: XCTestCase {
         XCTAssertFalse(device.open(Board.self).canBeginPractice)
     }
 
+    func testRestoreStateSpansSyncAndClearsOnFailureAndRetry() async {
+        let device = Device()
+        let access = device.open(Board.self)
+        XCTAssertFalse(access.isRestoring)
+        await access.restore {
+            XCTAssertTrue(access.busy)
+            XCTAssertTrue(access.isRestoring)
+            await access.restore { XCTFail("A duplicate restore started while syncing") }
+            throw URLError(.notConnectedToInternet)
+        }
+        XCTAssertFalse(access.busy)
+        XCTAssertFalse(access.isRestoring)
+        XCTAssertEqual(access.message, .restoreFailed)
+
+        await access.restore {
+            XCTAssertTrue(access.isRestoring)
+            XCTAssertNil(access.message)
+        }
+        XCTAssertFalse(access.busy)
+        XCTAssertFalse(access.isRestoring)
+        XCTAssertEqual(access.message, .nothingToRestore)
+    }
+
     func testTrialRestoreAndOfflineExpiryPreserveOriginalDateAndGame() async {
         let device = Device()
         let start = device.now

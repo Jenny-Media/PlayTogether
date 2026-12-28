@@ -3,6 +3,12 @@ import PlayTogetherKit
 import PlayTogetherUI
 
 enum CardNickname {
+    static let storageKey = "card.nickname"
+
+    static func prepareStoredName(in defaults: UserDefaults, language: GameLanguage = .current) {
+        PlayerNickname.prepareStoredName(key: storageKey, in: defaults, language: language)
+    }
+
     /// Localize first. A translated computer name or "You" can match a nickname
     /// even when all of the names stored by the host are distinct.
     static func labels(for seats: [RoomSeat], viewer: Int? = nil, humanCount: Int? = nil) -> [String] {
@@ -20,13 +26,8 @@ enum CardNickname {
     }
 
     static func clean(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        var result = ""
-        for character in trimmed.prefix(18) {
-            guard result.utf8.count + character.utf8.count <= 240 else { break }
-            result.append(character)
-        }
-        return result.isEmpty ? GameLanguage.text("牌友") : result
+        let name = PlayerNickname.roomName(raw)
+        return name.isEmpty ? GameLanguage.text("牌友") : name
     }
 }
 

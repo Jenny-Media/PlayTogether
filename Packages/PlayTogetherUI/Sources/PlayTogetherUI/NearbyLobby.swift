@@ -7,6 +7,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
     private let session: NearbyRoomSession<Game>
     @Binding private var nickname: String
     @Binding private var invitation: UUID?
+    private let nicknameEditorID: String?
     private let labels: LobbyLabels
     private let inviteURL: @MainActor (UUID) -> URL?
     private let parseInvite: @MainActor (URL) -> UUID?
@@ -33,6 +34,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 inviteURL: @escaping @MainActor (UUID) -> URL?,
                 parseInvite: @escaping @MainActor (URL) -> UUID?,
                 roomDetails: (@MainActor (NearbyService.Advertisement) -> LocalizedStringKey)? = nil,
+                nicknameEditorID: String? = nil,
                 previewBeforeJoining: Bool = false,
                 inviteFirst: Bool = false,
                 seatLabels: [String] = [],
@@ -43,6 +45,7 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
                 @ViewBuilder header: () -> Header) {
         self.session = session
         _nickname = nickname
+        self.nicknameEditorID = nicknameEditorID
         _invitation = invitation
         self.labels = labels
         self.inviteURL = inviteURL
@@ -140,9 +143,14 @@ public struct NearbyLobby<Game: RoomGame, Header: View>: View {
 
     @ViewBuilder private var discovery: some View {
         Section(labels(.nickname)) {
-            TextField(labels(.nicknamePlaceholder), text: $nickname, prompt: nil)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("nearby-name")
+            if let nicknameEditorID {
+                PlayerNicknameButton(nickname: $nickname, placeholder: Text(labels(.nicknamePlaceholder)),
+                                     identifier: nicknameEditorID, inForm: true)
+            } else {
+                TextField(labels(.nicknamePlaceholder), text: $nickname, prompt: nil)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("nearby-name")
+            }
         }
         if let invitation {
             Section(labels(.receivedInvite)) {

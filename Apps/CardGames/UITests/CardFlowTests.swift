@@ -2,6 +2,172 @@ import XCTest
 
 @MainActor
 final class CardFlowTests: XCTestCase {
+    func testFavoritesFilterAndSelectedSeatsPersist() throws {
+        let app = try launchHost()
+        app.buttons["card-choose"].tap()
+        let landlord = app.buttons["game-landlord"]
+        let runFast = app.buttons["game-runFast"]
+        XCTAssertTrue(landlord.waitForExistence(timeout: 5))
+        XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
+        app.buttons["favorite-runFast"].tap()
+        app.buttons["favorite-landlord"].tap()
+        let sort = app.buttons["card-sort-favorites"]
+        XCTAssertTrue(sort.waitForExistence(timeout: 4))
+        XCTAssertLessThan(runFast.frame.minY, landlord.frame.minY)
+        capture("cards-favorites")
+        sort.tap()
+        XCTAssertFalse(app.buttons["favorite-runFast"].exists)
+        let first = app.cells.containing(.button, identifier: "game-runFast").firstMatch
+        let second = app.cells.containing(.button, identifier: "game-landlord").firstMatch
+        let handle = CGVector(dx: 0.94, dy: 0.5)
+        second.coordinate(withNormalizedOffset: handle).press(forDuration: 0.4, thenDragTo:
+            first.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.2)))
+        sort.tap()
+        XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
+        let filter = app.segmentedControls["card-seat-filter"]
+        filter.buttons.element(boundBy: 5).tap()
+        XCTAssertTrue(landlord.waitForNonExistence(timeout: 4))
+        let game = app.buttons["game-shangyou"]
+        XCTAssertTrue(game.waitForExistence(timeout: 4))
+        capture("cards-six-seats")
+        game.tap()
+        let six = app.segmentedControls.firstMatch.buttons.element(boundBy: 3)
+        XCTAssertTrue(six.waitForExistence(timeout: 4))
+        XCTAssertTrue(six.isSelected)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(six.waitForExistence(timeout: 6))
+        XCTAssertTrue(six.isSelected)
+        app.buttons["card-create"].tap()
+        app.buttons["card-edit-room"].tap()
+        app.buttons["room-game"].tap()
+        XCTAssertTrue(sort.waitForExistence(timeout: 4))
+        XCTAssertLessThan(landlord.frame.minY, runFast.frame.minY)
+        app.buttons["favorite-runFast"].tap()
+        XCTAssertTrue(sort.waitForNonExistence(timeout: 4))
+        landlord.tap()
+        XCTAssertTrue(app.buttons["card-apply-room"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.segmentedControls["card-people"].buttons.count, 2)
+        app.buttons["card-apply-room"].tap()
+        XCTAssertTrue(app.buttons["card-edit-room"].waitForExistence(timeout: 5))
+    }
+
+    func testNicknameSaveAndCancelBeforeJoining() throws {
+        let app = launch(hostRun: UUID())
+        let nickname = app.buttons["card-nickname"]
+        let original = try XCTUnwrap(nickname.value as? String)
+        XCTAssertFalse(original.isEmpty)
+        let choice = original == "伯伯" ? "伯母" : "伯伯"
+        nickname.tap()
+        let field = app.textFields["card-nickname-input"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, original)
+        app.buttons["card-nickname-family-next"].tap()
+        app.buttons["card-nickname-family-" + choice].tap()
+        app.buttons["card-nickname-random"].tap()
+        XCTAssertEqual(field.value as? String, choice)
+        capture("cards-nickname")
+        app.buttons["card-nickname-save"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(nickname.value as? String, choice)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(nickname.waitForExistence(timeout: 8))
+        XCTAssertEqual(nickname.value as? String, choice)
+        app.buttons["card-nearby"].tap()
+        XCTAssertTrue(app.buttons["nearby-scan"].waitForExistence(timeout: 5))
+        XCTAssertEqual(nickname.value as? String, choice)
+        nickname.tap()
+        app.buttons["card-nickname-family-妈妈"].tap()
+        XCTAssertEqual(field.value as? String, "妈妈")
+        XCTAssertTrue(app.staticTexts["card-nickname-feedback"].label.contains("返回预留座位时仍用原昵称"))
+        app.buttons["card-nickname-cancel"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(nickname.value as? String, choice)
+    }
+
+    func testHomeAccessAndRestoreInSettings() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        for (tier, arguments, label) in [
+            ("free", [], "完整版"), ("trial", ["--ui-test-host", "--ui-test-trial"], "体验中"),
+            ("owner", ["--ui-test-host"], "")
+        ] {
+            let app = launch(arguments: arguments, hostRun: UUID())
+            let access = app.buttons["card-access"]
+            if label.isEmpty {
+                XCTAssertFalse(access.exists)
+                XCTAssertFalse(app.staticTexts["已永久解锁完整版"].exists)
+            } else {
+                XCTAssertEqual(access.label, label)
+            }
+            capture("cards-home-" + tier)
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(app.buttons["purchase-restore"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["purchase-restore"].isEnabled)
+            XCTAssertFalse(app.staticTexts["purchase-offline-warning"].exists)
+            if label.isEmpty {
+                XCTAssertTrue(app.staticTexts["access-status"].label.contains("已永久解锁"))
+                XCTAssertFalse(app.buttons["lifetime-buy"].exists)
+                capture("cards-settings-owner")
+                app.cells.buttons["card-nickname"].tap()
+                XCTAssertTrue(app.textFields["card-nickname-input"].waitForExistence(timeout: 5))
+                app.buttons["card-nickname-cancel"].tap()
+            }
+            app.buttons["card-settings-close"].tap()
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
+    func testReopeningSettingsDuringRestoreShowsFailure() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-restore-failure"], hostRun: UUID())
+        let settings = app.buttons["card-settings"]
+        let close = app.buttons["card-settings-close"]
+        let restore = app.buttons["purchase-restore"]
+        let message = app.staticTexts["purchase-message"]
+        settings.tap()
+        restore.tap()
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+        close.tap()
+        settings.tap()
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        XCTAssertFalse(restore.isEnabled)
+        capture("cards-restore-in-progress")
+        XCTAssertTrue(message.waitForExistence(timeout: 15))
+        XCTAssertTrue(message.label.contains("无法恢复购买"))
+        XCTAssertTrue(restore.isEnabled)
+        capture("cards-restore-failure")
+
+        close.tap()
+        XCTAssertFalse(app.buttons["card-access"].exists)
+        settings.tap()
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        XCTAssertFalse(message.exists)
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
+    func testOfflineWarningAppearsBeforeRestoreAndOnReopeningSettings() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        let app = launch(arguments: ["--ui-test-host", "--ui-test-cache-failure"], hostRun: UUID())
+        XCTAssertFalse(app.buttons["card-access"].exists)
+        for attempt in 0..<2 {
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(app.staticTexts["purchase-offline-warning"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["purchase-restore"].isEnabled)
+            XCTAssertFalse(app.staticTexts["purchase-message"].exists)
+            if attempt == 0 { capture("cards-offline-warning") }
+            app.buttons["card-settings-close"].tap()
+        }
+        #else
+        throw XCTSkip("The access fixtures require a Debug simulator build")
+        #endif
+    }
+
     func testRulesAndFreeJoining() {
         let app = launch()
         capture("cards-home")
@@ -258,15 +424,15 @@ final class CardFlowTests: XCTestCase {
 
     func testLocalizedLandlordAttachmentsAndReturnHome() {
         let translations = [
-            ("en", "triples with a single or a pair", "Play it alone", "cannot include both jokers", "leading or replying"),
-            ("es", "tríos con una carta o una pareja", "jugarlo solo", "no pueden incluir ambos comodines", "al abrir como al responder")
+            ("en", "triples with a single or a pair", "Play it alone", "cannot include both jokers", "Beat the play if you can"),
+            ("es", "tríos con una carta o una pareja", "jugarlo solo", "no pueden incluir ambos comodines", "Supera la jugada si puedes")
         ]
-        for (language, attachments, bare, jokers, singles) in translations {
+        for (language, attachments, bare, jokers, tagline) in translations {
             let app = launch(language)
             app.buttons["card-choose"].tap()
             let runFast = app.buttons["game-runFast"]
             XCTAssertTrue(runFast.waitForExistence(timeout: 5))
-            XCTAssertTrue(runFast.label.contains(singles))
+            XCTAssertTrue(runFast.label.contains(tagline))
             app.buttons["game-landlord"].tap()
             app.buttons["card-practice"].tap()
             XCTAssertTrue(app.buttons["bid-3"].waitForExistence(timeout: 6))
@@ -293,6 +459,9 @@ final class CardFlowTests: XCTestCase {
             app.buttons["game-runFast"].tap()
             app.buttons["card-rules"].tap()
             XCTAssertTrue(app.buttons["card-close-rules"].waitForExistence(timeout: 5))
+            let overview = app.staticTexts["card-overview"]
+            if language == "en" { XCTAssertTrue(overview.label.contains("leading or replying")) }
+            if language == "es" { XCTAssertTrue(overview.label.contains("al abrir como al responder")) }
             let details = app.staticTexts["card-details"]
             for _ in 0..<3 where !details.exists || !details.isHittable { app.swipeUp() }
             XCTAssertTrue(details.label.contains(wings), details.label)
@@ -637,6 +806,36 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(returning.buttons["card-reset-rules"].waitForExistence(timeout: 4))
     }
 
+    func testRoomPickerRespectsNoTributeAndOpenTeams() throws {
+        for (game, option, conflict) in [("shangyou", "v1-none", "进贡"), ("redTen", "v1-open", "暗中")] {
+            let app = try launchHost()
+            app.buttons["card-choose"].tap()
+            let pick = app.buttons["game-" + game]
+            XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
+            for _ in 0..<3 where !pick.exists || !pick.isHittable { app.swipeUp() }
+            pick.tap()
+            app.buttons["card-create"].tap()
+            let edit = app.buttons["card-edit-room"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 6))
+            edit.tap()
+            let rule = app.switches["rule-" + option].firstMatch
+            XCTAssertTrue(rule.waitForExistence(timeout: 5))
+            rule.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+            app.buttons["card-apply-room"].tap()
+            XCTAssertTrue(app.staticTexts["change-" + option].waitForExistence(timeout: 5))
+            edit.tap()
+            app.buttons["room-game"].tap()
+            XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
+            for _ in 0..<3 where !pick.exists || !pick.isHittable { app.swipeUp() }
+            XCTAssertTrue(pick.isSelected)
+            XCTAssertFalse(pick.label.contains(conflict), pick.label)
+            capture("cards-custom-picker-" + game)
+            pick.tap()
+            XCTAssertTrue(app.buttons["card-reset-rules"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
     func testEnglishGuestSeesCustomRulesBeforeJoiningByCode() throws {
         #if DEBUG && targetEnvironment(simulator)
         let app = launch("en", arguments: ["--ui-test-host", "--ui-test-invite"], hostRun: UUID())
@@ -653,8 +852,11 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["change-v1-full"].label.contains("triple"))
         capture("guest-preview-en")
         app.buttons["card-lobby-rules"].tap()
+        // On a folded Duo the sheet can occupy only the left pane.
+        let rules = app.collectionViews.containing(.staticText, identifier: "card-overview").firstMatch
+        XCTAssertTrue(rules.waitForExistence(timeout: 5))
         let scoring = app.staticTexts["card-scoring"]
-        for _ in 0..<3 where !scoring.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !scoring.exists || !scoring.isHittable { rules.swipeUp() }
         XCTAssertTrue(scoring.label.contains("Each card left costs 1 point"))
         capture("guest-scoring-en")
         #else
