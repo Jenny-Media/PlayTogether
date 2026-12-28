@@ -1,0 +1,113 @@
+import SwiftUI
+import XCTest
+@testable import CardGames
+
+final class HandRackTests: XCTestCase {
+    /// Keep the six design examples in the test result, including both jokers
+    /// and two separate copies of the ten of diamonds in the double deck.
+    @MainActor
+    func testRenderPhoneHands() throws {
+        let examples = [
+            [39, 47, 34],
+            [39, 12, 47, 34, 16],
+            [27, 39, 0, 25, 38, 50, 49, 9, 47, 34, 45, 18, 29],
+            [53, 40, 27, 39, 0, 25, 38, 50, 49, 9, 22, 47, 34, 45, 18, 31, 29],
+            [53, 52, 40, 27, 14, 39, 0, 25, 38, 50, 49, 9, 22, 47, 34, 45, 44, 31, 18, 29],
+            [53, 52, 40, 27, 14, 39, 0, 13, 26, 25, 12, 38, 50, 49, 9, 63, 47, 34, 33, 20, 45, 44, 31, 18, 4, 29, 15]
+        ]
+        for cards in examples {
+            let rack = HandRack(position: 0, cards: cards, width: 351, heightLimit: 322,
+                                prefix: "test", label: { String($0) }, selection: .constant([47, 34]),
+                                canSelect: true, canSwipe: true, accepts: { _ in true }, play: { _ in })
+                .padding(12)
+                .background(Color.tableGreen)
+            let renderer = ImageRenderer(content: rack)
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.uiImage)
+            XCTAssertLessThanOrEqual(image.size.width, 376)
+            XCTAssertLessThanOrEqual(image.size.height, 347)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "hand-\(cards.count)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    func testPhoneRowsAndExposedIndices() {
+        for width: CGFloat in [320, 351, 378, 416] {
+            for (count, expected) in [(3, [3]), (5, [5]), (13, [7, 6]), (17, [9, 8]),
+                                      (20, [10, 10]), (27, [9, 9, 9]), (33, [11, 11, 11])] {
+                let capacity = HandLayout.capacity(width: width, count: count, accessibility: false)
+                let rows = HandRows(Array(0..<count), capacity: capacity)
+                XCTAssertEqual(rows.rows.map(\.count), expected)
+                let layout = HandLayout(rows: rows, available: width, heightLimit: 345, accessibility: false)
+                XCTAssertGreaterThanOrEqual(layout.step, count <= 5 ? layout.width : 25)
+                XCTAssertLessThanOrEqual(layout.width + CGFloat(expected[0] - 1) * layout.step, width + 0.001)
+                XCTAssertGreaterThanOrEqual(layout.lift, 14)
+            }
+        }
+    }
+
+    func testAllDealsFitAndPreserveBothDecksAtAccessibleSizes() {
+        for width: CGFloat in [220, 296, 345, 390, 524, 768, 896] {
+            for large in [false, true] {
+                for count in 0...33 {
+                    let ids = Array(0..<count).map { $0 / 2 + 54 * ($0 % 2) }
+                    let rows = HandRows(ids, capacity: HandLayout.capacity(width: width, count: count, accessibility: large))
+                    XCTAssertEqual(rows.rows.flatMap { $0 }, ids)
+                    let layout = HandLayout(rows: rows, available: width, heightLimit: nil, accessibility: large)
+                    for row in rows.rows {
+                        XCTAssertLessThanOrEqual(layout.width + CGFloat(row.count - 1) * layout.step, width + 0.001)
+                        if large { XCTAssertGreaterThanOrEqual(layout.step, 44) }
+                    }
+                }
+            }
+        }
+    }
+
+    func testPlaysDoNotShiftCardsAcrossRowsButRedealingAndSortingCan() {
+        let first = HandRows(Array(0..<20), capacity: 10)
+        let remaining = Array(3..<20)
+        let next = HandRows(remaining, capacity: 10, previous: first)
+        XCTAssertEqual(next.rows, [Array(3..<10), Array(10..<20)])
+        XCTAssertEqual(HandRows(Array(0..<20), capacity: 10, previous: next), first)
+        XCTAssertEqual(HandRows(remaining.reversed(), capacity: 10, previous: next).rows.map(\.count), [9, 8])
+        XCTAssertEqual(HandRows(remaining, capacity: 18, previous: next).rows, [remaining])
+        XCTAssertEqual(HandRows([4, 9, 12], capacity: 10, previous: next).rows, [[4, 9, 12]])
+    }
+
+    private func stroke(_ dx: CGFloat, _ dy: CGFloat, index: Int = 1, selection: [Int] = [],
+                        playable: Bool = true) -> HandStroke {
+        HandStroke(row: [4, 58, 9, 63, 12], index: index, original: selection, step: 32, startX: 16,
+                   translation: CGSize(width: dx, height: dy), allowsPlay: playable)
+    }
+
+    func testStrokeLocksAxisAndShrinksOnBacktrack() {
+        var drag = stroke(95, -2, selection: [4])
+        XCTAssertEqual(drag.selection, [4, 58, 9, 63, 12])
+        drag.translation = CGSize(width: 35, height: -100)
+        XCTAssertEqual(drag.selection, [4, 58, 9])
+        XCTAssertFalse(drag.reachedRelease)
+        XCTAssertEqual(stroke(60, 0, selection: [4, 58, 63, 12]).selection, [4, 12])
+        XCTAssertEqual(stroke(-140, 0, index: 3, selection: [12]).selection, [12, 63, 9, 58, 4])
+    }
+
+    func testSwipeThresholdCancelAndEdgeTolerance() {
+        var swipe = stroke(3, -47, selection: [58, 4])
+        XCTAssertEqual(swipe.play, [58, 4])
+        XCTAssertFalse(swipe.reachedRelease)
+        swipe.translation.height = -48
+        XCTAssertTrue(swipe.reachedRelease)
+        swipe.translation.height = -19
+        XCTAssertFalse(swipe.reachedRelease)
+        XCTAssertEqual(stroke(0, -55).play, [58])
+        XCTAssertFalse(stroke(0, -55, selection: [4]).reachedRelease)
+        XCTAssertTrue(stroke(70, -52, index: 0).reachedRelease)
+        XCTAssertTrue(stroke(-70, -52, index: 4).reachedRelease)
+        XCTAssertFalse(stroke(-70, -52, index: 0).reachedRelease)
+        XCTAssertFalse(stroke(70, -52, index: 1).reachedRelease)
+        XCTAssertFalse(stroke(0, 90).reachedRelease)
+        XCTAssertFalse(stroke(0, -80, playable: false).reachedRelease)
+        XCTAssertEqual(stroke(60, 0, playable: false).selection, [58, 9, 63])
+    }
+}

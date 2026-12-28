@@ -2082,18 +2082,53 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "遊戲語言可以和裝置語言不同。你可以隨時在首頁更改。" } }
       }
     },
-    "轻点手牌选择或取消。拖动一张牌或已选牌组到桌上即可出牌，也可以选好后点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。": {
+    "轻点或横滑选牌，上滑或点“出牌”": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Tap a card to select or deselect it. Drag one card or a selected group to the table to play. You can also select cards and tap Play. Use the Sort menu to move a single card. Hint only selects cards." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Toca una carta para seleccionarla o desmarcarla. Para jugar, arrastra una carta o el grupo seleccionado a la mesa. También puedes seleccionar cartas y tocar Jugar. Usa el menú Ordenar para mover una carta. La pista solo selecciona cartas." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點手牌即可選取或取消。將一張牌或已選取的牌組拖到桌上即可出牌，也可以選好後點「出牌」。在理牌選單中可以移動單張牌。提示只會選牌。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Tap or slide to select. Swipe up or tap Play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca o desliza para elegir. Desliza hacia arriba o toca Jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點或橫滑選牌，上滑或點「出牌」" } }
       }
     },
-    "轻点选牌，拖到牌桌或点“出牌”": {
+    "轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以拖到桌上或点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Tap to select. Drag to the table or tap Play." } },
-        "es": { "stringUnit": { "state": "translated", "value": "Elige cartas y arrástralas a la mesa o toca Jugar." } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點選牌，拖到牌桌或點「出牌」" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to select or deselect a card. Slide across a row to select several. Swipe up on a card or a selected group and release to play. You can also drag to the table or tap Play. Use Sort to move a single card. Hint only selects cards." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca una carta para marcarla o desmarcarla. Desliza el dedo por una fila para elegir varias. Desliza hacia arriba una carta o un grupo seleccionado y suelta para jugar. También puedes arrastrar a la mesa o tocar Jugar. Usa Ordenar para mover una carta. Pista solo selecciona cartas." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點選牌或取消，橫滑可連續選擇。上滑一張牌或已選牌組，鬆開出牌。也可以拖到桌上或點「出牌」。在理牌選單中可移動單張牌。提示只會選牌。" } }
+      }
+    },
+    "轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以点“出牌”。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to select or deselect a card. Slide across a row to select several. Swipe up on a card or a selected group and release to play. You can also tap Play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca una carta para marcarla o desmarcarla. Desliza el dedo por una fila para elegir varias. Desliza hacia arriba una carta o un grupo seleccionado y suelta para jugar. También puedes tocar Jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點選牌或取消，橫滑可連續選擇。上滑一張牌或已選牌組，鬆開出牌。也可以點「出牌」。" } }
+      }
+    },
+    "轻点或按摆牌顺序横滑选牌，点“确认摆牌”提交。": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap or slide across cards in the order you want to place them. Confirm the layout when ready." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca las cartas o desliza el dedo sobre ellas en el orden deseado. Cuando termines, confirma la distribución." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點或按擺牌順序橫滑選牌，點「確認擺牌」提交。" } }
+      }
+    },
+    "连对": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Consecutive pairs" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Parejas consecutivas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "連對" } }
+      }
+    },
+    "连三": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Consecutive triples" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tríos consecutivos" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "連三" } }
+      }
+    },
+    "飞机": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Airplane" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Avión" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "飛機" } }
       }
     },
     "选择游戏语言": {

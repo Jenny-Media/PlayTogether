@@ -368,13 +368,11 @@ struct CardGamesRoot: View {
             }
         }
         .background {
-            if position.player != nil {
-                LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-            }
+            LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
         }
-        .preferredColorScheme(position.player == nil ? nil : .dark)
+        .preferredColorScheme(.dark)
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {
             guard let saved = pending else { return }

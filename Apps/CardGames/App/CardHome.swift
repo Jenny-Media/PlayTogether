@@ -318,10 +318,19 @@ struct CardRules: View {
                         Text("原班人马续局或重连时保留总分。释放或更换座位时，所有人从当前手牌重新计分。")
                     }
                     Section("理牌") {
-                        Text("轻点手牌选择或取消。拖动一张牌或已选牌组到桌上即可出牌，也可以选好后点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
+                        Text("轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以拖到桌上或点“出牌”。在理牌菜单中可移动单张牌。提示只会选牌。")
                     }
                 } else {
                     Section("玩法") { Text(game.details).accessibilityIdentifier("card-details") }
+                    if game.variant != .goldenFlower {
+                        Section("理牌") {
+                            if game.variant == .thirteen {
+                                Text("轻点或按摆牌顺序横滑选牌，点“确认摆牌”提交。")
+                            } else {
+                                Text("轻点选牌或取消，横滑可连续选择。上滑一张牌或已选牌组，松开出牌。也可以点“出牌”。")
+                            }
+                        }
+                    }
                     if game.variant == .guandan {
                         Section("级牌") {
                             Text("首局打 2，以后按上局头游所在队的级别打。级牌仅次于大小王，高于其余普通牌。其余牌从 2、A 到 3 递减，跳过级牌。红桃级牌可代替任意非王牌。")

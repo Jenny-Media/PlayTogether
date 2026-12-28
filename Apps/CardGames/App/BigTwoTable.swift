@@ -141,7 +141,7 @@ private struct BigTwoSurface: View {
         guard canPlay && view.canAct && phase == .active else { return .inactive }
         guard let drag else { return .available }
         guard drag.legal(in: view, hand: hand, canPlay: canPlay) else { return .invalid }
-        return dropFrame.contains(drag.location) ? .targeted : .available
+        return drag.armed || dropFrame.contains(drag.location) ? .targeted : .available
     }
 
     @ViewBuilder private func personalArea(width: CGFloat) -> some View {
@@ -187,7 +187,10 @@ private struct DraggedCards: View {
                 ForEach(drag.cards) { card in
                     Group {
                         if faceDown { CardBack(label: "") }
-                        else { CardFace(card, label: "") }
+                        else {
+                            HandFace(id: card.id, width: width, exposed: card == drag.cards.last ? width : width * 0.6,
+                                     selected: false)
+                        }
                     }
                     .frame(width: width, height: width * 1.4)
                     .shadow(color: .black.opacity(0.32), radius: 5, y: 4)
