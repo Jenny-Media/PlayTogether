@@ -11,6 +11,10 @@ python3 "$lab/compare.py" "$out/junqi" 23521 32 "$out/repeat"
 python3 "$lab/compare.py" "$out/junqi" 23521 32 "$out/team" --variant teamHidden
 ```
 
+The [five-variant simulator comparison](Simulator/README.md) uses its own
+build script and a separate frozen reference at `229a151`. The older
+`8ff41cc` opponents remain available for strength comparisons.
+
 ## Hidden positions
 
 The tactical run exits unsuccessfully for any miss. The 30 Hidden positions include restored endgames, direct flag attacks, exchanges opening railway lines, ranks inferred from movement, immobilization and the move limit. Each fixture contains legal deployments and coordinate pairs in play order. The test swaps every pair of unequal opposing ranks, retains only valid games with an identical masked history and checks that the decision stays identical. Variants test robustness and are correlated. They are not independent games.

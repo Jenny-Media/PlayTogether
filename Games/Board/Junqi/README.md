@@ -120,3 +120,23 @@ all five variants, a three-turn 翻棋 win, a 13-turn 暗棋 and 明棋 win,
 movement and combat, team visibility, hidden alternatives with identical
 guest data, save validation, public replay and the turn limit. These
 package tests use in-memory game states without network discovery.
+
+## Simulating a deal
+
+The host keeps a private `JunqiSimulator` and a log of accepted actions.
+The simulator owns the transitions for all five variants, including setup,
+resignation, public flag disclosures and Flip reveals. It is a Swift value.
+Copy a position before playing a different line. `legalPlays` lists moves
+and flips for the acting seat. Deployment and resignation are separate
+commands checked by `play(_:by:)`.
+
+A policy starts with its own `JunqiView`. After setup,
+`simulation(armies:deck:)` accepts a proposed full deal. Supply armies in
+deployment order from the starting seat, or a Flip deck in the combined
+home order of seats 0 and 1. It returns a branch only if replaying the
+actions produces the exact observed history and current view. Pass only the
+acting seat's projection to each simulated player. Never use the live host
+or its save to construct a policy input.
+
+The [simulator comparison](../../../QA/BoardGames/Benchmark/Junqi/Simulator/README.md)
+checks the shared rules against the pre-extraction host.
