@@ -78,13 +78,14 @@ struct HiddenDuel {
         var value = turns <= 2 ? 0 : material * 3 / 2
         // A move that wins in every supported outcome outranks any
         // positional score, including an attack on a possible flag.
-        var certainWin = true
+        var certainWin = true, certainLoss = flags == 0
         func search(_ battle: JunqiBattle?) -> Int {
             var position = view.pieces
             JunqiBattle.apply(battle, from: from, to: to, on: &position)
             let survives = battle == .attackerWins || battle == nil
             let possible = army.after(battle, attacking: to, with: rank)
             let reply = bestReply(on: position, destination: to, army: possible)
+            if !reply.forcedWin { certainLoss = false }
             if reply.exits.isEmpty { return Self.victory }
             certainWin = false
             if reply.wins { return -Self.victory }
@@ -116,6 +117,9 @@ struct HiddenDuel {
         if trades > 0 { value += trades * search(.bothRemoved) }
         if loss > 0 { value += loss * search(.defenderWins) }
         if certainWin { return Int.max }
+        // Prefer even a risky escape to losing in every branch. Keep
+        // terminal outcomes separate from exchange and repetition scores.
+        if certainLoss { return Int.min + 1 }
         if flags > 0 {
             // The opposing flag occupies exactly one of the remaining HQs.
             // Never dilute that chance by counting all possible decoys.
@@ -133,6 +137,7 @@ struct HiddenDuel {
     private struct Reply {
         var exits = [Int]()
         var wins = false
+        var forcedWin = false
         var damage = 0
         var recapture = 0
     }
@@ -175,7 +180,6 @@ struct HiddenDuel {
             var normal: [Int]?
             for t in targets {
                 let victim = position[t]?.rank
-                if victim == .flag { reply.wins = true; return reply }
                 let danger = distance(t, to: home)
                 if danger == 2 { reply.damage = max(reply.damage, 400) }
                 if victim == nil && !checkMobility && danger != 1 { continue }
@@ -184,6 +188,16 @@ struct HiddenDuel {
                     normal = board.targets(from: p, for: 1 - seat, pieces: next)
                 }
                 let detour = normal?.contains(t) == false
+                // A reply must be legal and decisive for every remaining
+                // rank at its origin to prove defeat. A bent railway alone
+                // proves nothing unless the piece must be an engineer.
+                let guaranteed = options.allSatisfy { $0.mobile && (!detour || $0 == .engineer) }
+                if victim == .flag {
+                    reply.wins = true
+                    if guaranteed { reply.forcedWin = true; return reply }
+                    continue
+                }
+                var forcesLoss = checkMobility && guaranteed
                 var damage = 0, tested = Set<JunqiBattle?>()
                 for attacker in options where attacker.mobile && (!detour || attacker == .engineer) {
                     let battle = victim.map { JunqiBattle.resolve(attacker, against: $0) }
@@ -196,12 +210,14 @@ struct HiddenDuel {
                     if checkMobility && tested.insert(battle).inserted {
                         var after = position
                         JunqiBattle.apply(battle, from: p, to: t, on: &after)
-                        if !view.canPlay(seat, on: after) {
+                        if view.canPlay(seat, on: after) {
+                            forcesLoss = false
+                        } else {
                             reply.wins = true
-                            return reply
                         }
                     }
                 }
+                if forcesLoss { reply.forcedWin = true; return reply }
                 let risk = damage / options.count
                 reply.damage = max(reply.damage, risk)
                 if t == destination { reply.recapture = max(reply.recapture, risk) }

@@ -2,7 +2,7 @@ import BoardKit
 import Foundation
 
 struct Fixture: Decodable {
-    enum Goal: String, Decodable { case safe, win, limit, chance, play, avoid }
+    enum Goal: String, Decodable { case safe, win, lastTurnWin, chance, play, avoid }
     let name: String
     let goal: Goal
     let target: [Int]?
@@ -28,6 +28,8 @@ struct Fixture: Decodable {
         guard let seat = next.turn, next.play(move, by: seat),
               case let .move(from, to) = move else { return false }
         switch goal {
+        case .lastTurnWin:
+            return game.moveCount == 2 * JunqiGame.movesPerSeat - 1 && next.result == .win(seat)
         case .win:
             if next.result == .win(seat) { return true }
             // An unseen swap can remove the win entirely. Still check that
@@ -43,7 +45,6 @@ struct Fixture: Decodable {
             fallthrough
         case .safe:
             return safe(next, for: seat)
-        case .limit: return next.result == .win(seat) || next.result == .draw
         case .chance, .play: return [from, to] == target
         case .avoid: return [from, to] != target
         }
