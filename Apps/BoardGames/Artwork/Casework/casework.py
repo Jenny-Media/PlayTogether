@@ -12,6 +12,7 @@ from math import cos, pi, sin
 from pathlib import Path
 
 import bpy
+import playing_sets as sets
 from mathutils import Matrix, Vector
 
 parser = argparse.ArgumentParser()
@@ -1393,21 +1394,7 @@ def gomoku_set():
         )
 
     def slate(x, y, z, r, mat, tilt):
-        profile = [
-            (0.01, -0.395),
-            (0.35, -0.39),
-            (0.62, -0.35),
-            (0.81, -0.285),
-            (0.94, -0.177),
-            (1, -0.04),
-            (1, 0.05),
-            (0.95, 0.17),
-            (0.82, 0.29),
-            (0.61, 0.374),
-            (0.31, 0.414),
-            (0.01, 0.427),
-        ]
-        turn("Set", mat, (x, y, z), [(a * r, b * r) for a, b in profile], 28, tilt, 1.25)
+        turn("Set", mat, (x, y, z), sets.stone_profile(r, resting=False), 28, tilt, 1.25)
 
     for i in range(-2, 3):
         slate(i * 161, -164, 123, 55, ebony, None)
@@ -1456,11 +1443,23 @@ def enamel_star(part, x, y, z, radius):
     sweep(part, "Badge", gold, [ring(1, 0), ring(0.99, 1.8), ring(0.86, 3), ring(0.01, 6.3)], 2)
 
 
+def enamel(seat):
+    return surface(*sets.ENAMEL[seat], 0.36, coat=0.14)
+
+
+def agate(seat):
+    return surface(f"Agate{seat}", sets.AGATE[seat], 0.21, coat=0.32)
+
+
+def pearwood():
+    return surface("Pearwood", "daa463", 0.38, grain=("wood", "b16c38", "ffd894"), coat=0.12)
+
+
 def army_set():
     corners()
     dividers([0], [], 131)
-    war = [surface("Vermilion", "a62b21", 0.34, coat=0.14), surface("Forest", "29604a", 0.31, coat=0.16)]
-    for k, mat in enumerate(war):
+    for k, seat in enumerate(sets.ARMY_TRAYS):
+        mat = enamel(seat)
         sign = k * 2 - 1
         for j in range(5):
             for i in range(3):
@@ -1480,9 +1479,8 @@ def army_set():
 def star_set():
     corners()
     dividers([-148, 148], [0], 131)
-    colors = ["933ac1", "f39c11", "134fcd", "148463", "c42234", "12a3bd"]
-    for idx, color in enumerate(colors):
-        mat = surface("Agate" + str(idx), color, 0.21, coat=0.32)
+    for idx, seat in enumerate(sets.MARBLE_TRAYS):
+        mat = agate(seat)
         x = (idx % 3 - 1) * 295
         y = 121 if idx < 3 else -121
         box("Case", tray, (x, y, 61), (272, 218, 26), 13)
@@ -1545,13 +1543,10 @@ def glyph(text, x, y, z, mat):
 def chinese_set():
     corners()
     dividers([], [0], 132)
-    body = surface("Pearwood", "daa463", 0.38, grain=("wood", "b16c38", "ffd894"), coat=0.12)
+    body = pearwood()
     cinnabar = surface("Cinnabar", "97140e", 0.54, coat=0)
     ink = surface("Ink", "190e08", 0.54, coat=0)
-    for sign, mat, names in [
-        (1, ink, "車馬象士象士馬車炮卒卒將卒卒卒炮"),
-        (-1, cinnabar, "俥傌相仕相仕傌俥炮兵兵帥兵兵兵炮"),
-    ]:
+    for sign, mat, names in zip((1, -1), (ink, cinnabar), sets.case_labels()):
         for j, letter in enumerate(names):
             x = (j % 8 - 3.5) * 105
             y = sign * (175 if j < 8 else 65)
@@ -1559,19 +1554,7 @@ def chinese_set():
                 "Set",
                 body,
                 (x, y, 49),
-                [
-                    (0, 0),
-                    (44, 0),
-                    (49, 4),
-                    (50, 10),
-                    (50, 54),
-                    (49, 59),
-                    (46, 62),
-                    (42, 62),
-                    (40, 59),
-                    (37, 58),
-                    (0.01, 58),
-                ],
+                sets.disk_profile(50, 62),
                 36,
                 density=1.65,
             )
@@ -1778,58 +1761,30 @@ def kit():
             record(color + kind, start)
     for name, mat in [("Slate", ebony), ("ShellStone", milk)]:
         parts.append(name)
-        turn(
-            name,
-            mat,
-            (0, 0, 0),
-            [
-                (0, 0),
-                (12, 0.3),
-                (20, 2),
-                (26, 5),
-                (29, 9),
-                (30, 12),
-                (29, 15),
-                (26, 18),
-                (21, 20.5),
-                (12, 22.5),
-                (0, 23.3),
-            ],
-            40,
-        )
+        turn(name, mat, (0, 0, 0), sets.stone_profile(30, resting=True), 40)
     parts.append("PearDisk")
-    turn(
-        "PearDisk",
-        silk,
-        (0, 0, 0),
-        [
-            (0, 0),
-            (27, 0),
-            (29, 1),
-            (30, 3),
-            (30, 6),
-            (30, 11),
-            (29, 13),
-            (28, 14),
-            (26, 14),
-            (25, 13),
-            (0, 13),
-        ],
-        44,
-    )
-    turn("PearDisk", gold, (0, 0, 0), [(30, 5), (30.2, 5.2), (30.2, 6.3), (30, 6.5)], 44)
-    for i, color in enumerate(["b91e21", "125ab8", "0e8052", "f08112", "8933b5", "009ba9"]):
+    turn("PearDisk", pearwood(), (0, 0, 0), sets.disk_profile(30, 14), 44)
+    for i in range(len(sets.AGATE)):
         name = "Marble" + str(i)
         parts.append(name)
-        mat = surface("Agate" + str(i), color, 0.21, coat=0.32)
+        mat = agate(i)
         turn(
             name, mat, (0, 0, 23), [(30 * cos(a * pi / 18), 30 * sin(a * pi / 18)) for a in range(-9, 10)], 32
         )
+    for i in range(len(sets.ENAMEL)):
         tile = "Block" + str(i)
         parts.append(tile)
-        box(tile, mat, (0, 0, 6.5), (60, 54, 13), 4)
+        box(tile, enamel(i), (0, 0, 6.5), (60, 54, 13), 4)
     parts.append("Concealed")
-    box("Concealed", surface("Forest", "174533", 0.35), (0, 0, 6.5), (60, 54, 13), 4)
+    box("Concealed", surface(*sets.NEUTRAL_BACK, 0.36, coat=0.14), (0, 0, 6.5), (60, 54, 13), 4)
+
+    # Overhead chess uses a low boxwood medallion under each silhouette.
+    # Keep it separate from the pearwood Xiangqi pieces.
+    parts.append("ChessMedallion")
+    turn("ChessMedallion", silk, (0, 0, 0),
+         [(0, 0), (27, 0), (29, 1), (30, 3), (30, 6), (30, 11),
+          (29, 13), (28, 14), (26, 14), (25, 13), (0, 13)], 44)
+    turn("ChessMedallion", gold, (0, 0, 0), [(30, 5), (30.2, 5.2), (30.2, 6.3), (30, 6.5)], 44)
 
 
 def spread(groups):
@@ -1860,8 +1815,10 @@ def normalize(ob):
         ob.data.transform(Matrix.Translation((0, 0, -lo.z)))
     elif name.startswith("Block") or name == "Concealed":
         scales = (0.88 / 0.060, 0.8 / 0.054, 0.19 / 0.013)
-    elif name == "PearDisk":
+    elif name == "ChessMedallion":
         scales = (0.87 / 0.0604,) * 3
+    elif name == "PearDisk":
+        scales = (0.87 / 0.060,) * 3
     elif name.startswith("Marble"):
         scales = (0.77 / 0.060,) * 3
     else:

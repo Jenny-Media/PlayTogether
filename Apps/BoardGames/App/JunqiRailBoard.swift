@@ -463,6 +463,7 @@ private struct JunqiTile: View {
                     Text(verbatim: compact ? rank.short : rank.inscription)
                         .font(.system(size: unit * (compact ? 0.54 : 0.55), weight: .bold, design: .serif))
                         .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.42), radius: unit * 0.025, y: unit * 0.018)
                         .offset(x: unit * 0.06)
                 } else if piece.owner == nil {
                     Image(systemName: "star.fill").font(.system(size: unit * 0.40)).foregroundStyle(gold)

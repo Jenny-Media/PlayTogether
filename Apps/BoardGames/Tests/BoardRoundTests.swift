@@ -102,6 +102,37 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    #if DEBUG && targetEnvironment(simulator)
+    /// The initial flip board hides all four team colors. Include the playing
+    /// view at phone width as well, with the orange seat facing the camera.
+    @MainActor
+    func testFourSeatArtworkWithVisibleAndHiddenRanks() throws {
+        let game = JunqiGame.artworkPosition()
+        XCTAssertFalse(game.deploying)
+        let display = JunqiDisplay(view: game.view(for: 3))
+        let pieces = display.pieces.compactMap { $0 }
+        XCTAssertEqual(Set(pieces.compactMap { $0.owner }), Set(0..<4))
+        for piece in pieces {
+            let owner = try XCTUnwrap(piece.owner)
+            XCTAssertEqual(piece.rank != nil, owner == 1 || owner == 3)
+        }
+        #if !os(visionOS)
+        // RealityView loads asynchronously. Capture the real spatial fixture
+        // with YASHI_SCENE=junqiTeamsTilt instead of rendering an empty layer.
+        let board = JunqiRailBoard(position: display, flipped: false, tap: { _ in })
+            .frame(width: 360, height: 360)
+            .background(Color.white)
+            .environment(\.displayScale, 3)
+        let renderer = ImageRenderer(content: board)
+        renderer.scale = 3
+        let capture = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
+        capture.name = "playing-set-junqi-teams"
+        capture.lifetime = .keepAlways
+        add(capture)
+        #endif
+    }
+    #endif
+
     @MainActor
     func testSharedBoardFinishesAndPieceArtworkAreBundled() throws {
         for name in ["Kaya", "Walnut"] {

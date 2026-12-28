@@ -281,3 +281,23 @@ struct JunqiReplay: View {
         }
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+extension JunqiGame {
+    /// A repeatable position for native artwork comparisons. The live game
+    /// continues to choose a random legal deployment for each player.
+    static func artworkPosition() -> JunqiGame {
+        let ranks: [JunqiRank] = [
+            .mine, .flag, .army, .mine, .company, .division, .regiment, .mine, .platoon, .engineer,
+            .bomb, .commander, .brigade, .battalion, .engineer, .platoon, .bomb, .brigade, .division,
+            .company, .engineer, .regiment, .battalion, .company, .platoon
+        ]
+        var game = JunqiGame(variant: .teamOpen, startingSeat: 0)
+        for seat in 0..<4 {
+            let deployed = game.play(.deploy(ranks), by: seat)
+            precondition(deployed, "Invalid artwork fixture")
+        }
+        return game
+    }
+}
+#endif

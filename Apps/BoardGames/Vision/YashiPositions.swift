@@ -32,7 +32,7 @@ enum YashiPositions {
             let square = ChessPoint(row: i / 8, column: i % 8)
             guard let piece = (preview ?? game).piece(at: square) else { return nil }
             let point = BoardPoint(row: square.row, column: square.column)
-            var model = YashiPiece(angled ? .chess(piece) : .disk, grid.center(point), grid.step,
+            var model = YashiPiece(angled ? .chess(piece) : .chessMedallion, grid.center(point), grid.step,
                                    raised: selected == square, ghost: piece != game.piece(at: square))
             model.tabletop = tabletop
             return model

@@ -341,7 +341,8 @@ struct XiangqiToken: View {
 
     var body: some View {
         let red = piece.side == .red
-        let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : Color(red: 0.12, green: 0.06, blue: 0.03)
+        // A slightly deeper cinnabar keeps strokes distinct over the grain.
+        let ink = red ? Color(red: 0.57, green: 0.063, blue: 0.055) : Color(red: 0.10, green: 0.055, blue: 0.03)
         Image("AtelierPearDisk").resizable().interpolation(.high)
             .overlay { Circle().strokeBorder(.black.opacity(0.28), lineWidth: diameter * 0.023) }
             #if os(visionOS)

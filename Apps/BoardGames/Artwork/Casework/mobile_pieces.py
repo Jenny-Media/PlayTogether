@@ -20,7 +20,7 @@ def render_pieces(c, groups):
         model.hide_render = True
     for model in groups:
         name = model.name
-        if name.endswith("Board") or name in ("Block4", "Block5"):
+        if name.endswith("Board") or name in ("Block4", "Block5", "ChessMedallion"):
             continue
         chess = name.startswith(("Dark", "Light"))
         tile = name.startswith("Block") or name == "Concealed"

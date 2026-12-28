@@ -464,7 +464,7 @@ final class YashiTests: XCTestCase {
         }
         let grid = BoardGrid(rows: 8, columns: 8, style: .squares, size: size)
         var kinds = Set(YashiPositions.chess(ChessGame(), grid: grid).map(\.kind))
-        kinds.formUnion([.disk, .tile(nil), .stone(black: true), .stone(black: false)])
+        kinds.formUnion([.disk, .chessMedallion, .tile(nil), .stone(black: true), .stone(black: false)])
         for seat in 0..<6 { kinds.formUnion([.tile(seat), .marble(seat)]) }
         var names = Set<String>()
         for kind in kinds {
@@ -477,7 +477,13 @@ final class YashiTests: XCTestCase {
                 ($0 as? PhysicallyBasedMaterial)?.baseColor.texture != nil
             } == true)
         }
-        XCTAssertEqual(names.count, 28)
+        XCTAssertEqual(names.count, 29)
+        for black in [true, false] {
+            let stone = YashiPiece(.stone(black: black), .zero, 1)
+            let mesh = try XCTUnwrap(kit.piece(stone.kind))
+            let top = mesh.visualBounds(relativeTo: mesh).max.z + stone.position(in: .zero).z
+            XCTAssertLessThan(top, Float(YashiPiece.gomokuMarkHeight))
+        }
     }
 
     @MainActor
@@ -634,7 +640,7 @@ final class YashiTests: XCTestCase {
         XCTAssertEqual(pieces.count, 32)
         let overhead = YashiPositions.chess(ChessGame(), grid: chess, angled: false)
         XCTAssertEqual(overhead.map(\.center), pieces.map(\.center))
-        XCTAssertTrue(overhead.allSatisfy { $0.kind == .disk })
+        XCTAssertTrue(overhead.allSatisfy { $0.kind == .chessMedallion })
         XCTAssertEqual(pieces.filter(\.raised).count, 1)
         layer.display(pieces, in: size, margin: 0)
         XCTAssertEqual(layer.children.count, 33)

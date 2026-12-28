@@ -103,8 +103,10 @@ struct YashiPreview: View {
                 return YashiPiece(.stone(black: index.isMultiple(of: 2)), grid.center(p), grid.step)
             }
             ZStack {
-                WoodSurface(grid: grid)
-                YashiRelief(pieces: pieces)
+                if setup.title == .go { GoSurface(grid: grid) }
+                else { WoodSurface(grid: grid) }
+                YashiRelief(pieces: pieces, goban: setup.title == .go)
+                    .id(setup.title)
             }
         case .chess:
             let w = size.width * 8 / 8.64

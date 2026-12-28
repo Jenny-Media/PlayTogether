@@ -10,6 +10,7 @@ struct YashiPiece: Equatable {
         case stone(black: Bool)
         case chess(ChessPiece)
         case disk
+        case chessMedallion
         case tile(Int?)
         case marble(Int)
     }
@@ -31,6 +32,8 @@ struct YashiPiece: Equatable {
 
     // Share the raised height with the symbols attached to the pieces.
     static let lift: CGFloat = 0.11
+    // Measured from the board, including the placement offset. See YashiTests.
+    static let gomokuMarkHeight: CGFloat = 0.41
     static let chessDepth: CGFloat = 0.72
     var tabletop = false
 
@@ -68,14 +71,22 @@ struct YashiPiece: Equatable {
         case .stone(let black):
             root.addChild(YashiCraft.pebble(black: black))
         case .disk:
+            let pearwood = UIColor(rgb: 0xdaa463)
+            drum(root, 0.87, 0.19, 0.095, pearwood)
+            drum(root, 0.80, 0.012, 0.196, pearwood)
+        case .chessMedallion:
             drum(root, 0.86, 0.16, 0.08, walnut)
             drum(root, 0.87, 0.028, 0.092, brass)
             drum(root, 0.85, 0.055, 0.17, ivory)
         case .tile(let owner):
-            let color = owner.map { UIColor(StarMark.forSeat($0).color) } ?? UIColor(red: 0.08, green: 0.15, blue: 0.14, alpha: 1)
+            let palette = YashiCase.tileColors
+            let tint = owner.flatMap { palette.indices.contains($0) ? palette[$0] : nil }
+            let color = UIColor(rgb: tint ?? YashiCase.coveredColor)
             part(root, cube, [0.88, 0.80, 0.19], [0, 0, 0.095], color)
         case .marble(let seat):
-            part(root, ball, [0.77, 0.77, 0.77], [0, 0, 0.29], UIColor(StarMark.forSeat(seat).color))
+            let palette = YashiCase.marbleColors
+            let color = palette.indices.contains(seat) ? UIColor(rgb: palette[seat]) : ivory
+            part(root, ball, [0.77, 0.77, 0.77], [0, 0, 0.29], color)
         case .chess(let piece):
             chess(piece, root)
             // Let the upper silhouettes clear the near rank at sitting height.
@@ -275,6 +286,7 @@ struct YashiPiece: Equatable {
             if goban { return prototype(black ? "GoSlate" : "GoShell") }
             return prototype(black ? "Slate" : "ShellStone")
         case .disk: return prototype("PearDisk")
+        case .chessMedallion: return prototype("ChessMedallion")
         case .tile(let seat): return prototype(seat.map { "Block\($0)" } ?? "Concealed")
         case .marble(let seat): return prototype("Marble\(seat)")
         case .chess(let piece):

@@ -2,6 +2,7 @@
 import SwiftUI
 import GoCore
 import GomokuCore
+import JunqiCore
 @_spi(Testing) import PlayTogetherKit
 
 struct YashiCapture: View {
@@ -16,7 +17,12 @@ struct YashiCapture: View {
     @State private var closed = false
 
     private var watching: Bool { frame == "watch" || frame == "watchXiangqi" }
-    private var title: BoardTitle { frame.hasPrefix("xiangqi") ? .xiangqi : BoardTitle(rawValue: frame.replacingOccurrences(of: "Tilt", with: "")) ?? .go }
+    private var armyTeams: Bool { frame == "junqiTeamsTilt" }
+    private var title: BoardTitle {
+        if armyTeams { return .junqi }
+        if frame.hasPrefix("xiangqi") { return .xiangqi }
+        return BoardTitle(rawValue: frame.replacingOccurrences(of: "Tilt", with: "")) ?? .go
+    }
     private var size: GoSize { frame == "dense" ? .nineteen : .thirteen }
     private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
 
@@ -37,6 +43,7 @@ struct YashiCapture: View {
             }
             return game
         }
+        if armyTeams { return .junqi(.artworkPosition()) }
         return title.newRound(players: 6, computers: practice ? 5 : 0)
     }
 
@@ -67,7 +74,8 @@ struct YashiCapture: View {
                     BoardSpectator(session: guest, access: access, position: position) { closed = true }
                 } else { ProgressView() }
             } else {
-                BoardTable(title: title, mode: practice ? .computer : .local, players: title == .star ? 6 : 2,
+                BoardTable(title: title, mode: (armyTeams || practice) ? .computer : .local,
+                           players: armyTeams ? 4 : (title == .star ? 6 : 2), variant: armyTeams ? .teamOpen : .flip,
                            goSize: size, nearby: host, access: access,
                            initialRound: round, history: $history, purchase: {}, exit: { closed = true })
                 .sheet(item: $history) { $0.replay }
