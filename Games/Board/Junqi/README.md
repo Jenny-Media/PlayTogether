@@ -120,3 +120,92 @@ all five variants, a three-turn 翻棋 win, a 13-turn 暗棋 and 明棋 win,
 movement and combat, team visibility, hidden alternatives with identical
 guest data, save validation, public replay and the turn limit. These
 package tests use in-memory game states without network discovery.
+
+## Simulating a deal
+
+The host keeps a private `JunqiSimulator` and a log of accepted actions.
+The simulator owns the transitions for all five variants, including setup,
+resignation, public flag disclosures and Flip reveals. It is a Swift value.
+Copy a position before playing a different line. `legalPlays` lists moves
+and flips for the acting seat. Deployment and resignation are separate
+commands checked by `play(_:by:)`.
+
+A policy starts with its own `JunqiView`. After setup,
+`simulation(armies:deck:)` accepts a proposed full deal. Supply armies in
+deployment order from the starting seat, or a Flip deck in the combined
+home order of seats 0 and 1. It returns a branch only if replaying the
+actions produces the exact observed history and current view. Pass only the
+acting seat's projection to each simulated player. Never use the live host
+or its save to construct a policy input.
+
+The [simulator comparison](../../../QA/BoardGames/Benchmark/Junqi/Simulator/README.md)
+checks the shared rules against the pre-extraction host.
+
+## Sampling concealed deployments
+
+`HiddenInformation(view:)` accepts the active player's projection after
+deployment in Hidden, Team Hidden and Team Open. Construct it once per
+decision. Use `sample(using:nodeLimit:budget:)` for each proposed deal,
+passing a generator independent of the actual deployment and a shared
+decision budget. Each successful call returns a separate simulator. Only
+the current player's projection should reach a policy in that branch.
+
+The model tracks the original 25 slots per army, including casualties.
+It uses movement, surviving and eliminated ranks, and commander disclosures
+to constrain them. In Team Hidden a battle can join two unknown ranks.
+The sampler resolves those dependencies before drawing the remaining
+pieces without replacement. It then replays the deal and checks the
+entire projected history. A cancelled, exhausted or inconsistent request
+can return nil. Discard the attempt and never substitute the real layout.
+
+Samples represent possible worlds. Their frequencies are approximate,
+especially after exchanges between concealed pieces. They provide no
+guarantee of optimal play or calibrated probabilities. The active app
+policies do not use the sampler. Flip has its own reveal inventory, and
+Open already shows all deployed ranks.
+
+See [the model checks](../../../QA/BoardGames/Benchmark/Junqi/Simulator/Information.md)
+for the independent replay procedure and measured costs.
+
+## Team Ultimate prototype
+
+The opt-in search accepts the acting player's Team Hidden or Team Open
+projection after deployment. Team Open keeps the visible partner fixed.
+Team Hidden balances the two possible partner flags until one can be ruled
+out. Use a separate random stream for search, independent of the deal and
+the other players. The Junqi QA driver can call it this way.
+
+~~~swift
+var search = DealGenerator(seed: 42)
+let decision = TeamUltimate(view: actor)?.choose(using: &search)
+~~~
+
+Each legal candidate starts from the same sampled position. Three replies
+complete the rotation unless the game ends sooner. Each reply uses the
+new actor's own projection. In a defensive position, the initial move
+considers both possible partner flags and remains in place until the
+entire batch finishes. In other positions, a completed comparison can
+update the move. A hidden partner flag requires a pair of deals.
+The app and the ordinary benchmark still use the existing Ultimate policy.
+
+See [the prototype checks](../../../QA/BoardGames/Benchmark/Junqi/Prototype.md)
+for sampling, limits, commands and tactical results.
+
+## Two-player Ultimate prototypes
+
+The [two-player QA driver](../../../QA/BoardGames/Benchmark/Junqi/Duels.md)
+can call the Open or Hidden search using the acting seat's observation.
+Open reconstructs the entire public game. It checks wins and emergency
+replies before searching deeper. Hidden starts from its deterministic
+tactical move, then compares the legal choices across the same sampled
+deployments. Before changing the move, it checks for immediate wins,
+losing replies and recaptures using publicly supported ranks.
+Interrupted batches leave the tactical move in place.
+Use an independent random stream for Hidden. Both policies use the
+shared simulator and remain separate from the app selector.
+
+The [Flip prototype](../../../QA/BoardGames/Benchmark/Junqi/Flip.md)
+reconstructs the remaining cards from public reveals, including units
+that have left the board. Each simulated reveal requires an explicit
+outcome drawn from that inventory. Only the opt-in QA driver selects
+this search. See the [results by variant](../../../QA/BoardGames/Benchmark/Junqi/Ultimate.md).
