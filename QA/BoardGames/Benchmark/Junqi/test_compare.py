@@ -107,10 +107,17 @@ class ComparisonTests(unittest.TestCase):
         job.terminate.assert_called_once()
         job.wait.assert_called_once()
 
+    def use_cli_interrupt_handler(self):
+        # Background shells can ignore SIGINT. unittest -c also replaces
+        # the handler. Exercise the foreground CLI contract in either case.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
+
     def test_parent_interrupt_while_starting_a_worker_reaps_it_before_exit(self):
+        self.use_cli_interrupt_handler()
         job = Mock()
-        job.poll.return_value = None
-        previous = signal.getsignal(signal.SIGINT)
+        # Only the cleanup poll is expected. Never spin if a signal is lost.
+        job.poll.side_effect = [None, AssertionError("Worker not reaped")]
 
         def start(task):
             # The child exists but has not been returned to the scheduler.
@@ -121,9 +128,35 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 compare.run_matches([("expert",), ("ultimate",)], 2)
             launch.assert_called_once()
-        self.assertIs(signal.getsignal(signal.SIGINT), previous)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
         job.terminate.assert_called_once()
         job.wait.assert_called_once()
+
+    def test_parent_interrupt_while_validating_a_legacy_block_stops_at_that_record(self):
+        self.use_cli_interrupt_handler()
+        finished, sibling = Mock(returncode=0), Mock()
+        finished.poll.return_value = 0
+        sibling.poll.side_effect = [None, None, AssertionError("Sibling not reaped")]
+        tasks = [("ultimate", i, 2, None, "driver", "teamHidden", False) for i in (1, 3, 5)]
+
+        def interrupted_block(paths):
+            for i, game in enumerate(self.records):
+                if i == 1:
+                    signal.raise_signal(signal.SIGINT)
+                if i > 1:
+                    self.fail("Continued reading after interruption")
+                del game["prototype"]
+                yield game
+
+        with patch("compare.launch", side_effect=[finished, sibling]) as launch, \
+                patch("compare.rows", side_effect=interrupted_block):
+            with self.assertRaises(KeyboardInterrupt):
+                compare.run_matches(tasks, 2)
+            self.assertEqual(launch.call_count, 2)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+        finished.terminate.assert_not_called()
+        sibling.terminate.assert_called_once()
+        sibling.wait.assert_called_once()
 
     def test_empty_worker_output_halts_queue(self):
         job = Mock(returncode=0)

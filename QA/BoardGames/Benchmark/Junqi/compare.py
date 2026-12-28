@@ -46,6 +46,15 @@ def run_matches(tasks, workers):
 
 
 def _schedule(tasks, workers, check_stop):
+    def checked_rows(path):
+        # A legacy worker can return thousands of pairs in one file.
+        # Keep handling interrupts while its siblings are still running.
+        check_stop()
+        for record in rows([path]):
+            check_stop()
+            yield record
+            check_stop()
+
     # Only the currently running jobs have children. A failure on either
     # side stops scheduling, even while the other side is still thinking.
     queue = iter(tasks)
@@ -72,8 +81,9 @@ def _schedule(tasks, workers, check_stop):
                 if child.returncode:
                     raise subprocess.CalledProcessError(child.returncode, child.args)
                 # Check the completed block before scheduling more work.
-                layouts = validate(rows([path]), level, start, count, variant, prototype)[0]
+                layouts = validate(checked_rows(path), level, start, count, variant, prototype)[0]
                 for seed, layout in enumerate(layouts, start):
+                    check_stop()
                     if by_seed.setdefault(seed, layout) != layout:
                         raise ValueError("Opponents faced different layouts")
                     if seen.setdefault(layout, seed) != seed:
