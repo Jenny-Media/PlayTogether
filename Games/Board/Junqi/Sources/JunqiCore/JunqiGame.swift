@@ -100,7 +100,7 @@ struct JunqiSimulator: Equatable, Sendable {
     }
 
     private var state: JunqiView
-    fileprivate let deck: [JunqiPiece] // Only the host save encoder needs the actual deck.
+    fileprivate var deck: [JunqiPiece] // The host save encoder and local Flip branches only.
 
     var variant: JunqiVariant { state.variant }
     var seatCount: Int { variant.seatCount }
@@ -193,5 +193,65 @@ struct JunqiSimulator: Equatable, Sendable {
         if let flag = state.pieces.firstIndex(of: JunqiPiece(owner: owner, rank: .flag)) {
             step.flags.append(flag)
         }
+    }
+}
+
+/// A public Flip position has many possible decks. The search must supply
+/// an outcome for every reveal, including the final card. It cannot play
+/// a default assignment or inspect the order of the underlying deck.
+struct FlipPosition {
+    struct Outcome: Equatable {
+        let piece: JunqiPiece
+        var copies: Int
+    }
+
+    private static let board = JunqiBoard(variant: .flip)
+    private static let points = board.home(for: 0) + board.home(for: 1)
+    private var branch: JunqiSimulator
+    private(set) var outcomes = [Outcome]()
+    private(set) var count = 0
+    var view: JunqiView { branch.view(for: branch.turn) }
+    var moves: [JunqiMove] { branch.legalPlays }
+
+    init?(view: JunqiView) {
+        guard let initial = view.flipSimulation() else { return nil }
+        branch = initial
+        for owner in 0..<2 {
+            for rank in view.unflippedRanks(for: owner) {
+                let piece = JunqiPiece(owner: owner, rank: rank)
+                if outcomes.last?.piece == piece {
+                    outcomes[outcomes.count - 1].copies += 1
+                } else {
+                    outcomes.append(Outcome(piece: piece, copies: 1))
+                }
+                count += 1
+            }
+        }
+    }
+
+    func playing(_ move: JunqiMove, revealing card: JunqiPiece? = nil) -> Self? {
+        guard let seat = branch.turn else { return nil }
+        var child = self
+        switch move {
+        case .flip(let point):
+            let visible = view
+            guard let card, visible.canFlip(point),
+                  let slot = Self.points.firstIndex(of: point),
+                  let index = outcomes.firstIndex(where: { $0.piece == card }),
+                  let source = Self.points.indices.first(where: {
+                      branch.deck[$0] == card && visible.canFlip(Self.points[$0])
+                  }) else { return nil }
+            // Concealed pieces cannot move or be captured. Swapping two
+            // concealed slots preserves every observation up to this turn.
+            child.branch.deck.swapAt(slot, source)
+            child.outcomes[index].copies -= 1
+            if child.outcomes[index].copies == 0 { child.outcomes.remove(at: index) }
+            child.count -= 1
+        case .move:
+            guard card == nil else { return nil }
+        case .deploy, .resign: return nil
+        }
+        guard child.branch.play(move, by: seat) else { return nil }
+        return child
     }
 }

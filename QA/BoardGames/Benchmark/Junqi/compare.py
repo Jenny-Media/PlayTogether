@@ -14,7 +14,7 @@ def launch(task):
     level, start, count, destination, binary, variant, prototype = task
     args = [level, str(start), str(count)]
     if prototype:
-        args = ["--duel-match" if variant in ("open", "hidden") else "--team-match", *args]
+        args = ["--duel-match" if variant in ("open", "hidden", "flip") else "--team-match", *args]
     if not prototype or variant != "teamHidden":
         args.append(variant)
     with destination.open("xb") as stream:
@@ -161,6 +161,48 @@ def check_open(record, counters):
     counters.update("depth" + str(d) for d in depths)
 
 
+def check_flip(record, counters):
+    log = record.get("flipSearch", {})
+    if log.get("reference") != "229a151d79b3ec268d788bdfb314c7d77577d7bc":
+        raise ValueError("Wrong frozen reference")
+    game = record["game"]
+    plies = len(game["actions"])
+    moves = (plies + 1 - record["seat"]) // 2
+    if (game["startingSeat"] != 0 or len(game["deck"]) != 50 or not 1 <= plies <= 240
+            or record["points"] not in (0, 0.5, 1)):
+        raise ValueError("Unexpected Flip record")
+    army = Counter(flag=1, mine=3, bomb=2, engineer=3, platoon=3, company=3, battalion=2,
+                   regiment=2, brigade=2, division=2, army=1, commander=1)
+    for owner in (0, 1):
+        if Counter(card["rank"] for card in game["deck"]
+                   if type(card["owner"]) is int and card["owner"] == owner) != army:
+            raise ValueError("Invalid Flip inventory")
+    depths, work, branches = log["completedDepth"], log["transitions"], log["revealBranches"]
+    if any(len(values) != moves for values in (depths, work, branches, record["nanos"])):
+        raise ValueError("Missing decision diagnostics")
+    # The Swift hosts check legality. Here count the covered stations before
+    # each decision. A certain win can short-circuit the root enumeration.
+    revealed = set()
+    for ply, action in enumerate(game["actions"]):
+        if ply % 2 == record["seat"]:
+            i = ply // 2
+            d, t, b = depths[i], work[i], branches[i]
+            left = 50 - len(revealed)
+            if (type(d) is not int or not 0 <= d <= 6 or type(t) is not int or t <= 0
+                    or type(b) is not int or not 0 <= b <= min(t, left * min(left, 24))
+                    or (ply == 0 and b != 1200)):
+                raise ValueError("Invalid Flip work")
+        if set(action) == {"flip"}:
+            point = action["flip"]["_0"]
+            if type(point) is not int or not 0 <= point < 60 or point in revealed:
+                raise ValueError("Invalid reveal")
+            revealed.add(point)
+        elif set(action) != {"move"}:
+            raise ValueError("Unexpected Flip action")
+    counters.update(transitions=sum(work), revealBranches=sum(branches))
+    counters.update("depth" + str(d) for d in depths)
+
+
 def validate(records, level, start, pairs, variant, prototype):
     layouts = []
     totals = Counter()
@@ -187,12 +229,16 @@ def validate(records, level, start, pairs, variant, prototype):
                 layouts.append(layout)
             elif layout != layouts[-1]:
                 raise ValueError("Different deployments in a pair")
-            if "prototype" in r and (not prototype or variant == "open"):
+            if "prototype" in r and (not prototype or variant in ("open", "flip")):
                 raise ValueError("Unexpected prototype record")
             if "openSearch" in r and (not prototype or variant != "open"):
                 raise ValueError("Unexpected Open record")
+            if "flipSearch" in r and (not prototype or variant != "flip"):
+                raise ValueError("Unexpected Flip record")
             if prototype:
-                if variant == "open":
+                if variant == "flip":
+                    check_flip(r, counters)
+                elif variant == "open":
                     check_open(r, counters)
                 else:
                     check_prototype(r, counters)
@@ -241,8 +287,8 @@ def main():
     policies.add_argument("--duel-prototype", action="store_true",
                           help="Use the duel-match build with the frozen 229a151 opponents")
     args = parser.parse_args()
-    if args.duel_prototype and args.variant not in ("hidden", "open"):
-        parser.error("The duel prototype requires --variant open or --variant hidden")
+    if args.duel_prototype and args.variant not in ("hidden", "open", "flip"):
+        parser.error("The duel prototype requires --variant open, hidden or flip")
     if args.variant == "open" and not args.duel_prototype:
         parser.error("Use --duel-prototype and --variant open together")
     prototype = args.team_prototype or args.duel_prototype

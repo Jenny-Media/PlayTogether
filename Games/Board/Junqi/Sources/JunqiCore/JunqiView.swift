@@ -319,6 +319,21 @@ extension JunqiView {
         }
         return ranks
     }
+
+    /// Supply one legal completion of the public record for the simulator.
+    /// The order of unobserved cards carries no information about the host.
+    func flipSimulation() -> JunqiSimulator? {
+        guard variant == .flip, let viewer, viewer == turn else { return nil }
+        var known = [Int: JunqiPiece]()
+        for step in history {
+            if case let .flipped(point) = step.event { known[point] = step.flipped }
+        }
+        var unseen = (0..<2).flatMap { owner in
+            unflippedRanks(for: owner).map { JunqiPiece(owner: owner, rank: $0) }
+        }.makeIterator()
+        let deck = (board.home(for: 0) + board.home(for: 1)).compactMap { known[$0] ?? unseen.next() }
+        return simulation(deck: deck)
+    }
 }
 
 extension JunqiView {

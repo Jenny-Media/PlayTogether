@@ -10,8 +10,8 @@ do {
     let usage: String
     var args = CommandLine.arguments
     if MatchBuild.duel {
-        usage = "Usage: duel-match --duel-match expert|ultimate firstSeed pairs open|hidden"
-        guard args.count == 6, args[1] == "--duel-match", ["open", "hidden"].contains(args[5]) else { throw Problem(usage) }
+        usage = "Usage: duel-match --duel-match expert|ultimate firstSeed pairs open|hidden|flip"
+        guard args.count == 6, args[1] == "--duel-match", ["open", "hidden", "flip"].contains(args[5]) else { throw Problem(usage) }
         args.remove(at: 1)
     } else if MatchBuild.prototype {
         usage = "Usage: team-match --team-match expert|ultimate firstSeed pairs [teamHidden|teamOpen]"
@@ -22,7 +22,7 @@ do {
         args.remove(at: 1)
         if args.count == 4 { args.append("teamHidden") }
     } else {
-        usage = "Usage: junqi [--team-safety | --team-prototype [teamHidden|teamOpen] | --duel-prototype open|hidden"
+        usage = "Usage: junqi [--team-safety | --team-prototype [teamHidden|teamOpen] | --duel-prototype open|hidden|flip"
             + " | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
     }
     if args.count == 1 {
@@ -33,6 +33,8 @@ do {
         try openPrototype()
     } else if args.count == 3 && args[1] == "--duel-prototype" && args[2] == "hidden" {
         try hiddenPrototype()
+    } else if args.count == 3 && args[1] == "--duel-prototype" && args[2] == "flip" {
+        try flipPrototype()
     } else if (2...3).contains(args.count) && args[1] == "--team-prototype" {
         guard let variant = JunqiVariant(rawValue: args.count == 3 ? args[2] : "teamHidden"),
               variant.seatCount == 4 else { throw Problem(usage) }

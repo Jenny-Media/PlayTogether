@@ -63,6 +63,13 @@ struct OpenLog: Encodable {
     var checkedSafety = [Bool]()
 }
 
+struct FlipLog: Encodable {
+    let reference = MatchBuild.reference
+    var completedDepth = [Int]()
+    var transitions = [Int]()
+    var revealBranches = [Int]()
+}
+
 struct Match: Encodable {
     let seed, seat: Int
     let opponent: BoardDifficulty
@@ -71,6 +78,7 @@ struct Match: Encodable {
     let nanos: [UInt64]
     let prototype: SearchLog?
     let openSearch: OpenLog?
+    let flipSearch: FlipLog?
 
     init(seed: Int, seat: Int, opponent: BoardDifficulty, variant: JunqiVariant) throws {
         self.seed = seed
@@ -89,6 +97,7 @@ struct Match: Encodable {
         var times = [UInt64]()
         var log = SearchLog()
         var openLog = OpenLog()
+        var flipLog = FlipLog()
         while let s = host.turn {
             guard old.turn == s else { throw Problem("Turn disagreement") }
             let action: JunqiMove
@@ -96,7 +105,16 @@ struct Match: Encodable {
             if s % 2 == seat {
                 let start = DispatchTime.now().uptimeNanoseconds
                 let actor = host.view(for: s)
-                if MatchBuild.duel && variant == .hidden {
+                if MatchBuild.duel && variant == .flip {
+                    guard let policy = FlipUltimate(view: actor), let choice = policy.choose() else {
+                        throw Problem("No Flip move at seed \(seed), side \(seat), ply \(actor.moveCount)")
+                    }
+                    times.append(DispatchTime.now().uptimeNanoseconds - start)
+                    action = choice.move
+                    flipLog.completedDepth.append(choice.completedDepth)
+                    flipLog.transitions.append(choice.transitions)
+                    flipLog.revealBranches.append(choice.revealBranches)
+                } else if MatchBuild.duel && variant == .hidden {
                     var search = DealGenerator(seed: DealGenerator.duelSeed(ply: actor.moveCount))
                     guard let policy = HiddenUltimate(view: actor), let choice = policy.choose(using: &search) else {
                         throw Problem("No Hidden move at seed \(seed), side \(seat), ply \(actor.moveCount)")
@@ -158,8 +176,9 @@ struct Match: Encodable {
         }
         self.game = host
         self.nanos = times
-        self.prototype = MatchBuild.prototype && variant != .open ? log : nil
+        self.prototype = MatchBuild.prototype && variant != .open && variant != .flip ? log : nil
         self.openSearch = MatchBuild.duel && variant == .open ? openLog : nil
+        self.flipSearch = MatchBuild.duel && variant == .flip ? flipLog : nil
     }
 }
 

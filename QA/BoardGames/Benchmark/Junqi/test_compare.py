@@ -287,6 +287,48 @@ class ComparisonTests(unittest.TestCase):
             compare.launch(("ultimate", 5, 1, Path(directory) / "open", "binary", "open", True))
             self.assertEqual(run.call_args.args[0], ["binary", "--duel-match", "ultimate", "5", "1", "open"])
 
+    def test_flip_pairs_start_with_a_deck_and_no_deployment_turns(self):
+        army = ("flag mine mine mine bomb bomb engineer engineer engineer platoon platoon platoon "
+                "company company company battalion battalion regiment regiment brigade brigade "
+                "division division army commander").split()
+        deck = [{"owner": s, "rank": rank} for s in range(2) for rank in army]
+        actions = [{"flip": {"_0": p}} for p in (0, 5, 10)]
+        for game in self.records:
+            cards = deck if game["seed"] == 1 else deck[::-1]
+            game["game"].update(variant="flip", deck=cards, actions=actions)
+            prior = game.pop("prototype")
+            game["flipSearch"] = {
+                "reference": prior["reference"], "completedDepth": [6, 0] if game["seat"] == 0 else [2],
+                "transitions": [1500] * len(game["nanos"]),
+                "revealBranches": [1200, 1104] if game["seat"] == 0 else [1176],
+            }
+
+        def report():
+            return compare.validate(iter(self.records), "ultimate", 1, 2, "flip", True)[-1]
+
+        self.assertEqual(report()["transitions"], 9000)
+        self.assertEqual(report()["revealBranches"], 6960)
+        self.assertEqual(report()["depth6"], 2)
+        for key, bad in (("completedDepth", [7, 0]), ("revealBranches", [-1, 1]),
+                         ("revealBranches", [1201, 1]), ("reference", "8ff41cc"),
+                         ("transitions", [899, 901]), ("transitions", [1])):
+            with self.subTest(key=key), patch.dict(self.records[0]["flipSearch"], {key: bad}):
+                with self.assertRaises(ValueError):
+                    report()
+        for key, bad in (("deck", deck[:25] * 2), ("actions", actions[:2] + actions[:1]),
+                         ("actions", actions[:2] + [{"resign": {}}])):
+            with self.subTest(key=key), patch.dict(self.records[0]["game"], {key: bad}):
+                with self.assertRaises(ValueError):
+                    report()
+        with patch.dict(self.records[0]["game"], {"deck": deck[::-1]}):
+            with self.assertRaisesRegex(ValueError, "Different deployments"):
+                report()
+        with self.assertRaisesRegex(ValueError, "Unexpected Flip"):
+            compare.validate(iter(self.records), "ultimate", 1, 2, "flip", False)
+        with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.Popen") as run:
+            compare.launch(("ultimate", 5, 1, Path(directory) / "flip", "binary", "flip", True))
+            self.assertEqual(run.call_args.args[0], ["binary", "--duel-match", "ultimate", "5", "1", "flip"])
+
     @unittest.skipUnless(os.getenv("DUEL_MATCH_BINARY"), "requires the dedicated duel build")
     def test_duel_arguments_cannot_select_legacy_or_team(self):
         binary = os.environ["DUEL_MATCH_BINARY"]
@@ -296,7 +338,7 @@ class ComparisonTests(unittest.TestCase):
             result = subprocess.run([binary, *args], capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertEqual(result.stdout.strip(), "Usage: duel-match --duel-match expert|ultimate "
-                             "firstSeed pairs open|hidden")
+                             "firstSeed pairs open|hidden|flip")
 
 
 if __name__ == "__main__":
