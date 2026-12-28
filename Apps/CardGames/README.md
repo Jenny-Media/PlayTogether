@@ -102,14 +102,37 @@ transfers, prizes or cash value for game points. The earlier Big Two
 store draft predates this catalogue. Review the full experience, including
 Golden Flower, before preparing new store materials or rating answers.
 
+## Playing a hand
+
+All ten titles use upright cards with the rank and suit at the top left.
+Small hands show the full faces. Longer hands overlap in straight rows
+that fit the available pane. Tap to select or deselect a card, or slide
+across a row to select several. Starting on a raised card deselects the
+range. Reverse direction before lifting your finger to shorten the range.
+The highlighted cards and the combination update together while you slide.
+Lift your finger before using the action buttons.
+
+On your turn, swipe up on a selected card and release to play the group.
+If the turn changes while your finger is down, lift it and start a new swipe.
+With no selection, swipe up on one card to play it alone. Pull back before
+release to cancel. You can also tap **Play**. The same rules apply either
+way, including the choice of declaration for a Guan Dan wildcard play.
+When the hand area needs scrolling, vertical swipes scroll the table.
+Select the cards and tap **Play** in that layout.
+
+In Chinese Poker, select in placement order and confirm the layout.
+In Tractor, confirm the eight cards to bury. Swiping never confirms either
+action. Golden Flower keeps the hand hidden until you look and uses its
+own actions.
+
 ## Big Two
 
 [Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.
 The first play must include 3♦.
 
-Drag a single card onto the table to play it. For a combination, tap the
-cards to select them and drag any selected card to the table, or tap Play.
-An invalid drop leaves the hand unchanged. Hint suggests a legal play or pass.
+When the hand fits, Big Two also accepts a direct drop on the table.
+Inside the drop target, the hand highlights just the card or selected group
+that will be played. Hint suggests a legal play or pass.
 Use Quick Undo within 2.5 seconds, or 5 with VoiceOver, to cancel a play
 or pass. The game only sends it after that window. Back, leaving the
 foreground or a room revision change cancels an unsent play. On a folded

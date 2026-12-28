@@ -42,6 +42,8 @@ enum CardTestRun {
     static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
     #if DEBUG && targetEnvironment(simulator)
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
+    // 375 × 667 phone, excluding the status bar and table toolbar.
+    static let compactTable = id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table")
     #endif
 
     static var hostService: String {
@@ -353,11 +355,17 @@ struct CardGamesRoot: View {
                     pending = MoveWindow(move, context: currentTurn,
                                          duration: UIAccessibility.isVoiceOverRunning ? .seconds(5) : .milliseconds(2_500))
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                #endif
             } else if let player = position.player {
                 FamilyTable(player: player, names: names, ready: ready) { move in
                     guard ready, self.position == position, player.accepts(move) else { return }
                     submit(.action(move))
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                #endif
             }
             if position.seat == nil {
                 if !online || session.isHost {
@@ -368,13 +376,12 @@ struct CardGamesRoot: View {
             }
         }
         .background {
-            if position.player != nil {
-                LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-            }
+            LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
         }
-        .preferredColorScheme(position.player == nil ? nil : .dark)
+        .environment(\.cardRoomRevision, online ? session.snapshot?.revision : nil)
+        .preferredColorScheme(.dark)
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {
             guard let saved = pending else { return }

@@ -139,6 +139,12 @@ public struct PlayerView: Codable, Equatable, Sendable {
     public let hand: [Int]
     public var canAct: Bool { table.turn == seat && !table.finished && table.counts.indices.contains(seat) }
 
+    /// Use the same interpretation as an ordinary play, including the shape being answered.
+    public func playableCombination(for cards: [Int]) -> Combination? {
+        guard table.stage == .climb, accepts(.play(cards)) else { return nil }
+        return table.resolve(cards, goingOut: cards.count == hand.count)
+    }
+
     /// The host recomputes this list before accepting any declared wildcard play.
     public func declarations(for cards: [Int]) -> [Combination] {
         guard canAct, table.stage == .climb, table.variant == .guandan, owns(cards) else { return [] }

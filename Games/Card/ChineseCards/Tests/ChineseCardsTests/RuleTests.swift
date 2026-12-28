@@ -131,6 +131,19 @@ final class RuleTests: XCTestCase {
         XCTAssertNil(t.suggestion([2,15]))
     }
 
+    func testSelectionSummaryRequiresLegalOwnedCardsOnThisTurn() throws {
+        var deal = try Deal(.runFast, seats: 3, seed: 1)
+        let first = deal.table.turn
+        let player = deal.view(for: first)
+        XCTAssertEqual(player.playableCombination(for: [41]), Combination(.set, 3))
+        XCTAssertNil(player.playableCombination(for: [try XCTUnwrap(player.hand.first { $0 != 41 })]))
+        XCTAssertNil(player.playableCombination(for: [41, 41]))
+        try deal.apply(.play([41]), by: first)
+        let other = deal.view(for: deal.table.turn)
+        XCTAssertNil(other.playableCombination(for: [41]))
+        XCTAssertNil(deal.view(for: first).playableCombination(for: [player.hand.last!]))
+    }
+
     func testGuandanLevelAndBombHierarchy() throws {
         let t = try Deal(.guandan, seats: 4).table
         XCTAssertTrue(t.strength(1) > t.strength(0))
@@ -392,6 +405,7 @@ final class RuleTests: XCTestCase {
         try game.apply(.play([87,7,46,8,34,47]), by: 0) // 888 999
         let cards = [9,89,103,10,27,81] // TT JJ and two heart twos
         XCTAssertEqual(game.view(for: 1).declarations(for: cards), [Combination(.triples, 11)])
+        XCTAssertEqual(game.view(for: 1).playableCombination(for: cards), Combination(.triples, 11))
         XCTAssertThrowsError(try game.apply(.declare(cards, Combination(.pairs, 12)), by: 1))
         try game.apply(.play(cards), by: 1)
         XCTAssertEqual(game.table.leadCombination, Combination(.triples, 11))

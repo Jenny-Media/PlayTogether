@@ -11,6 +11,7 @@ struct BigTwoDrag: Equatable {
     private let position: BigTwoView
     private let selection: [PlayingCard]
     var location: CGPoint
+    var armed = false
 
     init?(source: PlayingCard, hand: CardHand<PlayingCard>, view: BigTwoView, location: CGPoint) {
         guard view.canAct, hand.cards.contains(source), view.hand.contains(source) else { return nil }
@@ -36,24 +37,30 @@ struct BigTwoHand: View {
     let view: BigTwoView
     let width: CGFloat
     let canPlay: Bool
+    let scrolls: Bool
     @Binding var hand: CardHand<PlayingCard>
     @Binding var passHint: Bool
     @Binding var sounds: Bool
     @Binding var drag: BigTwoDrag?
     let dropFrame: CGRect
     let play: (BigTwoMove) -> Void
-    @GestureState private var dragging = false
-    @State private var tracking = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var selected: [PlayingCard] { hand.selected }
+    @State private var interaction = HandInteraction()
+    private var selected: [PlayingCard] { interaction.draft.map(cards) ?? hand.selected }
     private var legal: Bool { canPlay && view.canPlay(selected) }
-    private var columns: Int {
-        let limit = max(1, min(13, Int((width + 4) / (textSize.isAccessibilitySize ? 76 : 48))))
-        let count = max(1, hand.cards.count)
-        let rows = (count + limit - 1) / limit
-        return (count + rows - 1) / rows
+    private var selectedIDs: Binding<[Int]> {
+        Binding(get: { hand.selected.map(\.id) }, set: { ids in
+            var draft = hand
+            draft.clearSelection()
+            for card in draft.cards where ids.contains(card.id) { draft.toggle(card) }
+            passHint = false
+            hand = draft
+        })
+    }
+
+    private func cards(_ ids: [Int]) -> [PlayingCard] {
+        hand.cards.filter { ids.contains($0.id) }
     }
 
     var body: some View {
@@ -71,39 +78,28 @@ struct BigTwoHand: View {
                 }
                 Spacer(minLength: 4)
                 sorting
-                Button {
-                    passHint = false
-                    hand.clearSelection()
-                } label: {
-                    Label("清空选择", systemImage: "xmark.circle").labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .disabled(selected.isEmpty && !passHint)
-                .accessibilityIdentifier("bigtwo-clear")
             }
-            .disabled(drag != nil)
-            let gap: CGFloat = 4
-            let cardWidth = max(1, min(76, (width - CGFloat(columns - 1) * gap) / CGFloat(columns)))
-            VStack(spacing: 12) {
-                ForEach(Array(stride(from: 0, to: hand.cards.count, by: columns)), id: \.self) { start in
-                    HStack(spacing: gap) {
-                        ForEach(hand.cards.dropFirst(start).prefix(columns)) { card in
-                            cardButton(card, width: cardWidth)
-                        }
+            .disabled(interaction.isActive)
+            HandRack(position: view, cards: hand.cards.map(\.id), width: width,
+                     prefix: "bigtwo", label: { PlayingCard.standardDeck[$0].spoken },
+                     selection: selectedIDs, interaction: $interaction, canSelect: true, canSwipe: canPlay && !scrolls,
+                     accepts: { view.canPlay(cards($0)) }, play: { submit(.play(cards($0))) },
+                     move: { move(PlayingCard.standardDeck[$0], by: $1) },
+                     preview: showPreview, dropFrame: dropFrame, drop: drop)
+            ZStack {
+                // A shorter preview must not change whether the rack needs to scroll mid-gesture.
+                if canPlay {
+                    Text("轻点或横滑选牌，上滑或点“出牌”").hidden().accessibilityHidden(true)
+                }
+                HStack(spacing: 5) {
+                    if legal {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
                     }
-                }
-            }
-            .padding(.top, 8)
-            .environment(\.layoutDirection, .leftToRight)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hand)
-            HStack(spacing: 5) {
-                if legal {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
-                }
-                if let message {
-                    Text(message).accessibilityIdentifier("bigtwo-selection")
-                } else if canPlay {
-                    Text("轻点选牌，拖到牌桌或点“出牌”")
+                    if let message {
+                        Text(message).accessibilityIdentifier("bigtwo-selection")
+                    } else if canPlay {
+                        Text(scrolls ? "横滑选牌，点“出牌”" : "轻点或横滑选牌，上滑或点“出牌”")
+                    }
                 }
             }
             .font(.subheadline.weight(.medium))
@@ -113,88 +109,46 @@ struct BigTwoHand: View {
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
                                                      : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Button(action: hint) {
-                    Label("提示", systemImage: "lightbulb")
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                }
-                .buttonStyle(.bordered)
-                .disabled(!canPlay)
-                .accessibilityIdentifier("bigtwo-hint")
-                Button {
+                Button("提示", action: hint)
+                    .disabled(!canPlay)
+                    .accessibilityIdentifier("bigtwo-hint")
+                Button("不出") {
                     guard canPlay, view.canPass else { return }
                     submit(.pass)
-                } label: {
-                    Text("不出").frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .buttonStyle(.bordered)
                 .disabled(!canPlay || !view.canPass)
                 .accessibilityIdentifier("bigtwo-pass")
                 Button {
-                    guard legal else { return }
+                    passHint = false
+                    hand.clearSelection()
+                } label: { Image(systemName: "arrow.uturn.backward") }
+                .accessibilityLabel("清空选择")
+                .disabled(selected.isEmpty && !passHint)
+                .accessibilityIdentifier("bigtwo-clear")
+                Button("出牌") {
+                    guard !interaction.isActive, legal else { return }
                     submit(.play(selected))
-                } label: {
-                    Text("出牌").bold().frame(maxWidth: .infinity, minHeight: 30)
                 }
-                .buttonStyle(.borderedProminent)
                 .disabled(!legal)
                 .accessibilityIdentifier("bigtwo-play")
             }
-            .font(.body.weight(.medium))
-            .disabled(drag != nil)
+            .buttonStyle(TableActionStyle())
+            .disabled(interaction.isActive)
         }
-        .onChange(of: dragging) { if !dragging { cancelDrag() } }
-        .onDisappear(perform: cancelDrag)
     }
 
-    private func cancelDrag() {
-        tracking = false
-        drag = nil
+    private func showPreview(_ source: Int?, at location: CGPoint, armed: Bool) {
+        guard let source else { drag = nil; return }
+        var preview = BigTwoDrag(source: PlayingCard.standardDeck[source], hand: hand, view: view, location: location)
+        preview?.armed = armed
+        drag = preview
     }
 
-    private func cardButton(_ card: PlayingCard, width: CGFloat) -> some View {
-        let active = hand.isSelected(card)
-        return Button {
-            guard drag == nil else { return }
-            passHint = false
-            hand.toggle(card)
-        } label: {
-            CardFace(card, label: card.spoken, selected: active)
-                .frame(width: width, height: width * 1.4)
-                .shadow(color: .black.opacity(active ? 0.20 : 0.11), radius: active ? 3 : 1.5, y: 2)
-                .contentShape(Rectangle())
+    private func drop(_ id: Int, at location: CGPoint) {
+        let attempt = drag ?? BigTwoDrag(source: PlayingCard.standardDeck[id], hand: hand, view: view, location: location)
+        if let move = attempt?.drop(at: location, target: dropFrame, view: view, hand: hand, canPlay: canPlay) {
+            submit(move)
         }
-        .buttonStyle(.plain)
-        .offset(y: active ? -7 : 0)
-        .opacity(drag?.cards.contains(card) == true ? 0.34 : 1)
-        .highPriorityGesture(dragGesture(card), including: canPlay ? .all : .subviews)
-        .accessibilityLabel(Text(verbatim: card.spoken))
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("bigtwo-card-\(card.id)")
-        .accessibilityAction(named: Text("向左移")) { move(card, by: -1) }
-        .accessibilityAction(named: Text("向右移")) { move(card, by: 1) }
-    }
-
-    private func dragGesture(_ card: PlayingCard) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .updating($dragging) { _, active, _ in active = true }
-            .onChanged { value in
-                guard canPlay else { return }
-                // A pause or a turn change can invalidate the drag while the finger
-                // remains down. Never start another play until the next gesture.
-                if !tracking {
-                    tracking = true
-                    drag = BigTwoDrag(source: card, hand: hand, view: view, location: value.location)
-                } else if drag?.source == card {
-                    drag?.location = value.location
-                }
-            }
-            .onEnded { value in
-                guard let gesture = drag, gesture.source == card else { return }
-                cancelDrag()
-                guard let move = gesture.drop(at: value.location, target: dropFrame, view: view,
-                                              hand: hand, canPlay: canPlay) else { return }
-                submit(move)
-            }
     }
 
     private var sorting: some View {
@@ -229,7 +183,7 @@ struct BigTwoHand: View {
     }
 
     private var message: LocalizedStringKey? {
-        if passHint { return "没有更大的牌，可以不出" }
+        if passHint && !interaction.isActive { return "没有更大的牌，可以不出" }
         if selected.isEmpty { return nil }
         if view.isOpening && view.canAct && !selected.contains(BigTwoRules.openingCard) {
             return "首手须包含方块 3"
