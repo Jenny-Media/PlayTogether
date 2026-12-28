@@ -19,9 +19,12 @@ Run the [Team Hidden prototype tactics](Prototype.md) separately with
 `"$out/junqi" --team-prototype`. For [Phase 5 paired matches](TeamHiddenMatches.md)
 use the dedicated `--team-match` build pinned to `229a151`. The ordinary
 tactical and match commands keep their original policies and reference.
-The [route planner](TeamRoutes.md) and [learned replies](TeamReplies.md)
-use the same drivers. Treat 49,501–49,564, 49,601–49,664 and 49,701–49,828
-as used. Use other seeds for new validation.
+The [route planner](TeamRoutes.md), [learned replies](TeamReplies.md)
+and [Team Open search](TeamOpen.md) use the same drivers. For Team Open
+use `--team-prototype teamOpen` with the tactical binary and
+`--team-prototype --variant teamOpen` with the Python runner.
+Treat 49,501–49,564, 49,601–49,664, 49,701–49,828 and 49,851–49,978 as
+used. Use other seeds for new validation.
 
 ## Hidden positions
 

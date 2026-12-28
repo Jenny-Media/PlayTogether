@@ -8,7 +8,9 @@ build for matches against the frozen policy at `229a151`.
 This page describes the original search at `9b40395`. The current
 opt-in entry point adds [route planning](TeamRoutes.md) and
 [reply prediction](TeamReplies.md) between defensive emergencies.
-The checks below exercise whichever version is checked out.
+The [Team Open extension](TeamOpen.md) also checks both team variants
+with the move-count random stream used in paired games. The checks
+below exercise whichever version is checked out.
 
 ## Run the checks
 
