@@ -9,6 +9,7 @@ final class PrototypeChecks {
 
     private var times = [Int: [UInt64]]()
     private var transitions = 0
+    private var interruptions = 0
     private(set) var defenses = 0
 
     func move(_ actor: JunqiView, thermal: ProcessInfo.ThermalState = .nominal,
@@ -59,8 +60,66 @@ final class PrototypeChecks {
             catch { throw Problem("\(action) at \(context): \(error)") }
             checked.append(action)
         }
+        try checkInterruptedDefense(game, swap: swap, expected: expected)
         defenses += 1
         print("Prototype defense", game.startingSeat, game.moveCount, checked)
+    }
+
+    /// Verify the move held between the first and last draw. Check it
+    /// with host moves, including all partner answers to every enemy reply.
+    private func checkInterruptedDefense(_ game: JunqiGame, swap: JunqiGame?, expected: JunqiMove?) throws {
+        guard let seat = game.turn else { throw Problem("No acting player") }
+        let view = game.view(for: seat)
+        guard TeamRoutes.needsDefense(view), let policy = TeamUltimate(view: view) else {
+            throw Problem("Expected an urgent team position")
+        }
+        let stream = DealGenerator.searchSeed(ply: view.moveCount)
+        let context = "\(variant) start \(game.startingSeat), ply \(view.moveCount)"
+        var initial = DealGenerator(seed: stream)
+        let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+        guard let early = policy.choose(using: &initial, budget: expired), early.completedDeals == 0,
+              early.transitions == 0, initial.seed == stream, expected == nil || early.move == expected else {
+            throw Problem("Lost initial defense at \(context)")
+        }
+        if let swap {
+            let masked = swap.view(for: seat)
+            guard masked == view, TeamUltimate(view: masked)?.choose(using: &initial, maxTransitions: 0) == early else {
+                throw Problem("Hidden headquarters changed initial defense at \(context)")
+            }
+        }
+        var child = game
+        guard child.play(early.move, by: seat) else { throw Problem("Illegal initial defense at \(context)") }
+        try checkTeamEvidence(game, action: early.move)
+        try verifyDefense(child, team: seat % 2)
+        // Include the one-deal Open and four-deal Hidden railway regressions.
+        // Measure the final boundary because some lines have extra branches.
+        for seed in [stream, 1, 15] {
+            var rng = DealGenerator(seed: seed)
+            let budget = PracticeBudget(thermalState: .critical, lowPower: false)
+            guard let full = policy.choose(using: &rng, budget: budget),
+                  full.completedDeals == TeamUltimate.dealLimit(budget), full.transitions > 0 else {
+                throw Problem("No complete comparison at \(context), seed \(seed)")
+            }
+            if full.move != early.move {
+                var next = game
+                guard expected == nil || expected == full.move, next.play(full.move, by: seat) else {
+                    throw Problem("Incorrect final defense at \(context), seed \(seed)")
+                }
+                try verifyDefense(next, team: seat % 2)
+            }
+            let round = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 4
+            let limits = [0, 1, round - 1, round, 2 * round - 1, 2 * round, 4 * round, full.transitions - 1]
+            for limit in limits where limit < full.transitions {
+                var draw = DealGenerator(seed: seed)
+                let critical = PracticeBudget(thermalState: .critical, lowPower: false)
+                guard let result = policy.choose(using: &draw, budget: critical, maxTransitions: limit),
+                      result.transitions == limit, result.completedDeals < full.completedDeals,
+                      result.move == early.move else {
+                    throw Problem("Lost defense at \(context), seed \(seed), limit \(limit)")
+                }
+                interruptions += 1
+            }
+        }
     }
 
     /// Check zero-work survival and short comparisons directly against
@@ -115,11 +174,14 @@ final class PrototypeChecks {
         let start = game.startingSeat
         let actor = game.view(for: game.turn)
         let trade = JunqiMove.move(from: rotateTeamPoint(263, start), to: rotateTeamPoint(280, start))
-        guard variant == .teamOpen, actor.variant == variant, let policy = TeamUltimate(view: actor),
-              actor.flagCandidates()[start] == [flag] else { throw Problem("Expected visible partner flag") }
-        // 17 root moves, four seats, plus a second headquarters attack on
-        // each of the 16 lines where the attacker survives.
-        let work = 17 * 4 + 16
+        let flags = actor.flagCandidates()[start]
+        guard actor.variant == variant, let policy = TeamUltimate(view: actor),
+              flags.contains(flag), flags.count == (variant == .teamOpen ? 1 : 2) else {
+            throw Problem("Wrong partner visibility at start " + String(start))
+        }
+        // In Team Open the fourth seat tries both headquarters on the
+        // 16 non-trade lines. Hidden publishes comparisons in pairs.
+        let work = 17 * 4 + (variant == .teamOpen ? 16 : 0)
         var opening = DealGenerator(seed: 42)
         guard policy.choose(using: &opening, maxTransitions: 0)?.move == trade else {
             throw Problem("Missing emergency trade at start \(start), flag \(flag)")
@@ -129,7 +191,7 @@ final class PrototypeChecks {
                 var rng = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))
                 let budget = PracticeBudget(thermalState: .critical, lowPower: false)
                 guard let choice = policy.choose(using: &rng, budget: budget, maxTransitions: limit),
-                      choice.move == trade, choice.transitions == limit, choice.completedDeals == deals else {
+                      choice.move == trade, choice.transitions == limit, choice.completedDeals == (variant == .teamOpen ? deals : deals / 2 * 2) else {
                     throw Problem("Missed early defense at start \(start), flag \(flag), limit \(limit)")
                 }
             }
@@ -145,6 +207,7 @@ final class PrototypeChecks {
                   "max ms", Double(max) / 1e6)
         }
         print("Simulated transitions", transitions)
+        print("Passed", interruptions, "urgent search cutoffs")
     }
 }
 

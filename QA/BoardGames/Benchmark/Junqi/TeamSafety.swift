@@ -119,14 +119,11 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
         let changes = [(2,1,9),(0,12,11),(0,3,9),(0,2,4),(0,11,15)] + (flag == 279 ? [] : [(0,1,3)])
         let position = try replay("boxed-brigade", .teamHidden, 0, swaps: changes, moves: Array(advance))
         if let prototype {
-            let root = prototype.variant == .teamHidden ? position.game
-                : try replay("boxed-brigade", prototype.variant, 0, swaps: changes, moves: Array(advance)).game
-            try prototype.checkDefense(root, expected: .move(from: 263, to: 280))
-            if prototype.variant == .teamOpen {
-                for start in 0..<4 {
-                    let rotated = try replay("boxed-brigade", .teamOpen, start, swaps: changes, moves: Array(advance))
-                    try prototype.checkEarlyDefense(rotated.game, flag: rotateTeamPoint(flag, start))
-                }
+            for start in 0..<4 {
+                let rotated = try replay("boxed-brigade", prototype.variant, start, swaps: changes, moves: Array(advance))
+                let trade = JunqiMove.move(from: rotateTeamPoint(263, start), to: rotateTeamPoint(280, start))
+                try prototype.checkDefense(rotated.game, expected: trade)
+                try prototype.checkEarlyDefense(rotated.game, flag: rotateTeamPoint(flag, start))
             }
         }
         var sim = position.branch
@@ -168,9 +165,10 @@ func teamSafety(prototype: PrototypeChecks? = nil) throws {
     ]
     let railway = try replay("fourth-many-replies", .teamHidden, 0, swaps: [(2,1,10)], moves: route)
     if let prototype {
-        let game = prototype.variant == .teamHidden ? railway.game
-            : try replay("fourth-many-replies", prototype.variant, 0, swaps: [(2,1,10)], moves: route).game
-        try prototype.checkDefense(game)
+        for start in 0..<4 {
+            let rotated = try replay("fourth-many-replies", prototype.variant, start, swaps: [(2,1,10)], moves: route)
+            try prototype.checkDefense(rotated.game)
+        }
     }
     let root = railway.branch
     for target in [74, 41] {

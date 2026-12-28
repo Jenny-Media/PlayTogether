@@ -54,20 +54,8 @@ struct TeamUltimate {
         }
         guard let preferred = moves.firstIndex(of: fallback) else { return nil }
         let urgent = TeamRoutes.needsDefense(view)
-        // A shuffled prefix can make two interceptions look equally
-        // reliable. Start with the one covering the most supported ranks
-        // and wait until the comparison includes each distinguishing rank.
-        var defense = urgent ? interception(moves, flags: locations, model: model, preferred: fallback) : nil
-        if let defense {
-            best = defense.move
-        } else if urgent, case let .move(from, _) = fallback,
-                  moves.allSatisfy({ move in
-                      if case let .move(p, _) = move { return p == from }
-                      return false
-                  }), let camp = view.targets(from: from).first(where: view.board.camps.contains) {
-            // Only one piece can move. An occupied camp cannot be
-            // attacked. Keep it sheltered until a comparison finishes.
-            best = .move(from: from, to: camp)
+        if urgent {
+            best = emergencyMove(moves, flags: locations, model: model, fallback: fallback)
         }
         guard maxTransitions > 0, !stopped() else { return decision() }
         let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
@@ -135,16 +123,13 @@ struct TeamUltimate {
                 scores[i] += score
             }
             guard !stopped() else { break }
-            if let guardMove = defense, !guardMove.pending.isEmpty,
-               let rank = world.view(for: guardMove.owner).pieces[guardMove.target]?.rank {
-                defense?.pending.remove(rank)
-            }
             // Neither half of an unresolved pair gets a vote on its own.
             if flags.count == 2 && index.isMultiple(of: 2) { continue }
             completed = index + 1
-            // A locally supported rank need not have a legal completion.
-            // A full search still decides between all moves on its merits.
-            if completed < limit, let defense, !defense.pending.isEmpty { continue }
+            // In a defensive position a short prefix can miss the only
+            // rank that strands a unit or defeats an interception. Keep
+            // the public defense until the whole thermal batch is ready.
+            if urgent && completed < limit { continue }
             var leader = preferred
             for i in moves.indices where scores[i] > scores[leader] { leader = i }
             best = moves[leader]
@@ -152,47 +137,44 @@ struct TeamUltimate {
         return decision()
     }
 
-    private struct Interception {
-        let move: JunqiMove
-        let owner, target: Int
-        var pending: Set<JunqiRank>
-    }
-
-    /// Against a single direct flag threat, compare legal captures using
-    /// the player's observation before making any draws. Headquarters have
-    /// only direct roads. An exchange removes the intruder as well.
-    private func interception(_ moves: [JunqiMove], flags: [[Int]], model: HiddenInformation,
-                              preferred: JunqiMove) -> Interception? {
+    /// Protect the acting seat and every possible partner flag before
+    /// drawing a deal. An intruder may reach either HQ, or different
+    /// intruders may cover the two HQs with only one in reach of a defender.
+    private func emergencyMove(_ moves: [JunqiMove], flags: [[Int]], model: HiddenInformation,
+                               fallback: JunqiMove) -> JunqiMove {
         let board = view.board
-        let homes = [seat, (seat + 2) % 4].flatMap { flags[$0].count == 1 ? flags[$0] : [] }
-        var threat: (point: Int, owner: Int, ranks: Set<JunqiRank>)?
-        for p in board.points {
-            guard let owner = view.pieces[p]?.owner, owner % 2 != seat % 2,
-                  view.moveCount + (owner - seat + 4) % 4 < 4 * JunqiSimulator.movesPerSeat,
-                  board.exits(from: p, for: owner, pieces: view.pieces).contains(where: homes.contains) else {
-                continue
-            }
-            let ranks = model.attackers(at: p)
-            guard !ranks.isEmpty else { continue }
-            guard threat == nil else { return nil }
-            threat = (p, owner, ranks)
-        }
-        guard let threat else { return nil }
+        let partner = (seat + 2) % 4
         var best: JunqiMove?
-        var widest = Set<JunqiRank>()
-        var common = threat.ranks
-        for move in moves {
-            guard case let .move(from, to) = move, to == threat.point,
-                  let rank = view.pieces[from]?.rank else { continue }
-            let stopped = threat.ranks.filter { JunqiBattle.resolve(rank, against: $0) != .defenderWins }
-            common.formIntersection(stopped)
-            if stopped.count > widest.count || (stopped.count == widest.count && move == preferred) {
+        var coverage = 0
+        for case let .move(from, to) in moves {
+            guard let owner = view.pieces[to]?.owner, let rank = view.pieces[from]?.rank,
+                  view.moveCount + (owner - seat + 4) % 4 < 4 * JunqiSimulator.movesPerSeat else { continue }
+            let exits = board.exits(from: to, for: owner, pieces: view.pieces)
+            // A threat to our flag exists for every possible partner HQ.
+            // An attack on a single hidden HQ counts for that layout only.
+            let scenarios = exits.contains(where: flags[seat].contains)
+                ? flags[partner].count : flags[partner].count(where: exits.contains)
+            guard scenarios > 0 else { continue }
+            let ranks = model.attackers(at: to)
+            let stops = ranks.count { JunqiBattle.resolve(rank, against: $0) != .defenderWins }
+            guard stops > 0 else { continue }
+            let score = scenarios * TeamDefense.full * stops / ranks.count
+            let move = JunqiMove.move(from: from, to: to)
+            if score > coverage || (score == coverage && move == fallback) {
                 best = move
-                widest = stopped
+                coverage = score
             }
         }
-        guard let best, !widest.isEmpty else { return nil }
-        return Interception(move: best, owner: threat.owner, target: threat.point, pending: widest.subtracting(common))
+        if let best { return best }
+        if case let .move(from, _) = fallback,
+           moves.allSatisfy({ move in
+               if case let .move(p, _) = move { return p == from }
+               return false
+           }), let camp = view.targets(from: from).first(where: board.camps.contains) {
+            // An occupied camp cannot be attacked directly.
+            return .move(from: from, to: camp)
+        }
+        return fallback
     }
 
     /// When different ranks can attack the same piece, a rare defender

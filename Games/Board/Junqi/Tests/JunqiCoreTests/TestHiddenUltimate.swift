@@ -4,6 +4,9 @@ import XCTest
 @testable import JunqiCore
 
 final class HiddenUltimateTests: XCTestCase {
+    // A new deadline for each call, independent of iOS power and heat.
+    private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
+
     private func opening(_ variant: JunqiVariant = .hidden, start: Int = 0, swap: Bool = false) throws -> JunqiGame {
         var rng = Repeatable()
         var host = JunqiGame(variant: variant, startingSeat: start, using: &rng)
@@ -31,8 +34,8 @@ final class HiddenUltimateTests: XCTestCase {
             let restored = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(other.view(for: seat)))
             XCTAssertEqual(restored, view)
             var a = Repeatable(), b = a
-            let first = try XCTUnwrap(HiddenUltimate(view: view)?.choose(using: &a))
-            let second = try XCTUnwrap(HiddenUltimate(view: restored)?.choose(using: &b))
+            let first = try XCTUnwrap(HiddenUltimate(view: view)?.choose(using: &a, budget: nominal))
+            let second = try XCTUnwrap(HiddenUltimate(view: restored)?.choose(using: &b, budget: nominal))
             XCTAssertEqual(first, second)
             XCTAssertEqual(first.completedDeals, 24)
             XCTAssertTrue(host.play(first.move, by: seat))
@@ -44,11 +47,11 @@ final class HiddenUltimateTests: XCTestCase {
         let policy = try XCTUnwrap(HiddenUltimate(view: view))
         func choose(_ limit: Int) throws -> HiddenUltimate.Decision {
             var rng = Repeatable()
-            return try XCTUnwrap(policy.choose(using: &rng, maxTransitions: limit))
+            return try XCTUnwrap(policy.choose(using: &rng, budget: nominal, maxTransitions: limit))
         }
         let full = try choose(.max)
         XCTAssertEqual(full.completedDeals, 24)
-        let prior = try XCTUnwrap(HiddenDuel(view: view, seat: 0)?.choose(budget: PracticeBudget()))
+        let prior = try XCTUnwrap(HiddenDuel(view: view, seat: 0)?.choose(budget: nominal))
         for limit in [0, 1, full.transitions / 2, full.transitions - 1] {
             let partial = try choose(limit)
             XCTAssertEqual(partial.move, prior)
@@ -56,11 +59,13 @@ final class HiddenUltimateTests: XCTestCase {
             XCTAssertEqual(partial.transitions, limit)
         }
         XCTAssertEqual(try choose(full.transitions), full)
-        var rng = Repeatable()
-        let critical = PracticeBudget(thermalState: .critical, lowPower: false)
-        let limited = try XCTUnwrap(policy.choose(using: &rng, budget: critical))
-        XCTAssertEqual(limited.completedDeals, 16)
-        XCTAssertLessThan(limited.transitions, full.transitions)
+        for heat in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
+            var rng = Repeatable()
+            let budget = PracticeBudget(thermalState: heat, lowPower: heat == .nominal)
+            let limited = try XCTUnwrap(policy.choose(using: &rng, budget: budget))
+            XCTAssertEqual(limited.completedDeals, 16)
+            XCTAssertLessThan(limited.transitions, full.transitions)
+        }
     }
 
     func testExpiryAndCancellationDuringSampling() async throws {
@@ -76,7 +81,7 @@ final class HiddenUltimateTests: XCTestCase {
         let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
         var rng = Repeatable()
         let decision = try XCTUnwrap(policy.choose(using: &rng, budget: expired))
-        XCTAssertEqual(decision.move, HiddenDuel(view: view, seat: 0)?.choose(budget: PracticeBudget()))
+        XCTAssertEqual(decision.move, HiddenDuel(view: view, seat: 0)?.choose(budget: nominal))
         XCTAssertEqual(decision.transitions, 0)
         XCTAssertEqual(rng.seed, Repeatable().seed)
         let (result, cancelled) = await Task.detached {
