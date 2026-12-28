@@ -19,13 +19,14 @@ each using its own view. All reference players use `229a151`.
 | [Team Open](TeamOpen.md#paired-validation-of-b425203) | `b425203` | 128 | 62.11% (56.25–67.97) | 85.94% (81.64–89.84) | 203 / 1,061 / 4,873 |
 | [Hidden](Duels.md#hidden-recapture-threshold-at-9f43acf) | `9f43acf` | 128 | 55.27% (49.61–60.74) | 87.30% (83.59–90.82) | 59.5 / 130 / 320 |
 | [Open](Duels.md) | `42fb5e5` | 128 | 72.27% (66.80–77.54) | 93.75% (91.02–96.48) | 162 / 290 / 893 |
-| [Flip](Flip.md) | `85217d6` | 1,024 | 52.20% (50.46–53.93) | 66.24% (64.43–68.09) | 7.34 / 32.56 / 101 |
+| [Flip](Flip.md#fresh-comparison-after-the-revision) | `99539b6` | 1,024 | 52.34% (50.56–54.13) | 62.30% (60.40–64.16) | 7.57 / 34.22 / 153 |
 
 Four variants reached both point targets. Team Hidden's interval against
 Ultimate includes values below 55%. Hidden's interval also includes 50%.
 The Hidden row repeats the locked validation on the final integer
-threshold implementation. Flip improved against both baselines but missed
-both targets. Keep the current app policy. Measure on a physical device
+threshold implementation. Flip scored above even against Ultimate but
+missed both targets. Its gain against Expert over the current policy is
+uncertain. Keep the current app policy. Measure on a physical device
 before a rollout decision. These timings were collected under varying
 concurrent load on a Mac. None of the matches estimates human difficulty.
 
@@ -50,19 +51,22 @@ concurrent load on a Mac. None of the matches estimates human difficulty.
 
 ## Final regression checks
 
-The last gameplay change was `85217d6`. The four earlier rows use
+The last gameplay change was `99539b6`. The four earlier rows use
 previously frozen results. The final report revalidated all 2,048 prior
 records and 86,838 decision logs. A separate repeat used the first
 deployment per mode against both opponents in both seats. All 16 game
 histories, outcomes and work counts matched across 756 decisions.
 
-The [simulator](Simulator/README.md) replayed 500,618 actions across
+At `85217d6` the [simulator](Simulator/README.md) replayed 500,618 actions across
 all five modes and matched 500 decisions by the active policies. The
 [information checks](Simulator/Information.md) passed on all 18,120
 sampled deployments. The default tactical suite passed all 30 Hidden
-and 49 team and Flip positions. The Junqi and benchmark Release packages
-passed 97 and 35 tests. All 21 Python checks ran with both dedicated
-match binaries. No rules or information discrepancies were observed.
+and 49 team and Flip positions. The subsequent changes affect only
+the opt-in Flip finish, its tests, the benchmark scheduler and documentation.
+The final Junqi and benchmark Release packages passed 99 and 35 tests.
+All 24 Python checks ran with both dedicated match binaries. They cover
+background signals and a worker failure during replay validation. No
+rules or information discrepancies were observed.
 
 | Prototype | Mandatory positions | Additional checks |
 | --- | ---: | --- |

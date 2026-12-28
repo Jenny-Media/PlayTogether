@@ -18,8 +18,13 @@ build script and a separate frozen reference at `229a151`. The older
 See the [five-mode results](Ultimate.md) for the latest local comparisons.
 The [Flip reveal search](Flip.md) uses `--duel-prototype flip` with
 the ordinary tactical binary and `--duel-prototype --variant flip` with
-the Python runner and the `--duel-match` build. Flip seeds 42,001–43,024,
-47,001–48,024 and 48,501–49,524 have already been used.
+the Python runner and the `--duel-match` build. Flip seeds 40,001–41,024,
+42,001–43,024, 47,001–48,024 and 48,501–49,524 have already been used.
+
+During scheduling, the CLI handles SIGINT and SIGTERM even when a
+background shell ignored SIGINT. It checks existing workers before
+each launch and reaps its children on failure or interruption. A partial
+directory can contain unfinished replays. Use a new directory to rerun.
 
 Run the [Team Hidden prototype tactics](Prototype.md) separately with
 `"$out/junqi" --team-prototype`. For [Phase 5 paired matches](TeamHiddenMatches.md)

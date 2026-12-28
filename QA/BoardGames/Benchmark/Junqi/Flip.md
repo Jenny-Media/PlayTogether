@@ -1,6 +1,6 @@
 # Phase 7 Junqi Flip
 
-The local candidate at `85217d6` is opt-in through the benchmark driver.
+The local candidate at `99539b6` is opt-in through the benchmark driver.
 The app continues to use the existing policies at every level. The frozen
 opponents are the unmodified Swift sources at `229a151`. Neither model
 weights nor an external engine are needed for Flip.
@@ -70,7 +70,7 @@ exception gained one point in 512 games against Ultimate. We kept the
 direct attack restriction and required a mobile friendly draw to remain.
 The rollout experiment and tuning switches are outside the product.
 
-## Paired validation
+## First paired validation at `85217d6`
 
 Fixed the search before validation. The 1,024 unique decks on seeds
 42,001–43,024 did not overlap the 640 decks used in these trials.
@@ -121,6 +121,55 @@ play after an early reveal. It cannot isolate how much is due to the draw.
   and ten game workers. Across both opponents, median, p95 and maximum
   were 7.34, 32.56 and 100.91 ms. No physical device or human tests ran.
 
+## Endgame revision at `99539b6`
+
+With three plies left, the initial candidate could still risk its own
+flag even though a commander could stop every attacker. One of 45 cards
+lost immediately on station 5. All 2,024 last moves after the other
+44 draws of a card tied against the tested defense. The bonus for
+attacking from that station exceeded the expected loss. A safe move
+existed on the other flank.
+
+Whenever the remaining turns fit the search horizon, the revised policy
+disables the risky exception and removes root bonuses and repetition
+costs, including before the first refinement. It chose 34→29 at nominal,
+serious and critical budgets. None of 2,160 replies could win immediately.
+The new regression compares the card outcomes, checks the fallback and
+tests the complete choice under each budget. Opening work assertions now
+request nominal power explicitly and test heat reduction separately.
+
+In the earlier 4,096 games, 106 reached the last seven plies. Replaying
+all 103 affected pairs changed 32 histories. All results stayed the same.
+The earlier moves and work counts matched in every replayed game.
+
+### Fresh comparison after the revision
+
+Seeds 40,001–41,024 gave 1,024 distinct decks, disjoint from both the
+earlier validation and the 640 development decks. The same paired method
+ran with 12 workers on arm64 macOS. The scores below supersede the first
+comparison for the current candidate.
+
+| Opponent | Wins / draws / losses | Score | 95% interval | Seat 0 / 1 | Median / p95 / max ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ultimate | 1,044 / 56 / 948 | 52.34% | 50.56–54.13% | 53.66 / 51.03% | 7.36 / 32.67 / 153.06 |
+| Expert | 1,265 / 22 / 761 | 62.30% | 60.40–64.16% | 62.70 / 61.91% | 7.77 / 35.96 / 114.73 |
+
+**Both scores remain below target.** On this batch frozen Ultimate
+scored 60.60% against Expert (1,227 wins, 28 draws, 793 losses).
+The paired gain of 1.71 percentage points has a 95% interval of
+−0.66 to +4.13. This leaves the size and direction of the gain
+uncertain. Different deals limit comparisons with the first batch.
+Against frozen Ultimate the candidate again scored much better with
+the opposing flag revealed first (83.22% in 1,034 games) than with
+its own flag revealed first (19.60% in 972 games).
+
+The frozen referee verified all 4,096 games and 187,892 plies. All
+94,095 candidate inventories and chosen transitions matched the host.
+The search examined 59,984,684 root reveal branches. Reversing the
+remaining deck changed 4,092 of the 4,096 middle positions' underlying
+deals. All decisions and work counts matched. The same 18 tactics,
+216 cutoffs and 64 equivalent searches passed.
+
 ### Reproduction
 
 Run from the repository root with the frozen commit available locally.
@@ -133,8 +182,8 @@ out=$(mktemp -d)
 bash "$lab/build.sh" "$out/tactics"
 "$out/tactics/junqi" --duel-prototype flip
 bash "$lab/build.sh" "$out/duel" --duel-match
-python3 -B "$lab/compare.py" "$out/duel/duel-match" 42001 1024 "$out/flip" \
-    --variant flip --duel-prototype --jobs 10
+python3 -B "$lab/compare.py" "$out/duel/duel-match" 40001 1024 "$out/flip" \
+    --variant flip --duel-prototype --jobs 12
 bash "$lab/build.sh" "$out/team" --team-match
 DUEL_MATCH_BINARY="$out/duel/duel-match" TEAM_MATCH_BINARY="$out/team/team-match" \
     python3 -B "$lab/test_compare.py" -v
