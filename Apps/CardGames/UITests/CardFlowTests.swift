@@ -734,6 +734,14 @@ final class CardFlowTests: XCTestCase {
             app.buttons["card-apply-room"].tap()
             XCTAssertTrue(people.waitForNonExistence(timeout: 4))
             XCTAssertTrue(summary.waitForExistence(timeout: 5))
+
+            // Leaving discards the hosted room. Terminating alone preserves it for recovery.
+            app.buttons["card-leave-lobby"].tap()
+            let leave = app.buttons[language == "es" ? "Salir" : "Leave"]
+            XCTAssertTrue(leave.waitForExistence(timeout: 4))
+            leave.tap()
+            XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["card-recovery"].exists)
             app.terminate()
         }
         #else
