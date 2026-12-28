@@ -108,6 +108,12 @@ struct VariantCase: Decodable {
                 } else if case .flip = action {
                     throw Problem("Unsafe reveal in \(name)")
                 }
+                // On the recorded Team Hidden layout the partner must
+                // also have an answer through the fourth player's turn.
+                // Still check immediate defeats on every equivalent deal.
+                if prototype != nil && goal == .defend && count == 0 {
+                    try verifyDefense(next, team: seat % 2)
+                }
                 if let enemy = next.turn {
                     let rival = next.view(for: enemy)
                     for p in board.points {
