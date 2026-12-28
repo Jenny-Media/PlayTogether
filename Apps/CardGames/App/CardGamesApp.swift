@@ -377,6 +377,7 @@ struct CardGamesRoot: View {
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         }
+        .environment(\.cardRoomRevision, online ? session.snapshot?.revision : nil)
         .preferredColorScheme(.dark)
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {

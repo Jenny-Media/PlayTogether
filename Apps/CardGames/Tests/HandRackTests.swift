@@ -172,6 +172,21 @@ final class HandRackTests: XCTestCase {
         XCTAssertFalse(HandInteraction().isActive)
     }
 
+    func testLiftIsImmediateDuringDragAndAnimatesAgainAfterCancellation() {
+        let idle = HandInteraction()
+        XCTAssertTrue(idle.animatesLift(reduceMotion: false))
+        XCTAssertFalse(idle.animatesLift(reduceMotion: true))
+        var sweep = stroke(65, 0, index: 0, selection: [4, 58])
+        for width in [65, 4, 65] {
+            sweep.translation.width = CGFloat(width)
+            let live = HandInteraction(stroke: sweep, targetingTable: false, accepts: { _ in true })
+            XCTAssertFalse(live.animatesLift(reduceMotion: false))
+        }
+        let preview = HandInteraction(stroke: stroke(0, -26), targetingTable: false, accepts: { _ in true })
+        XCTAssertFalse(preview.animatesLift(reduceMotion: false))
+        XCTAssertTrue(HandInteraction().animatesLift(reduceMotion: false))
+    }
+
     func testStrokeLocksAxisAndShrinksOnBacktrack() {
         var drag = stroke(95, -2, selection: [4])
         XCTAssertEqual(drag.selection, [4, 58, 9, 63, 12])

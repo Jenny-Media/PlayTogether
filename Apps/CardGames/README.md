@@ -113,6 +113,7 @@ The highlighted cards and the combination update together while you slide.
 Lift your finger before using the action buttons.
 
 On your turn, swipe up on a selected card and release to play the group.
+If the turn changes while your finger is down, lift it and start a new swipe.
 With no selection, swipe up on one card to play it alone. Pull back before
 release to cancel. You can also tap **Play**. The same rules apply either
 way, including the choice of declaration for a Guan Dan wildcard play.

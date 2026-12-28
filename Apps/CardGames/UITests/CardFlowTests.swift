@@ -371,6 +371,31 @@ final class CardFlowTests: XCTestCase {
         XCTAssertFalse(diamond.isSelected || club.isSelected)
     }
 
+    func testTouchHeldAcrossBigTwoTurnCannotPlayUntilLifted() {
+        let app = launch("en", arguments: ["--opening-pair"])
+        app.buttons["card-practice"].tap()
+        let opening = app.buttons["bigtwo-card-2"]
+        let high = app.buttons["bigtwo-card-14"]
+        let undo = app.buttons["quick-undo"]
+        XCTAssertTrue(opening.waitForExistence(timeout: 8))
+        opening.tap()
+        app.buttons["bigtwo-play"].tap()
+        XCTAssertTrue(undo.exists)
+
+        // Keep the finger still through Quick Undo and three computer moves.
+        // The 2♣ is legal once the turn comes back, but this contact predates it.
+        let start = high.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        start.press(forDuration: 4.5, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -70)))
+        XCTAssertFalse(opening.exists)
+        XCTAssertFalse(undo.exists)
+        XCTAssertTrue(app.buttons["bigtwo-hint"].isEnabled)
+        XCTAssertFalse(high.isSelected)
+
+        swipe(high, up: 70)
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        undo.tap()
+    }
+
     func testLandlordSweepReversesAndSingleSwipePlays() {
         let app = launch("en")
         app.buttons["card-choose"].tap()

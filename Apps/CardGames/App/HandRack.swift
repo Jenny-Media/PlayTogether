@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var cardRoomRevision: Int?
+}
+
 /// Measure the actual viewport separately from the content, including on iOS 17.
 struct HandScrollView<Content: View>: View {
     @Binding var sizes: HandScroll
@@ -37,8 +41,10 @@ struct HandRack<Position: Equatable>: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @Environment(\.cardRoomRevision) private var roomRevision
     @State private var previous: HandRows?
     @State private var stroke: HandStroke?
+    @State private var inputGeneration = 0
 
     var body: some View {
         let accessible = textSize.isAccessibilitySize
@@ -60,14 +66,16 @@ struct HandRack<Position: Equatable>: View {
                 .padding(.top, layout.lift)
                 .overlay {
                     if canSelect {
-                        RowInput(horizontalOnly: !canSwipe, tap: { point in
+                        RowInput(generation: { inputGeneration }, horizontalOnly: !canSwipe, tap: { point in
                             if let index = layout.hit(point, row: row, selected: selection) {
                                 toggle(row[index])
                             }
                         }, pan: { start, location, translation, ended in
                             track(row, layout: layout, start: start, location: location,
                                   translation: translation, ended: ended)
-                        }, cancel: finish)
+                        }, cancel: {
+                            if stroke?.row == row { finish() }
+                        })
                         .accessibilityHidden(true)
                     }
                 }
@@ -81,13 +89,14 @@ struct HandRack<Position: Equatable>: View {
         .sensoryFeedback(.impact(weight: .light), trigger: interaction.ready) { _, new in new }
         .onChange(of: rows, initial: true) { previous = rows }
         .onChange(of: layout) { invalidate() }
-        .onChange(of: cards) { invalidate() }
+        .onChange(of: rows) { invalidate() }
         .onChange(of: position) { invalidate() }
+        .onChange(of: roomRevision) { invalidate() }
         .onChange(of: phase) { invalidate() }
         .onChange(of: selection) { invalidate() }
         .onChange(of: canSelect) { invalidate() }
         .onChange(of: canSwipe) { invalidate() }
-        .onDisappear { finish() }
+        .onDisappear { invalidate() }
     }
 
     private func toggle(_ id: Int) {
@@ -119,12 +128,12 @@ struct HandRack<Position: Equatable>: View {
                     .allowsHitTesting(false)
             }
             .offset(y: selected ? -layout.lift : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: selected)
+            .animation(interaction.animatesLift(reduceMotion: reduceMotion) ? .easeOut(duration: 0.13) : nil,
+                       value: selected)
     }
 
     private func track(_ row: [Int], layout: HandLayout, start: CGPoint?, location: CGPoint,
                        translation: CGSize, ended: Bool) {
-        defer { if ended { finish() } }
         guard canSelect, phase == .active else { return }
         // Only the first sample may begin a stroke. A turn or layout change
         // can then cancel it without a later sample starting another one.
@@ -134,10 +143,9 @@ struct HandRack<Position: Equatable>: View {
                                 startX: start.x - CGFloat(index) * layout.step,
                                 translation: translation, allowsPlay: canSwipe)
         }
-        guard var current = stroke, current.row == row, current.original == selection else {
-            invalidate()
-            return
-        }
+        guard var current = stroke, current.row == row else { return }
+        guard current.original == selection else { invalidate(); return }
+        defer { if ended { finish() } }
         current.translation = translation
         stroke = current
         let targeting = canSwipe && dropFrame.contains(location)
@@ -161,6 +169,8 @@ struct HandRack<Position: Equatable>: View {
     }
 
     private func invalidate() {
+        // A finger may already be down even when the pan hasn't crossed 12 pt.
+        inputGeneration &+= 1
         guard stroke != nil else { return }
         finish()
     }
@@ -175,6 +185,7 @@ struct HandRack<Position: Equatable>: View {
 /// Decline vertical pans before they begin when the enclosing scroll view
 /// needs them. Ignoring a recognized SwiftUI drag would still block scrolling.
 private struct RowInput: UIViewRepresentable {
+    let generation: () -> Int
     let horizontalOnly: Bool
     let tap: (CGPoint) -> Void
     let pan: (CGPoint?, CGPoint, CGSize, Bool) -> Void
@@ -185,6 +196,11 @@ private struct RowInput: UIViewRepresentable {
 
     final class InputView: UIView, UIGestureRecognizerDelegate {
         var input: RowInput?
+        private var touchGeneration: Int?
+        private var currentInput: RowInput? {
+            guard let input, touchGeneration == input.generation() else { return nil }
+            return input
+        }
         private var start: CGPoint?
         private var origin = CGPoint.zero
         private let drag = UIPanGestureRecognizer()
@@ -205,6 +221,7 @@ private struct RowInput: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             let point = touch.location(in: self)
             if drag.state == .possible {
+                touchGeneration = input?.generation()
                 start = point
                 origin = touch.location(in: window)
             }
@@ -212,25 +229,27 @@ private struct RowInput: UIViewRepresentable {
         }
 
         override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard gestureRecognizer === drag, input?.horizontalOnly == true else { return true }
+            guard let currentInput else { return false }
+            guard gestureRecognizer === drag, currentInput.horizontalOnly else { return true }
             let velocity = drag.velocity(in: self)
             return abs(velocity.x) > abs(velocity.y) * 1.2
         }
 
         @objc private func tapped(_ tap: UITapGestureRecognizer) {
-            input?.tap(tap.location(in: self))
+            currentInput?.tap(tap.location(in: self))
         }
 
         @objc private func dragged() {
+            guard let currentInput else { return }
             switch drag.state {
             case .began, .changed, .ended:
                 // UIKit can omit the distance travelled before recognition, especially on iPad.
                 let point = drag.location(in: window)
                 let movement = CGSize(width: point.x - origin.x, height: point.y - origin.y)
                 if start != nil && hypot(movement.width, movement.height) < HandStroke.minimumDistance { return }
-                input?.pan(start, point, movement, drag.state == .ended)
+                currentInput.pan(start, point, movement, drag.state == .ended)
                 start = nil
-            case .cancelled, .failed: input?.cancel()
+            case .cancelled, .failed: currentInput.cancel()
             default: break
             }
         }

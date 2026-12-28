@@ -79,6 +79,9 @@ struct HandInteraction: Equatable {
     var ready = false
     var isActive: Bool { draft != nil }
 
+    // During a sweep the raised cards must match the live count, even on reversal.
+    func animatesLift(reduceMotion: Bool) -> Bool { !reduceMotion && !isActive }
+
     init() {}
 
     init(stroke: HandStroke, targetingTable: Bool, accepts: ([Int]) -> Bool) {
