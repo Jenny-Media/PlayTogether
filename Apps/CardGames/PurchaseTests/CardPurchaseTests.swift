@@ -324,6 +324,27 @@ final class CardPurchaseTests: XCTestCase {
         XCTAssertEqual(access.tier, .lifetime)
         XCTAssertTrue(access.authorizeHosting())
         XCTAssertEqual(session.allTransactions().count, 2)
+        // The trial is still valid. A failed upgrade verification must be visible
+        // until a foreground entitlement check verifies the lifetime purchase.
+        let retry = open()
+        guard case .verified(let trial) = await Transaction.latest(for: CardAccess.trialID),
+              case .verified(let lifetime) = await Transaction.latest(for: CardAccess.lifetimeID) else {
+            return XCTFail("Expected both local purchases")
+        }
+        await retry.restore {
+            await retry.refreshEntitlements(readCurrent: {
+                [CardAccess.trialID: .verified(trial),
+                 CardAccess.lifetimeID: .unverified(lifetime, .invalidSignature)]
+            })
+        }
+        XCTAssertEqual(retry.message, .unverified)
+        XCTAssertTrue(retry.lifetimeVerificationFailed)
+        XCTAssertEqual(retry.tier, .trial(ends: start.addingTimeInterval(14 * 86_400)))
+        XCTAssertEqual(open().tier, retry.tier)
+        await retry.refreshEntitlements()
+        XCTAssertEqual(retry.tier, .lifetime)
+        XCTAssertFalse(retry.lifetimeVerificationFailed)
+        XCTAssertNil(retry.message)
         now = start.addingTimeInterval(15 * 86_400)
         let reopened = open()
         XCTAssertEqual(reopened.tier, .lifetime)

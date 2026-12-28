@@ -198,7 +198,9 @@ private struct CardAccessFeedback: View {
 
     var body: some View {
         if showMessage, let message = access.message {
-            Text(message.cardText).accessibilityIdentifier("purchase-message")
+            let text: LocalizedStringKey = message == .unverified && access.lifetimeVerificationFailed
+                ? "无法验证永久解锁，请重试「恢复购买」。" : message.cardText
+            Text(text).accessibilityIdentifier("purchase-message")
         }
         if !access.offlineCacheAvailable {
             Text("无法在本机保存解锁记录。离线游玩前，请先联网恢复购买。")

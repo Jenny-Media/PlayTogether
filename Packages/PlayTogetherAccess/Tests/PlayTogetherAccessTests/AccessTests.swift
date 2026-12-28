@@ -1,7 +1,7 @@
 import Foundation
 import StoreKit
 import XCTest
-@testable import PlayTogetherAccess
+@_spi(Testing) @testable import PlayTogetherAccess
 
 // Different fixture limits make accidental use of another app's policy visible.
 private enum Board: AccessPolicy {
@@ -142,6 +142,35 @@ final class AccessTests: XCTestCase {
         XCTAssertEqual(access.message, .nothingToRestore)
         XCTAssertFalse(access.authorizeHosting())
     }
+
+    func testTrialCannotMaskAnUnverifiedLifetimeUpgrade() async {
+        let device = Device()
+        let access = device.open(Board.self)
+        let end = device.now.addingTimeInterval(14 * 86_400)
+        await access.restore {
+            XCTAssertTrue(access.applyVerifiedPurchase(productID: BoardAccess.trialID, originalID: 7,
+                                                       start: device.now, revoked: false))
+            access.applyUnverifiedPurchase(productID: BoardAccess.lifetimeID)
+        }
+        XCTAssertEqual(access.tier, .trial(ends: end))
+        XCTAssertTrue(access.authorizeHosting())
+        XCTAssertTrue(access.lifetimeVerificationFailed)
+        XCTAssertEqual(access.message, .unverified)
+        device.now = end
+        XCTAssertFalse(access.authorizeHosting())
+    }
+
+    #if DEBUG
+    func testVerifiedRefreshClearsLifetimeWarningWithoutAnotherRestore() async {
+        let access = Device().open(Board.self)
+        await access.restore { access.applyUnverifiedPurchase(productID: BoardAccess.lifetimeID) }
+        XCTAssertEqual(access.message, .unverified)
+        access.simulateEntitlements(LicenseState(lifetime: true), trialHistory: nil)
+        XCTAssertEqual(access.tier, .lifetime)
+        XCTAssertFalse(access.lifetimeVerificationFailed)
+        XCTAssertNil(access.message)
+    }
+    #endif
 
     func testOnlyHostNeedsAccessAndAnOutOfPracticeGuestCanJoinAndReconnect() {
         let host = Device()

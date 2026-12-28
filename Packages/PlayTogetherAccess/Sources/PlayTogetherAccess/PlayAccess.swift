@@ -23,6 +23,7 @@ public final class PlayAccess<Policy: AccessPolicy> {
     public nonisolated static var archiveKey: String { Policy.archiveKey }
     public private(set) var license: LicenseState
     public private(set) var trialEligibility: TrialEligibility = .checking
+    public private(set) var lifetimeVerificationFailed = false
     public private(set) var archive: Archive
     public private(set) var clock: Date
     public private(set) var products: [String: Product] = [:]
@@ -38,7 +39,6 @@ public final class PlayAccess<Policy: AccessPolicy> {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let vault: (any LicenseCache)?
     @ObservationIgnored private var lastVerifiedTrial: CachedTrialHistory?
-    @ObservationIgnored private var lifetimeVerificationFailed = false
     @ObservationIgnored private let currentDate: @MainActor () -> Date
     @ObservationIgnored private let currentCalendar: @MainActor () -> Calendar
     @ObservationIgnored private var listener: Task<Void, Never>?
@@ -223,10 +223,10 @@ public final class PlayAccess<Policy: AccessPolicy> {
         let trialGrant = Self.grant(trial, for: Self.trialID, isCurrent: current[Self.trialID] != nil)
         let fullGrant = Self.grant(lifetime, for: Self.lifetimeID, isCurrent: current[Self.lifetimeID] != nil)
         // A failed verification never grants access, but it isn't an empty purchase history.
-        lifetimeVerificationFailed = if case .unverified = lifetime { true } else { false }
+        let unverified = if case .unverified = lifetime { true } else { false }
         // Keep trial history even after a refund. The original start still controls expiry.
         reconcile(LicenseState(lifetime: fullGrant != nil, trialStart: trialGrant?.originalPurchaseDate),
-                  trialHistory: trial)
+                  trialHistory: trial, lifetimeUnverified: unverified)
     }
 
     private static func grant(_ result: VerificationResult<Transaction>?, for productID: String,
@@ -240,8 +240,12 @@ public final class PlayAccess<Policy: AccessPolicy> {
         return transaction
     }
 
-    private func reconcile(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?) {
+    private func reconcile(_ current: LicenseState, trialHistory: VerificationResult<Transaction>?,
+                           lifetimeUnverified: Bool = false) {
         entitlementRevision += 1
+        // A foreground refresh may resolve a restore warning without a second tap.
+        if lifetimeVerificationFailed, !lifetimeUnverified, message == .unverified { message = nil }
+        lifetimeVerificationFailed = lifetimeUnverified
         var refreshed = current
         let trialChanged: Bool
         switch trialHistory {
@@ -421,11 +425,11 @@ public final class PlayAccess<Policy: AccessPolicy> {
 
     func applyUnverifiedPurchase(productID: String, purchasedProductID: String? = nil) {
         guard Self.owns(productID), purchasedProductID == nil || purchasedProductID == productID else { return }
+        entitlementRevision += 1
         message = .unverified
         if productID == Self.lifetimeID {
             lifetimeVerificationFailed = true
         } else {
-            entitlementRevision += 1
             if trialEligibility != .used {
                 trialEligibility = .unverified
                 message = .trialHistoryUnverified
@@ -469,8 +473,9 @@ public final class PlayAccess<Policy: AccessPolicy> {
             try await syncAndRefresh()
             switch tier {
             case .lifetime: message = .lifetimeRestored
+            // A valid trial keeps working even if the permanent upgrade couldn't be verified.
+            case _ where lifetimeVerificationFailed: message = .unverified
             case .trial: message = .trialRestored
-            case .free where lifetimeVerificationFailed: message = .unverified
             case .free: message = trialEligibility == .unverified ? .trialHistoryUnverified : .nothingToRestore
             }
         } catch { message = .restoreFailed }
