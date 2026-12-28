@@ -1,3 +1,4 @@
+import BoardKit
 import XCTest
 @testable import XiangqiCore
 
@@ -61,7 +62,7 @@ final class XiangqiGameTests: XCTestCase {
             XCTAssertEqual(game.turn, .black)
             for nodes in [5_000, 10_000, 20_000, 40_000] {
                 var defended = game
-                let choice = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes))
                 XCTAssertTrue(defended.play(choice, by: .black))
                 XCTAssertNotEqual(defended.winner, .red)
                 for reply in defended.legalMoves {
@@ -82,7 +83,7 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertEqual(trap.winner, .red)
         for nodes in [5_000, 10_000, 40_000] {
             var next = game
-            let win = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes))
             XCTAssertEqual(win, move(6, 6, 6, 3))
             XCTAssertTrue(next.play(win, by: .black))
             XCTAssertEqual(next.finish, .checkmate)
@@ -123,7 +124,7 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
     }
 
-    func testExpertDoesNotCreditACaptureAfterLosingByRepeatedCheck() throws {
+    func testMediumAndTacticalSearchAvoidLosingByRepeatedCheck() throws {
         var game = XiangqiGame()
         // The final six plies repeat the same check and evasion. Red has
         // a material gain on the board after the next cycle, but no turn.
@@ -141,15 +142,18 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertTrue(game.play(move(0, 3, 0, 4), by: .black))
         XCTAssertEqual(game.finish, .repeatedCheck)
         XCTAssertEqual(game.winner, .black)
-        XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: .expert)), check)
+        for level in [BoardDifficulty.medium, .hard, .expert] {
+            XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: level)), check)
+        }
     }
 
-    func testExpertPrefersACheckingForkToTakingASoldier() {
+    func testTacticalSearchPrefersACheckingForkToTakingASoldier() {
         var game = position([point(4, 2): red(.horse), point(3, 5): black(.chariot),
                              point(6, 3): black(.soldier)])
         let fork = move(4, 2, 2, 3)
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .hard), fork)
         XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
         XCTAssertEqual(game, start)
         XCTAssertTrue(game.play(fork, by: .red))

@@ -58,7 +58,7 @@ struct ExternalReplay<Game: Codable>: Codable {
 
 extension ExternalOptions {
     func run() throws {
-        if game.isGo && levels.contains(.ultimate) { try NativeGoModel.require() }
+        if game.isGo && levels.contains(where: { $0 != .easy }) { try NativeGoModel.require() }
         let networkHash = try verifiedNetwork()
         let binaryHash = try Self.checksum(binary)
         guard let executable = Bundle.main.executableURL else { throw Failure("Missing native executable") }

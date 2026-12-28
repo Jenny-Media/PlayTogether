@@ -330,7 +330,7 @@ final class ExternalTests: XCTestCase {
         try reject(.gomoku, gomoku, g)
     }
 
-    func testGoUltimateRequiresNativeWeightsInTheBenchmarkBundle() throws {
+    func testGoComparisonsRequireNativeWeightsInTheBenchmarkBundle() throws {
         XCTAssertTrue(GoGame.hasUltimateEvaluator)
         // An empty package and a truncated network must fail even when a
         // working evaluator is cached in the test process.

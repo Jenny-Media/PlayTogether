@@ -93,7 +93,7 @@ struct Options {
 }
 
 func run(_ options: Options) throws -> Bool {
-    if options.games.contains(where: { $0.isGo }) && options.matchups.contains(.ultimate) {
+    if options.games.contains(where: { $0.isGo }) {
         try NativeGoModel.require()
     }
     var log: FileHandle?

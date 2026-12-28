@@ -265,8 +265,8 @@ those rooms before creating a new one.
 Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to compare adjacent levels with paired openings and replay checks.
 
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
-Ultimate uses a separate, bounded search. Go also uses [bundled g170 weights](../../Games/Board/Go/Weights.md).
-During active Ultimate play, a thermometer notice appears on the device running the computer opponent when iOS reports serious or critical heat. Search and time budgets drop to one quarter or one eighth. The selected difficulty stays on Ultimate and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
+The [strength ladder](../../QA/BoardGames/Benchmark/StrengthLadder.md) compares all five levels with local reference engines on a Mac. The app never runs those engines. Go uses the same [bundled g170 weights](../../Games/Board/Go/Weights.md) for a single policy evaluation on Medium through Expert and a tree search on Ultimate.
+During active Ultimate play, and on Hard or Expert in Chess and Xiangqi, a thermometer notice appears on the device running the computer opponent when iOS reports serious or critical heat. Search and time budgets drop to one quarter or one eighth. The selected difficulty stays the same and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
 In nearby Chinese Checkers with computer seats, the host also sees the warning in the room and while watching live, even when the human players are all guests.
 See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md), the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) and the [Junqi Flip and Gomoku update](../../QA/BoardGames/Benchmark/Defense.md) for results and limitations.
 Practice works offline. Each game remembers its own selection locally, starting at Medium.
@@ -277,11 +277,11 @@ A change applies to the next computer decision and keeps the saved game.
 | Game | Easy | Medium | Hard | Expert | Ultimate |
 | --- | --- | --- | --- | --- | --- |
 | Gomoku | Spread out as Black and block straight fours | Defend more actively and block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks | Search forcing lines and extend White’s defense against forks |
-| Xiangqi | Check whether the mover is exposed | Consider material at risk | Read captures and recaptures | Find checking forks, improve mobility and avoid repetition | Deepen checks, escapes and contested exchanges |
+| Xiangqi | Check whether the mover is exposed | Check for mate and weigh legal recaptures | Search forcing lines with 1,100 nodes | Deepen tactical search to 5,500 nodes | Search up to 40,000 nodes |
 | Chinese Checkers | Limit opening jumps and allow longer routes later | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races | Plan several turns and anticipate rivals’ routes |
 | Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and weigh possible reveals using public history |
-| Chess | Check threats one ply ahead and take more risks with a material lead | Two plies with a recapture estimate | Three plies with a queen safety check | Three plies with full recapture risk on defended captures | Deepen tactics, resolve captures and evaluate king safety |
-| Go | Prefer captures, avoid self-atari and give White more space on smaller boards | Save threatened chains | Pressure weak groups and check recaptures | Rescue groups earlier and preserve open space | Read ladders and use a ten-block network to guide search and finish captures |
+| Chess | Check threats one ply ahead and take more risks with a material lead | Three plies with a queen safety check | Extend captures and checks with 1,100 nodes | Deepen tactical search to 5,500 nodes | Search up to 48,000 nodes |
+| Go | Prefer captures, avoid self-atari and give White more space on smaller boards | Save threatened chains and take clear network recommendations | Use more network suggestions and check recaptures | Consult the policy at a lower threshold and reinforce groups earlier | Read ladders and use a ten-block network to guide search and finish captures |
 
 ## Go
 

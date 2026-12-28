@@ -4,6 +4,25 @@ import Foundation
 import XCTest
 
 final class GoGameTests: XCTestCase {
+    func testPolicyPriorOnlyOverridesLocalPlayWithEnoughSupport() throws {
+        let game = GoGame()
+        XCTAssertNil(game.policyMove(minimumPrior: 1))
+        let suggestion = try XCTUnwrap(game.policyMove(minimumPrior: 0))
+        var played = game
+        XCTAssertTrue(played.play(suggestion, by: .black))
+        XCTAssertEqual(try restored(game).policyMove(minimumPrior: 0), suggestion)
+        let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+        XCTAssertNil(game.policyMove(minimumPrior: 0, budget: expired))
+    }
+
+    func testCancelledPolicyDecisionsDoNotSubmitFallbackMoves() async {
+        let choices = await Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return [BoardDifficulty.medium, .hard, .expert].map { GoGame().computerMove(difficulty: $0) }
+        }.value
+        XCTAssertEqual(choices, [nil, nil, nil])
+    }
+
     func testCancelledUltimateDoesNotPass() async {
         let decisions = await Task.detached {
             var game = GoGame()
@@ -233,7 +252,7 @@ final class GoGameTests: XCTestCase {
 
     func testExpertExtendsIntoSpaceWithMoreLiberties() throws {
         let game = try position([59, 64, 12, 15, 24, 23])
-        XCTAssertEqual(game.computerMove(difficulty: .hard), .place(22))
+        XCTAssertEqual(game.computerMove(difficulty: .hard), .place(33))
         XCTAssertEqual(game.computerMove(difficulty: .expert), .place(33))
         XCTAssertEqual(try restored(game).computerMove(difficulty: .expert), .place(33))
     }

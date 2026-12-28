@@ -4,11 +4,30 @@ extension GoGame {
     /// Local practice policy. Leave life and death judgments to the human
     /// during scoring. They may edit the proposal or resume before accepting.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> GoMove? {
-        let advanced = difficulty == .hard || difficulty == .expert
         guard let side = turn else { return nil }
         if scoring { return .accept }
         if passed { return difficulty == .ultimate ? replyToPass(side) : .pass }
+        if difficulty == .ultimate { return searchMove() }
+        if difficulty == .easy { return localMove(difficulty, side: side) }
+        guard !Task.isCancelled else { return nil }
+        let fallback = localMove(difficulty, side: side)
+        if fallback == .pass { return .pass }
+        // Use the network when one legal move stands out. Keep the local
+        // policy's stopping rule and its choice when the alternatives are close.
+        let thresholds: (medium: Float, hard: Float, expert: Float)
+        switch size {
+        case .nine: thresholds = (0.82, 0.69, 0.60)
+        case .thirteen: thresholds = (0.92, 0.68, 0.61)
+        case .nineteen: thresholds = (0.90, 0.74, 0.62)
+        }
+        let minimum = difficulty == .medium ? thresholds.medium :
+            (difficulty == .hard ? thresholds.hard : thresholds.expert)
+        let suggestion = policyMove(minimumPrior: minimum)
+        return Task.isCancelled ? nil : (suggestion ?? fallback)
+    }
 
+    private func localMove(_ difficulty: BoardDifficulty, side: GoSide) -> GoMove {
+        let advanced = difficulty == .hard || difficulty == .expert
         let n = size.rawValue
         let regions = score.territory
         // Black must overcome komi. Contact is urgent on 9×9, but a
@@ -29,7 +48,7 @@ extension GoGame {
         case (.expert, .nine): blackContact = 16
         case (.expert, .thirteen): blackContact = 19
         case (.expert, .nineteen): blackContact = 15
-        case (.ultimate, _): return searchMove()
+        case (.ultimate, _): preconditionFailure("Use search for Ultimate")
         }
         // Easy White can rely more on open space and komi on small boards.
         // Captures and liberties are still rewarded separately.

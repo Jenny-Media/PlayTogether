@@ -167,23 +167,28 @@ final class ChessResultsTests: XCTestCase {
         XCTAssertEqual(game.whiteSeat, 1)
     }
 
-    func testHardTakesAnExposedPawnBeforeBringingOutTheQueen() {
+    func testMediumTakesAnExposedPawnBeforeBringingOutTheQueen() {
         var game = ChessGame()
         game.play("d2d3 e7e5 e2e3 b7b5 c2c4 d7d6")
         // Qf3 threatens the rook on a8, but ...c6 blocks the diagonal and defends b5.
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move("c4b5"))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move("c4b5"))
     }
 
-    func testExpertDefendsKnightAgainstFourthPlyRecapture() {
+    func testTacticalSearchDefendsKnightAgainstFourthPlyRecapture() throws {
         var game = ChessGame()
         game.play("g1f3 b7b5 b2b3 b8c6 b1c3 e7e6 c3b5 a7a6 b5d4 d8f6")
-        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. With c3, White
-        // can take the queen on d4 if Black tries the same exchange.
+        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. Both c3 and Bb2
+        // defend d4. Verify the recapture on the line the AI actually chose.
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move("a2a4"))
-        XCTAssertEqual(game.computerMove(difficulty: .expert), move("c2c3"))
-        XCTAssertEqual(game, start)
-        game.play("c2c3 c6d4 f3d4 f6d4 c3d4")
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move("a2a4"))
+        for level in [ChessDifficulty.hard, .expert] {
+            var line = start
+            let defense = try XCTUnwrap(game.computerMove(difficulty: level))
+            XCTAssertEqual(game, start)
+            XCTAssertTrue(line.play(defense, by: .white))
+            line.play("c6d4 f3d4 f6d4")
+            XCTAssertTrue(line.legalMoves.contains { $0.to == square("d4") })
+        }
     }
 
     func testEasyRisksARookOnlyWithAnExistingMaterialLead() {

@@ -15,7 +15,7 @@ enum NativeGoModel {
         guard let file = Bundle(url: resource)?.url(forResource: "g170e-b10c128", withExtension: "bin"),
               try ExternalOptions.checksum(file) == "49b75eacdfd8587fe153e6889070d509504750a45fda16105e67bf8c456148d4",
               GoGame.hasUltimateEvaluator else {
-            throw Failure("Missing or invalid native Go Ultimate model. Rebuild BoardBenchmark with its GoCore resource bundle.")
+            throw Failure("Missing or invalid native Go model. Rebuild BoardBenchmark with its GoCore resource bundle.")
         }
     }
 }

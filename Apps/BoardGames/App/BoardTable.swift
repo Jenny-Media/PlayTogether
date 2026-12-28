@@ -573,7 +573,7 @@ struct BoardTable: View {
             } else if moveFailed || (online && nearby.error == .moveRejected) {
                 Text("操作未生效，请根据当前棋盘重试。").foregroundStyle(.secondary)
             }
-            if heatLimited && controlsComputer && difficulty == .ultimate && connected &&
+            if heatLimited && controlsComputer && title.reducesSearchWhenHot(at: difficulty) && connected &&
                 !finished && !scoringGo && !deploying && history == nil {
                 PracticeHeatNotice()
             } else if title != .junqi {

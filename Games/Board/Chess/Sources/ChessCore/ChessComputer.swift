@@ -2,29 +2,26 @@ import BoardKit
 
 public typealias ChessDifficulty = BoardDifficulty
 
-extension BoardDifficulty {
-    fileprivate var depth: Int {
-        switch self {
-        case .easy: 1
-        case .medium: 2
-        case .hard, .expert, .ultimate: 3
-        }
-    }
-}
-
 extension ChessGame {
     /// Deterministic, local practice opponent. Calling this does not advance the game.
     public func computerMove(difficulty: ChessDifficulty = .medium) -> ChessMove? {
         guard turn != nil else { return nil }
-        if difficulty == .ultimate {
-            var search = TacticalSearch(ChessAnalysis(game: self), nodes: 48_000)
-            return search.choose()
+        let nodes: Int
+        switch difficulty {
+        case .easy, .medium:
+            // Medium also sees its own reply to the opponent's first move.
+            var candidate = self
+            let easy = difficulty == .easy
+            return candidate.search(depth: easy ? 1 : 3, easy: easy, alpha: -100_000, beta: 100_000).move
+        case .hard: nodes = 1_100
+        case .expert: nodes = 5_500
+        case .ultimate: nodes = 48_000
         }
-        var candidate = self
-        return candidate.search(depth: difficulty.depth, level: difficulty, alpha: -100_000, beta: 100_000).move
+        var search = TacticalSearch(ChessAnalysis(game: self), nodes: nodes)
+        return search.choose()
     }
 
-    private mutating func search(depth: Int, level: ChessDifficulty, alpha: Int, beta: Int) -> (score: Int, move: ChessMove?) {
+    private mutating func search(depth: Int, easy: Bool, alpha: Int, beta: Int) -> (score: Int, move: ChessMove?) {
         if outcome == .draw { return (0, nil) }
         if winner != nil { return (-90_000 - depth, nil) }
         guard depth > 0 else { return (evaluate(), nil) }
@@ -37,16 +34,14 @@ extension ChessGame {
         }.sorted { $0.1 > $1.1 }
         // Give the learner a chance to recover once Easy has a clear lead.
         // Measure it before the move so a tempting capture cannot trigger it.
-        let relaxed = level == .easy && materialLead >= 4 * ChessKind.pawn.value
+        let relaxed = easy && materialLead >= 4 * ChessKind.pawn.value
         var best = alpha
         var choice: ChessMove?
         for (move, _) in ordered {
             let captured = piece(at: move.to)
-            let enPassant = depth == 1 && level == .expert && move.to == enPassantTarget
-                && piece(at: move.from)?.kind == .pawn
             playLegalMove(move)
-            var score = -search(depth: depth - 1, level: level, alpha: -beta, beta: -best).score
-            if depth == 1, outcome == .playing, level == .easy {
+            var score = -search(depth: depth - 1, easy: easy, alpha: -beta, beta: -best).score
+            if depth == 1, outcome == .playing, easy {
                 // Price immediate material threats without searching quiet replies.
                 var risk = 0
                 for attack in legalMoves {
@@ -57,14 +52,7 @@ extension ChessGame {
                 }
                 score -= relaxed ? risk * 15 / 100 : risk
             }
-            if depth == 1, outcome == .playing, level == .medium || level == .expert,
-               captured != nil || enPassant,
-               legalMoves.contains(where: { $0.to == move.to }) {
-                // Medium estimates recaptures at two plies. Expert does so at three,
-                // including equal trades, en passant and the promoted piece's full value.
-                score -= piece(at: move.to)?.kind.value ?? 0
-            }
-            if depth == 1, level == .hard, outcome == .playing,
+            if depth == 1, !easy, outcome == .playing,
                let captured, captured.kind != .queen, piece(at: move.to)?.kind == .queen,
                legalMoves.contains(where: { $0.to == move.to }) {
                 // A queen raid at the search horizon may invite a recapture.

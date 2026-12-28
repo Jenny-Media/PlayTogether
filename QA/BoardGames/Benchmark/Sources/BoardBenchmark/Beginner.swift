@@ -44,6 +44,7 @@ struct BeginnerTrial {
     }
 
     func run() throws {
+        if options.games.contains(where: { $0.isGo }) { try NativeGoModel.require() }
         if let folder = options.output {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         }

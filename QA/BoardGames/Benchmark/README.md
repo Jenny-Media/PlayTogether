@@ -10,7 +10,7 @@ The [earlier results](ImmediateReplies.md) cover the shared Chess and Xiangqi se
 
 See the [previous matched results](PracticeReview.md) for Junqi flag captures, the move limit, Go scoring edits and historical benchmark checks. See the [earlier tactical results](UltimateTactics.md) for Go after a pass, Gomoku threats, Junqi attacks and benchmark verification. The [previous comparison](ReviewFollowup.md) covers Xiangqi Expert, Junqi railway threats, Gomoku defense and Go model validation. The [earlier corrections](UltimateCorrections.md) cover Go superko inputs, Junqi recapture risk and Gomoku defense under thermal limits.
 
-Go Ultimate comparisons require the native weights in `GoCore_GoCore.bundle` beside the executable. Both the native and external runners check the model checksum and load the evaluator before playing. Missing or invalid weights produce exit code 2 without creating a result folder. Lower levels and offline report verification remain available without the weights.
+Go comparisons from Medium through Ultimate require the native weights in `GoCore_GoCore.bundle` beside the executable. Native, beginner and external runs check the model checksum and load the evaluator before playing. Missing or invalid weights produce exit code 2 without creating a result folder. Easy-only external runs and offline report verification remain available without the weights.
 
 Run from the repository root on macOS with Swift 6. This standalone package links the same six local game libraries as Board Games. It never launches the app or a simulator.
 

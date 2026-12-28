@@ -235,11 +235,11 @@ final class ChessFlowTests: XCTestCase {
         XCTAssertTrue(notice.waitForExistence(timeout: 6))
         XCTAssertTrue(notice.label.contains("暂时降低电脑难度"))
         capture("ultimate-heat")
-        for level in ["专家", "终极"] {
+        for level in ["标准", "进阶", "专家", "终极"] {
             app.buttons["move-mode"].tap()
             app.buttons["陪练难度"].tap()
             app.buttons[level].tap()
-            if level == "专家" {
+            if level == "标准" {
                 XCTAssertTrue(notice.waitForNonExistence(timeout: 4))
             } else {
                 XCTAssertTrue(notice.waitForExistence(timeout: 4))

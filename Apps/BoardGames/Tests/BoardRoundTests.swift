@@ -102,6 +102,14 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    func testHeatNoticeCoversTheLevelsWithReducedSearchBudgets() {
+        for title in BoardTitle.allCases {
+            let expected: [BoardDifficulty] = title == .chess || title == .xiangqi
+                ? [.hard, .expert, .ultimate] : [.ultimate]
+            XCTAssertEqual(BoardDifficulty.allCases.filter { title.reducesSearchWhenHot(at: $0) }, expected)
+        }
+    }
+
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {
         XCTAssertEqual(BoardTitle.chess.difficultyKey, "chess.difficulty")
         XCTAssertEqual(Set(BoardTitle.allCases.map(\.difficultyKey)).count, BoardTitle.allCases.count)
