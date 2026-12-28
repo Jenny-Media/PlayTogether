@@ -47,6 +47,9 @@ struct TeamHiddenUltimate {
             view.targets(from: p).map { JunqiMove.move(from: p, to: $0) }
         }
         guard let preferred = moves.firstIndex(of: fallback) else { return nil }
+        let urgent = TeamRoutes.needsDefense(view)
+        let plan = urgent ? nil : TeamRoutes(view: view, seat: seat, flags: locations)
+        let priorities = moves.map { plan?.priority($0) ?? 0 }
         var scores = Array(repeating: 0, count: moves.count)
         // Alternate both still possible partner flags. With very few
         // samples, drawing only one can make every move appear to lose.
@@ -75,7 +78,7 @@ struct TeamHiddenUltimate {
                     if ply > 0 {
                         // Fresh projection after the preceding move, including
                         // disclosures and any newly blocked routes.
-                        guard let reply = Self.reply(in: line.view(for: actor)) else {
+                        guard let reply = Self.respond(in: line.view(for: actor), urgent: urgent) else {
                             return decision()
                         }
                         action = reply
@@ -84,7 +87,8 @@ struct TeamHiddenUltimate {
                     work += 1
                     if line.result != nil { break }
                 }
-                scores[i] += value(of: line)
+                scores[i] += value(of: line, urgent: urgent)
+                if line.result == nil { scores[i] += priorities[i] }
             }
             guard !budget.shouldStop else { break }
             // Neither half of an unresolved pair gets a vote on its own.
@@ -120,26 +124,47 @@ struct TeamHiddenUltimate {
         return closest
     }
 
-    /// Take known flags first. Also try a plausible flag before spending
-    /// a turn elsewhere. Never look at the simulated defender's real rank.
-    private static func reply(in actor: JunqiView) -> JunqiMove? {
+    /// Take known flags first. In a tactical emergency use the original
+    /// Expert defense after testing possible flag captures. Otherwise
+    /// estimate a fast response to pressure on either teammate.
+    private static func respond(in actor: JunqiView, urgent: Bool) -> JunqiMove? {
         guard let player = actor.turn else { return nil }
+        let board = actor.board
         let flags = actor.flagCandidates()
-        var attempt: JunqiMove?
-        for p in actor.board.points where actor.pieces[p]?.owner == player {
-            for target in actor.targets(from: p) {
-                guard let owner = actor.pieces[target]?.owner, flags[owner].contains(target) else { continue }
-                let attack = JunqiMove.move(from: p, to: target)
-                if flags[owner].count == 1 { return attack }
-                if attempt == nil { attempt = attack }
+        let goals = flags[(player + 1) % 4] + flags[(player + 3) % 4]
+        let homes = flags[player] + flags[(player + 2) % 4]
+        var attempt, best: JunqiMove?
+        var value = Int.min
+        for p in board.points where actor.pieces[p]?.owner == player {
+            guard let rank = actor.pieces[p]?.rank, rank.mobile else { continue }
+            let before = board.distance(p, toAny: goals)
+            for t in actor.targets(from: p) {
+                let move = JunqiMove.move(from: p, to: t)
+                if let owner = actor.pieces[t]?.owner, flags[owner].contains(t) {
+                    if flags[owner].count == 1 { return move }
+                    if attempt == nil { attempt = move }
+                }
+                if urgent || attempt != nil { continue }
+                let after = board.distance(t, toAny: goals)
+                let advance = before - after
+                var score = -25 * after + (advance > 0 ? rank.strength * 12 : 0)
+                if rank == .engineer { score += 60 * advance }
+                if board.camps.contains(t) { score += 80 }
+                if after == 1 { score += 1_200 }
+                if actor.pieces[t] != nil {
+                    let danger = board.distance(t, toAny: homes)
+                    score += (rank == .bomb ? 310 : 52 * rank.strength) - 150
+                    score += danger == 1 ? 4_500 : max(0, 5 - danger) * 120
+                }
+                if score > value { value = score; best = move }
             }
         }
-        return attempt ?? actor.computerMove(difficulty: .expert)
+        return attempt ?? (urgent ? actor.computerMove(difficulty: .expert) : best)
     }
 
     /// The payoff counts material in the sampled world only after all
     /// players have acted. No reply policy receives another seat's ranks.
-    private func value(of world: JunqiSimulator) -> Int {
+    private func value(of world: JunqiSimulator, urgent: Bool) -> Int {
         switch world.result {
         case .win(let winner): return winner % 2 == seat % 2 ? 100_000 : -100_000
         case .draw: return 0
@@ -160,12 +185,16 @@ struct TeamHiddenUltimate {
                     playable += 1
                     if board.camps.contains(p) { sheltered += 1 }
                 }
-                let distance = goals.map {
-                    abs($0 / board.columns - p / board.columns) + abs($0 % board.columns - p % board.columns)
-                }.min() ?? 20
+                let distance = board.distance(p, toAny: goals)
                 value += rank.material + 12 * (20 - distance)
                 if board.camps.contains(p) { value += 70 }
                 if distance == 1 { value += player == seat ? 2_000 : 900 }
+                if !urgent {
+                    let power = rank == .engineer ? 6 : rank.strength
+                    value += max(0, 7 - distance) * (25 + 10 * power)
+                    if distance <= 3 { value += 240 }
+                    if distance == 1 { value += player == seat ? 3_000 : 900 }
+                }
             }
             // A player with one exposed unit left can lose the entire
             // game to a trade. Count legal exits, including boxed armies.

@@ -18,6 +18,51 @@ final class TeamHiddenUltimateTests: XCTestCase {
         return game
     }
 
+    func testRoutesRespectRailBendsAndHeadquarters() {
+        // Isolate the geometry on an empty board. The west HQ at 119
+        // has one road to the rail at 120. An engineer can reach that
+        // rail from the south front in a single move through the center.
+        let empty = JunqiView(variant: .teamHidden, startingSeat: 0)
+        let engineer = TeamRoutes.costs(empty, seat: 0, goals: [119], rank: .engineer)
+        let regular = TeamRoutes.costs(empty, seat: 0, goals: [119], rank: .division)
+        XCTAssertEqual(engineer[119], 0)
+        XCTAssertEqual(regular[120], 100)
+        XCTAssertEqual(engineer[193], 200)
+        XCTAssertGreaterThan(regular[193], engineer[193])
+        XCTAssertEqual(engineer[153], 1_500, "The decoy HQ cannot be a through route")
+    }
+
+    func testRoutesRespectAlliesAndOccupiedCamps() throws {
+        var game = try opening()
+        XCTAssertTrue(game.play(.move(from: 193, to: 211), by: 0))
+        let view = game.view(for: 1)
+        let flags = view.flagCandidates()
+        let cost = TeamRoutes.costs(view, seat: 1, goals: flags[0], rank: .engineer)
+        XCTAssertEqual(cost[211], 1_500, "Even an enemy camp is safe while occupied")
+        for ally in [1, 3] {
+            for p in view.board.home(for: ally) {
+                XCTAssertEqual(cost[p], 1_500)
+            }
+        }
+        XCTAssertLessThan(cost[264], 1_500, "An ordinary enemy station can be attacked")
+    }
+
+    func testDefenseModeUsesPublicOccupancyAcrossAllSeats() throws {
+        var game = try opening()
+        for _ in 0..<100 {
+            let mover = try XCTUnwrap(game.turn)
+            let publicChoice = TeamRoutes.needsDefense(game.view(for: nil))
+            if game.moveCount == 0 { XCTAssertFalse(publicChoice) }
+            for seat in 0..<4 {
+                XCTAssertEqual(TeamRoutes.needsDefense(game.view(for: seat)), publicChoice)
+            }
+            if publicChoice { return }
+            let move = try XCTUnwrap(game.view(for: mover).computerMove(difficulty: .expert))
+            XCTAssertTrue(game.play(move, by: mover))
+        }
+        XCTFail("Expected the attack to reach a headquarters")
+    }
+
     func testOnlyActiveTeamHiddenPlayersCanSearch() throws {
         for variant in JunqiVariant.allCases {
             XCTAssertNil(TeamHiddenUltimate(view: JunqiGame(variant: variant).view(for: 0)))
