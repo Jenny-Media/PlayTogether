@@ -7,22 +7,32 @@ struct Problem: Error, CustomStringConvertible {
 }
 
 do {
-    let usage = MatchBuild.prototype
-        ? "Usage: team-match --team-match expert|ultimate firstSeed pairs [teamHidden|teamOpen]"
-        : "Usage: junqi [--team-safety | --team-prototype [teamHidden|teamOpen] | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
+    let usage: String
     var args = CommandLine.arguments
-    if MatchBuild.prototype {
+    if MatchBuild.duel {
+        usage = "Usage: duel-match --duel-match expert|ultimate firstSeed pairs open|hidden"
+        guard args.count == 6, args[1] == "--duel-match", ["open", "hidden"].contains(args[5]) else { throw Problem(usage) }
+        args.remove(at: 1)
+    } else if MatchBuild.prototype {
+        usage = "Usage: team-match --team-match expert|ultimate firstSeed pairs [teamHidden|teamOpen]"
         guard (5...6).contains(args.count), args[1] == "--team-match",
               args.count == 5 || JunqiVariant(rawValue: args[5])?.seatCount == 4 else {
             throw Problem(usage)
         }
         args.remove(at: 1)
         if args.count == 4 { args.append("teamHidden") }
+    } else {
+        usage = "Usage: junqi [--team-safety | --team-prototype [teamHidden|teamOpen] | --duel-prototype open|hidden"
+            + " | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]"
     }
     if args.count == 1 {
         try tactics()
         try teamSafety()
         try variantTactics()
+    } else if args.count == 3 && args[1] == "--duel-prototype" && args[2] == "open" {
+        try openPrototype()
+    } else if args.count == 3 && args[1] == "--duel-prototype" && args[2] == "hidden" {
+        try hiddenPrototype()
     } else if (2...3).contains(args.count) && args[1] == "--team-prototype" {
         guard let variant = JunqiVariant(rawValue: args.count == 3 ? args[2] : "teamHidden"),
               variant.seatCount == 4 else { throw Problem(usage) }
@@ -31,7 +41,7 @@ do {
         try teamSafety()
     } else {
         guard (4...5).contains(args.count),
-              let mode = JunqiVariant(rawValue: args.count == 5 ? args[4] : "hidden"), mode != .open,
+              let mode = JunqiVariant(rawValue: args.count == 5 ? args[4] : "hidden"), mode != .open || MatchBuild.duel,
               let level = BoardDifficulty(rawValue: args[1]),
               level == .expert || level == .ultimate,
               let seed = Int(args[2]), (1...50000).contains(seed),

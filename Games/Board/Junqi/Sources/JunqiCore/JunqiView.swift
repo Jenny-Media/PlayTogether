@@ -328,6 +328,22 @@ extension JunqiView {
         return HiddenArmy(enemy: 1 - viewer, board: board, opening: opening, history: history)
     }
 
+    /// Prior for positional value only. Advancing and winning a battle
+    /// makes a strong unit more plausible. Never remove a legal rank or
+    /// discount a terminal outcome on the basis of that preference.
+    func activity(of enemy: Int) -> [(position: Int, intensity: Int)] {
+        var moved = Array(repeating: 0, count: pieces.count)
+        for step in history {
+            guard case let .moved(p, t, battle) = step.event else { continue }
+            if battle == nil || battle == .attackerWins { moved[t] = max(moved[p], battle == nil ? 1 : 2) }
+            if battle == .bothRemoved { moved[t] = 0 }
+            moved[p] = 0
+        }
+        return board.points.compactMap { p in
+            moved[p] > 0 && pieces[p]?.owner == enemy ? (p, moved[p]) : nil
+        }
+    }
+
     /// Count repeated quiet routes only within the current material balance.
     func repeatedRoute(from: Int, to: Int) -> Int {
         var count = 0
@@ -376,5 +392,15 @@ extension JunqiView {
             guard let seat = branch.turn, branch.play(action, by: seat) else { return nil }
         }
         return branch.view(for: viewer) == self ? branch : nil
+    }
+
+    /// Open is the only deployment variant with a public opening for
+    /// both armies. Reconstruct exclusively from that recorded view.
+    func openSimulation() -> JunqiSimulator? {
+        guard variant == .open, let viewer, viewer == turn, ready else { return nil }
+        let armies = (0..<2).map { i in
+            board.home(for: (startingSeat + i) % 2).compactMap { opening[$0]?.rank }
+        }
+        return simulation(armies: armies)
     }
 }

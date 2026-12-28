@@ -14,7 +14,7 @@ def launch(task):
     level, start, count, destination, binary, variant, prototype = task
     args = [level, str(start), str(count)]
     if prototype:
-        args = ["--team-match", *args]
+        args = ["--duel-match" if variant in ("open", "hidden") else "--team-match", *args]
     if not prototype or variant != "teamHidden":
         args.append(variant)
     with destination.open("xb") as stream:
@@ -106,24 +106,47 @@ def _schedule(tasks, workers, check_stop):
 
 
 def check_prototype(record, counters):
-    log = record["prototype"]
-    if log["reference"] != "229a151d79b3ec268d788bdfb314c7d77577d7bc":
+    log = record.get("prototype", {})
+    if log.get("reference") != "229a151d79b3ec268d788bdfb314c7d77577d7bc":
         raise ValueError("Wrong frozen reference")
     game = record["game"]
-    plies = len(game["actions"]) - 4
+    seats, limit = (2, 24) if game["variant"] == "hidden" else (4, 32)
+    plies = len(game["actions"]) - seats
     moves = (plies + 1 - record["seat"]) // 2
-    if game["startingSeat"] != 0 or not 1 <= plies <= 480 or record["points"] not in (0, 0.5, 1):
-        raise ValueError("Unexpected team record")
+    if game["startingSeat"] != 0 or not 1 <= plies <= 120 * seats or record["points"] not in (0, 0.5, 1):
+        raise ValueError("Unexpected prototype record")
     deals, work = log["completedDeals"], log["transitions"]
     if any(len(values) != moves for values in (deals, work, record["nanos"])):
         raise ValueError("Missing decision diagnostics")
-    if any(not 0 <= n <= 32 or t < 0 or (n and not t) for n, t in zip(deals, work)):
+    if any(type(n) is not int or not 0 <= n <= limit or (seats == 2 and n not in (0, limit))
+           or type(t) is not int or t < 0 or (n and not t) for n, t in zip(deals, work)):
         raise ValueError("Invalid prototype work")
     flags, fallback = log["flagCaptures"], log["fallbacks"]
-    if flags not in (0, 1) or fallback < 0 or flags + fallback != deals.count(0):
+    if (type(flags) is not int or type(fallback) is not int or flags not in (0, 1)
+            or fallback < 0 or flags + fallback != deals.count(0)):
         raise ValueError("Inconsistent zero-deal decisions")
-    counters.update(full=deals.count(32), partial=sum(0 < n < 32 for n in deals),
+    counters.update(full=deals.count(limit), partial=sum(0 < n < limit for n in deals),
                     flags=flags, fallback=fallback, transitions=sum(work))
+
+
+def check_open(record, counters):
+    log = record.get("openSearch", {})
+    if log.get("reference") != "229a151d79b3ec268d788bdfb314c7d77577d7bc":
+        raise ValueError("Wrong frozen reference")
+    game = record["game"]
+    plies = len(game["actions"]) - 2
+    moves = (plies + 1 - record["seat"]) // 2
+    if game["startingSeat"] != 0 or not 1 <= plies <= 240 or record["points"] not in (0, 0.5, 1):
+        raise ValueError("Unexpected Open record")
+    depths, work, safety = log["completedDepth"], log["transitions"], log["checkedSafety"]
+    if any(len(values) != moves for values in (depths, work, safety, record["nanos"])):
+        raise ValueError("Missing decision diagnostics")
+    if any(type(d) is not int or not 0 <= d <= 7 or type(t) is not int or t < 0
+           or type(s) is not bool or (s and not t) or (d and not s)
+           for d, t, s in zip(depths, work, safety)):
+        raise ValueError("Invalid Open work")
+    counters.update(checked=sum(safety), incomplete=moves - sum(safety), transitions=sum(work))
+    counters.update("depth" + str(d) for d in depths)
 
 
 def validate(records, level, start, pairs, variant, prototype):
@@ -139,6 +162,9 @@ def validate(records, level, start, pairs, variant, prototype):
                 raise ValueError("Missing game")
             if (r["seed"], r["seat"], r["opponent"]) != (seed, seat, level):
                 raise ValueError("Mismatched seat, deal or opponent")
+            if prototype and (type(r["points"]) not in (int, float) or type(r["seat"]) is not int
+                              or type(r["seed"]) is not int or not all(type(t) is int and t > 0 for t in r["nanos"])):
+                raise ValueError("Invalid prototype metadata or timings")
             game = r["game"]
             if game["variant"] != variant:
                 raise ValueError("Unexpected variant")
@@ -149,10 +175,15 @@ def validate(records, level, start, pairs, variant, prototype):
                 layouts.append(layout)
             elif layout != layouts[-1]:
                 raise ValueError("Different deployments in a pair")
-            if prototype:
-                check_prototype(r, counters)
-            elif "prototype" in r:
+            if "prototype" in r and (not prototype or variant == "open"):
                 raise ValueError("Unexpected prototype record")
+            if "openSearch" in r and (not prototype or variant != "open"):
+                raise ValueError("Unexpected Open record")
+            if prototype:
+                if variant == "open":
+                    check_open(r, counters)
+                else:
+                    check_prototype(r, counters)
             totals[r["points"]] += 1
             scores[seat].append(r["points"])
             times.extend(r["nanos"])
@@ -191,10 +222,18 @@ def main():
     parser.add_argument("pairs", type=int)
     parser.add_argument("output", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--variant", choices=["hidden", "flip", "teamHidden", "teamOpen"], default=None)
-    parser.add_argument("--team-prototype", action="store_true",
-                        help="Use the team-match build with the frozen 229a151 opponents")
+    parser.add_argument("--variant", choices=["hidden", "open", "flip", "teamHidden", "teamOpen"], default=None)
+    policies = parser.add_mutually_exclusive_group()
+    policies.add_argument("--team-prototype", action="store_true",
+                          help="Use the team-match build with the frozen 229a151 opponents")
+    policies.add_argument("--duel-prototype", action="store_true",
+                          help="Use the duel-match build with the frozen 229a151 opponents")
     args = parser.parse_args()
+    if args.duel_prototype and args.variant not in ("hidden", "open"):
+        parser.error("The duel prototype requires --variant open or --variant hidden")
+    if args.variant == "open" and not args.duel_prototype:
+        parser.error("Use --duel-prototype and --variant open together")
+    prototype = args.team_prototype or args.duel_prototype
     if args.team_prototype and args.variant not in (None, "teamHidden", "teamOpen"):
         parser.error("The team prototype only supports teamHidden and teamOpen")
     variant = args.variant or ("teamHidden" if args.team_prototype else "hidden")
@@ -204,17 +243,17 @@ def main():
     out.mkdir()
     # Distribute expensive pairs individually across workers. Interleave
     # opponents so that both encounter similar host load.
-    width = 1 if args.team_prototype else (pairs + args.jobs - 1) // args.jobs
+    width = 1 if prototype else (pairs + args.jobs - 1) // args.jobs
     levels = ("ultimate", "expert")
     blocks = range(start, start + pairs, width)
     binary = args.binary.resolve()
     tasks = ((level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
-              binary, variant, args.team_prototype) for i in blocks for level in levels)
+              binary, variant, prototype) for i in blocks for level in levels)
     run_matches(tasks, args.jobs)
     # Read completed jobs in seed order regardless of finish order.
     for level in levels:
         paths = (out / f"{level}-{i}.jsonl" for i in blocks)
-        summary(rows(paths), level, start, pairs, variant, args.team_prototype)
+        summary(rows(paths), level, start, pairs, variant, prototype)
 
 
 if __name__ == "__main__":

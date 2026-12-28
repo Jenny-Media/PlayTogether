@@ -63,13 +63,20 @@ struct Fixture: Decodable {
         return true
     }
 
-    func check() throws -> (Int, Int) {
+    func check(hidden: HiddenChecks?) throws -> (Int, Int) {
         guard armies.count == 2, let g = restore(armies), let s = g.turn else {
             throw Problem("Invalid fixture \(name)")
         }
         let view = g.view(for: s)
         let roundTrip = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(view))
-        guard roundTrip == view, let action = roundTrip.computerMove(difficulty: .ultimate) else {
+        guard roundTrip == view else { throw Problem("Changed projection for \(name)") }
+        let actions: [JunqiMove]
+        if let hidden {
+            actions = try hidden.moves(roundTrip)
+        } else {
+            actions = roundTrip.computerMove(difficulty: .ultimate).map { [$0] } ?? []
+        }
+        guard let action = actions.first else {
             throw Problem("No move after restoring \(name)")
         }
         guard let inference = roundTrip.hiddenArmy() else { throw Problem("No inference in \(name)") }
@@ -84,7 +91,14 @@ struct Fixture: Decodable {
                 var variant = armies
                 variant[enemy].swapAt(i, j)
                 guard let game = restore(variant), game.view(for: s) == view else { continue }
-                guard game.computerMove(difficulty: .ultimate) == action else {
+                if hidden != nil {
+                    let actor = game.view(for: s)
+                    var rng = DealGenerator(seed: DealGenerator.duelSeed(ply: actor.moveCount))
+                    guard HiddenUltimate(view: actor)?.choose(using: &rng)?.move == action else {
+                        throw Problem("Hidden decision changed under an invisible swap in \(name)")
+                    }
+                    try checkHiddenEvidence(game, view: actor)
+                } else if game.computerMove(difficulty: .ultimate) != action {
                     throw Problem("Different decision for the same view in \(name)")
                 }
                 // Test-only oracle. Inference is complete before inspecting
@@ -96,7 +110,7 @@ struct Fixture: Decodable {
                     }
                 }
                 checked += 1
-                if !passes(action, in: game) { failed += 1 }
+                if !actions.allSatisfy({ passes($0, in: game) }) { failed += 1 }
             }
         }
         print(name, action, "passed", checked - failed, "/", checked)
@@ -104,13 +118,13 @@ struct Fixture: Decodable {
     }
 }
 
-func tactics() throws {
+func tactics(hidden: HiddenChecks? = nil) throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let cases = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: path.appendingPathComponent("positions.json")))
-    guard !cases.isEmpty, Set(cases.map(\.name)).count == cases.count else { throw Problem("Empty or duplicate cases") }
+    guard cases.count >= 30, Set(cases.map(\.name)).count == cases.count else { throw Problem("Empty or duplicate cases") }
     var total = 0, failures = 0, missed = 0
     for test in cases {
-        let (count, failed) = try test.check()
+        let (count, failed) = try test.check(hidden: hidden)
         total += count
         failures += failed
         if failed > 0 { missed += 1 }

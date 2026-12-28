@@ -200,6 +200,68 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected variant"):
             self.report()
 
+    def test_rejects_invalid_timing_or_typed_identifiers(self):
+        for field, value in [("nanos", [10, 0]), ("points", True), ("seat", False), ("seed", 1.0)]:
+            with self.subTest(field=field), patch.dict(self.records[0], {field: value}):
+                with self.assertRaisesRegex(ValueError, "Invalid prototype metadata"):
+                    self.report()
+
+    def test_hidden_pairs_have_two_deployments_and_their_own_sample_limit(self):
+        for game in self.records:
+            game["game"]["variant"] = "hidden"
+            del game["game"]["actions"][2:4]
+            game["prototype"]["completedDeals"][0] = 24
+
+        def report():
+            return compare.validate(iter(self.records), "ultimate", 1, 2, "hidden", True)[-1]
+
+        self.assertEqual(report()["full"], 4)
+        self.assertEqual(report()["partial"], 0)
+        for bad in (1, 16, 23, 25, 32, 2.5):
+            with self.subTest(bad=bad), patch.dict(self.records[0]["prototype"], {"completedDeals": [bad, 0]}):
+                with self.assertRaises(ValueError):
+                    report()
+        with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.Popen") as run:
+            compare.launch(("ultimate", 5, 1, Path(directory) / "hidden", "binary", "hidden", True))
+            self.assertEqual(run.call_args.args[0], ["binary", "--duel-match", "ultimate", "5", "1", "hidden"])
+
+    def test_open_pair_work_and_dedicated_driver(self):
+        for game in self.records:
+            game["game"]["variant"] = "open"
+            del game["game"]["actions"][2:4]
+            prior = game.pop("prototype")
+            game["openSearch"] = {
+                "reference": prior["reference"], "completedDepth": [3, 0] if game["seat"] == 0 else [4],
+                "transitions": [100, 1] if game["seat"] == 0 else [50],
+                "checkedSafety": [True] * len(game["nanos"]),
+            }
+        def report():
+            return compare.validate(iter(self.records), "ultimate", 1, 2, "open", True)[-1]
+
+        self.assertEqual(report()["checked"], 6)
+        self.assertEqual(report()["depth0"], 2)
+        with self.assertRaisesRegex(ValueError, "Unexpected Open"):
+            compare.validate(iter(self.records), "ultimate", 1, 2, "open", False)
+        for key, bad in (("completedDepth", [8, 0]), ("checkedSafety", [False, True]),
+                         ("reference", "8ff41cc"), ("transitions", [0, 0]), ("transitions", [100])):
+            with self.subTest(key=key), patch.dict(self.records[0]["openSearch"], {key: bad}):
+                with self.assertRaises(ValueError):
+                    report()
+        with tempfile.TemporaryDirectory() as directory, patch("compare.subprocess.Popen") as run:
+            compare.launch(("ultimate", 5, 1, Path(directory) / "open", "binary", "open", True))
+            self.assertEqual(run.call_args.args[0], ["binary", "--duel-match", "ultimate", "5", "1", "open"])
+
+    @unittest.skipUnless(os.getenv("DUEL_MATCH_BINARY"), "requires the dedicated duel build")
+    def test_duel_arguments_cannot_select_legacy_or_team(self):
+        binary = os.environ["DUEL_MATCH_BINARY"]
+        for args in ([], ["ultimate", "1", "1", "open"], ["--team-match", "expert", "1", "1", "teamOpen"],
+                     ["--duel-match", "expert", "1", "1"], ["--duel-match", "expert", "1", "1", "teamHidden"],
+                     ["--duel-match", "hard", "1", "1", "open"], ["--duel-match", "ultimate", "0", "1", "open"]):
+            result = subprocess.run([binary, *args], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout.strip(), "Usage: duel-match --duel-match expert|ultimate "
+                             "firstSeed pairs open|hidden")
+
 
 if __name__ == "__main__":
     unittest.main()

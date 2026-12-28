@@ -9,6 +9,8 @@ struct DealGenerator: RandomNumberGenerator {
 
     static func searchSeed(ply: Int) -> UInt64 { 0x5445_414D_0000_0000 + UInt64(ply) }
 
+    static func duelSeed(ply: Int) -> UInt64 { 0x4455_454C_0000_0000 + UInt64(ply) }
+
     mutating func next() -> UInt64 {
         seed &+= 0x9e3779b97f4a7c15
         var z = seed
@@ -27,11 +29,11 @@ struct SearchLog: Encodable {
     var flagCaptures = 0
     var fallbacks = 0
 
-    mutating func record(_ choice: TeamUltimate.Decision, in view: JunqiView) {
-        completedDeals.append(choice.completedDeals)
-        transitions.append(choice.transitions)
-        if choice.completedDeals == 0 {
-            if case let .move(_, to) = choice.move, let owner = view.pieces[to]?.owner,
+    mutating func record(_ move: JunqiMove, deals: Int, work: Int, in view: JunqiView) {
+        completedDeals.append(deals)
+        transitions.append(work)
+        if deals == 0 {
+            if case let .move(_, to) = move, let owner = view.pieces[to]?.owner,
                view.flagCandidates()[owner] == [to] {
                 flagCaptures += 1
             } else {
@@ -41,6 +43,13 @@ struct SearchLog: Encodable {
     }
 }
 
+struct OpenLog: Encodable {
+    let reference = MatchBuild.reference
+    var completedDepth = [Int]()
+    var transitions = [Int]()
+    var checkedSafety = [Bool]()
+}
+
 struct Match: Encodable {
     let seed, seat: Int
     let opponent: BoardDifficulty
@@ -48,6 +57,7 @@ struct Match: Encodable {
     let points: Double
     let nanos: [UInt64]
     let prototype: SearchLog?
+    let openSearch: OpenLog?
 
     init(seed: Int, seat: Int, opponent: BoardDifficulty, variant: JunqiVariant) throws {
         self.seed = seed
@@ -65,6 +75,7 @@ struct Match: Encodable {
         var old = try JSONDecoder().decode(FrozenJunqi.JunqiGame.self, from: JSONEncoder().encode(host))
         var times = [UInt64]()
         var log = SearchLog()
+        var openLog = OpenLog()
         while let s = host.turn {
             guard old.turn == s else { throw Problem("Turn disagreement") }
             let action: JunqiMove
@@ -72,7 +83,25 @@ struct Match: Encodable {
             if s % 2 == seat {
                 let start = DispatchTime.now().uptimeNanoseconds
                 let actor = host.view(for: s)
-                if MatchBuild.prototype {
+                if MatchBuild.duel && variant == .hidden {
+                    var search = DealGenerator(seed: DealGenerator.duelSeed(ply: actor.moveCount))
+                    guard let policy = HiddenUltimate(view: actor), let choice = policy.choose(using: &search) else {
+                        throw Problem("No Hidden move at seed \(seed), side \(seat), ply \(actor.moveCount)")
+                    }
+                    times.append(DispatchTime.now().uptimeNanoseconds - start)
+                    action = choice.move
+                    log.record(action, deals: choice.completedDeals, work: choice.transitions, in: actor)
+                    try checkHiddenEvidence(host, view: actor)
+                } else if MatchBuild.duel {
+                    guard let policy = OpenUltimate(view: actor), let choice = policy.choose() else {
+                        throw Problem("No Open move at seed \(seed), side \(seat), ply \(actor.moveCount)")
+                    }
+                    times.append(DispatchTime.now().uptimeNanoseconds - start)
+                    action = choice.move
+                    openLog.completedDepth.append(choice.completedDepth)
+                    openLog.transitions.append(choice.transitions)
+                    openLog.checkedSafety.append(choice.checkedSafety)
+                } else if MatchBuild.prototype {
                     // A separate stream per public ply, identical against
                     // both opponents and independent of the deal generator.
                     var search = DealGenerator(seed: DealGenerator.searchSeed(ply: actor.moveCount))
@@ -82,7 +111,7 @@ struct Match: Encodable {
                     }
                     times.append(DispatchTime.now().uptimeNanoseconds - start)
                     action = choice.move
-                    log.record(choice, in: actor)
+                    log.record(action, deals: choice.completedDeals, work: choice.transitions, in: actor)
                 } else {
                     guard let choice = actor.computerMove(difficulty: .ultimate) else {
                         throw Problem("No candidate move")
@@ -116,7 +145,8 @@ struct Match: Encodable {
         }
         self.game = host
         self.nanos = times
-        self.prototype = MatchBuild.prototype ? log : nil
+        self.prototype = MatchBuild.prototype && variant != .open ? log : nil
+        self.openSearch = MatchBuild.duel && variant == .open ? openLog : nil
     }
 }
 
@@ -140,6 +170,22 @@ func checkTeamEvidence(_ host: JunqiGame, action: JunqiMove) throws {
                   army.options[p].contains(actual), conditioned.options[p].contains(actual) else {
                 throw Problem("Excluded a real rank at \(p) on turn \(host.moveCount)")
             }
+        }
+    }
+}
+
+/// Only for QA, after the move is fixed. Check the model used for
+/// sampling against every surviving opposing piece.
+func checkHiddenEvidence(_ host: JunqiGame, view: JunqiView) throws {
+    guard let seat = host.turn, seat == view.viewer, let evidence = view.deploymentEvidence() else {
+        throw Problem("Missing Hidden evidence")
+    }
+    let enemy = 1 - seat
+    let army = evidence.armies[enemy]
+    let truth = host.view(for: enemy)
+    for p in view.board.points where truth.pieces[p]?.owner == enemy {
+        guard let actual = truth.pieces[p]?.rank, army.options[p].contains(actual) else {
+            throw Problem("Excluded a real rank at \(p) on turn \(host.moveCount)")
         }
     }
 }

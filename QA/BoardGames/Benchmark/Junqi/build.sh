@@ -7,13 +7,18 @@ lab=QA/BoardGames/Benchmark/Junqi
 out=${1:?Supply an empty build directory outside the checkout}
 binary=junqi
 prototype=false
+duel=false
 rev=8ff41cc3fb5d0d4713c120da1189fbeeab0d63e0
-if [[ $# == 2 && $2 == --team-match ]]; then
+if [[ $# == 2 && ( $2 == --team-match || $2 == --duel-match ) ]]; then
     binary=team-match
+    if [[ $2 == --duel-match ]]; then
+        binary=duel-match
+        duel=true
+    fi
     prototype=true
     rev=229a151d79b3ec268d788bdfb314c7d77577d7bc
 elif [[ $# != 1 ]]; then
-    echo "Usage: build.sh empty-directory [--team-match]" >&2
+    echo "Usage: build.sh empty-directory [--team-match|--duel-match]" >&2
     exit 1
 fi
 mkdir -p "$out"
@@ -33,6 +38,7 @@ fi
 cat > "$out/MatchBuild.swift" <<EOF
 enum MatchBuild {
     static var prototype: Bool { $prototype }
+    static let duel = $duel
     static let reference = "$rev"
 }
 EOF
