@@ -23,7 +23,7 @@ final class PrototypeChecks {
             throw Problem("Missing prototype decision at ply \(actor.moveCount)")
         }
         let elapsed = DispatchTime.now().uptimeNanoseconds - start
-        if choice.completedDeals == 0 {
+        if !choice.usedComparison {
             guard choice.transitions == 0, case let .move(_, t) = choice.move,
                   let owner = actor.pieces[t]?.owner, actor.flagCandidates()[owner] == [t] else {
                 throw Problem("Unexpected fallback at ply \(actor.moveCount)")
@@ -99,7 +99,7 @@ final class PrototypeChecks {
             var rng = DealGenerator(seed: seed)
             let budget = PracticeBudget(thermalState: .critical, lowPower: false)
             guard let full = policy.choose(using: &rng, budget: budget),
-                  full.completedDeals == TeamUltimate.dealLimit(budget), full.transitions > 0 else {
+                  full.usedComparison, full.completedDeals == TeamUltimate.dealLimit(budget), full.transitions > 0 else {
                 throw Problem("No complete comparison at \(context), seed \(seed)")
             }
             if full.move != early.move {
@@ -118,6 +118,12 @@ final class PrototypeChecks {
                       result.transitions == limit, result.completedDeals < full.completedDeals,
                       result.move == early.move else {
                     throw Problem("Lost defense at \(context), seed \(seed), limit \(limit)")
+                }
+                var log = SearchLog()
+                log.record(result, in: view)
+                guard log.usedComparison == [false], log.fallbacks == 1,
+                      log.completedDeals == [result.completedDeals], log.transitions == [limit] else {
+                    throw Problem("Misreported emergency move at \(context), seed \(seed), limit \(limit)")
                 }
                 interruptions += 1
             }

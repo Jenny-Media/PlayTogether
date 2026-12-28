@@ -24,6 +24,7 @@ def record(seed, side, points):
             "reference": "229a151d79b3ec268d788bdfb314c7d77577d7bc",
             "completedDeals": [32, 0] if side == 0 else [16],
             "transitions": [100, 0] if side == 0 else [50],
+            "usedComparison": [True, False] if side == 0 else [True],
             "flagCaptures": 0, "fallbacks": 1 - side,
         },
     }
@@ -46,6 +47,41 @@ class ComparisonTests(unittest.TestCase):
         for field in ("full", "partial", "fallback"):
             self.assertIn(f"'{field}': 2", text)
         self.assertIn("'transitions': 300", text)
+
+    def test_same_partial_work_can_select_a_leader_or_keep_a_defense(self):
+        for variant, deals, work in [("teamOpen", 1, 164), ("teamHidden", 2, 376)]:
+            with self.subTest(variant=variant):
+                for game in self.records:
+                    game["game"]["variant"] = variant
+                for game, used in zip(self.records[1::2], (True, False)):
+                    game["prototype"].update(completedDeals=[deals], transitions=[work],
+                                             usedComparison=[used], fallbacks=int(not used))
+                counts = compare.validate(iter(self.records), "ultimate", 1, 2, variant, True)[-1]
+                self.assertEqual(dict(counts), dict(full=2, partial=1, flags=0, fallback=3,
+                                                    transitions=200 + 2 * work))
+
+    def test_rejects_missing_or_inconsistent_attribution(self):
+        for bad in (None, [True], [1, False], [False, False], [True, True]):
+            with self.subTest(bad=bad), patch.dict(self.records[0]["prototype"], {"usedComparison": bad}):
+                with self.assertRaisesRegex(ValueError, "attribution"):
+                    self.report()
+        for bad in ({"usedComparison": [False]},
+                    {"usedComparison": [False], "flagCaptures": 1}):
+            with self.subTest(bad=bad), patch.dict(self.records[1]["prototype"], bad):
+                with self.assertRaisesRegex(ValueError, "counts"):
+                    self.report()
+
+    def test_older_records_require_unambiguous_decisions(self):
+        for game in self.records:
+            del game["prototype"]["usedComparison"]
+        with self.assertRaisesRegex(ValueError, "attribution"):
+            self.report()
+        for game in self.records[1::2]:
+            game["prototype"]["completedDeals"] = [32]
+        self.records[0]["prototype"].update(flagCaptures=1, fallbacks=0)
+        text = self.report()
+        for field, count in (("flags", 1), ("fallback", 1), ("full", 4), ("partial", 0)):
+            self.assertIn(f"'{field}': {count}", text)
 
     def test_wrong_opponent_build_or_policy_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unexpected prototype"):

@@ -134,6 +134,7 @@ final class TeamUltimateTests: XCTestCase {
             let limit = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
             let result = try XCTUnwrap(a.choose(using: &x, maxTransitions: limit))
             XCTAssertEqual(result.completedDeals, 2)
+            XCTAssertTrue(result.usedComparison)
             XCTAssertEqual(b.choose(using: &y, maxTransitions: limit), result)
             var child = game, other = swap
             XCTAssertTrue(child.play(result.move, by: seat))
@@ -172,6 +173,7 @@ final class TeamUltimateTests: XCTestCase {
             let work = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 4
             let answer = try XCTUnwrap(policy.choose(using: &x, maxTransitions: work))
             XCTAssertEqual(answer.completedDeals, 1)
+            XCTAssertTrue(answer.usedComparison)
             XCTAssertEqual(answer.transitions, work)
             XCTAssertEqual(alternate.choose(using: &y, maxTransitions: work), answer)
         }
@@ -319,6 +321,7 @@ final class TeamUltimateTests: XCTestCase {
         let choice = try XCTUnwrap(prototype.choose(using: &rng, budget: expired))
         XCTAssertEqual(choice.move, view.computerMove(difficulty: .expert))
         XCTAssertEqual(choice.completedDeals, 0)
+        XCTAssertFalse(choice.usedComparison)
         XCTAssertEqual(choice.transitions, 0)
         XCTAssertEqual(rng.seed, initialSeed)
         let cancelled = await Task.detached {

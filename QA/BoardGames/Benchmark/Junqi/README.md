@@ -30,6 +30,16 @@ Treat team seeds 46,701–46,828, 46,851–46,978, 48,401–48,528,
 49,301–49,428, 49,501–49,564,
 49,601–49,664, 49,701–49,828 and 49,851–49,978 as used.
 
+Team and two-player Hidden replays record `usedComparison` for each
+decision. It is true when the search compared scores, even if it kept
+the original move. The report counts a comparison as `full` or `partial`
+according to the number of deals. Without a comparison it counts a known
+flag capture or a `fallback`. An interrupted team defense can therefore
+count as a fallback with several completed deals. The replay preserves
+those deals and the transition count. Older logs remain readable when
+all decisions have either zero deals or a full batch. A partial batch
+without attribution is ambiguous and the report rejects it.
+
 For [two-player Open and Hidden](Duels.md), build with `--duel-match`.
 Use `--duel-prototype open` or `--duel-prototype hidden` with the ordinary
 tactical binary. Use `--duel-prototype --variant open` or

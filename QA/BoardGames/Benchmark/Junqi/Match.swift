@@ -26,13 +26,26 @@ struct SearchLog: Encodable {
     let reference = MatchBuild.reference
     var completedDeals = [Int]()
     var transitions = [Int]()
+    var usedComparison = [Bool]()
     var flagCaptures = 0
     var fallbacks = 0
 
-    mutating func record(_ move: JunqiMove, deals: Int, work: Int, in view: JunqiView) {
+    mutating func record(_ choice: TeamUltimate.Decision, in view: JunqiView) {
+        record(choice.move, deals: choice.completedDeals, work: choice.transitions,
+               compared: choice.usedComparison, in: view)
+    }
+
+    mutating func record(_ choice: HiddenUltimate.Decision, in view: JunqiView) {
+        // Two-player Hidden only publishes the deal count after comparing the full batch.
+        record(choice.move, deals: choice.completedDeals, work: choice.transitions,
+               compared: choice.completedDeals > 0, in: view)
+    }
+
+    private mutating func record(_ move: JunqiMove, deals: Int, work: Int, compared: Bool, in view: JunqiView) {
         completedDeals.append(deals)
         transitions.append(work)
-        if deals == 0 {
+        usedComparison.append(compared)
+        if !compared {
             if case let .move(_, to) = move, let owner = view.pieces[to]?.owner,
                view.flagCandidates()[owner] == [to] {
                 flagCaptures += 1
@@ -90,7 +103,7 @@ struct Match: Encodable {
                     }
                     times.append(DispatchTime.now().uptimeNanoseconds - start)
                     action = choice.move
-                    log.record(action, deals: choice.completedDeals, work: choice.transitions, in: actor)
+                    log.record(choice, in: actor)
                     try checkHiddenEvidence(host, view: actor)
                 } else if MatchBuild.duel {
                     guard let policy = OpenUltimate(view: actor), let choice = policy.choose() else {
@@ -111,7 +124,7 @@ struct Match: Encodable {
                     }
                     times.append(DispatchTime.now().uptimeNanoseconds - start)
                     action = choice.move
-                    log.record(action, deals: choice.completedDeals, work: choice.transitions, in: actor)
+                    log.record(choice, in: actor)
                 } else {
                     guard let choice = actor.computerMove(difficulty: .ultimate) else {
                         throw Problem("No candidate move")

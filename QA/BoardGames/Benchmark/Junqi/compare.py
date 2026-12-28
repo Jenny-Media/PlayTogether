@@ -121,11 +121,23 @@ def check_prototype(record, counters):
     if any(type(n) is not int or not 0 <= n <= limit or (seats == 2 and n not in (0, limit))
            or type(t) is not int or t < 0 or (n and not t) for n, t in zip(deals, work)):
         raise ValueError("Invalid prototype work")
+    # A defender can finish some deals and keep its emergency move without
+    # comparing scores. Older full and zero-deal records are unambiguous.
+    if "usedComparison" in log:
+        used = log["usedComparison"]
+    elif any(0 < n < limit for n in deals):
+        raise ValueError("Partial decisions require comparison attribution")
+    else:
+        used = [n == limit for n in deals]
+    if (not isinstance(used, list) or len(used) != moves
+            or any(type(u) is not bool or (u and n == 0) or (not u and n == limit)
+                   for u, n in zip(used, deals))):
+        raise ValueError("Invalid comparison attribution")
     flags, fallback = log["flagCaptures"], log["fallbacks"]
     if (type(flags) is not int or type(fallback) is not int or flags not in (0, 1)
-            or fallback < 0 or flags + fallback != deals.count(0)):
-        raise ValueError("Inconsistent zero-deal decisions")
-    counters.update(full=deals.count(limit), partial=sum(0 < n < limit for n in deals),
+            or flags > deals.count(0) or fallback < 0 or flags + fallback != used.count(False)):
+        raise ValueError("Inconsistent decision counts")
+    counters.update(full=deals.count(limit), partial=used.count(True) - deals.count(limit),
                     flags=flags, fallback=fallback, transitions=sum(work))
 
 

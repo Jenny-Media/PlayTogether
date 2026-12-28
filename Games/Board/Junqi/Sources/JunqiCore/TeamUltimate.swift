@@ -19,6 +19,8 @@ struct TeamUltimate {
         let move: JunqiMove
         let completedDeals: Int
         let transitions: Int
+        /// True once scores selected a leader, even if it was the initial move.
+        let usedComparison: Bool
     }
 
     private let view: JunqiView
@@ -40,8 +42,11 @@ struct TeamUltimate {
         guard !Task.isCancelled, let fallback = view.computerMove(difficulty: .expert) else { return nil }
         var best = fallback
         var completed = 0, work = 0
+        var usedComparison = false
         func decision() -> Decision? {
-            Task.isCancelled ? nil : Decision(move: best, completedDeals: completed, transitions: work)
+            guard !Task.isCancelled else { return nil }
+            return Decision(move: best, completedDeals: completed, transitions: work,
+                            usedComparison: usedComparison)
         }
         // Expert takes an identified flag immediately. Do not spend the
         // budget comparing a known win against speculative wins.
@@ -138,6 +143,7 @@ struct TeamUltimate {
                 leader = i
             }
             best = moves[leader]
+            usedComparison = true
         }
         return decision()
     }
