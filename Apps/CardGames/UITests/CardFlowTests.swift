@@ -712,6 +712,43 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
     }
 
+    func testOneComputerInTheRoomEditorAndLobby() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        for (language, expected) in [("en", "2 people, 1 computer"), ("es", "2 personas, 1 computadora")] {
+            let app = launch(language, arguments: ["--ui-test-host"], hostRun: UUID())
+            app.buttons["card-choose"].tap()
+            app.buttons["game-landlord"].tap()
+            app.buttons["card-create"].tap()
+            let edit = app.buttons["card-edit-room"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            if language == "es" { XCTAssertEqual(edit.label, "Juego y jugadores") }
+            edit.tap()
+            let title = language == "es" ? "Editar sala" : "Game and players"
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 4))
+            let people = app.segmentedControls["card-people"]
+            XCTAssertTrue(people.waitForExistence(timeout: 4))
+            people.buttons.firstMatch.tap()
+            let summary = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", expected)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 4))
+            capture("one-computer-" + language)
+            app.buttons["card-apply-room"].tap()
+            XCTAssertTrue(people.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+
+            // Leaving discards the hosted room. Terminating alone preserves it for recovery.
+            app.buttons["card-leave-lobby"].tap()
+            let leave = app.buttons[language == "es" ? "Salir" : "Leave"]
+            XCTAssertTrue(leave.waitForExistence(timeout: 4))
+            leave.tap()
+            XCTAssertTrue(app.buttons["card-create"].waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["card-recovery"].exists)
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("The local host entitlement fixture requires a Debug simulator build")
+        #endif
+    }
+
     func testHostRecoveryAcrossRelaunchAndIsolatedRuns() throws {
         let run = UUID()
         let app = try launchHost(run)
