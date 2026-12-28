@@ -9,7 +9,7 @@ Home uses six hinged cases. RealityKit applies the localized title and lighting,
 | 跳棋 | AgateStars | Six wells, each with ten marbles |
 | 中国象棋 | Vermilion | Two racks of sixteen inscribed pearwood pieces |
 | 国际象棋 | RegentChess | Two fitted trays of carved figures |
-| 军棋 | FieldBox | Two stacks of 25 concealed pieces with matching backs |
+| 军棋 | FieldBox | Red and blue display trays. Hidden pieces in play share a neutral back. |
 
 ## Rebuild
 
@@ -38,7 +38,7 @@ The generator bakes diffuse illumination and color with the lid open, downsample
 * In Go, Set includes both walnut bowls and all 181 black and 180 white stones. The generator uses the approved positions and rotations from pour-716.json. It reduces tessellation below the surface, then joins the geometry. The device does no rigid-body simulation.
 * In chess, Set includes the 16 light pieces in the base. Upper includes the 16 dark pieces in the lid. The localized name appears on the front rail.
 
-BoardAtelier uses three extruded profiles and 28 reusable, grid-relative models. It shares the case sculpting and finishing functions. The exported pieces contain no position or hidden rank. SwiftUI supplies the markings and interaction targets using each viewer’s existing projection. RealityKit batches dense stone positions by color. Use the board and piece tests to verify the contact plane, texture bindings, instancing and hidden information.
+BoardAtelier uses three extruded profiles and 29 reusable, grid-relative models. It shares the case sculpting and finishing functions. The exported pieces contain no position or hidden rank. SwiftUI supplies the markings and interaction targets using each viewer’s existing projection. RealityKit batches dense stone positions by color. Use the board and piece tests to verify the contact plane, texture bindings, instancing and hidden information.
 
 To experiment with a different pour, run `.venv/bin/python "$source_dir/settle.py" 716` from the scratch directory. It records frame 120 of Blender’s rigid-body simulation to pour-716.json there. The export reads the file next to casework.py. Keep the approved pose until a new one has been visually reviewed.
 
@@ -86,3 +86,70 @@ free board seats the playable surface inside a rectangular walnut frame
 with four dedicated edge grips. Check the six native captures after a
 material change. Confirm that both Go stone colors and the black chess
 pieces remain distinct, and that concealed Army tiles have identical backs.
+
+
+## Changing a playing set
+
+Use `playing_sets.py` for seat colors, tray order and profiles. The case uses
+the live Xiangqi inscriptions in `App/XiangqiBoard.swift`. The two heights of
+the pearwood disk share a profile. Overhead chess has its own boxwood
+medallion. Keep team identity separate from the marble palette and only
+apply a team's enamel if the viewer is allowed to know the owner.
+
+Rebuild the affected case, the playing library and its mobile pass together
+using the commands above. Go has its own library. Keep the box-only and
+mobile-only cameras separate. A change to either shader or geometry needs
+a native comparison, including the fallback for a missing library.
+
+### Automated checks
+
+From this directory, use Python 3.13 in a separate environment from Blender
+and install `python -m pip install -r requirements.txt`. Then run
+
+```sh
+python -m unittest -v test_artwork
+python verify.py
+python gallery.py --output /tmp/board-gallery
+```
+
+The pull request artwork workflow runs these checks without Apple signing
+credentials. Its downloadable HTML contains the recorded simulator views
+and the current mobile image strip. The job verifies the asset bindings,
+mesh sizes, fallback palette, glyphs, visible silhouettes, distinct tiles and
+colors, and compares the source and asset digests against `approved.json`.
+The project targets for median contrast over the middle half of each axis
+are 4.5 for ranks and red lettering, and 3.0 for seat symbols. Spot checks
+on a headset are still needed for reflected light, depth and gaze.
+
+### Native visual regression
+
+Use the project's isolated QA app, device locks and sequential launcher.
+For the portrait QA 18 Pro and 13-inch iPad run the following tests, then
+export each result with `xcrun xcresulttool export attachments` into separate
+directories. Use a single run of each test per directory.
+
+* BoardRoundTests/testFourSeatArtworkWithVisibleAndHiddenRanks
+* GomokuFlowTests/testPlayingSetArtworkAndBoardTargets
+* GoFlowTests/testThirteenLineTabletopPosition
+
+Use the QA Vision Pro simulator with the standard centered viewpoint and
+Simplified Chinese. Keep the isolated host fixture and a fresh test UUID.
+Save the six `YASHI_SCENE=home` views using `YASHI_CASE` set to each lower-case
+game key, as `home-<key>.png`. Capture `YASHI_SCENE=<key>Tilt` as
+`vision-<key>.png`, plus `junqiTeamsTilt` as `vision-junqiTeams.png`.
+Wait for all models and the case hinge to settle. Use synthetic positions
+only. Do not include real passthrough imagery or personal data.
+
+```sh
+python captures.py --phone "$PHONE" --ipad "$PAD" --vision "$VISION" --output "$CANDIDATE"
+python gallery.py --captures "$CANDIDATE" --output "$GALLERY"
+```
+
+The comparison reports a framing mismatch or more than 1% changed pixels
+at a tolerance of 32 per color channel. Review the actual board, markings,
+selected moves and concealed positions, even when the check passes. If the
+camera moved, recapture before comparing. Keep raw captures outside Git.
+For an intentional change, replace only reviewed JPEGs in `References`,
+run `python verify.py --record` and inspect the manifest diff with the assets.
+The record command never runs in CI. It records the supplied files and
+does not itself rerun Blender or a simulator.
