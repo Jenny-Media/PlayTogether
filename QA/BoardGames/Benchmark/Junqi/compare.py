@@ -9,13 +9,13 @@ import subprocess
 
 
 def run(task):
-    level, start, count, destination, binary = task
+    level, start, count, destination, binary, variant = task
     with destination.open("xb") as stream:
-        subprocess.run([binary, level, str(start), str(count)], stdout=stream, check=True)
+        subprocess.run([binary, level, str(start), str(count), variant], stdout=stream, check=True)
     return destination
 
 
-def summary(records, level, start, pairs):
+def summary(records, level, start, pairs, variant):
     layouts = []
     totals = Counter()
     times = []
@@ -25,7 +25,12 @@ def summary(records, level, start, pairs):
             r = next(records)
             if (r["seed"], r["seat"], r["opponent"]) != (seed, seat, level):
                 raise ValueError("Mismatched seat, deal or opponent")
-            layout = json.dumps(r["game"]["actions"][:2], sort_keys=True)
+            game = r["game"]
+            if game["variant"] != variant:
+                raise ValueError("Unexpected variant")
+            seats = 4 if variant.startswith("team") else 2
+            opening = game["deck"] if variant == "flip" else game["actions"][:seats]
+            layout = json.dumps(opening, sort_keys=True)
             if seat == 0:
                 layouts.append(layout)
             elif layout != layouts[-1]:
@@ -61,7 +66,9 @@ def main():
     parser.add_argument("pairs", type=int)
     parser.add_argument("output", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--variant", choices=["hidden", "flip", "teamHidden", "teamOpen"], default="hidden")
     args = parser.parse_args()
+    variant = args.variant
     start, pairs, out = args.first_seed, args.pairs, args.output
     if not (1 <= start <= start + pairs - 1 <= 50000 and args.jobs >= 1):
         parser.error("Invalid seed range or jobs")
@@ -71,8 +78,8 @@ def main():
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for level in ("ultimate", "expert"):
             tasks = [(level, i, min(width, start + pairs - i), out / f"{level}-{i}.jsonl",
-                      args.binary.resolve()) for i in range(start, start + pairs, width)]
-            deals = summary(rows(pool.map(run, tasks)), level, start, pairs)
+                      args.binary.resolve(), variant) for i in range(start, start + pairs, width)]
+            deals = summary(rows(pool.map(run, tasks)), level, start, pairs, variant)
             if layouts is not None and layouts != deals:
                 raise ValueError("Opponents faced different layouts")
             layouts = deals

@@ -25,4 +25,4 @@ module() {
 module BoardKit "$kit/BoardDifficulty.swift" "$kit/PracticeBudget.swift"
 module FrozenJunqi "$out/$core"/*.swift
 swiftc "${flags[@]}" "$out/BoardKit.o" "$out/FrozenJunqi.o" "$core"/*.swift "$lab"/*.swift -o "$out/junqi"
-cp "$lab/positions.json" "$out/"
+cp "$lab/positions.json" "$lab/variants.json" "$out/"
