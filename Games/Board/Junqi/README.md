@@ -195,6 +195,8 @@ can call the Open or Hidden search using the acting seat's observation.
 Open reconstructs the entire public game. It checks wins and emergency
 replies before searching deeper. Hidden starts from its deterministic
 tactical move, then compares the legal choices across the same sampled
-deployments. Interrupted batches leave the tactical move in place.
+deployments. Before changing the move, it checks for immediate wins,
+losing replies and recaptures using publicly supported ranks.
+Interrupted batches leave the tactical move in place.
 Use an independent random stream for Hidden. Both policies use the
 shared simulator and remain separate from the app selector.

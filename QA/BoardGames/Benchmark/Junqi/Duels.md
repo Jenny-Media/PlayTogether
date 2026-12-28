@@ -1,6 +1,6 @@
 # Phase 6 two-player Ultimate
 
-The Open and Hidden policies at `42fb5e5` are opt-in. The active player
+The Open and Hidden policies are opt-in. The active player
 projection is the only game input to either search. Neither policy sees
 the live host, the deal generator, the opposing projection or the name
 of the benchmark opponent. The match timer includes the projection and
@@ -56,6 +56,35 @@ against the incumbent. Otherwise keep the public-rank solver's move.
 This threshold is a stability heuristic for correlated samples. The
 paired intervals reported for actual game outcomes are a separate test.
 
+### Guarding a change of move
+
+The comparison at `42fb5e5` could miss an engineer reply or a layout
+where blocking the opponent's last exit would win. Some samples also
+overvalued an attack on a well-defended square. A sweep of 256 random
+streams per position under normal and critical budgets found 20 failures
+in 15,360 decisions. Four exposed the last mobile piece, five missed
+immobilization, and eleven chose the bad recapture.
+
+Starting at `652968d`, the simulation proposes a change only after a
+complete batch. The public-rank solver checks that proposal against
+the ranks still possible after each distinct combat result. It retains
+the original move if it could capture a flag or immobilize the opponent.
+For immobilization, a single consistent assignment must be able to
+put mines on every opposing unit with an exit outside headquarters.
+It also protects a certain capture with no winning reply or recapture
+when enough moves remain to exploit the gain.
+
+The solver vetoes an attack certain to lose its attacker alone or a
+proposal that permits an immediate winning reply. For a surviving
+piece, estimate exposure by adding each enemy origin's fraction of
+supported rank copies that can remove the mover. This includes trades
+and counts only engineers on routes that require one. Keep the original
+move at one or more full attackers' worth of exposure. This material
+threshold is a heuristic. The fractions are correlated and do not
+represent independent probabilities. The rule can pass up a useful
+sacrifice. It protects changes to the incumbent, with no guarantee that
+the incumbent itself is optimal.
+
 ## Reproduction
 
 From the repository root on macOS, with Swift 6, Python 3 and the local
@@ -75,8 +104,8 @@ TEAM_MATCH_BINARY="$out/team/team-match" DUEL_MATCH_BINARY="$out/duel/duel-match
     python3 -B "$lab/test_compare.py" -v
 python3 -B "$lab/compare.py" "$out/duel/duel-match" 46101 128 "$out/open" \
     --duel-prototype --variant open --jobs 3
-python3 -B "$lab/compare.py" "$out/duel/duel-match" 46301 128 "$out/hidden" \
-    --duel-prototype --variant hidden --jobs 3
+python3 -B "$lab/compare.py" "$out/duel/duel-match" 46501 128 "$out/hidden" \
+    --duel-prototype --variant hidden --jobs 10
 ~~~
 
 The duel match build pins both opponents to
@@ -151,7 +180,7 @@ each deal, alternating seats and opponents, and the ten slowest calls.
 All 138 choices and work counts matched. Median time for the middle
 decisions was 152 ms. The slowest of the ten repeats took 199 ms.
 
-## Hidden validation
+## Earlier Hidden validation at `42fb5e5`
 
 Seeds 46,301–46,428. All deployments were unique. None repeated an
 opening from the 64-deal development file or the Open validation.
@@ -182,12 +211,77 @@ from each deal and the ten slowest calls reproduced all moves and work
 counts. The middle decisions took 47 ms at the median. The slowest of
 the ten repeats took 211 ms.
 
+## Hidden revalidation at `652968d`
+
+The first 24 development pairs gave 25 wins, five draws and 18 losses
+against Ultimate and 43 wins in 48 games against Expert. The next 40
+pairs gave 42 wins, nine draws and 29 losses against Ultimate and 72
+wins, two draws and six losses against Expert. These reused deals
+(45,001–45,064) gave aggregate scores of 57.81% and 90.63%.
+
+The permanent suite now rotates every position and target, swapping
+armies and the starting seat. As well as the match stream in four
+power modes, it uses 17 other streams with nominal and critical heat
+budgets and checks the expired fallback. The host tests the incumbent
+and *every* permitted alternative on every indistinguishable layout,
+even moves the samples never proposed. This makes the tactical check
+independent of which proposals happened to win the sampled comparison.
+
+All 60 positions passed across 5,554 equivalent layouts, including
+136 permitted alternatives. The 2,280 timed decisions took at most
+294 ms. A separate sweep found no misses in 30,720 decisions from
+seeds 0–255 with both starting seats and both thermal budgets. The
+critical match stream also avoided 27→32 after delaying the recapture
+position to plies 47 and 127 with legal shuttles. These checks use
+correlated cases and cannot estimate failure rates in ordinary games.
+
+Fresh validation used 46,501–46,628. All 128 deployments were distinct
+and disjoint from the previous 320 recorded duel deployments. Ten workers
+played both sides of each deal against both frozen opponents.
+
+| Frozen opponent | Wins / draws / losses | Score | Paired 95% interval | Seats 0 / 1 |
+| --- | ---: | ---: | ---: | ---: |
+| Ultimate | 132 / 19 / 105 | 55.27% | 49.61–60.74% | 58.20% / 52.34% |
+| Expert | 219 / 9 / 28 | 87.30% | 83.59–90.82% | 91.02% / 83.59% |
+
+Both point targets passed. The Ultimate interval includes 50% and the
+55% target. More games would be needed to establish a reliable advantage.
+The earlier 66.21% result used different deals and an earlier policy.
+The seat 1 minus seat 0 differences were −5.86 points against Ultimate
+(−17.97 to +6.64) and −7.42 against Expert (−16.02 to +0.78).
+
+The separate frozen host replayed all 512 games, verified both armies
+and reproduced every result. Both public rank models admitted the actual
+ranks on all 420,232 opposing piece checks. The simulator changed the
+original move 4,888 times. In those cases the replay found no forfeited
+immediate victory and no immediate defeat across 164,627 legal replies.
+That check covers the actual deals and changes to the incumbent only.
+
+Of 22,692 timed decisions, 236 captured known flags. All other searches
+completed 24 deals, for 639,447,489 simulator transitions in total.
+Median, p95 and maximum were 65, 142 and 324 ms. Repeating a middle
+decision from every deployment and the ten slowest calls reproduced
+all 138 decisions and work counts. The middle decisions took 43 ms
+at the median. The ten slowest repeats took at most 225 ms. All eight
+duel cancellation tests suppressed the result. Four short deadlines
+returned legal moves, including both Hidden incumbents.
+
+**Remaining limitation.** Twenty-eight games reached the move cap.
+Against Expert, three seat 1 games had no battles at all (46,514,
+46,569 and 46,606). A development experiment applied the same guard
+before ranking the moves. It increased draws from 16 to 18 out of
+256 games and still had one game with no battles. Its scores were
+64.84% and 86.72%, compared with 57.81% and 90.63% on those same
+development deals. The experiment was discarded. Keep the candidate
+opt-in and watch for extended quiet play in any future rollout.
+
 ## Regression coverage
 
 The shared rules driver agreed with the frozen host on 500,618 plays
 and 500 original AI decisions across all five modes. Its independent
 information checks verified 18,120 sampled deployments. The existing
-policy passed all 30 Hidden and 49 Flip and team positions. All 88 Junqi
+policy passed all 30 Hidden and 49 Flip and team positions. All 89 Junqi
 package tests, 35 BoardBenchmark tests and 17 Python driver tests passed.
+The 11 targeted Debug tests also passed.
 The CIs, timings and correctness checks apply to the tested cases and
 machine. They do not measure strength against humans or on-device speed.

@@ -30,8 +30,10 @@ For [two-player Open and Hidden](Duels.md), build with `--duel-match`.
 Use `--duel-prototype open` or `--duel-prototype hidden` with the ordinary
 tactical binary. Use `--duel-prototype --variant open` or
 `--duel-prototype --variant hidden` with the Python runner and duel
-binary. Reserve 46,101–46,228 and 46,301–46,428 as used along with
-the [earlier batches](Results.md). Use other seeds for new validation.
+binary. Reserve 46,101–46,228, 46,301–46,428 and 46,501–46,628 as used
+along with the [earlier batches](Results.md). Use other seeds for new
+validation. The Hidden prototype tests both orientations and checks every
+move that the public rank solver would permit as a replacement.
 
 ## Hidden positions
 
