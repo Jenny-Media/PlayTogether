@@ -344,6 +344,15 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "更換玩法與人數" } }
       }
     },
+    "card.room.editor.title": {
+      "comment": "Short title between the Cancel and Confirm buttons in the room editor.",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Game and players" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Editar sala" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更换玩法与人数" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "更換玩法與人數" } }
+      }
+    },
     "请保留已加入的座位，并确认牌友支持此玩法。": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Keep all joined players seated and check that everyone supports this game." } },

@@ -218,7 +218,7 @@ private struct CardRoomEditor: View {
                 }
                 CardRuleEditor(setup: $setup)
             }
-            .navigationTitle("更换玩法与人数").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("card.room.editor.title").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

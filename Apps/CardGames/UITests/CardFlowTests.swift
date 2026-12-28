@@ -721,7 +721,10 @@ final class CardFlowTests: XCTestCase {
             app.buttons["card-create"].tap()
             let edit = app.buttons["card-edit-room"]
             XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            if language == "es" { XCTAssertEqual(edit.label, "Juego y jugadores") }
             edit.tap()
+            let title = language == "es" ? "Editar sala" : "Game and players"
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 4))
             let people = app.segmentedControls["card-people"]
             XCTAssertTrue(people.waitForExistence(timeout: 4))
             people.buttons.firstMatch.tap()
