@@ -25,14 +25,15 @@ On the original 28 cases, Ultimate before the redesign passed 25/28 positions an
 
 ## Flip and team positions
 
-The 17 additional positions use [variants.json](variants.json). A single integer in a move array is a reveal. Two integers describe a move. The first digit of a deck entry is its owner. The fixture loads the host record, then passes the AI the active player's round-tripped projection. Each retained swap must give the same decision.
+The 23 additional positions use [variants.json](variants.json). A single integer in a move array is a reveal. Two integers describe a move. The first digit of a deck entry is its owner. The fixture loads the host record, then passes the AI the active player's round-tripped projection. Each retained swap must give the same decision.
 
 - Flip tests the last mine, two possible final cards, flag approaches, immediate defense, and play at the move limit. Swap the first unseen card with each distinct alternative among the remaining cards.
-- Each team scenario runs in both variants at seats 0 and 3 with the entire position rotated. Vary one masked army at a time by swapping unequal deployment ranks. Team Open reveals the partner's ranks. Both modes hide the opponents' ranks.
+- Team scenarios run at starting seats 0 and 3 with the entire position rotated. The active player depends on the move count. A recorded case can specify its original `mode`. Otherwise it runs in both team modes. Vary one masked army at a time by swapping unequal deployment ranks. Team Open reveals the partner's ranks. Both modes hide the opponents' ranks.
+- **coverFlag** requires the recorded bomb trade and removal of the attacker on every equivalent layout. For each original deal and its rotation, the host checks that every next-seat reply leaves at least one partner response that prevents the fourth seat from winning immediately. A hidden swap can introduce another winning attack elsewhere.
 - The defense checks enumerate legal replies with the host rules. The team oracle verifies that every actual rank remains possible before and after conditioning on the chosen exchange. The oracle runs after the engine has chosen, outside its timer, in both the tactical and match drivers.
 
 ## Paired games
 
 The runner accepts a **one-based first seed**, number of pairs, new output directory, optional `--jobs` and `--variant hidden|flip|teamHidden|teamOpen`. Hidden is the default. It uses BoardBenchmark's generation order. It checks deck or deployment identity within a pair, distinct deals within a run, and identical deals across opponents. Both engines play every deal from both sides. In team modes one policy controls seats 0 and 2 and the other controls 1 and 3. A win by either teammate counts for that side.
 
-The independent rule copies must agree on legal moves and the final result. Replays contain the seed, candidate seat or team parity, opponent, synthetic host game and candidate decision times in nanoseconds. Draws score half. The 95% interval resamples whole pairs 5,000 times. The examples repeat existing deals. See [Hidden results](Results.md) and [variant results](VariantResults.md) for used seed ranges. Choose unused deals for new validation.
+The independent rule copies must agree on legal moves and the final result. Replays contain the seed, candidate seat or team parity, opponent, synthetic host game and candidate decision times in nanoseconds. Draws score half. The 95% interval resamples whole pairs 5,000 times. The examples repeat existing deals. See [Hidden results](Results.md), [variant results](VariantResults.md) and [team defenses](TeamDefense.md) for used seed ranges. Choose unused deals for new validation.

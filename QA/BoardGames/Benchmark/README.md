@@ -1,6 +1,6 @@
 # Board Games strength benchmark
 
-The [Hidden Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents. See the [redesign results](Junqi/Results.md).
+The [Junqi tactical suite](Junqi/README.md) checks endgames and compares a candidate with frozen Ultimate and Expert opponents. See the [Hidden redesign results](Junqi/Results.md) and [team defense checks](Junqi/TeamDefense.md).
 
 The [Hidden Junqi Ultimate comparison](JunqiUltimateDefense.md) covers blocked pieces and guaranteed flag defenses.
 
@@ -46,7 +46,7 @@ For a fresh validation, reserve an unused range **for each mode** before tuning.
 
 For example, [the first external comparison](ExternalResults.md) already used 14,336–14,463 in Chess, Xiangqi and Gomoku and 14,336–14,367 on each Go size. Higher offsets also appear in [Go Expert](GoExpert.md), [Ultimate](Ultimate.md), [Go Ultimate](GoUltimate.md) and the [defense follow-up](Defense.md). Reusing these ranges is useful for regression checks. Label the results as repeats.
 
-All three Go sizes have also used offsets 26,624–26,655 in the [Go validation](ReviewFollowup.md#go). [Team Hidden](UltimateTactics.md#additional-team-hidden-checks) has used 23,520–24,543, 27,648–28,671 and 30,720–31,743. Reserve different ranges for the next independent check.
+All three Go sizes have also used offsets 26,624–26,655 in the [Go validation](ReviewFollowup.md#go). [Team Hidden](UltimateTactics.md#additional-team-hidden-checks) has used 23,520–24,543, 27,648–28,671 and 30,720–31,743. [Both Junqi team modes](Junqi/TeamDefense.md) have also used offsets 47,000–47,255 and 48,000–48,255. Reserve different ranges for the next independent check.
 
 `--skip` counts distinct layouts. Different move orders reaching the same board count once. The generator stops with an error if 50,000 seeds do not yield enough distinct positions. Beginner runs with `--from-start` vary learner seeds on the normal starting board.
 
