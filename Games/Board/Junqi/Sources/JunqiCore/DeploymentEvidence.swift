@@ -45,7 +45,7 @@ struct DeploymentEvidence {
     }
 
     private let slots: [Slot?]
-    private let domains: [[UInt32]]
+    private var domains: [[UInt32]]
     private let contacts: [Contact]
 
     init?(seats: Int, board: JunqiBoard, opening: [JunqiPiece?], history: [JunqiStep]) {
@@ -92,6 +92,21 @@ struct DeploymentEvidence {
         self.slots = slots
         self.domains = masks
         self.contacts = contacts
+    }
+
+    /// One hypothesis per distinct supported rank of a live piece. As
+    /// usual the contact reduction is necessary but not sufficient. Each
+    /// hypothesis still has to pass a complete draw and public replay.
+    func hypotheses(at point: Int) -> [DeploymentEvidence] {
+        guard slots.indices.contains(point), let slot = slots[point] else { return [] }
+        return JunqiRank.allCases.compactMap { rank in
+            let allowed = domains[slot.owner][slot.index] & HiddenArmy.mask { $0 == rank }
+            guard allowed != 0 else { return nil }
+            var copy = self
+            copy.domains[slot.owner][slot.index] = allowed
+            guard Self.reduce(&copy.domains, contacts: contacts, previous: domains) else { return nil }
+            return copy
+        }
     }
 
     var armies: [HiddenArmy] {

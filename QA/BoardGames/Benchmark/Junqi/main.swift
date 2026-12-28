@@ -12,6 +12,8 @@ do {
         try tactics()
         try teamSafety()
         try variantTactics()
+    } else if args.count == 2 && args[1] == "--team-prototype" {
+        try teamPrototype()
     } else if args.count == 2 && args[1] == "--team-safety" {
         try teamSafety()
     } else {
@@ -21,7 +23,7 @@ do {
               level == .expert || level == .ultimate,
               let seed = Int(args[2]), (1...50000).contains(seed),
               let count = Int(args[3]), (1...(50001 - seed)).contains(count) else {
-            throw Problem("Usage: junqi [--team-safety | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]")
+            throw Problem("Usage: junqi [--team-safety | --team-prototype | expert|ultimate firstSeed pairs [hidden|flip|teamHidden|teamOpen]]")
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

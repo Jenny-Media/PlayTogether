@@ -166,3 +166,22 @@ Open already shows all deployed ranks.
 
 See [the model checks](../../../QA/BoardGames/Benchmark/Junqi/Simulator/Information.md)
 for the independent replay procedure and measured costs.
+
+## Team Hidden Ultimate prototype
+
+The opt-in search accepts the acting player's Team Hidden projection after
+deployment. Use a separate random stream for search, independent of the
+deal and the other players. The Junqi QA driver can call it this way.
+
+~~~swift
+var search = DealGenerator(seed: 42)
+let decision = TeamHiddenUltimate(view: actor)?.choose(using: &search)
+~~~
+
+Each legal candidate starts from the same sampled position. Three replies
+complete the rotation unless the game ends sooner. Each reply uses the
+new actor's own projection. Only complete comparisons affect the move.
+The app and the ordinary benchmark still use the existing Ultimate policy.
+
+See [the prototype checks](../../../QA/BoardGames/Benchmark/Junqi/Prototype.md)
+for sampling, limits, commands and tactical results.

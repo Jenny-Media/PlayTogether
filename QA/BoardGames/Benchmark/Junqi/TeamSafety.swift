@@ -1,9 +1,13 @@
 import Foundation
 @testable import BoardKit
 
+func rotateTeamPoint(_ point: Int, _ start: Int) -> Int {
+    (0..<start).reduce(point) { p, _ in p % 17 * 17 + 16 - p / 17 }
+}
+
 /// Reuse the legal endgames in variants.json. The seat order of their
 /// deployments stays fixed when the entire game rotates.
-func teamSafety() throws {
+func teamSafety(prototype: PrototypeChecks? = nil) throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let data = try Data(contentsOf: path.appendingPathComponent("variants.json"))
     let cases = try JSONDecoder().decode([VariantCase].self, from: data)
@@ -19,7 +23,7 @@ func teamSafety() throws {
         }
         for m in fixture.moves + moves {
             guard m.count == 2, let seat = game.turn,
-                  game.play(.move(from: rotate(m[0], start), to: rotate(m[1], start)), by: seat) else {
+                  game.play(.move(from: rotateTeamPoint(m[0], start), to: rotateTeamPoint(m[1], start)), by: seat) else {
                 throw Problem("Invalid \(name) reply at ply \(game.moveCount)")
             }
         }
@@ -35,13 +39,13 @@ func teamSafety() throws {
         return (game, branch)
     }
 
-    func rotate(_ point: Int, _ start: Int) -> Int {
-        (0..<start).reduce(point) { p, _ in p % 17 * 17 + 16 - p / 17 }
-    }
-
     func check(_ game: JunqiGame, swap: JunqiGame? = nil, expected: JunqiMove? = nil) throws {
         guard let seat = game.turn else { throw Problem("Expected an active game") }
         let view = game.view(for: seat)
+        if let prototype {
+            try prototype.checkDefense(game, swap: swap, expected: expected)
+            return
+        }
         guard let team = TeamTactics(view: view, seat: seat) else { throw Problem("Missing tactical search") }
         let candidates = team.safetyPass(budget: PracticeBudget())
         let legal = view.board.points.flatMap { p in view.targets(from: p).map { JunqiMove.move(from: p, to: $0) } }
@@ -91,8 +95,9 @@ func teamSafety() throws {
         let flag = try replay("boxed-brigade", .teamHidden, start, swaps: swaps, moves: flagMoves)
         // Only the original placement has a defense against both attackers.
         let swap = try replay("boxed-brigade", .teamHidden, start, swaps: swaps + [(0,1,3)], moves: flagMoves)
-        try check(flag.game, swap: swap.game, expected: .move(from: rotate(261, start), to: rotate(262, start)))
-        for mode in [JunqiVariant.teamHidden, .teamOpen] {
+        let trade = JunqiMove.move(from: rotateTeamPoint(261, start), to: rotateTeamPoint(262, start))
+        try check(flag.game, swap: swap.game, expected: trade)
+        for mode in [JunqiVariant.teamHidden, .teamOpen] where prototype == nil || mode == .teamHidden {
             try check(replay("fourth-many-replies", mode, start, swaps: [(2,1,10)], moves: railMoves).game)
         }
     }
@@ -109,7 +114,9 @@ func teamSafety() throws {
     var observed: JunqiView?
     for flag in [279, 281] {
         let changes = [(2,1,9),(0,12,11),(0,3,9),(0,2,4),(0,11,15)] + (flag == 279 ? [] : [(0,1,3)])
-        var sim = try replay("boxed-brigade", .teamHidden, 0, swaps: changes, moves: Array(advance)).branch
+        let position = try replay("boxed-brigade", .teamHidden, 0, swaps: changes, moves: Array(advance))
+        try prototype?.checkDefense(position.game, expected: .move(from: 263, to: 280))
+        var sim = position.branch
         let view = sim.view(for: 2)
         guard observed == nil || observed == view, sim.play(.move(from: 117, to: 134), by: 2),
               sim.view(for: 1).pieces[flag]?.rank == nil, sim.play(.move(from: 231, to: 230), by: 3),
@@ -146,7 +153,9 @@ func teamSafety() throws {
         [108,74],[147,142],[197,146],[61,27], [74,57],[60,43],[195,213],[244,176],
         [57,23],[142,44],[194,193],[27,26],
     ]
-    let root = try replay("fourth-many-replies", .teamHidden, 0, swaps: [(2,1,10)], moves: route).branch
+    let railway = try replay("fourth-many-replies", .teamHidden, 0, swaps: [(2,1,10)], moves: route)
+    try prototype?.checkDefense(railway.game)
+    let root = railway.branch
     for target in [74, 41] {
         var after = root
         guard after.play(.move(from: 23, to: target), by: 2),

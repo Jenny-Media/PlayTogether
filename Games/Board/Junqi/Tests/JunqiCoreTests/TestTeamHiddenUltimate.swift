@@ -1,0 +1,163 @@
+import Foundation
+import XCTest
+@testable import BoardKit
+@testable import JunqiCore
+
+final class TeamHiddenUltimateTests: XCTestCase {
+    private func opening(_ variant: JunqiVariant = .teamHidden, start: Int = 0,
+                         swapHiddenFlags: Bool = false) throws -> JunqiGame {
+        var random = Repeatable()
+        var game = JunqiGame(variant: variant, startingSeat: start, using: &random)
+        let board = JunqiBoard(variant: variant)
+        while game.deploying {
+            let seat = try XCTUnwrap(game.turn)
+            var ranks = board.deployment(for: seat, using: &random)
+            if swapHiddenFlags && seat != start { ranks.swapAt(1, 3) }
+            XCTAssertTrue(game.play(.deploy(ranks), by: seat))
+        }
+        return game
+    }
+
+    func testOnlyActiveTeamHiddenPlayersCanSearch() throws {
+        for variant in JunqiVariant.allCases {
+            XCTAssertNil(TeamHiddenUltimate(view: JunqiGame(variant: variant).view(for: 0)))
+            var game = try opening(variant)
+            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: nil)))
+            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: 1)))
+            XCTAssertEqual(TeamHiddenUltimate(view: game.view(for: 0)) != nil, variant == .teamHidden)
+            XCTAssertTrue(game.play(.resign, by: 0))
+            XCTAssertNil(TeamHiddenUltimate(view: game.view(for: 0)))
+        }
+    }
+
+    func testSameResultsAfterSwappingBothOpponentsAndPartner() throws {
+        for seat in 0..<4 {
+            let game = try opening(start: seat)
+            let swap = try opening(start: seat, swapHiddenFlags: true)
+            XCTAssertNotEqual(game, swap)
+            let view = game.view(for: seat)
+            let copy = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(swap.view(for: seat)))
+            XCTAssertEqual(view, copy)
+            let a = try XCTUnwrap(TeamHiddenUltimate(view: view))
+            let b = try XCTUnwrap(TeamHiddenUltimate(view: copy))
+            var x = Repeatable(seed: 318), y = x
+            let limit = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
+            let result = try XCTUnwrap(a.choose(using: &x, maxTransitions: limit))
+            XCTAssertEqual(result.completedDeals, 2)
+            XCTAssertEqual(b.choose(using: &y, maxTransitions: limit), result)
+            var child = game, other = swap
+            XCTAssertTrue(child.play(result.move, by: seat))
+            XCTAssertTrue(other.play(result.move, by: seat))
+        }
+    }
+
+    func testStratifiedDealsKeepThePublicHistoryAndRequestedPartnerFlag() throws {
+        for seat in 0..<4 {
+            let view = try opening(start: seat).view(for: seat)
+            let partner = (seat + 2) % 4
+            let model = try XCTUnwrap(HiddenInformation(view: view))
+            let locations = view.flagCandidates()
+            XCTAssertEqual(locations[partner].count, 2)
+            var rng = Repeatable()
+            for flag in locations[partner] {
+                let world = try XCTUnwrap(model.sample(using: &rng, partnerFlagAt: flag))
+                XCTAssertEqual(world.view(for: seat), view)
+                XCTAssertEqual(world.view(for: partner).pieces[flag]?.rank, .flag)
+            }
+            XCTAssertNil(model.sample(using: &rng, partnerFlagAt: locations[seat].first))
+        }
+    }
+
+    func testContestedDefenderSamplesCoverEachRankAndRespectThePartnerFlag() throws {
+        let view = try opening().view(for: 0)
+        let model = try XCTUnwrap(HiddenInformation(view: view))
+        let point = view.board.home(for: 1)[20]
+        let flag = try XCTUnwrap(view.flagCandidates()[2].first)
+        var rng = Repeatable()
+        var ranks = Set<JunqiRank>()
+        // A front station cannot start with a bomb, mine or flag.
+        for probe in model.defenderHypotheses(at: point) {
+            let world = try XCTUnwrap(probe.sample(using: &rng, partnerFlagAt: flag))
+            XCTAssertEqual(world.view(for: 0), view)
+            XCTAssertEqual(world.view(for: 2).pieces[flag]?.rank, .flag)
+            let rank = try XCTUnwrap(world.view(for: 1).pieces[point]?.rank)
+            XCTAssertTrue(ranks.insert(rank).inserted)
+        }
+        XCTAssertEqual(ranks, Set(JunqiRank.allCases.filter { $0.strength > 0 }))
+        XCTAssertTrue(model.defenderHypotheses(at: flag).isEmpty)
+        XCTAssertTrue(model.defenderHypotheses(at: -1).isEmpty)
+    }
+
+    func testIncompleteComparisonCannotChangeTheDecision() throws {
+        var game = try opening()
+        XCTAssertTrue(game.play(try XCTUnwrap(game.computerMove(difficulty: .expert)), by: 0))
+        let view = game.view(for: 1)
+        let prototype = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        // Neither side can finish this opening in one rotation. The
+        // partner has two possible flags, so each batch takes two deals.
+        let cycle = view.board.points.reduce(0) { $0 + view.targets(from: $1).count } * 8
+        func stopped(at count: Int) throws -> TeamHiddenUltimate.Decision {
+            var rng = Repeatable(seed: 88)
+            let choice = try XCTUnwrap(prototype.choose(using: &rng, maxTransitions: count))
+            XCTAssertEqual(choice.transitions, count)
+            XCTAssertEqual(choice.completedDeals, 2 * (count / cycle))
+            return choice
+        }
+        let fallback = view.computerMove(difficulty: .expert)
+        XCTAssertEqual(try stopped(at: 0).move, fallback)
+        XCTAssertEqual(try stopped(at: cycle / 2).move, fallback)
+        XCTAssertEqual(try stopped(at: cycle - 1).move, fallback)
+        let first = try stopped(at: cycle)
+        XCTAssertNotEqual(first.move, fallback)
+        XCTAssertEqual(try stopped(at: cycle + 1).move, first.move)
+        XCTAssertEqual(try stopped(at: 2 * cycle - 1).move, first.move)
+    }
+
+    func testLastPlyStopsEveryLineAtTheMoveLimit() throws {
+        var game = try opening()
+        let board = JunqiBoard(variant: .teamHidden)
+        var camps = [Int]()
+        // Shuttle one front unit in each arm to a neighboring camp and
+        // back. All four armies are still playable at the draw boundary.
+        for ply in 0..<(JunqiGame.movesPerSeat * 4 - 1) {
+            let seat = try XCTUnwrap(game.turn)
+            let home = board.home(for: seat)[20]
+            if ply < 4 {
+                let targets = game.view(for: seat).targets(from: home)
+                camps.append(try XCTUnwrap(targets.first(where: board.camps.contains)))
+            }
+            let outward = (ply / 4).isMultiple(of: 2)
+            let move = JunqiMove.move(from: outward ? home : camps[seat], to: outward ? camps[seat] : home)
+            guard game.play(move, by: seat) else { return XCTFail("Invalid shuttle at ply \(ply)") }
+        }
+        let view = game.view(for: 3)
+        let policy = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        var rng = Repeatable()
+        let count = view.board.points.reduce(0) { $0 + view.targets(from: $1).count }
+        let result = try XCTUnwrap(policy.choose(using: &rng, maxTransitions: count * 2))
+        XCTAssertEqual(result.completedDeals, 2)
+        XCTAssertEqual(result.transitions, count * 2)
+        XCTAssertEqual(result.move, view.computerMove(difficulty: .expert))
+        XCTAssertTrue(game.play(result.move, by: 3))
+        XCTAssertEqual(game.result, .draw)
+    }
+
+    func testExpiryUsesNoDrawAndCancellationSuppressesTheFallback() async throws {
+        let view = try opening().view(for: 0)
+        let prototype = try XCTUnwrap(TeamHiddenUltimate(view: view))
+        var rng = Repeatable()
+        let initialSeed = rng.seed
+        let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+        let choice = try XCTUnwrap(prototype.choose(using: &rng, budget: expired))
+        XCTAssertEqual(choice.move, view.computerMove(difficulty: .expert))
+        XCTAssertEqual(choice.completedDeals, 0)
+        XCTAssertEqual(choice.transitions, 0)
+        XCTAssertEqual(rng.seed, initialSeed)
+        let cancelled = await Task.detached {
+            var random = Repeatable()
+            withUnsafeCurrentTask { $0?.cancel() }
+            return prototype.choose(using: &random)
+        }.value
+        XCTAssertNil(cancelled)
+    }
+}

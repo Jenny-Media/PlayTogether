@@ -10,9 +10,9 @@ struct VariantCase: Decodable {
     let deck: [String]?
     let moves: [[Int]]
 
-    func check(_ variant: JunqiVariant, start: Int) throws -> Int {
+    func check(_ variant: JunqiVariant, start: Int, prototype: PrototypeChecks? = nil) throws -> Int {
         let board = JunqiBoard(variant: variant)
-        func point(_ p: Int) -> Int { start == 0 ? p : (16 - p % 17) * 17 + p / 17 }
+        func point(_ p: Int) -> Int { rotateTeamPoint(p, start) }
         let cards = try (deck ?? []).map { token -> JunqiPiece in
             guard let owner = Int(token.prefix(1)), let rank = JunqiRank(rawValue: String(token.dropFirst())) else {
                 throw Problem("Invalid card in \(name)")
@@ -44,14 +44,34 @@ struct VariantCase: Decodable {
         let host = try JSONDecoder().decode(JunqiGame.self, from: data)
         let view = host.view(for: seat)
         let copy = try JSONDecoder().decode(JunqiView.self, from: JSONEncoder().encode(view))
-        guard copy == view, let action = copy.computerMove(difficulty: .ultimate) else {
+        func decide(_ actor: JunqiView) throws -> JunqiMove? {
+            if let prototype { return try prototype.move(actor) }
+            return actor.computerMove(difficulty: .ultimate)
+        }
+        guard copy == view, let action = try decide(copy) else {
             throw Problem("Failed projected decision in \(name)")
         }
 
+        if let prototype, goal == .coverFlag || goal == .intercept {
+            // A weaker capture might work on the recorded layout but
+            // leave more supported defender ranks alive.
+            for seed in [UInt64(42), 1, 2, 3, 4] {
+                guard try prototype.move(copy, thermal: .critical, seed: seed) == action else {
+                    throw Problem("Changed interception in \(name), start \(start), seed \(seed)")
+                }
+            }
+        }
         var count = 0
         func verify(_ game: JunqiGame) throws {
             guard game.view(for: seat) == view else { return }
-            guard game.computerMove(difficulty: .ultimate) == action else {
+            // Every retained layout has the same input. Repeat the more
+            // expensive prototype search on the first alternative, then
+            // test the chosen move against every equivalent host layout.
+            if let prototype {
+                if count == 1, try prototype.move(game.view(for: seat)) != action {
+                    throw Problem("Seeded decision changed in \(name)")
+                }
+            } else if game.computerMove(difficulty: .ultimate) != action {
                 throw Problem("Decision changed under identical projection in \(name)")
             }
             if variant.seatCount == 4 { try checkTeamEvidence(game, action: action) }
@@ -133,6 +153,7 @@ struct VariantCase: Decodable {
                 }
             }
         }
+        if prototype != nil && count < 2 { throw Problem("Missing equivalent layout in \(name)") }
         print(name, variant, start, action, "checked", count)
         return count
     }
