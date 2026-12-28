@@ -235,6 +235,23 @@ final class HandRackTests: XCTestCase {
         XCTAssertEqual(stroke(7, -12, index: 0, playable: false).mode, .ignore)
     }
 
+    func testInwardSweepsExtendAnExistingSelectionOnlyFromUnselectedEdges() {
+        for (index, sign, expected) in [(0, CGFloat(1), [9, 4, 58]), (4, -1, [9, 12, 63])] {
+            var sweep = stroke(sign * 12, -7, index: index, selection: [9])
+            sweep.translation = CGSize(width: sign * 66, height: -39)
+            XCTAssertEqual(sweep.selection, expected)
+            sweep.translation.height = -55
+            XCTAssertFalse(sweep.reachedRelease)
+            XCTAssertEqual(HandInteraction(stroke: sweep, targetingTable: true, accepts: { _ in true }).draft,
+                           [sweep.source])
+
+            let selected = stroke(sign * 66, -55, index: index, selection: [9, sweep.source])
+            XCTAssertTrue(selected.reachedRelease)
+            XCTAssertEqual(selected.play, [9, sweep.source])
+            XCTAssertEqual(stroke(sign * 7, -12, index: index, selection: [9]).mode, .ignore)
+        }
+    }
+
     func testSwipeThresholdCancelAndEdgeTolerance() {
         var swipe = stroke(3, -47, selection: [58, 4])
         XCTAssertEqual(swipe.play, [58, 4])

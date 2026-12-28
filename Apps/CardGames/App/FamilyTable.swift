@@ -315,10 +315,22 @@ struct FamilyTable: View {
             }
             .defaultScrollAnchor(.bottom)
             .privacySensitive()
-            if active && phase == .active && (t.stage == .climb || t.stage == .trick) {
+            if active {
+                turnFooter(width: size.width)
+            } else if t.stage == .climb || t.stage == .trick {
+                // Keep the bottom-anchored hand in place while other players act.
+                turnFooter(width: size.width).hidden()
+            }
+        }
+        .background(.black.opacity(0.12))
+    }
+
+    private func turnFooter(width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if phase == .active && (t.stage == .climb || t.stage == .trick) {
                 // Reserve the same height for instructions and live feedback. A change
                 // during a sweep could otherwise turn scrolling on and cancel the gesture.
-                let lines = textSize >= .xxLarge || size.width < 350 ? 2 : 1
+                let lines = textSize >= .xxLarge || width < 350 ? 2 : 1
                 selectionSummary
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(selected.isEmpty ? Color.white.opacity(0.82) : gold)
@@ -328,16 +340,13 @@ struct FamilyTable: View {
                     .privacySensitive()
                     .accessibilityIdentifier("family-selection")
             }
-            if active {
-                controls
-                    .disabled(interaction.isActive)
-                    .buttonStyle(TableActionStyle())
-                    .tint(gold)
-                    .padding(10)
-                    .frame(maxWidth: .infinity).background(.black.opacity(0.16))
-            }
+            controls
+                .disabled(interaction.isActive)
+                .buttonStyle(TableActionStyle())
+                .tint(gold)
+                .padding(10)
+                .frame(maxWidth: .infinity).background(.black.opacity(0.16))
         }
-        .background(.black.opacity(0.12))
     }
 
     private func rows(_ cards: [Int]) -> some View {

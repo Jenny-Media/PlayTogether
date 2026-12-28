@@ -101,6 +101,7 @@ struct HandStroke: Equatable {
     let row: [Int]
     let index: Int
     let original: [Int]
+    let startedOnPlay: Bool
     let mode: Mode
     let step: CGFloat
     let startX: CGFloat
@@ -114,7 +115,8 @@ struct HandStroke: Equatable {
         self.step = max(1, step)
         self.startX = startX
         self.translation = translation
-        if allowsPlay && Self.isUpward(translation, index: index, count: row.count) {
+        startedOnPlay = original.isEmpty || original.contains(row[index])
+        if allowsPlay && startedOnPlay && Self.isUpward(translation, index: index, count: row.count) {
             mode = .play
         } else {
             mode = abs(translation.width) > abs(translation.height) ? .select : .ignore
@@ -129,7 +131,6 @@ struct HandStroke: Equatable {
     }
 
     var source: Int { row[index] }
-    var startedOnPlay: Bool { original.isEmpty || original.contains(source) }
     var reachedRelease: Bool {
         // A stroke that starts upward can finish almost horizontally across the hand.
         mode == .play && startedOnPlay && -translation.height >= 48

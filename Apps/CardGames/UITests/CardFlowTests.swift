@@ -475,6 +475,27 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(card.frame.minY, resting, accuracy: 1)
     }
 
+    func testLandlordInwardSweepExtendsSelectionFromUnselectedEdge() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        app.buttons["game-landlord"].tap()
+        app.buttons["card-practice"].tap()
+        app.buttons["bid-3"].tap()
+        XCTAssertTrue(app.buttons["family-play"].waitForExistence(timeout: 5))
+        let cards = hand(in: app)
+        let row = Array(cards.allElementsBoundByIndex.prefix(4))
+        XCTAssertEqual(row.count, 4)
+        let first = try XCTUnwrap(row.first)
+        try XCTUnwrap(row.last).tap()
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let distance = row[2].frame.midX - first.frame.midX
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: distance, dy: -0.6 * distance)))
+        XCTAssertTrue(row.allSatisfy(\.isSelected))
+        XCTAssertEqual(cards.matching(NSPredicate(format: "selected == YES")).count, 4)
+        XCTAssertEqual(cards.count, 20)
+        capture("landlord-extend-selection")
+    }
+
     func testLandlordSweepReversesAndSingleSwipePlays() {
         let app = launch("en")
         app.buttons["card-choose"].tap()
@@ -900,6 +921,9 @@ final class CardFlowTests: XCTestCase {
             XCTAssertTrue(card.isSelected)
         }
         XCTAssertEqual(summary.label, "选择牌型")
+        let remaining = try XCTUnwrap(hand(in: app).allElementsBoundByIndex.last { !$0.isSelected })
+        let anchor = app.buttons[remaining.identifier]
+        let bottom = anchor.frame.maxY
         if scrolls { play.tap() }
         else { swipe(app.buttons["family-card-48"], up: 70) }
         let triples = app.buttons["两连三 · 10–J"]
@@ -918,6 +942,9 @@ final class CardFlowTests: XCTestCase {
         triples.tap()
         let lead = app.staticTexts["family-lead-shape"]
         XCTAssertTrue(lead.waitForExistence(timeout: 4))
+        if !scrolls {
+            XCTAssertEqual(anchor.frame.maxY, bottom, accuracy: 1, "The hand moved when the turn changed")
+        }
         XCTAssertEqual(lead.label, "两连三 · 10–J")
         capture("guandan-declared")
         #else
