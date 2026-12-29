@@ -106,7 +106,27 @@ final class BoardRoundTests: XCTestCase {
         for title in BoardTitle.allCases {
             let expected: [BoardDifficulty] = title == .chess || title == .xiangqi
                 ? [.hard, .expert, .ultimate] : [.ultimate]
-            XCTAssertEqual(BoardDifficulty.allCases.filter { title.reducesSearchWhenHot(at: $0) }, expected)
+            let position = title.newRound().view(for: 0)
+            XCTAssertEqual(BoardDifficulty.allCases.filter { position.reducesSearchWhenHot(at: $0) }, expected)
+        }
+    }
+
+    func testHeatNoticeTracksGomokuOpeningAndJunqiDeployment() throws {
+        var gomoku = BoardTitle.gomoku.newRound()
+        for count in 0...5 {
+            let position = gomoku.view(for: 0)
+            let levels = BoardDifficulty.allCases.filter { position.reducesSearchWhenHot(at: $0) }
+            XCTAssertEqual(levels, count < 5 ? [.ultimate] : [.hard, .expert, .ultimate])
+            try gomoku.apply(XCTUnwrap(gomoku.computerMove()), by: XCTUnwrap(position.activeSeat))
+        }
+        for variant in [JunqiVariant.open, .hidden, .teamOpen, .teamHidden] {
+            var game = BoardTitle.junqi.newRound(variant: variant)
+            for seat in 0..<variant.seatCount {
+                XCTAssertFalse(game.view(for: 0).reducesSearchWhenHot(at: .expert))
+                try game.apply(XCTUnwrap(game.computerMove()), by: seat)
+            }
+            let levels = BoardDifficulty.allCases.filter { game.view(for: 0).reducesSearchWhenHot(at: $0) }
+            XCTAssertEqual(levels, variant == .open ? [.hard, .expert, .ultimate] : [.ultimate])
         }
     }
 

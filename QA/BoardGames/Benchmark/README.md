@@ -50,7 +50,7 @@ For a fresh validation, reserve an unused range **for each mode** before tuning.
 
 For example, [the first external comparison](ExternalResults.md) already used 14,336–14,463 in Chess, Xiangqi and Gomoku and 14,336–14,367 on each Go size. Higher offsets also appear in [Go Expert](GoExpert.md), [Ultimate](Ultimate.md), [Go Ultimate](GoUltimate.md) and the [defense follow-up](Defense.md). Reusing these ranges is useful for regression checks. Label the results as repeats.
 
-The [middle-level comparison](PracticeLadder.md) used 9,660–9,723 in Gomoku, all Chinese Checkers layouts and all Junqi modes, 22,000–22,031 in Gomoku, 22,140–22,259 in Gomoku and Chinese Checkers, 22,140–22,395 in Junqi, 22,500–23,219 in six-player Chinese Checkers and 33,280–33,535 in Hidden Junqi. Reserve other ranges for independent checks.
+The [middle-level comparison](PracticeLadder.md) used 9,660–9,723 in Gomoku, all Chinese Checkers layouts and all Junqi modes, 22,000–22,031 in Gomoku, 22,140–22,259 in Gomoku and Chinese Checkers, 22,140–22,395 in Junqi, 22,500–23,219 in six-player Chinese Checkers, 33,280–33,535 in Hidden Junqi and 34,400–34,655 in Open Junqi. Reserve other ranges for independent checks.
 
 All three Go sizes have also used offsets 26,624–26,655 in the [Go validation](ReviewFollowup.md#go). [Team Hidden](UltimateTactics.md#additional-team-hidden-checks) has used 23,520–24,543, 27,648–28,671 and 30,720–31,743. [Both Junqi team modes](Junqi/TeamRotation.md) have also used offsets 47,000–47,255, 48,000–48,255 and 49,000–49,255. Reserve different ranges for the next independent check.
 

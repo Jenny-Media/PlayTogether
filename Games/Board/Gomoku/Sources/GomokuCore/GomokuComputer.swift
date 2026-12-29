@@ -1,6 +1,10 @@
 import BoardKit
 
 extension GomokuGame {
+    public func usesSearchBudget(at level: BoardDifficulty) -> Bool {
+        level == .ultimate || ((level == .hard || level == .expert) && moves.count >= 5)
+    }
+
     /// Develop near the center before searching forcing lines.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> GomokuPoint? {
         let advanced = difficulty == .hard || difficulty == .expert
@@ -15,7 +19,7 @@ extension GomokuGame {
 
         // Once one player has three stones, a four can force the next
         // reply. Give White more work to resolve these defensive lines.
-        if advanced, moves.count >= 5 {
+        if usesSearchBudget(at: difficulty) {
             let nodes = difficulty == .hard ? 160 : 1_600
             let limit = PracticeBudget().limit(stone == .white ? 2 * nodes : nodes)
             var search = GomokuSearch(self, nodeLimit: limit)

@@ -11,14 +11,6 @@ import ChessCore
 enum BoardTitle: String, CaseIterable, Sendable {
     case gomoku, xiangqi, star, junqi, chess, go
 
-    func reducesSearchWhenHot(at level: BoardDifficulty) -> Bool {
-        switch level {
-        case .easy, .medium: false
-        case .hard, .expert: self == .chess || self == .xiangqi
-        case .ultimate: true
-        }
-    }
-
     func newRound(players: Int = 2, computers: Int = 0, variant: JunqiVariant = .flip, goSize: GoSize = .nine) -> BoardRound {
         switch self {
         case .gomoku: .gomoku(GomokuMatch())
@@ -239,6 +231,15 @@ extension BoardPayload: RoomGame where G == GomokuMatch, X == XiangqiMatch, S ==
 }
 
 extension BoardPosition {
+    func reducesSearchWhenHot(at level: BoardDifficulty) -> Bool {
+        switch self {
+        case .gomoku(let view): view.board.usesSearchBudget(at: level)
+        case .junqi(let view): view.canUseSearchBudget(at: level)
+        case .chess, .xiangqi: level == .hard || level == .expert || level == .ultimate
+        case .star, .go: level == .ultimate
+        }
+    }
+
     var firstSeat: Int {
         switch self {
         case .gomoku(let view): view.board.blackSeat

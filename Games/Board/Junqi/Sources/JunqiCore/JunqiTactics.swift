@@ -22,12 +22,15 @@ struct JunqiTactics {
     private let board: JunqiBoard
     private let flip: JunqiFlip?
     private let budget: PracticeBudget
+    private let horizon: Int
     private var remaining: Int
     private var choice: JunqiMove?
 
-    init(view: JunqiView, budget: PracticeBudget = PracticeBudget()) {
+    init(view: JunqiView, budget: PracticeBudget = PracticeBudget(), depthLimit: Int = 4) {
         self.view = view
         self.budget = budget
+        // Unknown flips quickly make a long principal variation unreliable.
+        horizon = view.variant == .flip ? Self.flipHorizon : depthLimit
         board = view.board
         flip = JunqiFlip(view: view, board: board, budget: budget)
         remaining = budget.limit(2000)
@@ -39,9 +42,7 @@ struct JunqiTactics {
         var move: JunqiMove { .move(from: from, to: to) }
     }
 
-    mutating func choose(for seat: Int, depthLimit: Int = 4) -> JunqiMove? {
-        // Unknown flips quickly make a long principal variation unreliable.
-        let horizon = view.variant == .flip ? Self.flipHorizon : depthLimit
+    mutating func choose(for seat: Int) -> JunqiMove? {
         for depth in 1...horizon {
             guard let score = search(view.pieces, seat, depth, 0, 0, -200_000, 200_000) else { break }
             if abs(score) >= 90_000 { break }
@@ -149,6 +150,13 @@ struct JunqiTactics {
                     gain += 55 * (coveredNeighbors(to) - coveredNeighbors(from))
                 }
                 if ply == 0 && view.reversedRecentMove(from: from, to: to) { gain -= 70 }
+                if ply == 0, !flipping, horizon <= 2, battle == nil {
+                    // Short Open searches cannot see a long circuit. Discount
+                    // quiet routes since the last exchange, without pruning
+                    // a repeated move that may be the only flag defense.
+                    let repeats = view.repeatedRoute(from: from, to: to, lookback: view.moveCount)
+                    gain -= 70 * min(4, repeats)
+                }
                 let hint = ply == 0 && choice == .move(from: from, to: to) ? 10_000 : 0
                 moves.append(Option(from: from, to: to, gain: gain,
                                     priority: gain + material / 3 + hint, battle: battle))

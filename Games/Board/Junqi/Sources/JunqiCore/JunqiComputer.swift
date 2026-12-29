@@ -1,6 +1,29 @@
 import BoardKit
 
 extension JunqiView {
+    private var reducedArmies: Bool {
+        let remaining = pieces.reduce(0) { $0 + ($1 == nil ? 0 : 1) }
+        return remaining <= (seatCount == 4 ? 84 : 38)
+    }
+
+    /// Whether the current public position enables a budgeted search.
+    /// Hidden can also reconsider a quiet route before the endgame.
+    public func canUseSearchBudget(at level: BoardDifficulty) -> Bool {
+        guard !deploying, result == nil else { return false }
+        switch level {
+        case .easy, .medium: return false
+        case .ultimate: return true
+        case .hard: return variant == .open
+        case .expert:
+            switch variant {
+            case .open: return true
+            case .flip: return false
+            case .teamOpen, .teamHidden: return reducedArmies
+            case .hidden: return reducedArmies || hasRepeatableQuietRoute
+            }
+        }
+    }
+
     /// Evaluate only the same projection delivered to a human player.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> JunqiMove? {
         guard let seat = viewer, seat == turn else { return nil }
@@ -15,15 +38,13 @@ extension JunqiView {
         }
 
         if variant == .open, difficulty == .hard || difficulty == .expert {
-            var search = JunqiTactics(view: self)
-            return search.choose(for: seat, depthLimit: difficulty == .hard ? 1 : 2)
+            var search = JunqiTactics(view: self, depthLimit: difficulty == .hard ? 1 : 2)
+            return search.choose(for: seat)
         }
         if difficulty == .expert, variant == .hidden || seatCount == 4 {
             // Count occupied squares only. As the board thins, use the
             // public-information reply search on the remaining armies.
-            let remaining = pieces.reduce(0) { $0 + ($1 == nil ? 0 : 1) }
-            let threshold = seatCount == 4 ? 84 : 38
-            if remaining <= threshold { return coveredMove(for: seat) }
+            if reducedArmies { return coveredMove(for: seat) }
 
             // Quiet cycles can keep both armies above the threshold until
             // the turn limit. Ask the reply search to reconsider a repeated

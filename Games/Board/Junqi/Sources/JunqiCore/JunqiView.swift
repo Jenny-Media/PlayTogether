@@ -359,10 +359,20 @@ extension JunqiView {
         }
     }
 
-    /// Count repeated quiet routes only within the current material balance.
-    func repeatedRoute(from: Int, to: Int) -> Int {
-        var count = 0
+    // The heat notice can check whether a route is available again without
+    // knowing the rank at its origin or asking the computer to pick a move.
+    var hasRepeatableQuietRoute: Bool {
         for step in history.suffix(32).reversed() {
+            guard case let .moved(from, to, nil) = step.event else { break }
+            if pieces[from]?.owner == turn && pieces[to] == nil { return true }
+        }
+        return false
+    }
+
+    /// Count repeated quiet routes only within the current material balance.
+    func repeatedRoute(from: Int, to: Int, lookback: Int = 32) -> Int {
+        var count = 0
+        for step in history.suffix(lookback).reversed() {
             guard case let .moved(a, b, battle) = step.event, battle == nil else { break }
             if a == from && b == to { count += 1 }
         }

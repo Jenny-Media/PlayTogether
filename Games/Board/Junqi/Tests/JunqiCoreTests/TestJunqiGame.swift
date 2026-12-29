@@ -261,6 +261,50 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testOpenShortSearchBreaksALongQuietCircuit() throws {
+        // Deal 22378 used to repeat a 28-ply circuit until the move limit.
+        let armies: [[JunqiRank]] = [
+            [.division, .flag, .platoon, .company, .division, .mine, .mine, .company, .mine,
+             .company, .commander, .engineer, .engineer, .battalion, .battalion, .regiment,
+             .brigade, .platoon, .bomb, .bomb, .platoon, .engineer, .regiment, .brigade, .army],
+            [.platoon, .flag, .mine, .engineer, .battalion, .mine, .army, .mine, .platoon,
+             .brigade, .bomb, .regiment, .engineer, .commander, .bomb, .division, .division,
+             .platoon, .brigade, .battalion, .company, .regiment, .company, .company, .engineer]
+        ]
+        var game = JunqiGame(variant: .open)
+        for (seat, army) in armies.enumerated() {
+            XCTAssertTrue(game.play(.deploy(army), by: seat))
+        }
+        while let seat = game.turn {
+            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 0 ? .expert : .hard))
+            guard game.play(move, by: seat) else { return XCTFail("Illegal move") }
+        }
+        XCTAssertNotEqual(game.result, .draw)
+    }
+
+    func testCoveredExpertBudgetIsVisibleFromEverySeatAsArmiesShrink() throws {
+        for variant in [JunqiVariant.hidden, .teamHidden, .teamOpen] {
+            var rng = Repeatable()
+            var game = JunqiGame(variant: variant)
+            let board = JunqiBoard(variant: variant)
+            for seat in 0..<variant.seatCount {
+                XCTAssertTrue(game.play(.deploy(board.deployment(for: seat, using: &rng)), by: seat))
+            }
+            XCTAssertFalse(game.view(for: 0).canUseSearchBudget(at: .expert))
+            let threshold = variant == .hidden ? 38 : 84
+            while game.view(for: 0).pieces.compactMap({ $0 }).count > threshold {
+                let seat = try XCTUnwrap(game.turn)
+                let move = try XCTUnwrap(game.computerMove())
+                guard game.play(move, by: seat) else { return XCTFail("Illegal move") }
+            }
+            for seat in 0..<variant.seatCount {
+                let view = game.view(for: seat)
+                XCTAssertTrue(view.canUseSearchBudget(at: .expert))
+                XCTAssertFalse(view.canUseSearchBudget(at: .hard))
+            }
+        }
+    }
+
     func testHiddenExpertBreaksASixMoveCycleBeforeTheEndgame() throws {
         // Seed 22365. Hard and Expert previously circled 40–45–46 and
         // 5–10–11 all the way to the 240-move draw.
@@ -276,10 +320,16 @@ final class JunqiGameTests: XCTestCase {
         for (seat, army) in armies.enumerated() {
             XCTAssertTrue(game.play(.deploy(army), by: seat))
         }
+        var earlyBudget = false
         while let seat = game.turn {
+            let view = game.view(for: 0)
+            if seat == 1, view.pieces.compactMap({ $0 }).count > 38, view.canUseSearchBudget(at: .expert) {
+                earlyBudget = true
+            }
             let move = try XCTUnwrap(game.computerMove(difficulty: seat == 1 ? .expert : .hard))
             XCTAssertTrue(game.play(move, by: seat))
         }
+        XCTAssertTrue(earlyBudget)
         XCTAssertNotEqual(game.result, .draw)
     }
 
