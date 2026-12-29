@@ -81,7 +81,16 @@
 }
 @supports not selector(:has(*)) { .fei-options { display: none; } }
 @media print {
-  .fei-options { display: none; }
+  :root {
+    color-scheme: light;
+    --canvas: white;
+    --deep: white;
+    --panel: white;
+    --text: black;
+    --muted: black;
+    --brass: black;
+  }
+  .skip-link, .fei-options { display: none; }
   .fei-outcome { break-inside: avoid; }
   /* The dots and replacement tile are drawn with background gradients. */
   .tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -151,6 +160,12 @@
 .kl-chart th:first-child { text-align: start; padding-right: .5em; }
 .kl-chart tbody { white-space: nowrap; }
 .kl-chart thead { color: var(--brass); }
+@media print {
+  .kl-chart { break-inside: avoid; }
+  .kl-chart summary { list-style: none; }
+  .kl-chart summary::-webkit-details-marker { display: none; }
+  .kl-chart::details-content { content-visibility: visible; }
+}
 @media (max-width: 30rem) {
   .kl-chart { padding-inline: .6rem; }
   .kl-payments { font-size: .875rem; }

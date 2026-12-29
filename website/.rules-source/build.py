@@ -30,7 +30,7 @@ FIELDS = {'name', 'summary', 'play', 'score', 'table', 'example_title', 'example
 FEI_FIELDS = {'question', 'rack', 'dots', 'honors', 'bonus', 'fei', 'keep', 'offer', 'pair', 'draw', 'exposed',
               'nearby', 'planner', 'offline', 'check', 'inventory', 'suits', 'honors_check', 'flowers', 'extras',
               'wild', 'counted', 'ready', 'manual', 'alternate', 'five', 'hand', 'change', 'short', 'enough', 'payout',
-              'fan_chart', 'mixed', 'runs', 'triples', 'pairs', 'pure', 'payments', 'fan', 'each', 'combine'}
+              'fan_chart', 'mixed', 'dragons', 'runs', 'triples', 'pairs', 'pure', 'payments', 'fan', 'each', 'combine'}
 COPY = {
     'zh-Hans': {
         'brand': '同桌麻将', 'rules': '麻将规则', 'support': '支持', 'privacy': '隐私政策',
@@ -235,7 +235,7 @@ def fei_lesson(local, locale):
         <a class="text-link" hreflang="{lang}" href="{base}/guides/how-to-play-mahjong-with-three-players/">{local['alternate']} <span aria-hidden="true">↗</span></a>"""
     patterns = '\n'.join(
         f'            <div><dt>{local[key]}</dt><dd>{fan}</dd></div>'
-        for fan, key in enumerate(('mixed', 'runs', 'triples', 'pairs', 'pure'), start=1)
+        for key, fan in (('mixed', 1), ('dragons', 1), ('runs', 2), ('triples', 3), ('pairs', 4), ('pure', 5))
     )
     payments = '\n'.join(
         f'              <tr><th scope="row">{fan}</th><td>{2 * fan}</td></tr>'
