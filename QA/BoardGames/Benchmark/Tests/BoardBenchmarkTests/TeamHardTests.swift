@@ -31,7 +31,10 @@ final class TeamHardTests: XCTestCase {
                         var end = after
                         let reply = JunqiMove.move(from: from, to: to)
                         XCTAssertTrue(end.play(reply, by: next))
-                        if end.result == .win(next) { wins.append(reply) }
+                        // Immobilization can credit the opponent's partner.
+                        if case let .win(winner) = end.result, winner % 2 == next % 2 {
+                            wins.append(reply)
+                        }
                     }
                 }
                 return wins

@@ -111,9 +111,12 @@ exposed lines to the flag and discounts follow-up attacks more than Expert.
 Flip Expert retains its existing evaluation.
 
 In Hidden and both team modes Hard uses public flag deductions, guards
-the rear and favors repositioning over uncertain exchanges. In Hidden,
-the bonus fades during quiet play. Hard also discounts routes already
-taken since the last battle. Hidden Medium and Hard use the same safety
+the rear and favors repositioning over uncertain exchanges. In team games,
+Hard first takes a known winning flag capture. If the next opponent has
+one piece threatening a known allied flag, Hard prefers a capture or
+trade that stops it against every rank consistent with the player's view.
+In Hidden, the repositioning bonus fades during quiet play. Hard also
+discounts routes taken since the last battle. Hidden Medium and Hard use the same safety
 check before preferring a flag defense or a higher positional score.
 Using only public history and the player's own ranks, they reject a move
 when every feasible outcome allows a certain winning reply and there is

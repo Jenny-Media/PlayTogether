@@ -25,8 +25,8 @@ two-player Chinese Checkers clears 75%, and it exceeds 85%.
 | Chinese Checkers · 6 | 60.0 → **60.6** | 58.8 → 68.3 | 67.9 → **62.1** | 77.7 → **63.5** |
 | Junqi Hidden | 64.0 → 74.6 | 60.1 → **64.1** | 65.1 → 68.9 | 88.2 → **65.4** |
 | Junqi Open | 60.5 → 70.3 | 63.0 → **61.8** | 60.9 → 73.4 | 86.4 → 74.5 |
-| Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.6 | 73.0 → **58.2** | 85.5 → **68.9** |
-| Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.6 | 71.7 → **58.2** | 84.8 → 70.3 |
+| Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.8 | 73.0 → **57.6** | 85.5 → **68.9** |
+| Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.8 | 71.7 → **58.2** | 84.8 → 70.3 |
 | Junqi Flip | 61.9 → **66.2** | 61.5 → 66.4 | 63.9 → **57.2** | 64.6 → **64.6** |
 
 Medium reached its band in seven modes, up from two. Hard reached eight,
@@ -51,8 +51,8 @@ player from changes in the opponents on either side of it.
 | Chinese Checkers · 6 | 50.2 [46.7, 53.8] | 65.2 [60.2, 70.2] | 56.2 [51.0, 61.7] |
 | Junqi Hidden | 66.2 [63.0, 69.4] | 61.1 [57.0, 65.4] | 71.4 [67.9, 74.8] |
 | Junqi Open | 59.8 [56.4, 63.1] | 69.6 [66.0, 73.2] | 80.9 [77.5, 84.0] |
-| Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 62.7 [59.8, 65.6] |
-| Junqi Team Open | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 63.3 [60.5, 66.0] |
+| Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.3 [67.6, 75.0] | 62.7 [59.8, 65.6] |
+| Junqi Team Open | 64.1 [60.5, 67.8] | 71.3 [67.6, 75.0] | 63.3 [60.5, 66.0] |
 | Junqi Flip | 53.9 [52.0, 56.1] | 56.4 [53.7, 59.4] | 50.0 [50.0, 50.0] |
 
 Of the 29 changed players, 28 scored above 50% with the whole interval
@@ -105,6 +105,17 @@ and the two team games, Expert starts the existing reply search partway
 through the game. The switch uses the public number of occupied squares.
 Team Hidden and Team Open had identical results through Hard on these
 deals. This does not establish equivalent play for all possible layouts.
+
+In both team modes, Hard now prioritizes a guaranteed defense against
+the next seat's lone flag attacker after checking for a winning flag
+capture. The [Team Hard tests](Tests/BoardBenchmarkTests/TeamHardTests.swift)
+replay two positions from Hard self-play. On seed 311 after 127 plies,
+Hard trades a bomb instead of losing a platoon. On seed 426 after 98
+plies, it removes the engineer that can take its flag and ignores the decoy.
+Neither defense leaves an immediate winning reply in either mode.
+Across seeds 1–512 per mode, the number of positions where Hard allowed
+a certain flag loss that frozen Hard prevented fell from two to zero.
+The same two deals triggered both variants. Human frequency is unknown.
 
 The first Hidden Expert candidate drew 261 of 512 games against Hard.
 In 158 draws the last six moves repeated the preceding six. Quiet routes
@@ -316,7 +327,13 @@ learner games for these modes and all 43 cross-build rows.
 For the Open Expert and Flip Medium fixes in `3a94e50`, we repeated
 4,096 Open and 2,048 Flip games, 512 learner games and all 43
 cross-build rows. One Ultimate vs Expert replay changed at 22,140 in
-Open without changing its outcome. Unaffected rows retain earlier results.
+Open without changing its outcome. For the Team Hard fix in `db6d33b`,
+we repeated the four adjacent matchups in each team mode at 22,140
+(4,096 games). All 2,048 Medium vs Easy and Ultimate vs Expert replays
+matched. Hard won one more game against Medium in each mode. Expert won
+three fewer games against Hard in Team Hidden and the same number in
+Team Open. We also reproduced all 43 cross-build rows (18,864 games).
+Unaffected rows retain earlier results.
 We repeated all 3,968 learner games at 22,140, 96 native Gomoku games
 at 22,140 and 120 Rapfi games at 22,000 on the Open rerun build.
 The learner records and game replays matched the earlier runs.
