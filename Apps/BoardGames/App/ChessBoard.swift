@@ -67,6 +67,7 @@ struct ChessBoard: View {
     #if os(visionOS)
     @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.yashiAngled) private var angled
+    @Environment(\.windowBoard) private var windowBoard
     #endif
     @GestureState private var contact: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -97,7 +98,7 @@ struct ChessBoard: View {
                            valid: drag == nil || target == origin || target.map(legal.contains) == true) { layer in
                 ZStack {
                     #if os(visionOS)
-                    if layer != .lens {
+                    if !windowBoard, layer != .lens {
                         YashiRelief(pieces: YashiPositions.chess(game, grid: grid, selected: origin,
                                                                   preview: projection, angled: angled, tabletop: freeBoardOverlay),
                                     margin: grid.step * 0.32)
@@ -162,7 +163,14 @@ struct ChessBoard: View {
         let enabled = allowsInput && phase == .active && selection.promotionChoices.isEmpty && (cell.legal || own)
         let projected = projection?.piece(at: point)
         let changed = projection != nil && projected != cell.piece
-        cell.artwork(step: grid.step, layer: layer)
+        #if os(visionOS)
+        // Draw the window's pieces and move markers in the same plane as the
+        // squares. Raising each image casts a rectangular shadow on its tile.
+        let useFlatPreview = windowBoard || layer == .lens
+        #else
+        let useFlatPreview = true
+        #endif
+        cell.artwork(step: grid.step, showsPiece: useFlatPreview)
             .frame(width: grid.step, height: grid.step)
             .opacity(changed ? 0.18 : drag != nil && cell.selected ? 0.45 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: selection)
@@ -170,7 +178,6 @@ struct ChessBoard: View {
             .allowsHitTesting(false)
             .position(x: area.midX, y: area.midY)
         #if os(visionOS)
-        let useFlatPreview = layer == .lens
         // From overhead, raised medallions carry the same silhouettes as
         // the phone. At an angle the full sculptures are distinguishable.
         if !angled, !useFlatPreview, let piece = (projection ?? game).piece(at: point) {
@@ -182,8 +189,6 @@ struct ChessBoard: View {
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
         }
-        #else
-        let useFlatPreview = true
         #endif
         if useFlatPreview, changed, let projected {
             ChessToken(piece: projected)
@@ -305,7 +310,7 @@ private struct ChessCell {
         return label
     }
 
-    func artwork(step: CGFloat, layer: BoardDrawingLayer) -> some View {
+    func artwork(step: CGFloat, showsPiece: Bool) -> some View {
         let jade = Color(red: 0.00, green: 0.33, blue: 0.26)
         let indigo = Color(red: 0.16, green: 0.18, blue: 0.43)
         let red = Color(red: 0.75, green: 0.10, blue: 0.03)
@@ -317,11 +322,7 @@ private struct ChessCell {
                         .frame(width: step * 0.48, height: step * 0.48)
                 }
             }
-            #if os(visionOS)
-            if layer == .lens, let piece { ChessToken(piece: piece) }
-            #else
-            if let piece { ChessToken(piece: piece) }
-            #endif
+            if showsPiece, let piece { ChessToken(piece: piece) }
             if point == last?.to {
                 Rectangle().fill(indigo).overlay { Rectangle().stroke(.white, lineWidth: step * 0.025) }
                     .frame(width: step * 0.16, height: step * 0.16)

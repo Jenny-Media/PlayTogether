@@ -26,6 +26,7 @@
 		11E1344F8291FE0F6FC87AF1 /* JuniperGo.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BCC2CE6687E2CE2234733D0D /* JuniperGo.usdz */; };
 		1249BDE25EE7A421E09C15CC /* BoardRoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D8279B6D1C3659CBBABBD0 /* BoardRoundTests.swift */; };
 		13840DDE486B908ADC835763 /* BoardFinish.swift in Sources */ = {isa = PBXBuildFile; fileRef = A410776E17C9DC5A514D9ABD /* BoardFinish.swift */; };
+		1453F87040B4ABC51603E149 /* WindowBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45A4293B2252EABB0021E10 /* WindowBoard.swift */; };
 		17F43C9754CB0647CEF1E5A7 /* JunqiCore in Frameworks */ = {isa = PBXBuildFile; productRef = 59BE1AE15B97520F493F9541 /* JunqiCore */; };
 		1AA2B29C53DE9EC1BACB9974 /* UnifiedRound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7A2B993F0FD6524A36D852 /* UnifiedRound.swift */; };
 		1BDD662BD3EB713E41D3396E /* ChessCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9B6EE72DD18001663A10F9B7 /* ChessCore */; };
@@ -388,6 +389,7 @@
 		E9705992C4F20E1598715300 /* ChessArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessArtwork.swift; sourceTree = "<group>"; };
 		F39AA34FFE156C9B8E05581C /* YashiFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YashiFlowTests.swift; sourceTree = "<group>"; };
 		F3C811508939A155A93F263A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		F45A4293B2252EABB0021E10 /* WindowBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowBoard.swift; sourceTree = "<group>"; };
 		F64FFFAB3E5167807EECDA6F /* GroupSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupSetup.swift; sourceTree = "<group>"; };
 		F7602E9741944E9FE71854D8 /* XiangqiStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiangqiStatus.swift; sourceTree = "<group>"; };
 		F7A483A0F46ADD552102E81E /* CaseIcons.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = CaseIcons.png; sourceTree = "<group>"; };
@@ -565,6 +567,7 @@
 				8B08E306A7D36AD21278441C /* Vermilion.usdz */,
 				76C892C04260F836C3149C7D /* Vision.xcassets */,
 				20AE9341FD2BF6AB2D4A6860 /* Walnut.png */,
+				F45A4293B2252EABB0021E10 /* WindowBoard.swift */,
 				76D8B5B5C84AC181D9B154B1 /* Yashi.xcstrings */,
 				D8A223835E04088F6ABB1F2E /* YashiCapture.swift */,
 				F9A6A93A504B1260C8639CCA /* YashiCase.swift */,
@@ -1139,6 +1142,7 @@
 				C22083D06996ABB9A4E538C7 /* UnifiedRoomHall.swift in Sources */,
 				9B3A464D323D80198319E7D5 /* UnifiedRound.swift in Sources */,
 				09F09C8F1F7FCBC98F2CA706 /* UnifiedRoundActions.swift in Sources */,
+				1453F87040B4ABC51603E149 /* WindowBoard.swift in Sources */,
 				F8A280D774E4C115A601756F /* XiangqiBoard.swift in Sources */,
 				4C5716698FA109DC9B2A567A /* XiangqiMatch.swift in Sources */,
 				9E4A8235948F731E3AA499C8 /* XiangqiReplay.swift in Sources */,

@@ -214,6 +214,8 @@ struct BoardHome: View {
     }
 
     #if os(visionOS)
+    @ScaledMetric(relativeTo: .subheadline) private var nicknameWidth: CGFloat = 116
+
     private var yashiHome: some View {
         let entries = access.practiceLibrary
         return YashiStudio(title: $title, setup: $setup,
@@ -228,7 +230,9 @@ struct BoardHome: View {
                 Text("同桌棋院", tableName: "Yashi").font(.system(.largeTitle, design: .serif, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Divider().frame(height: 32).padding(.horizontal, 4)
-                BoardNicknameButton().frame(maxWidth: 116)
+                BoardNicknameButton()
+                    .frame(maxWidth: min(nicknameWidth, 260))
+                    .layoutPriority(1)
                 GameLanguageButton()
                 Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }
                     .accessibilityIdentifier("board-settings")
@@ -661,6 +665,9 @@ private struct HomeSettings: View {
                     LabeledContent("你的昵称") { BoardNicknameButton() }
                 }
                 Section {
+                    #if os(visionOS)
+                    BoardDisplayPicker()
+                    #endif
                     VStack(alignment: .leading, spacing: 8) {
                         Text("落子方式")
                         BoardMovePicker()

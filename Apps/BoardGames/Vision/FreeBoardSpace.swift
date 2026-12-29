@@ -116,6 +116,9 @@ struct FreeBoardInputs: Equatable {
     var pending: UUID?
     var revision: Int?
 
+    // A spectator can rewind from the result to any live position.
+    var finishedRound: Bool { cursor == nil && position.activeSeat == nil }
+
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
         !route.path.isEmpty || pending != nil || focus != .board
@@ -134,10 +137,12 @@ private struct BoardInputs: Equatable {
     let mode: BoardMoveMode
 }
 
-struct FreeBoardHost<Controls: View, Resume: View>: View {
+struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
-    @ViewBuilder var controls: () -> Controls
-    @ViewBuilder var resume: (@escaping () -> Void) -> Resume
+    @Binding var display: BoardDisplay
+    @ViewBuilder var controls: (@escaping () -> Void) -> Controls
+    @ViewBuilder var windowBoard: (@escaping () -> Void) -> WindowBoard
+    @ViewBuilder var resume: (@escaping () -> Void, @escaping () -> Void) -> Resume
     @Environment(FreeBoardSpace.self) private var space
     @Environment(\.openImmersiveSpace) private var open
     @Environment(\.dismissImmersiveSpace) private var dismiss
@@ -162,13 +167,30 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
     // for that transition without cancelling our own in-flight open. A real
     // denial or Crown dismissal still requires an explicit retry.
     private var shouldPresent: Bool {
-        !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+        display == .free && !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+    }
+
+    private func showWindow() {
+        display = .window
+        space.leave(id) { await dismiss() }
+    }
+
+    private func showFreeBoard() {
+        guard space.owner == nil else { return }
+        // A late disappearance of the previous space must not close a new one.
+        controlsOrigin = Entity()
+        id = UUID()
+        hint = false
+        attempted = false
+        display = .free
     }
 
     var body: some View {
         Group {
-            if space.owner == id || (!attempted && space.owner == nil) {
-                controls()
+            if display == .window {
+                windowBoard(showFreeBoard)
+            } else if space.owner == id || (!attempted && space.owner == nil) {
+                controls(showWindow)
                     .background {
                         // An empty reference entity provides the live window
                         // centre in metres, without a new input surface.
@@ -208,14 +230,7 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
             } else {
                 // Dismissing the space leaves the window in charge of the
                 // same match. Only a deliberate action re-enters immersion.
-                resume {
-                    guard !space.busy, space.owner == nil else { return }
-                    // The previous RealityView may still own its anchor while
-                    // the system tears it down. Give the new scene its own.
-                    controlsOrigin = Entity()
-                    id = UUID()
-                    attempted = false
-                }
+                resume(showFreeBoard, showWindow)
             }
         }
         .task(id: shouldPresent) {
@@ -231,6 +246,14 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
             } dismiss: { await dismiss() }
         }
         .onChange(of: space.alignment) { hint = false }
+        .onChange(of: board.inputs.finishedRound) { wasFinished, finished in
+            // Practice and legacy direct rooms reuse the host across rounds.
+            // Keep an existing free board in place when the mode is unchanged.
+            guard wasFinished, !finished, board.inputs.cursor == nil else { return }
+            let preferred = BoardDisplay.initial()
+            guard display != preferred else { return }
+            if preferred == .window { showWindow() } else { showFreeBoard() }
+        }
         .onChange(of: inputs) {
             if board.inputs.hasSelection { hint = false }
             space.update(id, board: board, locale: locale, covered: inputs.covered)

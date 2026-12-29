@@ -100,42 +100,33 @@ extension GroupSession {
     }
 }
 
-struct YashiTable<Board: View, Header: View, Tools: View, Status: View>: View {
+struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Status: View>: View {
     let title: BoardTitle
     let watching: Bool
     let backTitle: LocalizedStringKey
     let back: () -> Void
     let session: GroupSession?
     let freeBoard: FreeBoardInputs
+    @Binding var display: BoardDisplay
+    var compact = true
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
-    @ViewBuilder let tools: () -> Tools
-    @ViewBuilder let status: () -> Status
+    @ViewBuilder let accessory: () -> Accessory
+    @ViewBuilder let tools: (Bool) -> Tools
+    @ViewBuilder let status: (Bool) -> Status
     @Environment(FreeBoardSpace.self) private var space
 
     var body: some View {
-        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()))) {
+        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board())), display: $display) { showWindow in
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     header()
-                    if let session, session.yashiRecovery == .discovery {
-                        Button(action: session.retryConnection) {
-                            ViewThatFits(in: .horizontal) {
-                                Label {
-                                    Text("暂时无法加入 · 重试", tableName: "Yashi")
-                                } icon: { Image(systemName: "wifi.exclamationmark") }
-                                .fixedSize()
-                                Image(systemName: "wifi.exclamationmark")
-                            }
-                        }
-                        .tint(.orange)
-                        .accessibilityLabel(Text("暂时无法加入 · 重试", tableName: "Yashi"))
-                        .accessibilityIdentifier("nearby-reconnect")
-                        .help(Text("暂时无法加入 · 重试", tableName: "Yashi"))
-                    }
+                    discovery
+                    BoardDisplayButton(destination: .window, action: showWindow)
+                        .disabled(space.busy || !space.opened)
                 }
                 .font(.title3).frame(height: 78)
-                HStack(spacing: 10) { tools() }
+                HStack(spacing: 10) { tools(false) }
                     .foregroundStyle(Color.white, Color.white.opacity(0.91))
                     .lineLimit(1).minimumScaleFactor(0.78)
                     .yashiPill()
@@ -148,11 +139,22 @@ struct YashiTable<Board: View, Header: View, Tools: View, Status: View>: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } resume: { retry in
+        } windowBoard: { open in
+            WindowBoard(inputs: freeBoard, compact: compact, backTitle: backTitle, back: back, open: open) {
+                board()
+            } status: {
+                status(true)
+            } accessory: {
+                discovery
+                accessory()
+            } tools: {
+                tools(true)
+            }
+        } resume: { retry, showWindow in
             VStack(spacing: 20) {
                 VStack(spacing: 8) {
                     Text(title.name).font(.title.bold())
-                    status().font(.headline).foregroundStyle(.secondary)
+                    status(false).font(.headline).foregroundStyle(.secondary)
                 }
                 Button(action: retry) {
                     Label {
@@ -163,6 +165,12 @@ struct YashiTable<Board: View, Header: View, Tools: View, Status: View>: View {
                 .buttonStyle(.borderedProminent).tint(Color.jade)
                 .disabled(space.busy || space.owner != nil)
                 .accessibilityIdentifier("free-retry")
+                Button(action: showWindow) {
+                    Label { Text("使用窗口棋盘", tableName: "Yashi") } icon: { Image(systemName: "macwindow") }
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(space.busy)
+                .accessibilityIdentifier("switch-to-window")
                 Button(backTitle, action: back)
                     .accessibilityIdentifier(watching ? "watch-back" : "match-leave")
             }
@@ -172,6 +180,24 @@ struct YashiTable<Board: View, Header: View, Tools: View, Status: View>: View {
             .padding(36)
             .glassBackgroundEffect(in: .rect(cornerRadius: 44))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder private var discovery: some View {
+        if let session, session.yashiRecovery == .discovery {
+            Button(action: session.retryConnection) {
+                ViewThatFits(in: .horizontal) {
+                    Label {
+                        Text("暂时无法加入 · 重试", tableName: "Yashi")
+                    } icon: { Image(systemName: "wifi.exclamationmark") }
+                    .fixedSize()
+                    Image(systemName: "wifi.exclamationmark")
+                }
+            }
+            .tint(.orange)
+            .accessibilityLabel(Text("暂时无法加入 · 重试", tableName: "Yashi"))
+            .accessibilityIdentifier("nearby-reconnect")
+            .help(Text("暂时无法加入 · 重试", tableName: "Yashi"))
         }
     }
 }
