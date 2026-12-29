@@ -167,15 +167,24 @@ import XCTest
         XCTAssertTrue(app.buttons["xq-point-9-0"].waitForExistence(timeout: 15))
     }
 
+    private func checkGameChoices(in app: XCUIApplication) {
+        for name in ["gomoku", "go", "star", "xiangqi", "chess", "junqi"] {
+            let choice = app.buttons["choose-" + name]
+            XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 6), name)
+        }
+    }
+
     func testChangingPracticeGameReopensFreeBoard() {
         let app = launch()
         for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
         XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
         tap("yashi-more", in: app)
         XCTAssertTrue(app.buttons["free-reset"].waitForExistence(timeout: 5))
-        for action in ["gomoku-resign", "confirm-resign", "change-game", "更换游戏", "中国象棋", "setup-start"] {
-            tap(action, in: app)
-        }
+        for action in ["gomoku-resign", "confirm-resign", "change-game"] { tap(action, in: app) }
+        checkGameChoices(in: app)
+        tap("choose-xiangqi", in: app)
+        XCTAssertTrue(app.buttons["choose-xiangqi"].isSelected)
+        tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["xq-point-6-4"].waitForExistence(timeout: 15))
         tap("yashi-more", in: app)
         XCTAssertTrue(app.buttons["free-reset"].waitForExistence(timeout: 5))
@@ -833,6 +842,7 @@ import XCTest
     private func checkHostRecovery(in app: XCUIApplication) {
         tap("board-create", in: app)
         tap("room-change-game", in: app)
+        checkGameChoices(in: app)
         tap("choose-xiangqi", in: app)
         tap("lobby-apply", in: app)
         tap("room-suspend", in: app)

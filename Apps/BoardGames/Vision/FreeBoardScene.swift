@@ -51,6 +51,7 @@ struct FreeBoardGeometry: Hashable {
         world.addChild(placement.preview)
         root.addChild(grips)
         root.addChild(heldEdge)
+        root.addChild(placement.ready)
         root.addChild(underside)
         let w = geometry.width, h = geometry.height, r = geometry.rim
         // Only the outside rails redirect gestures. No collision surface on
@@ -117,21 +118,32 @@ struct FreeBoardGeometry: Hashable {
             head != matrix_identity_float4x4
     }
 
-    // Ignore head pitch and roll. A downward glance must not tip the board.
-    private func startingPose(head: simd_float4x4) -> Transform {
-        let up = SIMD3<Float>(0, 1, 0)
-        let back = head.columns.2
-        let yaw = atan2(back.x, back.z)
-        let facing = simd_quatf(angle: yaw, axis: up)
+    // Put the board on the line of sight to the window, just below
+    // its controls. Looking at a button off-centre must not steer it.
+    // Only the initial pose and an explicit reset use this reference.
+    private func startingPose(head: simd_float4x4, controls: SIMD3<Float>?) -> Transform {
         let p = head.columns.3
-        // Look down more steeply over the tall back rank, keeping the board level.
-        let offset: SIMD3<Float> = geometry.title == .chess ? [0, -0.39, -0.61] : [0, -0.34, -0.63]
+        let eye = SIMD3(p.x, p.y, p.z)
+        let chess = geometry.title == .chess
+        var drop: Float = chess ? 0.39 : 0.34
+        let reach: Float = chess ? 0.61 : 0.63
+        var back = SIMD3(head.columns.2.x, 0, head.columns.2.z)
+        if let controls {
+            let delta = eye - controls
+            let distance = hypot(delta.x, delta.z)
+            if delta.y.isFinite, distance.isFinite, distance > 0.15 {
+                back = delta
+                // Leave room above the far edge when the window sits low.
+                drop = max(drop, min(0.48, delta.y / distance * (reach + geometry.footprint.height / 2) + 0.15))
+            }
+        }
+        let facing = simd_quatf(angle: atan2(back.x, back.z), axis: [0,1,0])
         return Transform(rotation: facing * simd_quatf(angle: -.pi/2, axis: [1,0,0]),
-                         translation: SIMD3(p.x, p.y, p.z) + facing.act(offset))
+                         translation: eye + facing.act([0, -drop, -reach]))
     }
 
-    func place(head: simd_float4x4) {
-        root.transform = startingPose(head: head)
+    func place(head: simd_float4x4, controls: SIMD3<Float>? = nil) {
+        root.transform = startingPose(head: head, controls: controls)
         #if DEBUG && targetEnvironment(simulator)
         if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--test-wall") {
             // Exercise the same placement math with a known vertical surface.
@@ -164,14 +176,26 @@ struct FreeBoardGeometry: Hashable {
 
     // Never parent the board to a head anchor. Its local coordinates
     // would rotate both the board and the reach offset with head pitch.
-    func placeWhenReady(sample: () async -> simd_float4x4?) async {
+    func placeWhenReady(controls: (() -> SIMD3<Float>?)? = nil,
+                        sample: () async -> simd_float4x4?) async {
         let initial = root.transform.matrix
         for _ in 0..<3 {
             guard !Task.isCancelled else { return }
             let head = await sample()
             guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
             if let head, Self.usable(head) {
-                place(head: head)
+                // The window and immersive scene can become ready in
+                // either order. Never move a board the player already took.
+                var center = controls?()
+                if let controls, center == nil {
+                    for _ in 0..<15 {
+                        do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+                        center = controls()
+                        if center != nil { break }
+                    }
+                }
+                guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
+                place(head: head, controls: center)
                 return
             }
         }
@@ -263,7 +287,7 @@ private struct FreeBoardView: View {
             rig.subscriptions = [
                 content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
                     moving = true
-                    rig.placement.begin(event.entity)
+                    rig.placement.begin(event.entity, reportingTo: autoSnap && !space.sensingDenied ? space : nil)
                 },
                 content.subscribe(to: ManipulationEvents.DidUpdateTransform.self, on: rig.root) { event in
                     rig.placement.update(event.entity)
@@ -320,7 +344,7 @@ private struct FreeBoardView: View {
                 moving = true
             }
             #endif
-            await rig.placeWhenReady { await FreeBoardRig.trackedHead() }
+            await rig.placeWhenReady(controls: { space.controlsPosition }) { await FreeBoardRig.trackedHead() }
             guard !Task.isCancelled, let owner, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
                 // A failed reset preserves the last playable pose.

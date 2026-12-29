@@ -1,3 +1,4 @@
+import ARKit
 import BoardKit
 import ChessCore
 import GoCore
@@ -42,7 +43,7 @@ final class YashiTests: XCTestCase {
                 XCTAssertLessThan(simd_distance(board.position, contact), 0.0001)
                 XCTAssertFalse(snap.preview.isEnabled)
                 snap.begin(board)
-                board.position += normal * 0.09
+                board.position += normal * 0.25
                 snap.update(board)
                 XCTAssertFalse(snap.preview.isEnabled)
                 snap.release(cancelled: false)
@@ -57,6 +58,82 @@ final class YashiTests: XCTestCase {
             XCTAssertFalse(snap.preview.isEnabled)
             XCTAssertEqual(board.position.y, 0.08, accuracy: 0.001)
         }
+    }
+
+    func testPlaneDetectionAcceptsPendingLabelsButRejectsKnownObstacles() {
+        XCTAssertEqual(BoardSurface.kind(alignment: .horizontal, classification: .none), .level)
+        XCTAssertEqual(BoardSurface.kind(alignment: .vertical, classification: .none), .wall)
+        XCTAssertEqual(BoardSurface.kind(alignment: .horizontal, classification: .floor), .floor)
+        XCTAssertEqual(BoardSurface.kind(alignment: .horizontal, classification: .table), .table)
+        XCTAssertEqual(BoardSurface.kind(alignment: .vertical, classification: .wall), .wall)
+        for object in [SurfaceClassification.window, .door, .ceiling, .tv, .seat, .stairs] {
+            XCTAssertNil(BoardSurface.kind(alignment: .horizontal, classification: object))
+            XCTAssertNil(BoardSurface.kind(alignment: .vertical, classification: object))
+        }
+    }
+
+    @MainActor
+    func testGripFeedbackAndPlaneClassificationThroughRelease() {
+        let board = Entity()
+        let space = FreeBoardSpace()
+        let id = UUID()
+        let snap = BoardPlacement(footprint: .init(width: 0.5, height: 0.5, footDepth: 0.05))
+        board.position.y = 0.20
+        snap.begin(board, reportingTo: space)
+        XCTAssertEqual(space.snapHint, .search)
+        snap.setSurface(.init(kind: .level, extent: .identity, width: 2, height: 2), id: id)
+        XCTAssertEqual(space.snapHint, .align)
+        board.orientation = simd_quatf(angle: -.pi / 2, axis: [1,0,0])
+        snap.update(board)
+        XCTAssertEqual(space.snapHint, .ready)
+        snap.release(cancelled: false)
+        snap.setSurface(.init(kind: .floor, extent: .identity, width: 2, height: 2), id: id)
+        snap.end(board)
+        XCTAssertNil(space.snapHint)
+        XCTAssertEqual(board.position.y, 0.05, accuracy: 0.001)
+        snap.begin(board, reportingTo: space)
+        snap.stop()
+        XCTAssertNil(space.snapHint)
+        XCTAssertFalse(snap.ready.isEnabled)
+    }
+
+    @MainActor
+    func testTiltedApproachShowsDistinctPreviewBeforeAligningOnRelease() {
+        let foot = BoardFootprint(width: 0.51, height: 0.56, footDepth: 0.051)
+        let flat = simd_quatf(angle: -.pi/2, axis: [1,0,0])
+        for kind in [BoardSurface.Kind.wall, .level, .floor, .table] {
+            let normal: SIMD3<Float> = kind == .wall ? [0,0,1] : [0,1,0]
+            let surface = BoardSurface(kind: kind, extent: .init(rotation: kind == .wall ? flat.inverse : Transform().rotation),
+                                       width: 2, height: 2)
+            let snap = BoardPlacement(footprint: foot, surfaces: [UUID(): surface])
+            let board = Entity()
+            let aligned = kind == .wall ? Transform().rotation : flat
+            board.orientation = aligned * simd_quatf(angle: .pi / 5, axis: [1,0,0])
+            board.position = normal * (foot.footDepth + 0.19)
+            snap.begin(board)
+            XCTAssertFalse(snap.ready.isEnabled)
+            board.position -= normal * 0.03
+            snap.update(board)
+            XCTAssertTrue(snap.ready.isEnabled)
+            XCTAssertTrue(snap.preview.isEnabled)
+            XCTAssertFalse(snap.ready.children.isEmpty)
+            XCTAssertTrue(snap.ready.children.allSatisfy { !$0.components.has(InputTargetComponent.self) })
+            XCTAssertLessThan(simd_distance(snap.preview.orientation.act([0,0,1]), normal), 0.0001)
+            let expected = snap.preview.position
+            snap.release(cancelled: false)
+            board.position += normal * 0.04
+            snap.end(board)
+            XCTAssertFalse(snap.ready.isEnabled)
+            XCTAssertEqual(simd_distance(board.position, expected), 0, accuracy: 0.0001)
+            XCTAssertLessThan(simd_distance(board.orientation.act([0,0,1]), normal), 0.0001)
+            board.position = normal * (foot.footDepth + 0.03)
+            board.orientation = aligned * simd_quatf(angle: .pi / 4, axis: [1,0,0])
+            snap.begin(board)
+            XCTAssertFalse(snap.preview.isEnabled)
+            snap.cancel()
+        }
+        let underside = BoardSurface(kind: .level, extent: .init(rotation: flat * flat), width: 2, height: 2)
+        XCTAssertNil(underside.target(for: Transform(rotation: flat.inverse), footprint: foot))
     }
 
     func testTableAndFloorSnapAtFeetPreservingScaleAndHeading() throws {
@@ -78,10 +155,10 @@ final class YashiTests: XCTestCase {
             held.translation.x = 0.13 // the rotated rim would hang off
             XCTAssertNil(surface.target(for: held, footprint: foot))
             held.translation.x = 0
-            held.translation.y += 0.015 // lifted away
+            held.translation.y += 0.15 // lifted beyond the 18 cm capture range
             XCTAssertNil(surface.target(for: held, footprint: foot))
-            held.translation.y -= 0.015
-            held.rotation *= simd_quatf(angle: 0.2, axis: [1,0,0])
+            held.translation.y -= 0.15
+            held.rotation *= simd_quatf(angle: 0.65, axis: [1,0,0])
             XCTAssertNil(surface.target(for: held, footprint: foot))
         }
     }
@@ -94,6 +171,11 @@ final class YashiTests: XCTestCase {
         let result = try XCTUnwrap(wall.target(for: held, footprint: foot))
         XCTAssertEqual(result.translation.z, -0.949, accuracy: 0.0001)
         XCTAssertEqual(result.rotation.act([0,1,0]).y, 1, accuracy: 0.001)
+        let reversed = BoardSurface(kind: .wall, extent: Transform(rotation: simd_quatf(angle: -.pi/2, axis: [1,0,0]),
+                                                                   translation: [1,1,-1]), width: 1, height: 1)
+        let other = try XCTUnwrap(reversed.target(for: held, footprint: foot))
+        XCTAssertLessThan(simd_distance(other.translation, result.translation), 0.0001)
+        XCTAssertEqual(other.rotation.act([0,0,1]).z, 1, accuracy: 0.0001)
         held.rotation = simd_quatf(angle: .pi, axis: [0,1,0])
         XCTAssertNil(wall.target(for: held, footprint: foot))
     }
@@ -335,7 +417,7 @@ final class YashiTests: XCTestCase {
             let board = Entity()
             let snap = BoardPlacement(footprint: foot, surfaces: [id: surface])
             let held = Transform(rotation: kind == .wall ? Transform().rotation : flat,
-                                 translation: normal * (foot.footDepth + 0.048))
+                                 translation: normal * (foot.footDepth + 0.178))
             for planeDrift in [false, true] {
                 board.transform = held
                 snap.begin(board)
@@ -358,7 +440,7 @@ final class YashiTests: XCTestCase {
             board.position += normal * 0.003
             snap.update(board)
             XCTAssertTrue(snap.preview.isEnabled)
-            board.position += normal * 0.05
+            board.position += normal * 0.06
             snap.update(board)
             XCTAssertFalse(snap.preview.isEnabled)
             snap.release(cancelled: false)
@@ -374,7 +456,7 @@ final class YashiTests: XCTestCase {
             XCTAssertEqual(board.position, held.translation)
             snap.begin(board)
             snap.release(cancelled: false)
-            board.position += normal * 0.04
+            board.position += normal * 0.07
             let pulled = board.position
             snap.end(board)
             XCTAssertEqual(board.position, pulled)
@@ -513,6 +595,30 @@ final class YashiTests: XCTestCase {
                 let extent = hit.depth(hit.count - 1) * reach / drop + 0.35
                 XCTAssertLessThan(extent, sqrt(CGFloat(dr * dr + dc * dc)))
             }
+        }
+    }
+
+    @MainActor
+    func testBoardOpensBelowTheControlsEvenWhenLookingToTheSide() async {
+        let eye: SIMD3<Float> = [1,1.5,0.8]
+        let head = Transform(rotation: simd_quatf(angle: -0.81, axis: [0,1,0]), translation: eye)
+        for title in BoardTitle.allCases {
+            let rig = FreeBoardRig(geometry: .init(title: title, aspect: title.newRound().view(for: 0).boardAspect))
+            var samples = 0
+            await rig.placeWhenReady(controls: {
+                samples += 1
+                return samples == 1 ? nil : eye + SIMD3(0, -0.1, -1.5)
+            }) { head.matrix }
+            XCTAssertEqual(samples, 2)
+            XCTAssertEqual(rig.root.position.x, eye.x, accuracy: 0.001)
+            XCTAssertLessThan(rig.root.position.y, eye.y - 0.1)
+            XCTAssertEqual(rig.root.position.z, eye.z - (title == .chess ? 0.61 : 0.63), accuracy: 0.001)
+            // Reset to the moved controls without adopting window pitch.
+            rig.place(head: head.matrix, controls: eye + SIMD3(-1, -0.25, -1))
+            let delta = rig.root.position - eye
+            XCTAssertEqual(delta.x, delta.z, accuracy: 0.001)
+            XCTAssertLessThan(delta.x, 0)
+            XCTAssertEqual(rig.root.orientation.act([0,0,1]).y, 1, accuracy: 0.001)
         }
     }
 

@@ -132,6 +132,7 @@ struct BoardLists<Main: View, Details: View>: View {
     @ViewBuilder let details: () -> Details
     #if os(visionOS)
     @Environment(\.yashiLobby) private var lobby
+    @Environment(\.yashiCovered) private var covered
     #endif
 
     var body: some View {
@@ -142,8 +143,12 @@ struct BoardLists<Main: View, Details: View>: View {
             } else if let lobby {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        YashiPreview(setup: lobby)
-                            .frame(height: min(435, proxy.size.height * 0.60))
+                        YashiTokenIcon(game: lobby.title)
+                            .frame(width: 210, height: min(168, proxy.size.height * 0.24))
+                            .padding(.top, 12)
+                            .opacity(covered ? 0 : 1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                         List { main() }
                     }
                     Divider().padding(.vertical, 20)

@@ -1,4 +1,5 @@
 import SwiftUI
+import RealityKit
 import BoardKit
 import StarCore
 import XiangqiCore
@@ -15,12 +16,23 @@ import XiangqiCore
     private(set) var covered = false
     var locked = false
     var sensingDenied = false
+    enum SnapHint { case search, align, ready }
+    var snapHint: SnapHint?
     var reset = 0
+    // Owned by the presenting window. Sample only when opening or resetting.
+    @ObservationIgnored private weak var controlsOrigin: Entity?
+
+    var controlsPosition: SIMD3<Float>? {
+        guard let matrix = controlsOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
+        let p = matrix.columns.3
+        return SIMD3(p.x, p.y, p.z)
+    }
 
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
-                 open: () async -> Bool, dismiss: () async -> Void) async {
+                 controlsOrigin: Entity? = nil, open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
+        self.controlsOrigin = controlsOrigin
         busy = true
         locked = false
         update(id, board: board, locale: locale, covered: covered)
@@ -54,6 +66,8 @@ import XiangqiCore
     func didClose(_ id: UUID) {
         guard owner == id else { return }
         owner = nil
+        controlsOrigin = nil
+        snapHint = nil
         board = nil
         opened = false
     }
@@ -113,6 +127,7 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
     @State private var id = UUID()
     @State private var attempted = false
     @State private var hint = true
+    @State private var controlsOrigin = Entity()
 
     private var inputs: BoardInputs {
         BoardInputs(content: board.inputs, covered: covered || phase != .active, locale: locale, mode: mode)
@@ -129,11 +144,27 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
         Group {
             if space.owner == id || (!attempted && space.owner == nil) {
                 controls()
+                    .background {
+                        // An empty reference entity provides the live window
+                        // centre in metres, without a new input surface.
+                        RealityView { content in content.add(controlsOrigin) }
+                            .frame(width: 1, height: 1)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
                     .overlay {
-                        if hint, space.opened, !space.locked, !board.inputs.hasSelection {
+                        if space.opened, !space.locked, !inputs.covered,
+                           space.snapHint != nil || (hint && !board.inputs.hasSelection) {
                             Label {
-                                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
-                            } icon: { Image(systemName: "chevron.down") }
+                                switch space.snapHint {
+                                case .search: Text("正在寻找墙面、地面或桌面…", tableName: "Yashi")
+                                case .align: Text("将棋盘背面靠近平面", tableName: "Yashi")
+                                case .ready: Text("松手吸附", tableName: "Yashi")
+                                case nil: Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
+                                }
+                            } icon: {
+                                Image(systemName: space.snapHint == .ready ? "checkmark.circle.fill" : "chevron.down")
+                                    .foregroundStyle(space.snapHint == .ready ? Color.mint : .white)
+                            }
                             .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .padding(.horizontal, 20).padding(.vertical, 12)
                             .glassBackgroundEffect(in: Capsule())
@@ -158,7 +189,8 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
             #if DEBUG && targetEnvironment(simulator)
             if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--window-board") { return }
             #endif
-            await space.present(id, board: board, locale: locale, covered: inputs.covered) {
+            await space.present(id, board: board, locale: locale, covered: inputs.covered,
+                                controlsOrigin: controlsOrigin) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }

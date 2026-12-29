@@ -10,7 +10,15 @@ struct BoardFootprint {
 /// A detected extent is centred on its own XZ plane. The ARKit anchor may
 /// have a different origin and orientation, especially after refinement.
 struct BoardSurface {
-    enum Kind { case table, floor, wall }
+    enum Kind {
+        case table, floor, wall, level
+
+        // ARKit may identify the same horizontal extent as a table or
+        // floor in the brief interval between release and settling.
+        func matches(_ other: Kind) -> Bool {
+            self == other || (self != .wall && other != .wall && (self == .level || other == .level))
+        }
+    }
     let kind: Kind
     let extent: Transform
     let width, height: Float
@@ -22,28 +30,44 @@ struct BoardSurface {
         self.height = height
     }
 
-    init?(_ anchor: PlaneAnchor) {
-        let kind: Kind
-        switch (anchor.alignment, anchor.surfaceClassification) {
-        case (.horizontal, .table): kind = .table
-        case (.horizontal, .floor): kind = .floor
-        case (.vertical, .wall): kind = .wall
-        default: return nil
+    // Classification can lag geometry. Accept a level or upright plane
+    // while it is unlabelled, but never override a known door, window, etc.
+    static func kind(alignment: PlaneAnchor.Alignment, classification: SurfaceClassification) -> Kind? {
+        switch (alignment, classification) {
+        case (.horizontal, .table): .table
+        case (.horizontal, .floor): .floor
+        case (.horizontal, .none): .level
+        case (.vertical, .wall), (.vertical, .none): .wall
+        default: nil
         }
+    }
+
+    init?(_ anchor: PlaneAnchor) {
+        guard let kind = Self.kind(alignment: anchor.alignment, classification: anchor.surfaceClassification)
+        else { return nil }
         let bounds = anchor.geometry.extent
         self.init(kind: kind, extent: Transform(matrix: anchor.originFromAnchorTransform * bounds.anchorFromExtentTransform),
                   width: bounds.width, height: bounds.height)
     }
 
     func target(for board: Transform, footprint: BoardFootprint, retaining: Bool = false) -> Transform? {
-        let normal = extent.rotation.act([0,1,0])
-        let front = board.rotation.act([0,0,1])
-        // Once acquired, keep the preview through small hand tremors.
-        let angle: Float = retaining ? 19 : 15
-        guard simd_dot(normal, front) >= cos(angle * .pi / 180) else { return nil }
         let delta = board.translation - extent.translation
+        let front = board.rotation.act([0,0,1])
+        var normal = extent.rotation.act([0,1,0])
+        // Either side of a partition can face the room. Reverse the normal
+        // only when both the centre and the playing face are on that side.
+        if kind == .wall, simd_dot(delta, normal) < 0, simd_dot(front, normal) < 0 {
+            normal = -normal
+        }
+        // Measure the back of the board, not a hand or the nearest
+        // tilted corner. Allow a little overshoot, but don't reach through
+        // a wall or mount to the underside of a horizontal plane.
+        guard kind == .wall ? abs(normal.y) < 0.2 : normal.y > 0.98 else { return nil }
+        let angle: Float = retaining ? 48 : 40
+        guard simd_dot(normal, front) >= cos(angle * .pi / 180) else { return nil }
         let distance = simd_dot(delta, normal) - footprint.footDepth * board.scale.z
-        guard abs(distance) <= (retaining ? 0.065 : 0.05) else { return nil }
+        guard distance >= (retaining ? -0.10 : -0.07),
+              distance <= (retaining ? 0.23 : 0.18) else { return nil }
         let rotation: simd_quatf
         if kind == .wall {
             // Mount upright even if the wearer held the board diagonally.
@@ -68,6 +92,9 @@ struct BoardSurface {
 @MainActor final class BoardPlacement {
     static let key = "vision.autoSnap"
     let preview = Entity()
+    // This indicator is on the held rim, always visible even if the
+    // board itself occludes the target projected onto the surface.
+    let ready = Entity()
     let footprint: BoardFootprint
     private var surfaces = [UUID: BoardSurface]()
     private var observing: UUID?
@@ -80,7 +107,9 @@ struct BoardSurface {
     private var candidate: Landing?
     private var settling: AnimationPlaybackController?
     private var released = false
+    private var confirmation: Task<Void, Never>?
     private weak var heldBoard: Entity?
+    private weak var feedback: FreeBoardSpace?
     var holding: Bool { heldBoard != nil }
     private var provider: PlaneDetectionProvider?
     private var session: ARKitSession?
@@ -94,9 +123,28 @@ struct BoardSurface {
         self.surfaces = surfaces
         self.footprint = footprint
         preview.isEnabled = false
-        let tint = UnlitMaterial(color: .init(red: 1, green: 0.84, blue: 0.5, alpha: 1))
-        let w = footprint.width + 0.024, h = footprint.height + 0.024
-        let line: Float = 0.003
+        ready.isEnabled = false
+        let tint = UnlitMaterial(color: .init(red: 0.36, green: 1, blue: 0.82, alpha: 1))
+        let w = footprint.width + 0.058, h = footprint.height + 0.058
+        let line: Float = 0.006
+        var wash = tint
+        wash.blending = .transparent(opacity: 0.22)
+        let silhouette = ModelEntity(mesh: .generatePlane(width: w, height: h, cornerRadius: 0.012), materials: [wash])
+        silhouette.position.z = 0.004 - footprint.footDepth
+        preview.addChild(silhouette)
+        // Bright corner caps complement the gold grab lines without
+        // covering any of the edge cells or becoming gesture targets.
+        for x: Float in [-1, 1] {
+            for y: Float in [-1, 1] {
+                for horizontal in [true, false] {
+                    let size: SIMD3<Float> = horizontal ? [0.068,0.009,0.003] : [0.009,0.068,0.003]
+                    let cap = ModelEntity(mesh: .generateBox(size: size, cornerRadius: 0.0015), materials: [tint])
+                    cap.position = [x * (footprint.width - size.x - 0.006) / 2,
+                                    y * (footprint.height - size.y - 0.006) / 2, 0.003]
+                    ready.addChild(cap)
+                }
+            }
+        }
         for side: Float in [-1, 1] {
             for horizontal in [true, false] {
                 let size: SIMD3<Float> = horizontal ? [w,line,line] : [line,h,line]
@@ -108,16 +156,22 @@ struct BoardSurface {
     }
 
     func cancel() {
+        confirmation?.cancel()
+        confirmation = nil
         settling?.stop()
         settling = nil
         released = false
+        feedback?.snapHint = nil
+        feedback = nil
         heldBoard = nil
         candidate = nil
         preview.isEnabled = false
+        ready.isEnabled = false
     }
 
-    func begin(_ board: Entity) {
+    func begin(_ board: Entity, reportingTo space: FreeBoardSpace? = nil) {
         cancel()
+        feedback = space
         heldBoard = board
         update(board)
     }
@@ -141,6 +195,9 @@ struct BoardSurface {
             }
         }
         preview.isEnabled = candidate != nil
+        ready.isEnabled = candidate != nil
+        let hint: FreeBoardSpace.SnapHint = candidate != nil ? .ready : (tracking && !surfaces.isEmpty ? .align : .search)
+        if feedback?.snapHint != hint { feedback?.snapHint = hint }
     }
 
     func release(cancelled: Bool) {
@@ -154,14 +211,19 @@ struct BoardSurface {
         let landing = candidate
         let accept = heldBoard === board && released && tracking
         cancel()
-        guard accept, let landing, let surface = surfaces[landing.id], surface.kind == landing.kind,
-              simd_distance(board.position, landing.pose.translation) <= 0.025,
-              abs(simd_dot(board.orientation.vector, landing.pose.rotation.vector)) >= cos(Float.pi / 36),
-              simd_distance(board.scale, landing.pose.scale) < 0.05,
+        guard accept, let landing, let surface = surfaces[landing.id], surface.kind.matches(landing.kind),
+              simd_distance(board.position, landing.pose.translation) <= 0.06,
+              abs(simd_dot(board.orientation.vector, landing.pose.rotation.vector)) >= cos(Float.pi / 18),
+              simd_distance(board.scale, landing.pose.scale) < 0.08,
               let target = surface.target(for: landing.target, footprint: footprint),
-              simd_distance(target.translation, landing.target.translation) <= 0.02 else { return }
+              simd_distance(target.translation, landing.target.translation) <= 0.04 else { return }
         if animated, board.scene != nil {
-            settling = board.move(to: target, relativeTo: board.parent, duration: 0.14, timingFunction: .easeOut)
+            settling = board.move(to: target, relativeTo: board.parent, duration: 0.18, timingFunction: .easeOut)
+            ready.isEnabled = true
+            confirmation = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                self?.ready.isEnabled = false
+            }
         } else {
             board.transform = target
         }
@@ -169,9 +231,10 @@ struct BoardSurface {
 
     func setSurface(_ surface: BoardSurface?, id: UUID) {
         surfaces[id] = surface
-        if candidate?.id == id, surface?.kind != candidate?.kind {
+        if let landing = candidate, landing.id == id, surface?.kind.matches(landing.kind) != true {
             candidate = nil
             preview.isEnabled = false
+            ready.isEnabled = false
         }
         if let heldBoard { update(heldBoard) }
     }
@@ -187,8 +250,10 @@ struct BoardSurface {
         session = nil
         provider = nil
         surfaces.removeAll()
+        feedback?.snapHint = .search
         candidate = nil
         preview.isEnabled = false
+        ready.isEnabled = false
     }
 
     // Both startup failures and interrupted streams need a fresh provider.
@@ -227,6 +292,10 @@ struct BoardSurface {
             catch { return true }
             guard !Task.isCancelled, self.session === session else { return false }
             provider = planes
+            // The room may already be mapped when this game opens.
+            for anchor in planes.allAnchors {
+                setSurface(BoardSurface(anchor), id: anchor.id)
+            }
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
                     for await update in planes.anchorUpdates {

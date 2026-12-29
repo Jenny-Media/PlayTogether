@@ -13,7 +13,6 @@ struct HomeGameSetup: View {
     @Binding var mode: MatchMode
     let access: BoardAccess
     #if os(visionOS)
-    @Environment(\.yashiCovered) private var covered
     @State private var showingDifficulty = false
     #endif
     var changingFrom: BoardRound? = nil
@@ -43,36 +42,16 @@ struct HomeGameSetup: View {
             if changingFrom == nil {
                 caseOptions(entry)
             } else {
-                HStack(spacing: 25) {
-                    VStack(spacing: 16) {
-                        navigation
-                            .padding(.horizontal, 8)
-                            .tint(.white.opacity(0.14))
-                            .yashiPill()
-                        YashiPreview(setup: GroupSetup(rules.title, players: rules.players, variant: rules.variant, goSize: rules.goSize))
-                            .environment(\.yashiCovered, covered || showingRules || replacement != nil || failure)
-                        Menu {
-                            ForEach(BoardTitle.allCases, id: \.self) { game in
-                                Button(game.name) { title = game }
-                            }
-                        } label: {
-                            Label("更换游戏", systemImage: "square.grid.2x2")
-                        }
-                        .tint(.white.opacity(0.14)).yashiPill()
-                    }
-                    BoardPaneScroll { _ in
-                        VStack(spacing: 24) {
-                            options(entry).tint(.mint)
-                            actions(entry).controlSize(.large)
-                        }
-                        .padding(26)
-                        .background(.black.opacity(0.16), in: .rect(cornerRadius: 38))
-                        .glassBackgroundEffect(in: .rect(cornerRadius: 38))
-                    }
-                    .frame(maxWidth: 560)
+                // A single selection surface with all six choices in reach.
+                // Keep game settings and start/resume in the same sheet.
+                VStack(spacing: 14) {
+                    Text("更换游戏").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    HomeGameGrid(selection: title) { title = $0 }
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    caseOptions(entry)
                 }
-                .frame(maxWidth: 1280, maxHeight: 790)
-                .padding(34)
+                .padding(22)
+                .frame(width: 720, height: 670)
             }
             #else
             standard(entry)

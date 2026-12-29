@@ -99,11 +99,11 @@
   "Resources/Assets.xcassets/GoSlate.imageset/GoSlate.png": "967d6f943928297f1e90c8792e31797d4bebc0dfdbf38436ed84c7b23201bdc9",
   "Vision/AgateStars.usdz": "63fd2f2e16db49c3cd8cb6120cec6df22e1f19f144531db571cb388c1d2a6825",
   "Vision/BoardAtelier.usdz": "cf283398b753d53ebeefcded2c1cd062c509e0b1e925d09fbfa3cc4391ee4e3f",
-  "Vision/BoardPlacement.swift": "8e6183927313ff85d706c7ccce5df97ea61569fc77cc4f43ba6f5765947eec49",
+  "Vision/BoardPlacement.swift": "8ee8ce44393014f2bb94e417a0dd805aa9509ffa637c1f2b8848e9f5eb07fb34",
   "Vision/CaseIcons.png": "837b16c21559a627993a0d65e5a2f283b7d1ae285300bd4b50773959b76981b7",
   "Vision/FieldBox.usdz": "35955c8e830f3dd1d18d468d01a33eb2ec1798d63a9b63809b91998c1b14f2e9",
-  "Vision/FreeBoardScene.swift": "7974345b461eb56ff67089d949fb2f9d34f99ac463217d3f563d46894cc0c8c3",
-  "Vision/FreeBoardSpace.swift": "1674e32df3bea34e1888ff11280000b1e171115a96ef814461b79879bd7ae348",
+  "Vision/FreeBoardScene.swift": "0e7460748014bb7028641e33b4e9df9a11b94cec0e699d45d6b94eb20f08e2c4",
+  "Vision/FreeBoardSpace.swift": "a23f1655abae5caa050d5639d2a4d0e2fc719a1781985db7d7df1b83e788dedd",
   "Vision/GoTable.usdz": "3e0ff4cb5e40091a0fce8a2ab08b1da3661f6b7ac789c1a5f4ea34c6f17cb71b",
   "Vision/JuniperGo.usdz": "1625e28765ec81cba1a018a30d4f74e762e3fe12a57e98accf86eec2f1cc2005",
   "Vision/Kaya.png": "b8338c1bcda52d93ba67e90135a27f48f2fb3d879b6d9a2426c8afa443c6e2da",
@@ -118,7 +118,7 @@
   "Vision/YashiPieces.swift": "ac047779d48a90475633c71ee4742b24f44f1bce0c941b72804df937835ab37d",
   "Vision/YashiPositions.swift": "62ce489c82f8b8b3ef8c76a9eb61a1e50d70fc88a14ed6c65d3ef7474fdc4cd1",
   "Vision/YashiPrecision.swift": "e0bb92a71b2be17de4df349ad565340c8d62d1f4a299d33ad8cceaf6535ae103",
-  "Vision/YashiPreview.swift": "66d4dedea7becdc02d0e412e537b8ead6093e09c6501cf8fc257a7bed524b9bc",
+  "Vision/YashiPreview.swift": "6b6133108f3dff4c4bca540ecb8e5dd9a0234fec33484e2aa12ad2256043f065",
   "Vision/YashiStudio.swift": "20839565757e64acab1fe3db6606fd406de8942815acd047ff513a5615bbc5f8",
   "Vision/YashiTable.swift": "cb9c6075516a46c2b38704193be03f9d0ef576b6bd9204acf754c9b314303fc9"
 }

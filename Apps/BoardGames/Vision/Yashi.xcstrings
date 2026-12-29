@@ -594,6 +594,72 @@
           }
         }
       }
+    },
+    "正在寻找墙面、地面或桌面…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在尋找牆面、地面或桌面…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for a wall, floor, or table…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando una pared, el suelo o una mesa…"
+          }
+        }
+      }
+    },
+    "将棋盘背面靠近平面": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將棋盤背面靠近平面"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring the back of the board close to a surface"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca la parte trasera del tablero a una superficie"
+          }
+        }
+      }
+    },
+    "松手吸附": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鬆手吸附"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release to snap"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suelta para ajustar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
