@@ -67,7 +67,7 @@ final class XiangqiFlowTests: XCTestCase {
         app.buttons["review-board"].tap()
         let previous = app.buttons["replay-previous"]
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
-        let notation = app.staticTexts["兵五进一"]
+        let notation = app.staticTexts["红方，兵五进一"]
         XCTAssertTrue(notation.waitForExistence(timeout: 3))
         previous.tap()
         XCTAssertFalse(previous.isEnabled)
@@ -91,6 +91,20 @@ final class XiangqiFlowTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 4))
         confirm.tap()
         XCTAssertTrue(app.staticTexts["xiangqi-outcome"].waitForExistence(timeout: 4))
+    }
+
+    func testReplayAnnouncesTheMoverForMirroredHorseMoves() {
+        let app = open("local")
+        app.buttons["xq-point-9-7"].tap()
+        app.buttons["xq-point-7-6"].tap()
+        let blackHorse = app.buttons["xq-point-0-1"]
+        XCTAssertTrue(blackHorse.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        blackHorse.tap()
+        app.buttons["xq-point-2-2"].tap()
+        app.buttons["review-board"].tap()
+        XCTAssertTrue(app.staticTexts["黑方，马2进3"].waitForExistence(timeout: 5))
+        app.buttons["replay-previous"].tap()
+        XCTAssertTrue(app.staticTexts["红方，马二进三"].waitForExistence(timeout: 5))
     }
 
     func testFilesStayWithEachSideAcrossFoldAndTurn() throws {

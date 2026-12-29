@@ -756,26 +756,29 @@ import XCTest
         let app = launch("watchXiangqi", window: true)
         XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 25))
         tap("watch-roster", in: app)
-        XCTAssertTrue(app.staticTexts["兵五进一"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["卒5进1"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["红方，兵五进一"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["黑方，卒5进1"].firstMatch.exists)
         tap("watch-dismiss", in: app)
         tap("watch-previous", in: app)
         XCTAssertTrue(app.staticTexts["1 / 2"].firstMatch.waitForExistence(timeout: 5))
         tap("watch-roster", in: app)
-        XCTAssertTrue(app.staticTexts["兵五进一"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["卒5进1"].exists)
+        XCTAssertTrue(app.staticTexts["红方，兵五进一"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["黑方，卒5进1"].exists)
     }
 
     func testXiangqiSpokenMovesUseTheGameLanguage() {
-        for (language, label) in [
-            ("zh-Hant", "兵五進一"),
-            ("en", "Red soldier, From file 5, rank 4 to file 5, rank 5"),
-            ("es", "Soldado rojo, De columna 5, fila 4 a columna 5, fila 5")
+        for (language, red, black) in [
+            ("zh-Hant", "紅方，兵五進一", "黑方，卒5進1"),
+            ("en", "Red soldier, From file 5, rank 4 to file 5, rank 5",
+             "Black soldier, From file 5, rank 4 to file 5, rank 5"),
+            ("es", "Soldado rojo, De columna 5, fila 4 a columna 5, fila 5",
+             "Soldado negro, De columna 5, fila 4 a columna 5, fila 5")
         ] {
             let app = launch("watchXiangqi", window: true, arguments: ["-game.language.fixture", language])
             XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 25))
             tap("watch-roster", in: app)
-            XCTAssertTrue(app.staticTexts[label].firstMatch.waitForExistence(timeout: 5), language)
+            XCTAssertTrue(app.staticTexts[red].firstMatch.waitForExistence(timeout: 5), language)
+            XCTAssertTrue(app.staticTexts[black].firstMatch.exists, language)
             app.terminate()
         }
     }

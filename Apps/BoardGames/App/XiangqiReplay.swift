@@ -15,7 +15,10 @@ extension XiangqiNotation {
 
     var spokenText: String {
         switch GameLanguage.current {
-        case .simplified, .traditional: return displayText
+        case .simplified, .traditional:
+            // 马二进三 and 马2进3 sound alike even though the numerals differ.
+            let side = piece.side == .red ? GameLanguage.text("红方") : GameLanguage.text("黑方")
+            return "\(side)，\(displayText)"
         case .english, .spanish:
             // VoiceOver can omit punctuation in C2.5 or H8+7. Read both
             // intersections from the mover's edge, regardless of the camera.
