@@ -6,8 +6,8 @@ extension JunqiView {
         return remaining <= (seatCount == 4 ? 84 : 38)
     }
 
-    /// Whether the current public position enables a budgeted search.
-    /// Hidden can also reconsider a quiet route before the endgame.
+    /// Search eligibility for the computer opponent, as seen by the human.
+    /// A possible early retry belongs to the acting player alone.
     public func canUseSearchBudget(at level: BoardDifficulty) -> Bool {
         guard !deploying, result == nil else { return false }
         switch level {
@@ -19,7 +19,7 @@ extension JunqiView {
             case .open: return true
             case .flip: return false
             case .teamOpen, .teamHidden: return reducedArmies
-            case .hidden: return reducedArmies || hasRepeatableQuietRoute
+            case .hidden: return reducedArmies || (turn != viewer && hasRepeatableQuietRoute)
             }
         }
     }
@@ -154,6 +154,10 @@ extension JunqiView {
             }
         }
         let exposedFlag = advanced && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
+        // In a hidden duel, give Hard a few turns to reposition. Then phase
+        // out the bonus over ten quiet plies, even if it finds new routes.
+        let quiet = variant == .hidden && difficulty == .hard ? quietMoveCount : 0
+        let maneuverBonus = max(0, 60 - 6 * max(0, quiet - 3))
         var best: JunqiMove?
         var bestDefendsFlag = false
         var score = Int.min
@@ -237,8 +241,11 @@ extension JunqiView {
                     if battle == .flagCaptured { return .move(from: start, to: target) }
                     if intruders.contains(target), battle != .defenderWins { value += 400 }
                     // Reposition instead of walking into an unknown exchange.
-                    if opponent == nil && (variant == .hidden || seatCount == 4) {
-                        value += seatCount == 4 ? 65 : 60
+                    if opponent == nil, variant == .hidden {
+                        let repeats = repeatedRoute(from: start, to: target, lookback: quiet)
+                        value += maneuverBonus - 60 * min(4, repeats)
+                    } else if opponent == nil && seatCount == 4 {
+                        value += 65
                     }
                     if variant == .flip, battle != .defenderWins, battle != .bothRemoved {
                         value += followUp(from: start, to: target, rank: rank, seat: seat) / 2

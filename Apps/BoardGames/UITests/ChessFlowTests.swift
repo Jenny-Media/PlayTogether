@@ -227,7 +227,8 @@ final class ChessFlowTests: XCTestCase {
         verifyReplyAtLevel("终极")
     }
 
-    func testHeatNoticeFollowsUltimateWithoutChangingTheSavedLevel() {
+    func testHeatNoticeFollowsUltimateWithoutChangingTheSavedLevel() throws {
+        try requireSimulatedHeat()
         let app = open(simulateHeat: true)
         app.segmentedControls.buttons["终极"].tap()
         app.startBoardGame("computer")
@@ -250,7 +251,8 @@ final class ChessFlowTests: XCTestCase {
         XCTAssertTrue(app.segmentedControls.buttons["终极"].isSelected)
     }
 
-    func testLocalizedHeatNoticeDuringUltimatePractice() {
+    func testLocalizedHeatNoticeDuringUltimatePractice() throws {
+        try requireSimulatedHeat()
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         for (language, locale, level, message) in [

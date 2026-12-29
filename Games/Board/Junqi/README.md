@@ -106,7 +106,9 @@ exposed lines to the flag and discounts follow-up attacks more than Expert.
 Flip Expert retains its existing evaluation.
 
 In Hidden and both team modes Hard uses public flag deductions, guards
-the rear and favors repositioning over uncertain exchanges. Expert also
+the rear and favors repositioning over uncertain exchanges. In Hidden,
+the bonus fades during quiet play. Hard also discounts routes already
+taken since the last battle. Flag defense still takes priority. Expert also
 estimates unknown defenders and looks for follow-up attacks. With 38 or
 fewer pieces in Hidden or 84 or fewer across four armies, Expert switches
 to the same public-information reply search that Ultimate uses throughout.

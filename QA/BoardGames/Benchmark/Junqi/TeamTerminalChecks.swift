@@ -25,7 +25,7 @@ final class TeamTerminalChecks {
         guard let seat = game.turn else { throw Problem("Missing terminal check actor") }
         let actor = game.view(for: seat)
         let moves = legal(actor)
-        guard let model = HiddenInformation(view: actor), let fallback = actor.computerMove(difficulty: .expert),
+        guard let model = HiddenInformation(view: actor), let fallback = actor.positionalMove(difficulty: .expert),
               let preferred = moves.firstIndex(of: fallback) else { throw Problem("Missing public evidence") }
         let forecast = TeamSurvival(view: actor, seat: seat, flags: actor.flagCandidates(), model: model,
                                     moves: moves, preferred: preferred)

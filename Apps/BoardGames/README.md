@@ -271,7 +271,7 @@ When iOS reports serious or critical heat, the device running the computer oppon
 
 - Ultimate in every game.
 - Hard and Expert in Chess, Xiangqi, Open Junqi after deployment and Gomoku from the fifth stone.
-- Expert in both Junqi team modes with 84 or fewer pieces, and in Hidden with 38 or fewer pieces or a possible quiet repeat. For early repeats the notice uses the public board and recent moves so it does not reveal which move the computer prefers.
+- Expert in both Junqi team modes with 84 or fewer pieces, and in Hidden with 38 or fewer pieces. Before that threshold in Hidden, the notice can appear on the computer's turn when it can repeat a quiet route. This uses only the public board and recent moves.
 
 Search and time budgets drop to one quarter or one eighth. The selected difficulty stays the same and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
 In nearby Chinese Checkers with computer seats, the host also sees the warning in the room and while watching live, even when the human players are all guests.

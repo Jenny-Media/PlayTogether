@@ -369,6 +369,15 @@ extension JunqiView {
         return false
     }
 
+    var quietMoveCount: Int {
+        var count = 0
+        for step in history.reversed() {
+            guard case .moved(_, _, nil) = step.event else { break }
+            count += 1
+        }
+        return count
+    }
+
     /// Count repeated quiet routes only within the current material balance.
     func repeatedRoute(from: Int, to: Int, lookback: Int = 32) -> Int {
         var count = 0

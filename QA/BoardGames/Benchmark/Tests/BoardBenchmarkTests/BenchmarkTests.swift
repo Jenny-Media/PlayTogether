@@ -3,6 +3,21 @@ import XCTest
 @testable import BoardBenchmark
 
 final class BenchmarkTests: XCTestCase {
+    func testHumanRetracingAQuietRouteDoesNotEnableTheExpertHeatNotice() throws {
+        var rng = Generator(seed: 1)
+        var game = try rng.junqi(.hidden).position
+        for (from, to) in [(31, 36), (36, 31)] {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: 0))
+            XCTAssertFalse(game.view(for: 0).canUseSearchBudget(at: .expert))
+            XCTAssertTrue(game.play(try XCTUnwrap(game.computerMove(difficulty: .expert)), by: 1))
+        }
+        let human = game.view(for: 0)
+        XCTAssertTrue(human.targets(from: 31).contains(36))
+        XCTAssertFalse(human.canUseSearchBudget(at: .expert))
+        // The same position can enable a retry for a computer controlling seat zero.
+        XCTAssertTrue(game.view(for: 1).canUseSearchBudget(at: .expert))
+    }
+
     func testOptions() throws {
         XCTAssertEqual(try Options([]).games.count, 6)
         XCTAssertEqual(try Options(["--games", "all"]).games, Mode.allCases)

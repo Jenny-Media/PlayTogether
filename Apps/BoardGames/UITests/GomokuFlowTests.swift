@@ -404,7 +404,8 @@ final class GomokuFlowTests: XCTestCase {
         XCTAssertFalse(source.isSelected)
     }
 
-    func testHardHeatNoticeStartsAfterTheOpening() {
+    func testHardHeatNoticeStartsAfterTheOpening() throws {
+        try requireSimulatedHeat()
         let app = launch(simulateHeat: true)
         app.segmentedControls.buttons["进阶"].tap()
         app.startBoardGame("computer")
@@ -1011,6 +1012,14 @@ final class GomokuFlowTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCTestCase {
+    func requireSimulatedHeat() throws {
+        #if !DEBUG || !targetEnvironment(simulator)
+        throw XCTSkip("Simulated heat requires a Debug simulator build.")
+        #endif
     }
 }
 

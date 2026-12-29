@@ -84,7 +84,8 @@ final class JunqiFlowTests: XCTestCase {
         XCTAssertFalse(confirm.isEnabled)
     }
 
-    func testOpenExpertHeatNoticeStartsAfterDeployment() {
+    func testOpenExpertHeatNoticeStartsAfterDeployment() throws {
+        try requireSimulatedHeat()
         let app = launch(simulateHeat: true)
         app.buttons["junqi-variant"].tap()
         app.buttons["军棋 · 明棋"].tap()

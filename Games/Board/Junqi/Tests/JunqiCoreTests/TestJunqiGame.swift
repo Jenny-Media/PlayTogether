@@ -320,17 +320,25 @@ final class JunqiGameTests: XCTestCase {
         for (seat, army) in armies.enumerated() {
             XCTAssertTrue(game.play(.deploy(army), by: seat))
         }
-        var earlyBudget = false
-        while let seat = game.turn {
-            let view = game.view(for: 0)
-            if seat == 1, view.pieces.compactMap({ $0 }).count > 38, view.canUseSearchBudget(at: .expert) {
-                earlyBudget = true
-            }
-            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 1 ? .expert : .hard))
-            XCTAssertTrue(game.play(move, by: seat))
+        // Recreate the decision directly. Hard now leaves the original line on ply seven.
+        let moves = [
+            (40, 36), (12, 17), (44, 38), (17, 21), (50, 46), (24, 23), (52, 48), (14, 13),
+            (47, 42), (19, 24), (45, 40), (5, 11), (49, 44), (25, 30), (54, 49), (20, 25),
+            (59, 54), (15, 20), (40, 45), (30, 35), (45, 30), (10, 15), (46, 40), (7, 12),
+            (51, 46), (2, 7), (40, 35), (16, 17), (46, 40), (11, 16), (42, 46), (7, 11),
+            (48, 42), (18, 19), (54, 48), (13, 18), (40, 45), (8, 13), (46, 40), (11, 5),
+            (45, 46), (5, 10), (40, 45), (10, 11), (46, 40)
+        ]
+        for (from, to) in moves {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
         }
-        XCTAssertTrue(earlyBudget)
-        XCTAssertNotEqual(game.result, .draw)
+        let view = game.view(for: 1)
+        XCTAssertGreaterThan(view.pieces.compactMap { $0 }.count, 38)
+        XCTAssertTrue(game.view(for: 0).canUseSearchBudget(at: .expert))
+        XCTAssertEqual(view.positionalMove(difficulty: .expert), .move(from: 11, to: 5))
+        let retry = try XCTUnwrap(game.computerMove(difficulty: .expert))
+        XCTAssertNotEqual(retry, .move(from: 11, to: 5))
+        XCTAssertTrue(game.play(retry, by: 1))
     }
 
     func testDifficultyChangesDecisionsWithFixedDeployments() throws {
