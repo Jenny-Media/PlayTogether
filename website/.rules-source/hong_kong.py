@@ -9,10 +9,22 @@ FIELDS = set("""
 DISCARD = {3: 32, 4: 64, 5: 96, 6: 128, 7: 192, 8: 256, 9: 384, 10: 512}
 
 
+# Draw the honors in the same coordinate space as the suits so browser
+# minimum font sizes cannot push the characters onto neighboring tiles.
+HONORS = {
+    '東': 'M1 6H25 M4 10H22V20H4Z M4 15H22 M13 2V30 M12 20Q9 25 1 28 M14 20Q17 25 25 28',
+    '南': 'M2 6H24 M13 2V10 M3 30V10H23V27Q23 30 18 29 M9 12L11 17 M17 12L15 17 M6 17H20 M6 22H20 M13 17V29',
+    '中': 'M3 23V9H23V23 M3 21H23 M13 2V30',
+}
+
+
 def tile(face):
-    if face in ('東', '南', '中'):
-        return f'<span class="hk-tile">{face}</span>'
-    if face == 'dots':
+    if face in HONORS:
+        color = '#ae281f' if face == '中' else '#17272e'
+        weight = 2.8 if face == '中' else 2
+        marks = (f'<path d="{HONORS[face]}" stroke="{color}" stroke-width="{weight}" '
+                 'stroke-linejoin="round" fill="none"/>')
+    elif face == 'dots':
         marks = ''.join(
             f'<circle cx="{x}" cy="{y}" r="3.3" stroke="{color}" stroke-width="2" fill="none"/>'
             for x, y, color in [(6, 7, '#075341'), (20, 7, '#19446d'), (13, 16, '#b22e27'),
@@ -53,11 +65,18 @@ def lesson(local):
               <p>{local[note].format(share=payment // 2)}</p>
             </div>""")
     outcomes = '\n'.join(cases)
-    headings = ''.join(f'<th scope="col">{local[key]}</th>' for key in ('points', 'one', 'each', 'total'))
-    rows = '\n'.join(
-        f'              <tr><th scope="row">{n}</th><td>{amount}</td><td>{amount//2}</td><td>{amount//2*3}</td></tr>'
-        for n, amount in DISCARD.items()
-    )
+    labels = [local[key] for key in ('points', 'one', 'each', 'total')]
+    headings = ''.join(f'<th scope="col">{label}</th>' for label in labels)
+
+    def payment_row(faan, amount):
+        cells = []
+        for index, value in enumerate((faan, amount, amount // 2, amount // 2 * 3)):
+            tag, attrs = ('th', ' scope="row"') if index == 0 else ('td', '')
+            cells.append(f'<{tag}{attrs}><span class="hk-cell-label" aria-hidden="true">{labels[index]}</span>'
+                         f'<span class="hk-amount">{value}</span></{tag}>')
+        return '              <tr>' + ''.join(cells) + '</tr>'
+
+    rows = '\n'.join(payment_row(n, amount) for n, amount in DISCARD.items())
     return f"""        <div id="three-faan">
           <div class="hk-header">
             <span>{local['scale']}</span>

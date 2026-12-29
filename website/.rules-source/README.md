@@ -37,7 +37,8 @@ South is playing in the East round. The two suits prevent a half flush.
 The open chow rules out concealed and all-pungs bonuses. Check the regular
 base-100 payments against the Chinese HKMA edition and HongKongScoring.swift.
 A discarded 5 cannot win. Drawing it earns 48. Completing the dragon pung
-earns 32 on a discard or 96 by self-draw.
+earns 32 on a discard or 96 by self-draw. When the seat and round winds
+match, a matching pung or kong earns both wind bonuses (HKMA §1.7).
 
 `hong_kong.py` generates all four cases and the payment table. JavaScript
 selects a case and enables printing the reference sheet. Normal browser
@@ -57,7 +58,8 @@ Chinese and Traditional Chinese URLs. Mark English destinations in Spanish.
 | Sichuan Blood Battle, Sichuan Blood Flow, Changsha | Distinguish the three suits |
 | Singapore, Xiamen, Hong Kong 16, Manila | Identify the four flowers and seasons |
 | Shanghai, Hangzhou, Wuhan | Identify dragons |
-| Nanchang, Vietnamese Classical | Check standard suits and honors |
+| Nanchang | Identify suits and honors, with the local exception for honor sequences before the link |
+| Vietnamese Classical | Check standard suits and honors |
 | Tianjin, Harbin | Practice a middle wait |
 | British Classical, Dutch NTS, MCR, Zung Jung | Complete a group or pair |
 | Riichi, Sanma | Compare the tile sets for three players |

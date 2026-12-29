@@ -13,6 +13,24 @@ const locales = [
   ['zh-hant/', 'tw', 'zh-TW', /唔使畀分/, /淨係出銃嘅北家要畀分/],
   ['es/', 'en', 'en', /Nadie paga/, /Solo paga Norte/]
 ];
+const ruleChecks = {
+  'en/': {
+    doubleWind: /seat and round winds match.*2 faan/i,
+    honors: /exception.*tile guide.*three different winds.*each dragon/i
+  },
+  '': {
+    doubleWind: /门风和圈风相同.*两番/,
+    honors: /图鉴.*例外.*三张不同的风牌.*中、发、白/
+  },
+  'zh-hant/': {
+    doubleWind: /門風同圈風一樣.*兩番/,
+    honors: /圖鑑.*例外.*三張不同的風牌.*中、發、白/
+  },
+  'es/': {
+    doubleWind: /coinciden.*2 faan/i,
+    honors: /excepción.*guía.*tres vientos distintos.*tres dragones/i
+  }
+};
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
@@ -59,13 +77,50 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
     await page.locator('input[value=red]').press('ArrowLeft');
     await check('dots-discard', [2], noPay);
     assert.deepEqual(await page.locator('#payments tbody tr').evaluateAll(rows =>
-      rows.map(r => [...r.cells].map(td => Number(td.textContent)))),
+      rows.map(r => [...r.cells].map(td => Number(td.querySelector('.hk-amount').textContent)))),
       [[3,32,16,48], [4,64,32,96], [5,96,48,144], [6,128,64,192],
        [7,192,96,288], [8,256,128,384], [9,384,192,576], [10,512,256,768]]);
     await page.setViewportSize({width:320, height:730});
     await fits(page);
     await page.setViewportSize({width:1280, height:850});
     await fits(page);
+  });
+
+  test('The double-wind bonus is explicit in ' + lang, async t => {
+    const page = await open(t, prefix);
+    assert.match(await page.locator('#payments p').first().innerText(), ruleChecks[prefix].doubleWind);
+  });
+
+  test('Nanchang explains its exception before the general tile guide in ' + lang, async t => {
+    const page = await browser.newPage({baseURL});
+    t.after(() => page.close());
+    await page.goto('/rules/nanchang/' + prefix);
+    const link = page.locator('#basics a[href$="/mahjong-tiles/#dictionary"]');
+    assert.equal(await link.count(), 1);
+    assert.match(await link.evaluate(a => a.parentElement.previousElementSibling.textContent), ruleChecks[prefix].honors);
+  });
+
+  test('Enlarged payment amounts stay on one line in ' + lang, async t => {
+    const page = await open(t, prefix);
+    await page.addStyleTag({content:'html {font-size: 200%}'});
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width, height:844});
+      const amounts = page.locator('#payments .hk-amount:visible');
+      assert.equal(await amounts.count(), 32);
+      const table = page.getByRole('table');
+      const headings = await table.getByRole('columnheader').allTextContents();
+      assert.equal(headings.length, 4);
+      assert.equal(await table.getByRole('cell', {name:'128', exact:true}).count(), 2);
+      assert.deepEqual(await page.locator('#payments tbody tr:first-child .hk-cell-label:visible').allTextContents(), headings);
+      const wrapped = await amounts.evaluateAll(cells =>
+        cells.filter(cell => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getClientRects().length !== 1;
+        }).map(cell => cell.textContent));
+      assert.deepEqual(wrapped, [], 'Split numbers at ' + width + 'px');
+      await fits(page);
+    }
   });
 
   test('Reference sheet, full article print and no-script fallback in ' + lang, async t => {
@@ -76,20 +131,25 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
     const page = await open(t, prefix);
     await page.locator('input[value=red]').check();
     await page.evaluate(() => { window.print = () => { window.askedToPrint = true; }; });
-    await page.locator('.hk-print').click();
-    assert.ok(await page.evaluate(() => window.askedToPrint));
-    await page.emulateMedia({media:'print'});
-    assert.equal(await page.locator('.article section:visible').count(), 1);
-    assert.equal(await page.locator('.hk-controls:visible, .hk-print:visible').count(), 0);
-    assert.equal(await page.locator('.hk-case:visible').count(), 4);
-    assert.equal(await page.locator('.hk-tile:visible').count(), 13);
-    assert.equal(await page.locator('#payments tbody tr:visible').count(), 8);
-    const pdf = await page.pdf({format:'Letter', margin:{top:'.4in',bottom:'.4in',left:'.45in',right:'.45in'}});
-    assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 1);
-    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-    assert.ok(await page.locator('#walkthrough').isVisible());
-    assert.equal(await page.locator('.hk-case:visible').count(), 4);
-    await page.emulateMedia({media:'screen'});
+    for (const [format, edge] of [['Letter', '.4in'], ['Letter', '1in'], ['A4', '1in']]) {
+      await page.locator('.hk-print').click();
+      assert.ok(await page.evaluate(() => window.askedToPrint));
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator('.article section:visible').count(), 1);
+      assert.equal(await page.locator('.hk-controls:visible, .hk-print:visible, .hk-cell-label:visible').count(), 0);
+      assert.equal(await page.locator('.hk-case:visible').count(), 4);
+      assert.equal(await page.locator('.hk-tile:visible').count(), 13);
+      assert.equal(await page.locator('#payments tbody tr:visible').count(), 8);
+      assert.match(await page.locator('#payments p').first().innerText(), ruleChecks[prefix].doubleWind);
+      const margin = {top:edge, bottom:edge, left:edge, right:edge};
+      const pdf = await page.pdf({format, margin});
+      assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length, 1, format + ' ' + edge);
+      // PDF generation fires afterprint, restoring full-article printing.
+      assert.ok(await page.locator('#walkthrough').isVisible());
+      assert.equal(await page.locator('.hk-case:visible').count(), 4);
+      await page.emulateMedia({media:'screen'});
+    }
+
     assert.equal(await page.locator('.hk-case:visible').getAttribute('data-case'), 'red-discard');
   });
 
@@ -132,4 +192,25 @@ test('The selected choices stay visible at high contrast and large type', async 
   assert.deepEqual(await page.locator('.hk-controls input:checked + span').evaluateAll(els =>
     els.map(el => getComputedStyle(el).textDecorationLine)), ['underline','underline']);
   await fits(page);
+});
+
+test('Honor faces stay inside their tiles with a large minimum font', async t => {
+  const large = await chromium.launch({args:['--blink-settings=minimumFontSize=32']});
+  t.after(() => large.close());
+  const page = await large.newPage({baseURL, viewport:{width:320, height:844}});
+  for (const [prefix] of locales) {
+    await page.goto('/rules/hong-kong/' + prefix + '#examples');
+    await page.locator('[value=red]').check();
+    const tiles = page.locator('.hk-tile:visible');
+    assert.equal(await tiles.count(), 14);
+    const crossings = await tiles.evaluateAll(nodes => nodes.flatMap((tile, i) => {
+      const range = document.createRange();
+      range.selectNodeContents(tile);
+      const face = range.getBoundingClientRect();
+      const box = tile.getBoundingClientRect();
+      return face.width > 0 && face.left >= box.left - 1 && face.right <= box.right + 1 &&
+        face.top >= box.top - 1 && face.bottom <= box.bottom + 1 ? [] : [i];
+    }));
+    assert.deepEqual(crossings, [], prefix);
+  }
 });

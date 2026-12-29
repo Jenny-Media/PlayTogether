@@ -51,13 +51,10 @@
   width: var(--tile-width);
   aspect-ratio: .76;
   border-radius: 12%;
-  color: #17272e;
   background: linear-gradient(125deg, #fffdf5, #f2e5cb);
   box-shadow: 0 3px #beab88, 0 5px 0 #47755c, 0 7px 7px #08151088;
-  font: 800 calc(var(--tile-width) * .8)/1 var(--display);
 }
 .hk-tile svg { width: 77%; }
-.hk-rack > div:last-child .hk-set:last-child .hk-tile { color: #ae281f; }
 .hk-final { display: none; }
 .hk-picked { display: block; transform: translateY(-.4rem); }
 .hk-picked .hk-tile {
@@ -120,6 +117,8 @@
 }
 #payments th, #payments td { border-bottom: 1px solid var(--line); padding: .55rem .3rem; }
 #payments th { color: var(--brass); line-height: 1.35; }
+.hk-cell-label { display: none; }
+.hk-amount { white-space: nowrap; }
 #payments tbody tr:nth-child(odd) { background: var(--panel); }
 @container (max-width: 40rem) {
   .hk-controls:not([hidden]) { grid-template-columns: 1fr; }
@@ -127,6 +126,33 @@
 }
 @media (max-width: 33rem) {
   #payments thead { font-size: .87rem; }
+  #payments th, #payments td { padding-inline: .65vw; }
+}
+/* At large text sizes, pair each amount with its label instead of
+   squeezing four columns into a narrow screen. Keep the table for print. */
+@media screen {
+  #payments { container-type: inline-size; }
+}
+@container (max-width: 19rem) {
+  #payments thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #payments tbody tr { display: grid; padding: .6rem .4rem; border-bottom: 1px solid var(--line); }
+  #payments tbody :is(th, td) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .25rem 0;
+    border: none;
+    text-align: left;
+    line-height: 1.35;
+  }
+  .hk-cell-label { display: block; font-size: .9rem; }
 }
 @media (forced-colors: active) {
   .hk-tile { outline: 1px solid CanvasText; }
@@ -149,11 +175,13 @@
   .hk-print, #three-faan .hk-controls, .hk-final, .hk-sheet .article-header > :not(h1),
   .hk-sheet .article > :not(#examples) { display: none; }
   .article-wrap { width: 100%; padding: 0; max-width: none; }
-  .article-header, .article section { padding-block: .4rem; border: none; }
+  .hk-sheet { line-height: 1.25; }
+  .hk-sheet .hk-header { margin-bottom: .35rem; }
+  .article-header, .article section { padding-block: .3rem; border: none; }
   .article-header h1 { font-size: 1.7rem; margin-bottom: 0; }
   .article h2 { margin-bottom: .2rem; }
-  #three-faan p { line-height: 1.35; }
-  .hk-hand { background: none; padding: .85rem; container-type: normal; }
+  #three-faan p { line-height: 1.25; }
+  .hk-hand { background: none; padding: .7rem; container-type: normal; }
   .hk-hand h3 { font-size: 1.15rem; }
   .hk-rack { --tile-width: min(5vw, 2.35rem); margin: .6rem 0; }
   .hk-tile { border: 1px solid #666; box-shadow: none; }
@@ -162,5 +190,5 @@
   .hk-case strong { font-size: 1.05rem; }
   #payments { margin: .8rem 0 0; break-inside: avoid; }
   #payments table { margin: .45rem 0; }
-  #payments th, #payments td { padding: .2rem; }
+  #payments th, #payments td { padding: .16rem .2rem; }
 }
