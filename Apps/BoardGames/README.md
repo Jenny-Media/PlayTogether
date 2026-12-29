@@ -61,9 +61,12 @@ own position. Only moves and existing room messages travel between players.
   Position** brings it back within reach even when locked. If tracking is
   slow, the board waits for a level starting pose. A failed reset keeps the
   previous position. If the space cannot open, initial tracking fails or
-  the wearer closes the space, the game continues in its window.
-  **More → Free Board** retries presentation. Each player and spectator
-  can move their own copy without affecting other devices.
+  the wearer closes the space, a compact window offers **Resume Free Board**
+  or **Resume Watching**. Reopening keeps the match and spectator replay cursor.
+  Closing the space alone does not leave a nearby room. The game can advance
+  while the window is open. Return to Home from practice or use the room
+  controls for nearby play. Both orientation commands wait for placement.
+  Each player and spectator can move their own board independently.
 - The spatial board stays active at every text size. Results, connection
   problems, setup and move requests can add a scrollable panel alongside it.
   The round back and review buttons keep their own hit areas. The compact
@@ -111,20 +114,20 @@ recovery in both hosting directions.
 The six hinged display cases and reusable game models are authored in
 [Blender](Artwork/Casework/README.md). Home keeps a level desk and displays
 the selected case at an incline. The games share one freestanding board
-rig with four walnut grips, gold inlay and a finished underside. The window
-fallback retains its adjustable stand. SwiftUI draws the markings, move
-feedback and accessible targets over the same logical grid in either mode.
+rig with four walnut grips, gold inlay and a finished underside. The desk
+is only on Home. SwiftUI draws the markings, move feedback and accessible
+targets over the spatial board's logical grid.
 
 Kaya.png and Walnut.png supply wood grain on all three devices. On iPhone
 and iPad the overhead piece artwork comes from the same Blender models.
 Symbols, ranks, move markers and hit areas remain live. The headset alone
 loads the 3D case and piece models and the CaseIcons.png selector strip.
 
-Window boards use the visionOS drag projection in BoardKit.
-The local depth change recovers the component lost along the slope of
-a tilted board. Both preview and release use the corrected point. Verify
-long diagonal drags after a quarter turn, with both small and large boards.
-On a headset, check direct lift-off as well as indirect pinch gestures.
+On a headset, check direct lift-off and indirect pinch gestures after a
+quarter turn. Try selecting a pawn and pinching its head again to deselect it.
+Check the adjacent landing after flipping Army Chess and rotating Chinese
+Checkers. For a system Home check, press the Digital Crown mid-game and
+resume from the window. Repeat as a spectator while reviewing an earlier move.
 
 ## Play
 

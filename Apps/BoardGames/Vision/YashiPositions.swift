@@ -89,7 +89,7 @@ struct ChessBodyTargets: View {
 
     // Turning a free board can put *any* neighbor behind the king's crown.
     // Reserve a line to each other selectable center. At the starting pose
-    // a ray travels at most 2.25 cells horizontally per cell of height.
+    // a ray travels at most 1.8 cells horizontally per cell of height.
     // The widest hit disk has radius 0.35. Beyond three cells even the
     // lifted king cannot interfere. Always keep the square itself tappable.
     static func clearance(at point: ChessPoint, in game: ChessGame, destinations: Set<ChessPoint>) -> CGFloat {
@@ -105,22 +105,26 @@ struct ChessBodyTargets: View {
                 }
             }
         }
-        return nearest == 10 ? .infinity : (sqrt(CGFloat(nearest)) - 0.35) / 2.25
+        let radius = game.piece(at: point)?.kind == .pawn ? pawnRadius : 0.35
+        return nearest == 10 ? .infinity : (sqrt(CGFloat(nearest)) - radius - 0.02) / 1.8
     }
 
-    private var base: CGFloat { 0.01 + (selected ? YashiPiece.lift : 0) }
+    static let pawnRadius: CGFloat = 0.24
+    private var base: CGFloat { 0.01 + (selected ? YashiPiece.chessLift(piece.kind) : 0) }
     var targetHeight: CGFloat { min(height, max(0, clearance - base)) }
     var count: Int { Int(ceil(targetHeight / 0.23)) }
 
     func depth(_ index: Int) -> CGFloat {
-        let level = (CGFloat(index) + 0.5) / CGFloat(max(1, count))
+        // Place the top disk at the last safe height, not half a layer
+        // below it. Otherwise a look at the pawn can activate its landing.
+        let level = (CGFloat(index) + (targetHeight < height ? 1 : 0.5)) / CGFloat(max(1, count))
         return step * (base + targetHeight * level)
     }
 
     var body: some View {
         ZStack {
             ForEach(0..<count, id: \.self) { index in
-                let width = step * (piece.kind == .pawn ? 0.48 : index == 0 ? 0.70 : 0.56)
+                let width = step * (piece.kind == .pawn ? 2 * Self.pawnRadius : index == 0 ? 0.70 : 0.56)
                 Circle().fill(.white.opacity(0.015))
                     .frame(width: width, height: width)
                     .contentShape(.interaction, Circle())

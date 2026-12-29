@@ -199,51 +199,6 @@ import SwiftUI
     }
 }
 
-/// This is separate from the input surface, including when the board is magnified.
-struct YashiBowl: View {
-    let black: Bool
-    var goban = false
-    @Environment(\.physicalMetrics) private var metrics
-
-    var body: some View {
-        GeometryReader { frame in
-            let width = frame.size.width
-            ZStack {
-                Ellipse()
-                    .fill(.radialGradient(colors: [.black.opacity(0.87), .black.opacity(0.72),
-                                                   .black.opacity(0.32), .clear],
-                                          center: .center, startRadius: width * 0.12, endRadius: width * 0.65))
-                    .frame(width: width * 1.3, height: width * 1.3)
-                    .offset(x: width * 0.052, y: width * 0.056)
-                    .offset(z: 1.8)
-                RealityView { content in
-                    if goban, let kit = await YashiAtelier.go.value, let bowl = kit.bowl(black: black) {
-                        if let light = kit.light {
-                            let source = Entity()
-                            var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
-                            studio.inheritsRotation = false
-                            source.components.set(studio)
-                            content.add(source)
-                            bowl.components.set(EnvironmentLightingConfigurationComponent(environmentLightingWeight: 0.055))
-                            bowl.components.set(ImageBasedLightReceiverComponent(imageBasedLight: source))
-                        }
-                        content.add(bowl)
-                    } else {
-                        content.add(YashiCraft.bowl(black: black))
-                    }
-                    content.add(YashiCraft.windowLight())
-                } update: { content in
-                    let scale = Float(metrics.convert(width, to: .meters))
-                    content.entities.first(where: { $0 is ModelEntity })?.scale = .init(repeating: scale)
-                }
-            }
-            // Keep the larger penumbra from shifting the bowl's center.
-            .frame(width: width, height: width)
-        }
-        .accessibilityHidden(true).allowsHitTesting(false)
-    }
-}
-
 struct YashiContactShadows: View {
     let pieces: [YashiPiece]
     var body: some View {
@@ -371,30 +326,5 @@ struct YashiDesk: View {
                      unit: Float(metrics.convert(unit, to: .meters)))
         }
         .allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-
-/// A turned pedestal with a ball joint at the board pivot. The central
-/// mount clears the bottom of the board through every tilt and bearing.
-struct YashiStand: View {
-    let height: CGFloat
-    @Environment(\.physicalMetrics) private var metrics
-
-    var body: some View {
-        RealityView { content in
-            let timber = YashiCraft.finish(UIColor(red: 0.31, green: 0.15, blue: 0.075, alpha: 1), roughness: 0.45)
-            let brass = YashiCraft.finish(UIColor(red: 0.82, green: 0.58, blue: 0.27, alpha: 1),
-                                          roughness: 0.36, metal: true)
-            let post = YashiCraft.turned([(0,0), (0.43,0), (0.44,0.04), (0.40,0.085), (0.28,0.11),
-                                         (0.18,0.16), (0.13,0.28), (0.11,0.64), (0.086,0.82), (0,0.91)], sides: 36)
-            let stand = ModelEntity(mesh: post, materials: [timber])
-            let joint = ModelEntity(mesh: .generateSphere(radius: 0.105), materials: [brass])
-            joint.position.z = 0.91
-            stand.addChild(joint)
-            content.add(stand)
-        } update: { content in
-            content.entities.first?.scale = .init(repeating: Float(metrics.convert(height, to: .meters)))
-        }
-        .accessibilityHidden(true)
     }
 }

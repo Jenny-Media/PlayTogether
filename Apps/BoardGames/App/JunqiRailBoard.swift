@@ -54,7 +54,7 @@ struct JunqiRailBoard: View {
                     if cell.visible {
                         button(for: cell, grid: grid)
                             #if os(visionOS)
-                            .offset(z: freeBoardOverlay && cell.piece != nil ? grid.height * 0.21 : 0)
+                            .offset(z: freeBoardOverlay && cell.piece != nil ? grid.height * YashiPiece.tileHitHeight : 0)
                             #endif
                             .id(grid.rotation).id(grid.width).id(grid.height)
                     }

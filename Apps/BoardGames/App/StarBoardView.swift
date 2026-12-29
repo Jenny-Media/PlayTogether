@@ -368,9 +368,6 @@ struct StarSurface: View {
     let orientation: Int
     let game: StarGame
     let showsCampNumbers: Bool
-    #if os(visionOS)
-    @Environment(\.yashiBearing) private var bearing
-    #endif
 
     var body: some View {
         let step = grid.step
@@ -409,14 +406,7 @@ struct StarSurface: View {
                         let label = Text(verbatim: String(camp + 1))
                             .font(.system(size: step * 0.57, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
-                        #if os(visionOS)
-                        var number = context
-                        number.translateBy(x: center.x, y: center.y)
-                        number.rotate(by: .degrees(-bearing))
-                        number.draw(label, at: .zero)
-                        #else
                         context.draw(label, at: center)
-                        #endif
                     }
 
                     context.stroke(connections, with: .color(ink.opacity(0.43)), lineWidth: step * 0.037)

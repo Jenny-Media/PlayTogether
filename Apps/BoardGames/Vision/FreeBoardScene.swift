@@ -124,8 +124,10 @@ struct FreeBoardGeometry: Hashable {
         let p = head.columns.3
         let eye = SIMD3(p.x, p.y, p.z)
         let chess = geometry.title == .chess
-        var drop: Float = chess ? 0.39 : 0.34
-        let reach: Float = chess ? 0.61 : 0.63
+        // A slightly steeper sight line separates the chess heads from the
+        // squares behind them. Keep the bound in ChessBodyTargets in sync.
+        var drop: Float = chess ? 0.46 : 0.34
+        let reach: Float = chess ? 0.55 : 0.63
         var back = SIMD3(head.columns.2.x, 0, head.columns.2.z)
         if let controls {
             let delta = eye - controls
@@ -332,14 +334,15 @@ private struct FreeBoardView: View {
             #endif
             await rig.placeWhenReady(controls: { space.controlsPosition }) { await FreeBoardRig.trackedHead() }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
-            if !rig.root.isEnabled {
-                // No reliable world origin. Keep this match playable in its
-                // window and let the wearer retry from More when ready.
+            if rig.root.isEnabled {
+                space.didPosition(owner, request: request)
+            } else {
+                // Without a reliable origin, offer a retry in the match window.
                 space.leave(owner) { await dismiss() }
             }
         }
         .onChange(of: space.alignment) { _, request in
-            guard let request, visible, !space.locked, owner == space.owner else { return }
+            guard let request, visible, space.canAlign, owner == space.owner else { return }
             rig.placement.align(rig.root, to: request.direction, animated: !reduceMotion)
         }
         .onChange(of: visible && !space.locked) { _, movable in

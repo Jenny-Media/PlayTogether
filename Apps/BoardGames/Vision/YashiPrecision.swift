@@ -34,7 +34,6 @@ enum YashiFocus: Equatable {
 
 struct YashiPicker: View {
     @Binding var focus: YashiFocus
-    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         VStack(spacing: 6) {
@@ -44,7 +43,6 @@ struct YashiPicker: View {
                         let index = row * 3 + column
                         Button { focus = .detail(index) } label: {
                             Image(systemName: "plus.magnifyingglass").font(.title)
-                                .rotationEffect(.degrees(-bearing))
                                 .padding(12).background(.black.opacity(0.58), in: Circle())
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background(.black.opacity(0.075), in: .rect(cornerRadius: 14))
@@ -109,7 +107,6 @@ private struct YashiRegionView: View {
     let select: (BoardPoint) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.freeBoardOverlay) private var free
-    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         GeometryReader { proxy in
@@ -171,7 +168,6 @@ struct YashiRegionSurface: View {
     let region: YashiRegion
     let grid: BoardGrid
     let goban: Bool
-    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         if goban { GoWood() }
@@ -191,11 +187,9 @@ struct YashiRegionSurface: View {
                 let column = Text(verbatim: String(p.column + 1)).font(.system(size: step * 0.225)).foregroundStyle(ink)
                 var side = context
                 side.translateBy(x: step * 0.185, y: pos)
-                side.rotate(by: .degrees(-bearing))
                 side.draw(row, at: .zero)
                 var top = context
                 top.translateBy(x: pos, y: step * 0.185)
-                top.rotate(by: .degrees(-bearing))
                 top.draw(column, at: .zero)
                 // Lines continue to the edge on sides where the board continues.
                 lines.move(to: .init(x: region.column == 0 ? grid.inset : step * 0.33, y: pos))

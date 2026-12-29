@@ -109,9 +109,6 @@ struct BoardSpectator: View {
     @Environment(\.scenePhase) private var phase
     @State private var roundUI = RoundPresentation()
     @State private var review: Int?
-    #if os(visionOS)
-    @State private var tableView = YashiPose.spectator
-    #endif
 
     private var finished: Bool { session.snapshot?.phase == .finished }
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
@@ -128,7 +125,7 @@ struct BoardSpectator: View {
 
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
-        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView,
+        YashiTable(title: position.title, watching: true, backTitle: "房间", back: exit,
                    session: session, freeBoard: freeBoard) {
             board
         } header: {
@@ -164,6 +161,11 @@ struct BoardSpectator: View {
             Button(finished ? "回到终局" : "回到实时") { review = nil }
                 .buttonStyle(.borderedProminent).tint(Color.jade)
                 .disabled(review == nil).accessibilityIdentifier("watch-live")
+        } status: {
+            HStack {
+                watchState
+                Text(verbatim: "\(cursor) / \(position.moveCount)").monospacedDigit()
+            }
         }
         .environment(\.yashiCovered, covered || showRoster)
         .sheet(isPresented: $showRoster) {

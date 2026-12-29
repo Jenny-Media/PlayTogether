@@ -393,18 +393,20 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    private func projected(_ target: CGPoint, on geometry: FreeBoardGeometry, height: CGFloat,
+                           extraReach: Float = 0) -> CGPoint {
+        let rig = FreeBoardRig(geometry: geometry)
+        rig.place(head: matrix_identity_float4x4)
+        rig.root.position.z -= extraReach
+        let eye = rig.root.convert(position: .zero, from: rig.world)
+        let fraction = height * CGFloat(geometry.unit / (eye.z - geometry.playHeight))
+        let x = geometry.size.width / 2 + CGFloat(eye.x / geometry.unit)
+        let y = geometry.size.height / 2 - CGFloat(eye.y / geometry.unit)
+        return CGPoint(x: target.x + (x - target.x) * fraction, y: target.y + (y - target.y) * fraction)
+    }
+
+    @MainActor
     func testRaisedPiecesDoNotInterceptSightLinesToAdjacentLandings() {
-        // Trace from a landing on the wood towards the eye. Compute where
-        // the ray crosses the selected piece's button plane, in grid points.
-        func projected(_ target: CGPoint, on geometry: FreeBoardGeometry, height: CGFloat) -> CGPoint {
-            let rig = FreeBoardRig(geometry: geometry)
-            rig.place(head: matrix_identity_float4x4)
-            let eye = rig.root.convert(position: .zero, from: rig.world)
-            let fraction = height * CGFloat(geometry.unit / (eye.z - geometry.playHeight))
-            let x = geometry.size.width / 2 + CGFloat(eye.x / geometry.unit)
-            let y = geometry.size.height / 2 - CGFloat(eye.y / geometry.unit)
-            return CGPoint(x: target.x + (x - target.x) * fraction, y: target.y + (y - target.y) * fraction)
-        }
         let board = FreeBoardGeometry(title: .xiangqi, aspect: 9.6/10.6)
         let grid = BoardGrid(rows: 10, columns: 9, style: .intersections, size: board.size)
         let destination = grid.center(.init(row: 0, column: 3))
@@ -427,6 +429,98 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testFlippedJunqiTileClearsCampAndReturnSquare() {
+        let geometry = FreeBoardGeometry(title: .junqi, aspect: 0.76)
+        let ranks: [JunqiRank] = [
+            .mine, .flag, .army, .mine, .company, .division, .regiment, .mine, .platoon, .engineer,
+            .bomb, .commander, .brigade, .battalion, .engineer, .platoon, .bomb, .brigade, .division,
+            .company, .engineer, .regiment, .battalion, .company, .platoon
+        ]
+        func check(_ game: JunqiGame, _ from: Int, _ to: Int, extraReach: Float) {
+            let view = game.view(for: 0)
+            let display = JunqiDisplay(view: view, pick: JunqiPick(origin: from), canAct: true)
+            XCTAssertEqual(display.action(at: to), .play(.move(from: from, to: to)))
+            XCTAssertNil(display.pieces[to])
+            for flipped in [false, true] {
+                let grid = JunqiGrid(board: view.board, size: geometry.size,
+                                     rotation: view.board.displayRotation(viewer: 0, flipped: flipped))
+                let ray = projected(grid.center(to), on: geometry, height: grid.height * YashiPiece.tileHitHeight,
+                                    extraReach: extraReach)
+                XCTAssertEqual(grid.hitTest(ray), to)
+            }
+        }
+        for variant in [JunqiVariant.open, .hidden] {
+            var game = JunqiGame(variant: variant, startingSeat: 0)
+            for seat in 0...1 { XCTAssertTrue(game.play(.deploy(ranks), by: seat)) }
+            check(game, 41, 46, extraReach: 0.11)
+            XCTAssertTrue(game.play(.move(from: 53, to: 48), by: 0))
+            XCTAssertTrue(game.play(.move(from: 6, to: 11), by: 1))
+            check(game, 48, 53, extraReach: 0)
+        }
+    }
+
+    @MainActor
+    func testEveryStarRotationClearsOtherMarblesAfterTwoMoves() throws {
+        let geometry = FreeBoardGeometry(title: .star, aspect: 0.875)
+        var game = StarGame()
+        let start = try XCTUnwrap(StarPoint(q: -4, r: 5))
+        let neighbor = try XCTUnwrap(StarPoint(q: -3, r: 4))
+        let reply = try [XCTUnwrap(StarPoint(q: 4, r: -5)), XCTUnwrap(StarPoint(q: 3, r: -4))]
+        XCTAssertTrue(game.play(StarMove(path: [start, neighbor]), by: 0))
+        XCTAssertTrue(game.play(StarMove(path: reply), by: 1))
+        let source = try XCTUnwrap(StarPoint(q: -3, r: 5))
+        XCTAssertTrue(game.legalDestinations(after: [source]).contains(start))
+        let friendly = StarPoint.all.filter { game.piece(at: $0) == game.turn }
+        for rotation in 0..<6 {
+            let grid = StarBoard(size: geometry.size, clockwiseSteps: rotation)
+            for point in game.legalDestinations(after: [source]) {
+                let ray = projected(grid.center(point), on: geometry, height: grid.step * YashiPiece.marbleHitHeight)
+                for piece in friendly {
+                    let center = grid.center(piece)
+                    XCTAssertGreaterThan(hypot(ray.x - center.x, ray.y - center.y), grid.step / 2)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testSelectedPawnHeadAndLegalSquareRemainDistinct() throws {
+        let game = ChessGame()
+        let pawn = ChessPoint(row: 6, column: 4)
+        let landing = ChessPoint(row: 5, column: 4)
+        let destinations = Set(game.legalMoves(from: pawn).map(\.to))
+        XCTAssertTrue(destinations.contains(landing))
+        let clearance = ChessBodyTargets.clearance(at: pawn, in: game, destinations: destinations)
+        let targets = ChessBodyTargets(piece: try XCTUnwrap(game.piece(at: pawn)), step: 1,
+                                       selected: true, clearance: clearance)
+        let rig = FreeBoardRig(geometry: .init(title: .chess, aspect: 1))
+        let step = CGFloat(rig.geometry.width) / 8.64
+        let model = YashiPositions.chess(game, grid: BoardGrid(rows: 8, columns: 8, style: .squares,
+                                                               size: rig.geometry.field), selected: pawn, tabletop: true)
+        let selected = try XCTUnwrap(model.first(where: \.raised))
+        // Center of the authored pawn sphere, from casework.py. The play
+        // attachment sits just above the wood, whereas the model starts at zero.
+        let base = CGFloat(selected.position(in: .zero).z) / selected.size.height
+        let head = base + targets.height * 203.5 / 249.5 - CGFloat(rig.geometry.playHeight) / step
+        for controls: SIMD3<Float>? in [nil, SIMD3<Float>(0, -0.6, -1)] {
+            rig.place(head: matrix_identity_float4x4, controls: controls)
+            let height = CGFloat(-rig.root.position.y - rig.geometry.playHeight) / step
+            let reach = CGFloat(-rig.root.position.z) / step
+            for direction: CGFloat in [-1, 1] {
+                let distance = hypot(0.5, reach + direction * 2.5)
+                let interceptsHead = (0..<targets.count).contains { i in
+                    abs(head - targets.depth(i)) * distance / (height - head) < ChessBodyTargets.pawnRadius
+                }
+                XCTAssertTrue(interceptsHead)
+                let landingDistance = hypot(0.5, reach + direction * 1.5)
+                for i in 0..<targets.count {
+                    XCTAssertLessThan(targets.depth(i) * landingDistance / height + ChessBodyTargets.pawnRadius, 1)
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testFreeChessBodiesTrackSculptureHeightsAndSelection() async throws {
         let rig = FreeBoardRig(geometry: .init(title: .chess, aspect: 1))
         rig.place(head: matrix_identity_float4x4)
@@ -442,7 +536,7 @@ final class YashiTests: XCTestCase {
             let profile = ChessBodyTargets(piece: piece, step: 1, selected: false)
             XCTAssertEqual(profile.height, height, accuracy: 0.001)
             let lifted = ChessBodyTargets(piece: piece, step: 1, selected: true)
-            XCTAssertEqual(lifted.depth(1) - profile.depth(1), YashiPiece.lift, accuracy: 0.001)
+            XCTAssertEqual(lifted.depth(1) - profile.depth(1), YashiPiece.chessLift(piece.kind), accuracy: 0.001)
             XCTAssertGreaterThan(profile.depth(0), 0)
             XCTAssertLessThan(profile.depth(profile.count-1), height + 0.01)
             XCTAssertLessThan(height / CGFloat(profile.count), 0.24)
@@ -456,11 +550,11 @@ final class YashiTests: XCTestCase {
         let step = CGFloat(rig.geometry.width) / 8.64
         let reach = abs(CGFloat(rig.root.position.z)) + 3.5 * sqrt(CGFloat(2)) * step
         let drop = abs(CGFloat(rig.root.position.y)) - CGFloat(rig.geometry.playHeight)
-        XCTAssertLessThan(reach / drop, 2.25)
+        XCTAssertLessThan(reach / drop, 1.8)
         let game = ChessGame()
         for row in [6, 7] {
             let limit = ChessBodyTargets.clearance(at: .init(row: row, column: 4), in: game, destinations: [])
-            XCTAssertLessThan(limit, 0.3, "Both the king and its pawn must leave the other selectable")
+            XCTAssertLessThan(limit, 0.43, "Both the king and its pawn must leave the other selectable")
         }
         let source = ChessPoint(row: 3, column: 4)
         for (dr, dc) in [(-1, 0), (0, 1), (1, 1), (0, -2), (-2, 1), (-3, 0)] {
@@ -490,7 +584,7 @@ final class YashiTests: XCTestCase {
             XCTAssertEqual(samples, 2)
             XCTAssertEqual(rig.root.position.x, eye.x, accuracy: 0.001)
             XCTAssertLessThan(rig.root.position.y, eye.y - 0.1)
-            XCTAssertEqual(rig.root.position.z, eye.z - (title == .chess ? 0.61 : 0.63), accuracy: 0.001)
+            XCTAssertEqual(rig.root.position.z, eye.z - (title == .chess ? 0.55 : 0.63), accuracy: 0.001)
             // Reset to the moved controls without adopting window pitch.
             rig.place(head: head.matrix, controls: eye + SIMD3(-1, -0.25, -1))
             let delta = rig.root.position - eye
@@ -549,6 +643,37 @@ final class YashiTests: XCTestCase {
         XCTAssertFalse(rig.root.components.has(ManipulationComponent.self))
         rig.lock(false)
         XCTAssertTrue(rig.root.components.has(ManipulationComponent.self))
+    }
+
+    @MainActor
+    func testAlignmentWaitsForPlacementAndRejectsStaleReadiness() async {
+        let space = FreeBoardSpace()
+        let id = UUID()
+        let view = FreeBoardFrame(inputs: .init(position: BoardTitle.chess.newRound().view(for: 0)),
+                                  surface: AnyView(EmptyView()))
+        await space.present(id, board: view, locale: .current, covered: false) { true } dismiss: { XCTFail() }
+        XCTAssertFalse(space.canAlign)
+        space.didPosition(UUID(), request: space.reset)
+        XCTAssertFalse(space.canAlign)
+        space.didPosition(id, request: space.reset)
+        XCTAssertTrue(space.canAlign)
+        let first = space.reset
+        space.resetPosition()
+        space.didPosition(id, request: first)
+        XCTAssertFalse(space.canAlign)
+        space.didPosition(id, request: space.reset)
+        XCTAssertTrue(space.canAlign)
+        space.locked = true
+        XCTAssertFalse(space.canAlign)
+        space.didClose(id)
+        let retry = UUID()
+        await space.present(retry, board: view, locale: .current, covered: false) { true } dismiss: { XCTFail() }
+        space.didPosition(id, request: space.reset)
+        space.didClose(id)
+        XCTAssertEqual(space.owner, retry)
+        XCTAssertFalse(space.canAlign)
+        space.didPosition(retry, request: space.reset)
+        XCTAssertTrue(space.canAlign)
     }
 
     @MainActor
@@ -654,52 +779,15 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testUndersideMeetsTableForEveryGame() async {
-        let variants: [(BoardTitle, CGFloat, YashiOutline?)] = [
-            (.go, 1, nil), (.gomoku, 1, nil), (.chess, 1, nil), (.xiangqi, 9.6 / 10.6, nil),
-            (.star, 0.875, .star), (.junqi, 1, .cross), (.junqi, 0.76, nil)
-        ]
-        for (title, aspect, outline) in variants {
+    func testFreeBoardUndersideClearsThePlayingSurface() async {
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
             let layer = await YashiModelLayer.atelierLayer(goban: title == .go)
-            let layout = YashiLayout(size, pose: .spectator, title: title, aspect: aspect, covered: false)
-            let margin = title == .chess ? layout.span * 0.32 / 8.64 : 0
-            let interior = CGSize(width: layout.span * aspect - 2 * margin, height: layout.span - 2 * margin)
-            layer.display([], in: interior, margin: margin, outline: outline)
-            let bottom = layer.visualBounds(relativeTo: layer).min.z
-            XCTAssertEqual(bottom, -Float(layout.inset), accuracy: 0.01, title.rawValue)
-        }
-    }
-
-    @MainActor
-    func testGobanRestsOnFeetAndClearsBowls() {
-        for size in [CGSize(width: 780, height: 490), CGSize(width: 1510, height: 904)] {
-            for inclination in [0.0, 1, 12, 30, 43, 45] {
-                for bearing in -180...180 {
-                    let pose = YashiPose(yaw: Double(bearing), zoom: 1, goInclination: inclination)
-                    let layout = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: false)
-                    let yaw = pose.yaw * .pi / 180
-                    let tip = inclination * .pi / 180
-                    let radius = (abs(cos(yaw)) + abs(sin(yaw))) * layout.span / 2
-                    let foot = radius * 0.85 + layout.span * 0.04
-                    XCTAssertEqual(layout.angle, YashiPose.desktopPitch - inclination, accuracy: 0.001)
-                    XCTAssertEqual(layout.distance + layout.supportHeight, layout.extent * 0.365, accuracy: 0.001)
-                    XCTAssertGreaterThanOrEqual(layout.supportHeight + 0.001, foot * sin(tip))
-                    if inclination == 0 { XCTAssertEqual(layout.supportHeight, 0, accuracy: 0.001) }
-                    // The corner cell extends from the rim to 1.3 grid steps.
-                    let far = radius * (1 - 1.3 / 19.6)
-                    let pitch = layout.angle * .pi / 180
-                    let centerDepth = layout.lift + layout.inset * cos(pitch)
-                    XCTAssertGreaterThan(centerDepth - far * sin(pitch), 0)
-                    XCTAssertLessThan(centerDepth + far * sin(pitch), layout.controlDepth)
-                    let nearEdge = layout.distance + radius * cos(pitch) - layout.inset * sin(pitch)
-                    let toolTop = size.height / 2 + 51 + layout.toolOffset - 43
-                    XCTAssertLessThan(nearEdge, toolTop)
-                    XCTAssertLessThan(radius, layout.bowlX - layout.bowlWidth / 2)
-                    XCTAssertLessThan(layout.bowlX + layout.bowlWidth / 2, layout.deskWidth / 2)
-                    XCTAssertLessThan(radius + abs(layout.deskCenter), layout.deskDepth / 2)
-                    XCTAssertGreaterThan(layout.controlDepth, layout.lift + layout.deskDepth / 2 + layout.deskCenter)
-                }
-            }
+            layer.display([], in: geometry.field, margin: geometry.margin,
+                          outline: title == .star ? .star : nil)
+            let bottom = layer.visualBounds(relativeTo: layer).min.z * geometry.unit
+            XCTAssertLessThanOrEqual(bottom, -geometry.depth + 0.0001, title.rawValue)
+            XCTAssertGreaterThan(bottom, -geometry.back, title.rawValue)
         }
     }
 
@@ -724,58 +812,6 @@ final class YashiTests: XCTestCase {
                     ($0 as? PhysicallyBasedMaterial)?.baseColor.texture != nil
                 } == true)
             }
-        }
-    }
-
-    @MainActor
-    func testTableBoundsAtAllBearings() {
-        for size in [CGSize(width: 780, height: 490), CGSize(width: 1510, height: 904)] {
-            for degrees in 27...51 {
-                let pitch = Double(degrees)
-                for bearing in -180...180 {
-                    let pose = YashiPose(pitch: pitch, yaw: Double(bearing), zoom: 1)
-                    let layout = YashiLayout(size, pose: pose, title: .gomoku, aspect: 1, covered: false)
-                    let theta = pose.yaw * .pi / 180
-                    let x = layout.bowlX, y = layout.bowlY, r = layout.bowlWidth * 0.5
-                    let half = layout.span * 0.5
-                    // Transform either bowl into board space and find the nearest edge or corner.
-                    let dx = max(0, abs(x * cos(theta) + y * sin(theta)) - half)
-                    let dy = max(0, abs(y * cos(theta) - x * sin(theta)) - half)
-                    XCTAssertGreaterThan(hypot(dx, dy), r)
-                    XCTAssertGreaterThan(layout.controlDepth, layout.lift + layout.deskDepth / 2 + layout.deskCenter)
-                    XCTAssertLessThan(x + r, layout.deskWidth * 0.5)
-                    XCTAssertLessThan(y + r + abs(layout.deskCenter), layout.deskDepth * 0.5)
-                    let radius = half * (abs(sin(theta)) + abs(cos(theta)))
-                    let footprint = radius * sin(pitch * .pi / 180)
-                    XCTAssertLessThan(footprint + abs(layout.deskCenter), layout.deskDepth * 0.5)
-                    XCTAssertLessThan(radius * cos(pitch * .pi / 180), layout.extent * 0.397)
-                    XCTAssertLessThan(radius * cos(pitch * .pi / 180), layout.supportHeight)
-                    XCTAssertLessThanOrEqual(layout.deskWidth, size.width)
-                    var small = pose
-                    small.zoom = 0.75
-                    let smaller = YashiLayout(size, pose: small, title: .gomoku, aspect: 1, covered: false)
-                    XCTAssertGreaterThan(layout.span, smaller.span)
-                    XCTAssertEqual(smaller.bowlX, x)
-                    XCTAssertEqual(smaller.deskWidth, layout.deskWidth)
-                }
-            }
-        }
-    }
-
-    @MainActor
-    func testTableViewResetsAndHidesDecorationsBehindModal() {
-        var pose = YashiPose.spectator
-        for _ in 0..<4 { pose.turn() }
-        XCTAssertEqual(pose, .spectator)
-        let covered = YashiLayout(size, pose: pose, title: .go, aspect: 1, covered: true)
-        XCTAssertEqual(covered.turn, 0)
-        XCTAssertEqual(covered.angle, 0)
-        XCTAssertFalse(covered.bowls)
-        for title in [BoardTitle.go, .gomoku, .junqi, .star, .chess, .xiangqi] {
-            let layout = YashiLayout(size, pose: pose, title: title, aspect: 1, covered: false)
-            XCTAssertEqual(layout.bowls, title == .go || title == .gomoku)
-            XCTAssertEqual(layout.turn, pose.yaw)
-            XCTAssertEqual(layout.angle, title == .go ? YashiPose.desktopPitch : title == .chess ? 37 : pose.pitch)
         }
     }
 

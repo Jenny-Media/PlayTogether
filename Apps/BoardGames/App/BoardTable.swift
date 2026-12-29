@@ -55,7 +55,6 @@ struct BoardTable: View {
     @State private var roundUI = RoundPresentation()
     #if os(visionOS)
     @State private var showingRecord = false
-    @State private var tableView = YashiPose()
     #endif
     @State private var roomDetails = false
     @State private var chooseNext = false
@@ -1032,18 +1031,22 @@ private extension BoardTable {
                         revision: online ? playRevision : nil)
     }
 
+    func leaveSpatialBoard() {
+        cancelMove()
+        if unified { roomDetails = true }
+        else if mode == .computer || (!online && position.moveCount == 0) { exit() }
+        else { prompt = .leave }
+    }
+
     var spatialPlay: some View {
-        YashiTable(title: title, watching: false, aspect: aspect, pose: $tableView,
+        YashiTable(title: title, watching: false,
+                   backTitle: unified ? "房间" : mode == .computer ? "返回首页" : "返回",
+                   back: leaveSpatialBoard,
                    session: online ? nearby : nil, freeBoard: freeBoard) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
-                Button {
-                    cancelMove()
-                    if unified { roomDetails = true }
-                    else if mode == .computer || (!online && position.moveCount == 0) { exit() }
-                    else { prompt = .leave }
-                } label: {
+                Button(action: leaveSpatialBoard) {
                     Label(unified ? "房间" : "返回", systemImage: unified ? "person.3" : "chevron.left")
                         .labelStyle(.iconOnly)
                 }
@@ -1134,6 +1137,14 @@ private extension BoardTable {
                 Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("yashi-more")
+        } status: {
+            if finished { Text("终局", tableName: "Yashi") }
+            else if online && nearby.snapshot?.phase == .paused { Text("棋局暂停", tableName: "Yashi") }
+            else if !connected { Text("连接中断", tableName: "Yashi") }
+            else if deploying { Text("请布阵") }
+            else if computerTurn { Text("电脑思考中…") }
+            else if online && nearby.pendingAction { Text("正在确认落子…") }
+            else { Text(canPlay ? "轮到你了" : "等待对方落子") }
         }
         .onChange(of: selection.origin) { if title == .xiangqi { clearReplacedPreview() } }
         .environment(\.yashiCovered, covered || history != nil || roomDetails || prompt != nil || chooseNext ||

@@ -45,50 +45,6 @@
         }
       }
     },
-    "棋盘倾角": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "棋盤傾角"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Board tilt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inclinación del tablero"
-          }
-        }
-      }
-    },
-    "重置视角": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重置視角"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset view"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restablecer vista"
-          }
-        }
-      }
-    },
     "保留并离开": {
       "localizations": {
         "zh-Hant": {
@@ -155,28 +111,6 @@
         }
       }
     },
-    "查看棋盘": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看棋盤"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspect Board"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Examinar tablero"
-          }
-        }
-      }
-    },
     "返回对弈": {
       "localizations": {
         "zh-Hant": {
@@ -195,28 +129,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volver al juego"
-          }
-        }
-      }
-    },
-    "旋转棋盘": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "旋轉棋盤"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rotate Board"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Girar tablero"
           }
         }
       }
@@ -441,28 +353,6 @@
         }
       }
     },
-    "自由棋盘": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自由棋盤"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Free Board"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tablero libre"
-          }
-        }
-      }
-    },
     "重置位置": {
       "localizations": {
         "zh-Hant": {
@@ -613,6 +503,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alineación inteligente"
+          }
+        }
+      }
+    },
+    "继续自由棋盘": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續自由棋盤"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Free Board"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar tablero libre"
+          }
+        }
+      }
+    },
+    "继续观战": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續觀戰"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume Watching"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir viendo la partida"
           }
         }
       }

@@ -23,7 +23,22 @@ import XiangqiCore
     var automaticAlignment: Bool {
         UserDefaults.standard.object(forKey: BoardPlacement.key) as? Bool ?? true
     }
-    var reset = 0
+    private(set) var positioned = false
+    private(set) var reset = 0
+    var canAlign: Bool { opened && positioned && !locked }
+
+    func resetPosition() {
+        positioned = false
+        reset += 1
+    }
+
+    // The space can open before its first tracked pose. A late completion
+    // from the last game or reset must never enable the new board's controls.
+    func didPosition(_ id: UUID, request: Int) {
+        guard owner == id, reset == request else { return }
+        positioned = true
+    }
+
     // Owned by the presenting window. Sample only when opening or resetting.
     @ObservationIgnored private weak var controlsOrigin: Entity?
 
@@ -75,6 +90,7 @@ import XiangqiCore
         alignment = nil
         board = nil
         opened = false
+        positioned = false
     }
 }
 
@@ -118,10 +134,10 @@ private struct BoardInputs: Equatable {
     let mode: BoardMoveMode
 }
 
-struct FreeBoardHost<Controls: View, Fallback: View>: View {
+struct FreeBoardHost<Controls: View, Resume: View>: View {
     let board: FreeBoardFrame
     @ViewBuilder var controls: () -> Controls
-    @ViewBuilder var fallback: () -> Fallback
+    @ViewBuilder var resume: (@escaping () -> Void) -> Resume
     @Environment(FreeBoardSpace.self) private var space
     @Environment(\.openImmersiveSpace) private var open
     @Environment(\.dismissImmersiveSpace) private var dismiss
@@ -132,6 +148,10 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
     @State private var id = UUID()
     @State private var attempted = false
     @State private var hint = true
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
+        ProcessInfo.processInfo.arguments.contains("--deny-first-space")
+    #endif
     @State private var controlsOrigin = Entity()
 
     private var inputs: BoardInputs {
@@ -172,18 +192,37 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
                             }
                         }
                     }
+                    #if DEBUG && targetEnvironment(simulator)
+                    .overlay(alignment: .top) {
+                        // The simulator cannot press the physical Crown. Keep this
+                        // fixture clear of the board even in an angled capture.
+                        if BoardAccess.isolatedHostFixture, space.opened,
+                           ProcessInfo.processInfo.arguments.contains("--test-dismiss-space") {
+                            Button("Dismiss test space") { Task { await dismiss() } }
+                                .accessibilityIdentifier("free-test-dismiss")
+                                .disabled(!space.positioned)
+                        }
+                    }
+                    #endif
                     .environment(\.freeBoardOwner, id)
             } else {
-                // Another space may be open, or the wearer used the Crown.
-                // Keep the same live game playable without reopening in a loop.
-                fallback()
+                // Dismissing the space leaves the window in charge of the
+                // same match. Only a deliberate action re-enters immersion.
+                resume {
+                    guard !space.busy, space.owner == nil else { return }
+                    // The previous RealityView may still own its anchor while
+                    // the system tears it down. Give the new scene its own.
+                    controlsOrigin = Entity()
+                    id = UUID()
+                    attempted = false
+                }
             }
         }
         .task(id: shouldPresent) {
             guard shouldPresent, !Task.isCancelled else { return }
             defer { attempted = true }
             #if DEBUG && targetEnvironment(simulator)
-            if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--window-board") { return }
+            if simulateDenial { simulateDenial = false; return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
                                 controlsOrigin: controlsOrigin) {
@@ -197,19 +236,13 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
             space.update(id, board: board, locale: locale, covered: inputs.covered)
         }
         .onDisappear { space.leave(id) { await dismiss() } }
-        .environment(\.freeBoardAttempted, $attempted)
     }
-}
-
-extension EnvironmentValues {
-    @Entry var freeBoardAttempted: Binding<Bool>?
 }
 
 struct FreeBoardCommands: View {
     @AppStorage(BoardPlacement.key) private var automaticAlignment = true
     @Environment(FreeBoardSpace.self) private var space
     @Environment(\.freeBoardOwner) private var id
-    @Environment(\.freeBoardAttempted) private var attempted
 
     var body: some View {
         if let id, space.owner == id {
@@ -217,13 +250,13 @@ struct FreeBoardCommands: View {
                 Label { Text("水平放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle") }
             }
             .accessibilityIdentifier("free-horizontal")
-            .disabled(space.locked || !space.opened)
+            .disabled(!space.canAlign)
             Button { space.alignment = .init(direction: .vertical) } label: {
                 Label { Text("竖直放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle.portrait") }
             }
             .accessibilityIdentifier("free-vertical")
-            .disabled(space.locked || !space.opened)
-            Button { space.reset += 1 } label: {
+            .disabled(!space.canAlign)
+            Button { space.resetPosition() } label: {
                 Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
             }
             .accessibilityIdentifier("free-reset")
@@ -238,12 +271,6 @@ struct FreeBoardCommands: View {
                 Label { Text("智能对齐", tableName: "Yashi") } icon: { Image(systemName: "level") }
             }
             .accessibilityIdentifier("free-alignment")
-        } else if let attempted {
-            Button { attempted.wrappedValue = false } label: {
-                Label { Text("自由棋盘", tableName: "Yashi") } icon: { Image(systemName: "move.3d") }
-            }
-            .disabled(space.busy || space.owner != nil)
-            .accessibilityIdentifier("free-retry")
         }
     }
 }

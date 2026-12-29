@@ -39,7 +39,10 @@ struct YashiPiece: Equatable {
     // Keep the ray to a neighboring landing clear, even when the artwork
     // rises on selection. These are interaction depths, in grid steps.
     static let diskHitHeight: CGFloat = 0.16
-    static let marbleHitHeight: CGFloat = 0.30
+    static let marbleHitHeight: CGFloat = 0.15
+    static let tileHitHeight: CGFloat = 0.15
+    // A lifted pawn can hide the very next square at table height.
+    static func chessLift(_ kind: ChessKind) -> CGFloat { kind == .pawn ? 0.01 : lift }
     static let chessDepth: CGFloat = 0.72
     var tabletop = false
 
@@ -50,8 +53,11 @@ struct YashiPiece: Equatable {
     }
 
     func position(in size: CGSize) -> SIMD3<Float> {
-        [Float(center.x - size.width / 2), Float(size.height / 2 - center.y),
-         Float(self.size.height * (0.01 + (raised ? Self.lift : 0)))]
+        let lift: CGFloat
+        if tabletop, case .chess(let piece) = kind { lift = Self.chessLift(piece.kind) }
+        else { lift = Self.lift }
+        return [Float(center.x - size.width / 2), Float(size.height / 2 - center.y),
+                Float(self.size.height * (0.01 + (raised ? lift : 0)))]
     }
 }
 
@@ -423,7 +429,7 @@ struct YashiRelief: View {
         if kit?.goban == true {
             slab?.scale = SIMD3(repeating: Float(size.width))
             // Leave a thin separation between the solid wood and the live grid.
-            slab?.position.z = -Float(YashiLayout.gridSeparation)
+            slab?.position.z = -0.5
         } else {
             slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
                           Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]

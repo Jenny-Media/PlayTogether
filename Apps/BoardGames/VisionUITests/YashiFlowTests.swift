@@ -9,7 +9,8 @@ import XCTest
     }
 
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
-                        window: Bool = false, confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
+                        denySpace: Bool = false, canDismiss: Bool = false,
+                        confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
@@ -25,7 +26,8 @@ import XCTest
             app.launchArguments += ["-board.moveMode.test." + key, "confirm"]
         }
         if let scene { app.launchEnvironment["YASHI_SCENE"] = scene }
-        if window { app.launchArguments.append("--window-board") }
+        if denySpace { app.launchArguments.append("--deny-first-space") }
+        if canDismiss { app.launchArguments.append("--test-dismiss-space") }
         if compact { app.launchArguments.append("--compact") }
         if largestText { app.launchArguments.append("--largest-text") }
         app.launch()
@@ -190,40 +192,40 @@ import XCTest
         XCTAssertFalse(app.buttons["free-retry"].exists)
     }
 
-    func testWindowXiangqiCanAdjustAndReset() {
-        let app = launch("xiangqi", window: true)
-        tap("yashi-inspect", in: app)
-        tap("yashi-rotate", in: app)
-        tap("yashi-reset", in: app)
-        tap("yashi-inspect", in: app)
-        tap("xq-point-6-4", in: app)
-        XCTAssertTrue(app.buttons["xq-point-5-4"].isEnabled)
+    private func checkResume(_ app: XCUIApplication, watching: Bool = false) {
+        let resume = app.buttons["free-retry"]
+        XCTAssertTrue(resume.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        XCTAssertEqual(resume.label, watching ? "继续观战" : "继续自由棋盘")
+        XCTAssertTrue(app.buttons[watching ? "watch-back" : "match-leave"].isHittable)
+        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        XCTAssertFalse(app.otherElements["yashi-board"].exists)
+        XCTAssertFalse(app.buttons["yashi-inspect"].exists)
+        XCTAssertFalse(app.sliders.firstMatch.exists)
     }
 
-    func testWindowFallbackHomeGameAndFirstMove() {
-        let app = launch(window: true)
-        tap("choose-gomoku", in: app)
-        tap("board-practice", in: app)
-        tap("setup-start", in: app)
-        for id in ["point-7-7", "point-3-4", "point-12-10"] {
-            let point = app.buttons[id]
-            XCTAssertTrue(point.waitForExistence(timeout: 10))
-            XCTAssertTrue(point.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-            point.tap()
-            XCTAssertTrue(point.wait(for: \.isEnabled, toEqual: false, timeout: 3), id)
+    func testSpaceDenialOffersResumeAndReturnsToHome() {
+        let app = launch(compact: true, largestText: true, denySpace: true)
+        for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+        checkResume(app)
+        XCTAssertFalse(app.buttons["point-7-7"].exists)
+        tap("match-leave", in: app)
+        XCTAssertTrue(app.buttons["board-practice"].waitForExistence(timeout: 8))
+    }
+
+    func testXiangqiResumesAfterDenialAndSpaceDismissal() {
+        // Board attachments can be absent from XCUI even when visible.
+        // Check placement, the actual side to move and history on both opens.
+        let app = launch("xiangqiResume", denySpace: true, canDismiss: true)
+        for attempt in 0...1 {
+            checkResume(app)
+            tap("free-retry", in: app)
+            let dismiss = app.buttons["free-test-dismiss"]
+            XCTAssertTrue(dismiss.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            XCTAssertEqual(app.staticTexts["xiangqi-turn"].label, "黑方走棋")
+            XCTAssertTrue(app.buttons["review-board"].isEnabled)
+            XCTAssertFalse(app.buttons["free-retry"].exists)
+            if attempt == 0 { dismiss.tap() }
         }
-        XCTAssertTrue(app.buttons["review-board"].isEnabled)
-        tap("yashi-inspect", in: app)
-        tap("yashi-reset", in: app)
-        tap("yashi-size", in: app)
-        tap("yashi-angle", in: app)
-        XCTAssertEqual(app.buttons["yashi-angle"].value as? String, "32°")
-        tap("yashi-rotate", in: app)
-        XCTAssertFalse(app.buttons["point-5-5"].isEnabled)
-        tap("yashi-reset", in: app)
-        tap("yashi-inspect", in: app)
-        tap("point-5-5", in: app)
-        XCTAssertTrue(app.buttons["point-5-5"].wait(for: \.isEnabled, toEqual: false, timeout: 3))
     }
 
     private func standUpright(_ app: XCUIApplication, point: String) {
@@ -515,108 +517,24 @@ import XCTest
         XCTAssertEqual(neighbor.value as? String, adjacentValue)
     }
 
-    func testWindowFallbackAdjustedGoBoardKeepsItsPositionAndTargets() {
-        let app = launch("dense", window: true)
-        let a = app.buttons["go-point-1-17"]
-        let neighbour = app.buttons["go-point-1-16"]
-        let corner = app.buttons["go-point-0-0"]
-        let opposite = app.buttons["go-point-0-18"]
-        XCTAssertTrue(a.waitForExistence(timeout: 10))
-        let start = a.frame
-        tap("yashi-inspect", in: app)
-        XCTAssertFalse(a.isEnabled)
-        tap("yashi-size", in: app)
-        tap("yashi-angle", in: app)
-        tap("yashi-rotate", in: app)
-        tap("yashi-inspect", in: app)
-        XCTAssertTrue(a.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        let adjusted = a.frame
-        XCTAssertNotEqual(start, adjusted)
-        XCTAssertGreaterThan(abs(corner.frame.midY - opposite.frame.midY), abs(corner.frame.midX - opposite.frame.midX))
-        XCTAssertTrue(a.isHittable)
-        a.tap()
-        XCTAssertTrue(a.wait(for: \.isEnabled, toEqual: false, timeout: 5))
-        XCTAssertTrue(neighbour.isEnabled)
-        tap("yashi-focus", in: app)
-        tap("sector-2", in: app)
-        tap("precision-1-18", in: app)
-        XCTAssertTrue(app.buttons["go-point-1-18"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["go-point-1-18"].isEnabled)
-        XCTAssertTrue(neighbour.isEnabled)
+    func testGoResumesWithTheSameStonesAndScoringControls() {
+        let app = launch("dense", canDismiss: true)
+        let stone = app.buttons["go-point-1-17"]
+        tap("go-point-1-17", in: app)
+        XCTAssertTrue(stone.wait(for: \.isEnabled, toEqual: false, timeout: 5))
         tap("go-pass", in: app)
         tap("go-pass", in: app)
         XCTAssertTrue(app.buttons["go-accept"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["yashi-inspect"].exists)
-        XCTAssertEqual(a.frame.midX, adjusted.midX, accuracy: 2)
-        XCTAssertEqual(a.frame.midY, adjusted.midY, accuracy: 2)
-        let adjacent = app.buttons["go-point-1-18"]
-        for stone in [a, adjacent] {
-            XCTAssertTrue(stone.isEnabled)
-            stone.tap()
-            XCTAssertTrue(stone.wait(for: \.isSelected, toEqual: true, timeout: 3))
-            XCTAssertFalse(neighbour.isEnabled)
-            stone.tap()
-            XCTAssertTrue(stone.wait(for: \.isSelected, toEqual: false, timeout: 3))
-        }
+        tap("free-test-dismiss", in: app)
+        checkResume(app)
+        tap("free-retry", in: app)
+        XCTAssertTrue(app.buttons["go-accept"].waitForExistence(timeout: 8))
+        tap("go-point-1-17", in: app)
+        XCTAssertTrue(stone.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["go-point-1-16"].isEnabled)
         tap("go-resume", in: app)
         XCTAssertTrue(app.buttons["go-pass"].waitForExistence(timeout: 5))
-        XCTAssertEqual(a.frame.midX, adjusted.midX, accuracy: 2)
-        XCTAssertEqual(a.frame.midY, adjusted.midY, accuracy: 2)
-        XCTAssertFalse(a.isEnabled)
-        XCTAssertTrue(neighbour.isEnabled)
-    }
-
-    func testWindowFallbackSlidersAndAdjustedGoDrag() {
-        let app = launch("dense", window: true)
-        let origin = app.buttons["go-point-17-17"]
-        let target = app.buttons["go-point-8-8"]
-        XCTAssertTrue(origin.waitForExistence(timeout: 15))
-        tap("move-mode", in: app)
-        XCTAssertTrue(app.buttons["move-mode-confirm"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any)["board-loupe"].exists)
-        tap("move-mode-confirm", in: app)
-        tap("yashi-inspect", in: app)
-        tap("yashi-angle", in: app)
-        tap("yashi-rotate", in: app)
-        tap("yashi-inspect", in: app)
-        XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        origin.press(forDuration: 0.45, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.4)
-        XCTAssertTrue(target.wait(for: \.isSelected, toEqual: true, timeout: 5))
-        XCTAssertFalse(origin.isSelected)
-        tap("confirm-move", in: app)
-        XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: false, timeout: 4))
-        XCTAssertTrue(origin.isEnabled)
-        XCTAssertTrue(app.buttons["go-point-8-9"].isEnabled)
-        tap("yashi-inspect", in: app)
-        // visionOS does not export scrubber endpoints. Drive the three
-        // controls by dragging toward their adjacent buttons.
-        for (id, button) in [("yashi-zoom", "yashi-size"), ("yashi-tilt", "yashi-rotate"),
-                             ("yashi-bearing", "yashi-reset")] {
-            let slider = app.sliders[id]
-            XCTAssertTrue(slider.waitForExistence(timeout: 5))
-            let value = slider.value as? String
-            slider.press(forDuration: 0.45, thenDragTo: app.buttons[button], withVelocity: .slow, thenHoldForDuration: 0.4)
-            XCTAssertNotEqual(slider.value as? String, value, id)
-        }
-        tap("yashi-inspect", in: app)
-        let edge = app.buttons["go-point-17-1"]
-        let far = app.buttons["go-point-3-15"]
-        edge.press(forDuration: 0.45, thenDragTo: far, withVelocity: .slow, thenHoldForDuration: 0.4)
-        XCTAssertTrue(far.wait(for: \.isSelected, toEqual: true, timeout: 4))
-        tap("confirm-move", in: app)
-        XCTAssertTrue(far.wait(for: \.isEnabled, toEqual: false, timeout: 4))
-        XCTAssertTrue(edge.isEnabled)
-        tap("yashi-inspect", in: app)
-        tap("yashi-reset", in: app)
-        tap("yashi-inspect", in: app)
-        for (from, to) in [("3-3","14-14"), ("15-2","2-13"), ("10-2","10-16")] {
-            let start = app.buttons["go-point-" + from], end = app.buttons["go-point-" + to]
-            start.press(forDuration: 0.45, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.4)
-            XCTAssertTrue(end.wait(for: \.isSelected, toEqual: true, timeout: 4), to)
-            XCTAssertFalse(start.isSelected)
-            tap("confirm-move", in: app)
-            XCTAssertTrue(end.wait(for: \.isEnabled, toEqual: false, timeout: 4))
-        }
+        XCTAssertFalse(stone.isEnabled)
     }
 
     func testLargeTextKeepsGoSpatialFromHome() {
@@ -719,40 +637,20 @@ import XCTest
         XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
     }
 
-    func testWindowFallbackSpectatorScrubsAndReturnsToLive() {
-        let app = launch("watch", window: true)
-        XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 25))
-        tap("watch-previous", in: app)
-        XCTAssertTrue(app.staticTexts["29 / 30"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["go-point-6-6"].isEnabled)
-        XCTAssertTrue(app.staticTexts["29 / 30"].waitForExistence(timeout: 5))
-        tap("watch-mark-0", in: app)
-        XCTAssertTrue(app.staticTexts["0 / 30"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["watch-previous"].isEnabled)
+    func testSpectatorResumesAtSameReplayCursor() {
+        let app = launch("watch", canDismiss: true)
         tap("watch-mark-2", in: app)
-        XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["watch-live"].isEnabled)
-        XCTAssertTrue(app.buttons["watch-next"].isEnabled)
-        let corner = app.buttons["go-point-1-11"]
-        let before = corner.frame
-        tap("watch-adjust", in: app)
-        tap("yashi-reset", in: app)
-        tap("yashi-angle", in: app)
-        tap("yashi-rotate", in: app)
-        tap("watch-done", in: app)
-        XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
-        let adjusted = corner.frame
-        XCTAssertNotEqual(before, adjusted)
-        XCTAssertFalse(corner.isEnabled)
+        XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 6))
+        tap("free-test-dismiss", in: app)
+        checkResume(app, watching: true)
+        XCTAssertTrue(app.staticTexts["15 / 30"].exists)
+        tap("free-retry", in: app)
+        XCTAssertTrue(app.buttons["watch-live"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["15 / 30"].exists)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("watch-live", in: app)
-        XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["watch-next"].isEnabled)
-        XCTAssertEqual(corner.frame.midX, adjusted.midX, accuracy: 2)
-        XCTAssertEqual(corner.frame.midY, adjusted.midY, accuracy: 2)
-        XCTAssertFalse(corner.isEnabled)
-        tap("watch-roster", in: app)
-        tap("watch-dismiss", in: app)
-        XCTAssertTrue(app.buttons["watch-roster"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 6))
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
     }
 
     func testObliqueBoardPreviewsAndMarbleSelection() {

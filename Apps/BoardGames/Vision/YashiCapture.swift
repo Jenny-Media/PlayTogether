@@ -50,6 +50,12 @@ struct YashiCapture: View {
             }
             return game
         }
+        if frame == "xiangqiResume" {
+            var game = BoardTitle.xiangqi.newRound()
+            try? game.apply(.xiangqi(.play(.init(from: .init(row: 6, column: 4),
+                                                to: .init(row: 5, column: 4)))), by: 0)
+            return game
+        }
         if armyTeams { return .junqi(.artworkPosition()) }
         return title.newRound(players: 6, computers: practice ? 5 : 0)
     }
