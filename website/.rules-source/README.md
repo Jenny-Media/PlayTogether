@@ -28,3 +28,48 @@ exposed on a previous turn. It scores zero for South while preventing a
 10-fan No Flower Win. Use an ordinary draw or discard for both hands.
 The Taiwanese profile links to Jenny TV's scoring calculator and tile guide.
 Keep the three translated routes and label the English fallback in Spanish.
+
+### Hong Kong three-faan exercise
+
+The 136-tile HKMA classical example in `profiles/main.toml` uses an open
+2–3–4 bamboo chow, East and South pungs, and pairs of 5 dots and red dragons.
+South is playing in the East round. The two suits prevent a half flush.
+The open chow rules out concealed and all-pungs bonuses. Check the regular
+base-100 payments against the Chinese HKMA edition and HongKongScoring.swift.
+A discarded 5 cannot win. Drawing it earns 48. Completing the dragon pung
+earns 32 on a discard or 96 by self-draw. When the seat and round winds
+match, a matching pung or kong earns both wind bonuses (HKMA §1.7).
+
+`hong_kong.py` generates all four cases and the payment table. JavaScript
+selects a case and enables printing the reference sheet. Normal browser
+printing retains the whole article. Preserve the 13 starting tiles and all
+four explanations in print and with JavaScript disabled.
+
+### Rules library link audit
+
+`links.toml` assigns one task after the basic rules. Choose a specific
+destination by what the reader is learning. The dictionary illustrates
+standard tiles only. The practice examples teach sets and pairs without
+deciding whether a hand can win under another edition. Use English, mainland
+Chinese and Traditional Chinese URLs. Mark English destinations in Spanish.
+
+| Rulesets | Reader task |
+| --- | --- |
+| Sichuan Blood Battle, Sichuan Blood Flow, Changsha | Distinguish the three suits |
+| Singapore, Xiamen, Hong Kong 16, Manila | Identify the four flowers and seasons |
+| Shanghai, Hangzhou, Wuhan | Identify dragons |
+| Nanchang | Identify suits and honors, with the local exception for honor sequences before the link |
+| Vietnamese Classical | Check standard suits and honors |
+| Tianjin, Harbin | Practice a middle wait |
+| British Classical, Dutch NTS, MCR, Zung Jung | Complete a group or pair |
+| Riichi, Sanma | Compare the tile sets for three players |
+| Hong Kong Classical | Set up three people plus one computer player |
+| Australian Western, Ningbo, Guangdong Push Down | Join a nearby game on separate devices |
+| Fuzhou | Identify bonus tiles in the four hand-written pages |
+| Malaysian three-player, Taiwanese | Retain the existing custom exercises and guide links |
+| American, Wright-Patterson | Keep these reference-only pages free of app setup prompts |
+
+Run the website tests after adding a profile. The inventory in
+`.tests/hong-kong.test.cjs` checks the chosen destination or deliberate
+omission for each edition. Check live destination anchors separately when
+changing links across sites.

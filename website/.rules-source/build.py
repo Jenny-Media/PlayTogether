@@ -9,6 +9,8 @@ import re
 import tomllib
 from urllib.parse import urlsplit
 
+import hong_kong
+
 SOURCE = Path(__file__).resolve().parent
 SITE = SOURCE.parent
 ORIGIN = 'https://mj.jenny.media'
@@ -116,9 +118,11 @@ def load_profiles():
             fields = {*LOCALES, 'references', 'edition'}
             if profile.keys() - {'walkthrough'} != fields:
                 raise ValueError(f'Incomplete profile: {slug}')
-            expected = FIELDS | FEI_FIELDS if slug == 'malaysian-three-player' else FIELDS
-            if slug == 'taiwanese':
-                expected = FIELDS | {'calculator', 'tiles'}
+            expected = FIELDS | {
+                'malaysian-three-player': FEI_FIELDS,
+                'hong-kong': hong_kong.FIELDS,
+                'taiwanese': {'calculator', 'tiles'},
+            }.get(slug, set())
             for locale in LOCALES:
                 localized = profile[locale]
                 if 'modified' in localized and type(localized['modified']) is not date:
@@ -293,12 +297,41 @@ def fei_lesson(local, locale):
     return rack, score_chart, example
 
 
-def guide(slug, profile, locale):
+def load_links(slugs):
+    tasks = tomllib.loads((SOURCE / 'links.toml').read_text(encoding='utf-8'))
+    available = slugs - REFERENCE_ONLY - {'malaysian-three-player', 'taiwanese'}
+    links = {}
+    for name, task in tasks.items():
+        if task.keys() != {*LOCALES, 'profiles', 'path'} or not all(task[loc].strip() for loc in LOCALES):
+            raise ValueError(f'Incomplete guide link: {name}')
+        if not re.fullmatch(r'(guides|tools)/[a-z0-9-]+/#[a-z0-9-]+', task['path']):
+            raise ValueError(f'Invalid guide path: {name}')
+        for slug in task['profiles']:
+            if slug not in available or slug in links:
+                raise ValueError(f'Unexpected or duplicate guide assignment: {slug}')
+            links[slug] = task
+    return links
+
+
+def task_link(task, locale):
+    if not task:
+        return ''
+    language, tag = GUIDE_LOCALES[locale]
+    url = f"https://jenny.media/{language}/apps/{task['path']}"
+    return (f'\n        <p><a class="text-link" hreflang="{tag}" href="{url}">'
+            f'{escape(task[locale])} <span aria-hidden="true">↗</span></a></p>')
+
+
+def guide(slug, profile, locale, task):
     copy = COPY[locale]
     scope = copy['reference_only'] if slug in REFERENCE_ONLY else copy['scope']
     local = {key: escape(value) for key, value in profile[locale].items() if key != 'modified'}
     rack = score_chart = extra_css = ''
-    if slug == 'malaysian-three-player':
+    if slug == 'hong-kong':
+        example = hong_kong.lesson(local)
+        extra_css = '\n  <link rel="stylesheet" href="/hong-kong.css">\n  <script defer src="/hong-kong.js"></script>'
+        score_chart = f'\n        <a class="text-link" href="#payments">{local["payments"]} ↓</a>'
+    elif slug == 'malaysian-three-player':
         rack, score_chart, example = fei_lesson(local, locale)
         extra_css = '\n  <link rel="stylesheet" href="/fei.css">\n  <script defer src="/fei.js"></script>'
     else:
@@ -376,7 +409,7 @@ def guide(slug, profile, locale):
     <article class="article rules-article">
       <section id="basics">
         <h2>{labels['basics']}</h2>
-        <p>{local['play']}</p>{rack}
+        <p>{local['play']}</p>{rack}{task_link(task, locale)}
       </section>
       <section id="scoring">
         <h2>{labels['scoring']}</h2>
@@ -458,6 +491,7 @@ def replace_block(document, name, replacement):
 
 
 def build(groups):
+    links = load_links({slug for group in groups for slug in group})
     files = {}
     entries = []
     for locale in LOCALES:
@@ -470,7 +504,7 @@ def build(groups):
                 modified = profile[locale].get('modified')
                 lastmod = f'<lastmod>{modified}</lastmod>' if modified else ''
                 entries.append(f'  <url><loc>{ORIGIN}{path}</loc>{lastmod}</url>')
-                files[SITE / path.strip('/') / 'index.html'] = guide(slug, profile, locale)
+                files[SITE / path.strip('/') / 'index.html'] = guide(slug, profile, locale, links.get(slug))
     sitemap = SITE / 'sitemap.xml'
     entries = '\n'.join(sorted(entries))
     files[sitemap] = replace_block(sitemap.read_text(encoding='utf-8'), 'variants', entries)
