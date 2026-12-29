@@ -148,11 +148,7 @@ final class BoardRoundTests: XCTestCase {
         for name in pieces.map({ "Atelier" + $0 }) + ["GoKaya", "GoShell", "GoSlate"] {
             XCTAssertNotNil(UIImage(named: name)?.cgImage, name)
         }
-        #if os(visionOS)
-        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSWorldSensingUsageDescription"))
-        #else
-        XCTAssertNil(Bundle.main.infoDictionary?["NSWorldSensingUsageDescription"])
-        #endif
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "NSWorldSensingUsageDescription"))
     }
 
     func testDifficultyIsPerGameAndEveryLevelSubmitsLegalMoves() throws {

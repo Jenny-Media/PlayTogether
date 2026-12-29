@@ -39,7 +39,5 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用来查找附近棋局，和身边的朋友一起下棋。</string>
-	<key>NSWorldSensingUsageDescription</key>
-	<string>用来识别桌面、地面和墙面，让移动中的棋盘自动贴合。</string>
 </dict>
 </plist>

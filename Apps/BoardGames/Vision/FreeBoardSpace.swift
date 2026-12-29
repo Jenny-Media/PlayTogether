@@ -15,9 +15,14 @@ import XiangqiCore
     private(set) var locale = Locale.current
     private(set) var covered = false
     var locked = false
-    var sensingDenied = false
-    enum SnapHint { case search, align, ready }
-    var snapHint: SnapHint?
+    struct AlignmentRequest: Equatable {
+        let id = UUID()
+        let direction: BoardAlignment
+    }
+    var alignment: AlignmentRequest?
+    var automaticAlignment: Bool {
+        UserDefaults.standard.object(forKey: BoardPlacement.key) as? Bool ?? true
+    }
     var reset = 0
     // Owned by the presenting window. Sample only when opening or resetting.
     @ObservationIgnored private weak var controlsOrigin: Entity?
@@ -67,7 +72,7 @@ import XiangqiCore
         guard owner == id else { return }
         owner = nil
         controlsOrigin = nil
-        snapHint = nil
+        alignment = nil
         board = nil
         opened = false
     }
@@ -152,19 +157,10 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     .overlay {
-                        if space.opened, !space.locked, !inputs.covered,
-                           space.snapHint != nil || (hint && !board.inputs.hasSelection) {
+                        if hint, space.opened, !space.locked, !inputs.covered, !board.inputs.hasSelection {
                             Label {
-                                switch space.snapHint {
-                                case .search: Text("正在寻找墙面、地面或桌面…", tableName: "Yashi")
-                                case .align: Text("将棋盘背面靠近平面", tableName: "Yashi")
-                                case .ready: Text("松手吸附", tableName: "Yashi")
-                                case nil: Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
-                                }
-                            } icon: {
-                                Image(systemName: space.snapHint == .ready ? "checkmark.circle.fill" : "chevron.down")
-                                    .foregroundStyle(space.snapHint == .ready ? Color.mint : .white)
-                            }
+                                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
+                            } icon: { Image(systemName: "chevron.down") }
                             .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .padding(.horizontal, 20).padding(.vertical, 12)
                             .glassBackgroundEffect(in: Capsule())
@@ -195,6 +191,7 @@ struct FreeBoardHost<Controls: View, Fallback: View>: View {
                 return false
             } dismiss: { await dismiss() }
         }
+        .onChange(of: space.alignment) { hint = false }
         .onChange(of: inputs) {
             if board.inputs.hasSelection { hint = false }
             space.update(id, board: board, locale: locale, covered: inputs.covered)
@@ -209,13 +206,23 @@ extension EnvironmentValues {
 }
 
 struct FreeBoardCommands: View {
-    @AppStorage(BoardPlacement.key) private var autoSnap = true
+    @AppStorage(BoardPlacement.key) private var automaticAlignment = true
     @Environment(FreeBoardSpace.self) private var space
     @Environment(\.freeBoardOwner) private var id
     @Environment(\.freeBoardAttempted) private var attempted
 
     var body: some View {
         if let id, space.owner == id {
+            Button { space.alignment = .init(direction: .horizontal) } label: {
+                Label { Text("水平放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle") }
+            }
+            .accessibilityIdentifier("free-horizontal")
+            .disabled(space.locked || !space.opened)
+            Button { space.alignment = .init(direction: .vertical) } label: {
+                Label { Text("竖直放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle.portrait") }
+            }
+            .accessibilityIdentifier("free-vertical")
+            .disabled(space.locked || !space.opened)
             Button { space.reset += 1 } label: {
                 Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
             }
@@ -227,13 +234,10 @@ struct FreeBoardCommands: View {
                 } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
             }
             .accessibilityIdentifier("free-lock")
-            Toggle(isOn: $autoSnap) {
-                Label { Text("自动吸附", tableName: "Yashi") } icon: { Image(systemName: "square.dashed") }
+            Toggle(isOn: $automaticAlignment) {
+                Label { Text("智能对齐", tableName: "Yashi") } icon: { Image(systemName: "level") }
             }
-            .accessibilityIdentifier("free-snap")
-            if autoSnap && space.sensingDenied {
-                Text("请在系统设置中允许感知周围环境。", tableName: "Yashi")
-            }
+            .accessibilityIdentifier("free-alignment")
         } else if let attempted {
             Button { attempted.wrappedValue = false } label: {
                 Label { Text("自由棋盘", tableName: "Yashi") } icon: { Image(systemName: "move.3d") }

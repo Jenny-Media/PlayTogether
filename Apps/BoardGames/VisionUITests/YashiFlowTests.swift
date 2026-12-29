@@ -9,7 +9,7 @@ import XCTest
     }
 
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
-                        window: Bool = false, wall: Bool = false, confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
+                        window: Bool = false, confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
@@ -26,7 +26,6 @@ import XCTest
         }
         if let scene { app.launchEnvironment["YASHI_SCENE"] = scene }
         if window { app.launchArguments.append("--window-board") }
-        if wall { app.launchArguments.append("--test-wall") }
         if compact { app.launchArguments.append("--compact") }
         if largestText { app.launchArguments.append("--largest-text") }
         app.launch()
@@ -227,8 +226,19 @@ import XCTest
         XCTAssertTrue(app.buttons["point-5-5"].wait(for: \.isEnabled, toEqual: false, timeout: 3))
     }
 
-    func testChessPawnDragAfterMountingOnWall() {
-        let app = launch("chess", wall: true)
+    private func standUpright(_ app: XCUIApplication, point: String) {
+        let square = app.buttons[point]
+        XCTAssertTrue(square.waitForExistence(timeout: 18))
+        tap("yashi-more", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["free-alignment"].exists)
+        XCTAssertTrue(app.buttons["free-horizontal"].isEnabled)
+        tap("free-vertical", in: app)
+        XCTAssertTrue(square.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    func testChessPawnDragAfterStandingUpright() {
+        let app = launch("chess")
+        standUpright(app, point: "chess-point-6-4")
         let pawn = app.buttons["chess-point-6-4"]
         tap("chess-point-6-4", in: app)
         let landing = app.buttons["chess-point-4-4"]
@@ -238,11 +248,12 @@ import XCTest
         XCTAssertTrue((landing.value as? String)?.contains("白方兵") == true)
     }
 
-    func testFreeStarDragAfterMountingOnWall() {
+    func testFreeStarDragAfterStandingUpright() {
         // Use an upright board for diagonal XCUI drags. With a flat attachment
         // visionOS 27.0 automation sends +144 for a -144 vertical delta.
         // Cover level-board taps in the six-game test and drag on device.
-        let app = launch("star", wall: true)
+        let app = launch("star")
+        standUpright(app, point: "star-point--4-6")
         tap("star-point--4-6", in: app)
         let destination = app.buttons["star-point--4-4"]
         XCTAssertTrue(destination.waitForExistence(timeout: 6))
@@ -379,6 +390,8 @@ import XCTest
         XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         tap("yashi-more", in: app)
         XCTAssertEqual(app.buttons["free-lock"].label, "解锁棋盘")
+        XCTAssertFalse(app.buttons["free-horizontal"].isEnabled)
+        XCTAssertFalse(app.buttons["free-vertical"].isEnabled)
         tap("free-reset", in: app)
         XCTAssertTrue(target.isEnabled)
         target.tap()
@@ -685,8 +698,12 @@ import XCTest
         tap("watch-mark-2", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
         tap("yashi-more", in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["free-snap"].exists)
-        tap("free-reset", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["free-alignment"].exists)
+        tap("free-vertical", in: app)
+        XCTAssertFalse(point.isEnabled)
+        tap("yashi-more", in: app)
+        tap("free-horizontal", in: app)
+        XCTAssertFalse(point.isEnabled)
         XCTAssertTrue(app.staticTexts["15 / 30"].exists)
         tap("watch-live", in: app)
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 5))

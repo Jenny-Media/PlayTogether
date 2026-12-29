@@ -22,7 +22,7 @@ struct FreeBoardGeometry: Hashable {
     var back: Float { depth + 0.002 }
     var margin: CGFloat { title == .chess ? size.width * 0.32 / 8.64 : 0 }
     var field: CGSize { CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin) }
-    var footprint: BoardFootprint { .init(width: width+2*rim, height: height+2*rim, footDepth: back+0.005) }
+    var fullHeight: Float { height + 2 * rim }
 
     // Keep taps, previews and empty destinations on the wood at every
     // viewing angle. Separate only enough to avoid depth fighting.
@@ -45,14 +45,13 @@ struct FreeBoardGeometry: Hashable {
 
     init(geometry: FreeBoardGeometry) {
         self.geometry = geometry
-        placement = BoardPlacement(footprint: geometry.footprint)
+        placement = BoardPlacement(width: geometry.width + 2 * geometry.rim, height: geometry.fullHeight)
         root.isEnabled = false
         world.addChild(root)
-        world.addChild(placement.preview)
-        root.addChild(grips)
-        root.addChild(heldEdge)
-        root.addChild(placement.ready)
-        root.addChild(underside)
+        root.addChild(placement.content)
+        placement.content.addChild(grips)
+        placement.content.addChild(heldEdge)
+        placement.content.addChild(underside)
         let w = geometry.width, h = geometry.height, r = geometry.rim
         // Only the outside rails redirect gestures. No collision surface on
         // the parent can intercept a piece tap or a drag across the river.
@@ -134,7 +133,7 @@ struct FreeBoardGeometry: Hashable {
             if delta.y.isFinite, distance.isFinite, distance > 0.15 {
                 back = delta
                 // Leave room above the far edge when the window sits low.
-                drop = max(drop, min(0.48, delta.y / distance * (reach + geometry.footprint.height / 2) + 0.15))
+                drop = max(drop, min(0.48, delta.y / distance * (reach + geometry.fullHeight / 2) + 0.15))
             }
         }
         let facing = simd_quatf(angle: atan2(back.x, back.z), axis: [0,1,0])
@@ -145,17 +144,6 @@ struct FreeBoardGeometry: Hashable {
     func place(head: simd_float4x4, controls: SIMD3<Float>? = nil) {
         root.transform = startingPose(head: head, controls: controls)
         #if DEBUG && targetEnvironment(simulator)
-        if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--test-wall") {
-            // Exercise the same placement math with a known vertical surface.
-            // The simulator does not deliver classified room planes.
-            let upright = simd_quatf(angle: .pi / 2, axis: [1,0,0])
-            let facing = root.orientation * upright
-            let center = root.position + facing.act([0,0,-0.48])
-            let wall = BoardSurface(kind: .wall, extent: Transform(rotation: facing * upright,
-                                                                   translation: center), width: 2, height: 2)
-            let held = Transform(rotation: facing, translation: center + facing.act([0,0,geometry.footprint.footDepth + 0.02]))
-            if let mount = wall.target(for: held, footprint: geometry.footprint) { root.transform = mount }
-        }
         // Reproducible oblique view of the real board for the capture harness.
         // Rotate about the eye only in this isolated fixture, never a live game.
         if BoardAccess.isolatedHostFixture, let scene = ProcessInfo.processInfo.environment["YASHI_SCENE"],
@@ -224,7 +212,7 @@ struct FreeBoardGeometry: Hashable {
     }
 
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
-        if entity.parent !== root { root.addChild(entity) }
+        if entity.parent !== placement.content { placement.content.addChild(entity) }
         let width = entity.attachment.bounds.extents.x
         if width > 0 { entity.scale = .init(repeating: geometry.width / width) }
         entity.position.z = height
@@ -241,7 +229,7 @@ struct FreeBoardScene: View {
         if let owner, space.owner == owner, let frame = space.board {
             let position = frame.inputs.position
             let geometry = FreeBoardGeometry(title: position.title, aspect: position.boardAspect)
-            FreeBoardView(frame: frame, geometry: geometry)
+            FreeBoardView(owner: owner, frame: frame, geometry: geometry)
                 .id(geometry)
                 .id(owner)
                 .onDisappear { space.didClose(owner) }
@@ -254,17 +242,17 @@ private struct FreeBoardView: View {
     @Environment(\.dismissImmersiveSpace) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var rig: FreeBoardRig
+    let owner: UUID
     let frame: FreeBoardFrame
 
-    init(frame: FreeBoardFrame, geometry: FreeBoardGeometry) {
+    init(owner: UUID, frame: FreeBoardFrame, geometry: FreeBoardGeometry) {
+        self.owner = owner
         self.frame = frame
         _rig = StateObject(wrappedValue: FreeBoardRig(geometry: geometry))
     }
 
     @State private var projection = FreePieceProjection()
     @State private var moving = false
-    @State private var placed: Int?
-    @AppStorage(BoardPlacement.key) private var autoSnap = true
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -272,7 +260,6 @@ private struct FreeBoardView: View {
         let size = geometry.size
         let pieces = projection.pieces
         let visible = !space.covered && phase == .active && space.board != nil
-        let sense = placed == space.reset && autoSnap && visible && !space.locked
         RealityView { content, attachments in
             // Establish the hierarchy before the asynchronous model load. The
             // system can already be measuring the SwiftUI attachments then.
@@ -283,11 +270,11 @@ private struct FreeBoardView: View {
             let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
             models.scale = .init(repeating: geometry.unit)
             rig.models = models
-            rig.root.addChild(models)
+            rig.placement.content.addChild(models)
             rig.subscriptions = [
                 content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
                     moving = true
-                    rig.placement.begin(event.entity, reportingTo: autoSnap && !space.sensingDenied ? space : nil)
+                    rig.placement.begin(event.entity, automatic: space.automaticAlignment)
                 },
                 content.subscribe(to: ManipulationEvents.DidUpdateTransform.self, on: rig.root) { event in
                     rig.placement.update(event.entity)
@@ -296,7 +283,7 @@ private struct FreeBoardView: View {
                     rig.placement.release(cancelled: event.wasCancelled)
                 },
                 content.subscribe(to: ManipulationEvents.WillEnd.self, on: rig.root) { event in
-                    rig.placement.end(event.entity, animated: !reduceMotion)
+                    rig.placement.end(event.entity)
                     moving = false
                 }
             ]
@@ -338,28 +325,23 @@ private struct FreeBoardView: View {
         .task(id: space.reset) {
             let request = space.reset
             rig.placement.cancel()
-            let owner = space.owner
             #if DEBUG && targetEnvironment(simulator)
             if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.environment["YASHI_SCENE"] == "xiangqiHeld" {
                 moving = true
             }
             #endif
             await rig.placeWhenReady(controls: { space.controlsPosition }) { await FreeBoardRig.trackedHead() }
-            guard !Task.isCancelled, let owner, owner == space.owner, request == space.reset else { return }
-            if rig.root.isEnabled {
-                // A failed reset preserves the last playable pose.
-                placed = request
-            } else {
+            guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+            if !rig.root.isEnabled {
                 // No reliable world origin. Keep this match playable in its
                 // window and let the wearer retry from More when ready.
                 space.leave(owner) { await dismiss() }
             }
         }
-        .task(id: sense) {
-            guard sense else { return }
-            await rig.placement.observe(space: space)
+        .onChange(of: space.alignment) { _, request in
+            guard let request, visible, !space.locked, owner == space.owner else { return }
+            rig.placement.align(rig.root, to: request.direction, animated: !reduceMotion)
         }
-        .onChange(of: sense) { if !sense { rig.placement.stop() } }
         .onChange(of: visible && !space.locked) { _, movable in
             if !movable { rig.placement.cancel() }
             if !movable { moving = false }
@@ -367,7 +349,7 @@ private struct FreeBoardView: View {
         .onDisappear {
             moving = false
             rig.subscriptions.removeAll()
-            rig.placement.stop()
+            rig.placement.cancel()
         }
     }
 }

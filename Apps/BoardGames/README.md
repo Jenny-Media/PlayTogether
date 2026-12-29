@@ -50,12 +50,13 @@ own position. Only moves and existing room messages travel between players.
   apps’ windows return when you leave it. Pinch a walnut edge to move the
   board. The gold inlay lights up on both faces while you hold it. Use both
   hands to turn, tilt or resize it. The controls remain in the game window.
-- **More → Snap to Surfaces** is on by default. With World Sensing access,
-  move the board close to a detected table, floor or wall, roughly parallel
-  to it. A second outline previews the landing. Release to set it down or
-  mount it upright. Lift the rim away to detach it. A table or floor preserves
-  the direction of play. Snapping never changes the size. Free placement
-  continues when detection is off, denied or unavailable.
+- **More → Lay Flat** and **Stand Upright** turn the board in place.
+  Both preserve its center and scale. **Smart Alignment** gently straightens
+  the board as you rotate it close to horizontal or vertical. Mint corners
+  indicate alignment. Keep rotating to leave it or turn off Smart Alignment
+  to keep an exact tilt. Both commands remain available with the assist off.
+  These controls work for players and spectators in passthrough and Apple
+  environments. The board floats freely and never attaches to a real surface.
 - **Lock Board** disables the rim while keeping pieces playable. **Reset
   Position** brings it back within reach even when locked. If tracking is
   slow, the board waits for a level starting pose. A failed reset keeps the
@@ -90,16 +91,10 @@ appearance. Ranks and move legality remain in the existing per-viewer logic.
 The window owns the room and the move handler. The space displays its current
 position or the spectator’s public replay. Moving the board cannot change the
 logical grid or send a move. Device tracking provides a starting pose on entry
-and reset. Optional plane detection uses only classified surfaces, their
-poses and extents while the board is active and unlocked. The app discards
-these local measurements when sensing stops. It does not save or transmit
-the room geometry. After interruption, sensing retries with increasing
-delays while permission is still granted. A preview starts within 5 cm
-and 15° of a surface and stays visible up to 6.5 cm and 19° to tolerate
-hand tremor. The entire scaled rim must fit within the detected extent.
-Release locks in the previewed surface. Small tracking corrections can
-refine the landing. A canceled grab, pulling away or losing the surface
-cancels it.
+and reset. Alignment uses the orientation of the board in the immersive space.
+It requires no room scan or Surroundings permission. The assist eases in
+within 11° and holds level within 5°. Translation and resizing alone never
+trigger alignment. Locking the board disables both orientation commands.
 
 For validation, run the BoardGamesVision scheme on a reserved Vision Pro
 simulator with a separate validation bundle suffix. Its UI tests use an

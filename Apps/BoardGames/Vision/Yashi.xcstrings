@@ -551,112 +551,68 @@
         }
       }
     },
-    "自动吸附": {
+    "水平放置": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "自動吸附"
+            "value": "水平放置"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snap to Surfaces"
+            "value": "Lay Flat"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustar a superficies"
+            "value": "Colocar en horizontal"
           }
         }
       }
     },
-    "请在系统设置中允许感知周围环境。": {
+    "竖直放置": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請在系統設定中允許感知周圍環境。"
+            "value": "豎直放置"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow World Sensing in Settings to snap the board."
+            "value": "Stand Upright"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permite la detección del entorno en Ajustes para ajustar el tablero."
+            "value": "Colocar en vertical"
           }
         }
       }
     },
-    "正在寻找墙面、地面或桌面…": {
+    "智能对齐": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在尋找牆面、地面或桌面…"
+            "value": "智慧對齊"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Looking for a wall, floor, or table…"
+            "value": "Smart Alignment"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscando una pared, el suelo o una mesa…"
-          }
-        }
-      }
-    },
-    "将棋盘背面靠近平面": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將棋盤背面靠近平面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bring the back of the board close to a surface"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acerca la parte trasera del tablero a una superficie"
-          }
-        }
-      }
-    },
-    "松手吸附": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "鬆手吸附"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Release to snap"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta para ajustar"
+            "value": "Alineación inteligente"
           }
         }
       }

@@ -160,7 +160,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: 用来查找附近棋局，和身边的朋友一起下棋。
-        NSWorldSensingUsageDescription: 用来识别桌面、地面和墙面，让移动中的棋盘自动贴合。
         NSBonjourServices: ['_boards._tcp']
         CFBundleURLTypes:
           - CFBundleURLName: media.jenny.BoardGames.invite
