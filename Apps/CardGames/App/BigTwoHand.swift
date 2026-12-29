@@ -41,11 +41,11 @@ struct BigTwoHand: View {
     let scrolls: Bool
     @Binding var hand: CardHand<PlayingCard>
     @Binding var passHint: Bool
-    @Binding var sounds: Bool
     @Binding var drag: BigTwoDrag?
     let dropFrame: CGRect
     let play: (BigTwoMove) -> Void
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.cardFeedback) private var feedback
 
     @State private var interaction = HandInteraction()
     private var selected: [PlayingCard] { interaction.draft.map(cards) ?? hand.selected }
@@ -118,6 +118,7 @@ struct BigTwoHand: View {
                 .disabled(!canPlay || !view.canPass)
                 .accessibilityIdentifier("bigtwo-pass")
                 Button {
+                    feedback?.send(.select)
                     passHint = false
                     hand.clearSelection()
                 } label: { Image(systemName: "arrow.uturn.backward") }
@@ -163,7 +164,7 @@ struct BigTwoHand: View {
                     .disabled(hand.cards.last == card)
             }
             Divider()
-            Toggle("出牌音效", isOn: $sounds)
+            FeedbackControls()
         } label: {
             Label("理牌", systemImage: "arrow.up.arrow.down").frame(minWidth: 44, minHeight: 44)
         }
@@ -210,6 +211,7 @@ struct BigTwoHand: View {
         if case .play(let cards) = move {
             for card in cards { draft.toggle(card) }
         }
+        if hand.selected != draft.selected { feedback?.send(.select) }
         hand = draft
     }
 

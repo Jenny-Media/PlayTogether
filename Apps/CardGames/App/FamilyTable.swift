@@ -103,6 +103,8 @@ struct FamilyTable: View {
     let player: PlayerView
     let names: [String]
     let ready: Bool
+    let priorTable: ChineseCards.Table?
+    private var landing: Bool { priorTable != nil }
     let submit: (CardAction) -> Void
     @State private var selection = [Int]()
     @State private var passHint = false
@@ -111,8 +113,10 @@ struct FamilyTable: View {
     @State private var choosingPlay = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.cardFeedback) private var feedback
     @ScaledMetric(relativeTo: .subheadline) private var seatWidth: CGFloat = 92
     @ScaledMetric(relativeTo: .subheadline) private var summaryHeight: CGFloat = 38
+    private var showingResults: Bool { t.finished && !landing }
     private var t: ChineseCards.Table { player.table }
     private var active: Bool { ready && player.canAct }
     private var arranging: Bool { t.stage == .arrange }
@@ -145,10 +149,9 @@ struct FamilyTable: View {
         .onChange(of: player.hand) { reset() }
         .onChange(of: t.number) { reset() }
         .onChange(of: t.step) { if !player.canAct { reset() } }
-        .sensoryFeedback(.selection, trigger: selection)
     }
 
-    private var playStage: Bool { t.stage == .climb || t.stage == .trick }
+    private var playStage: Bool { t.stage == .climb || t.stage == .trick || landing }
     private var hasHandHeader: Bool { playStage || t.stage == .trump || t.stage == .bury }
     private var places: TableSeats {
         TableSeats(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0)
@@ -156,7 +159,7 @@ struct FamilyTable: View {
 
     private func layout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
-        let grouped = !wide && size.width >= 700 && size.height > 900 && !t.finished && textSize <= .xLarge
+        let grouped = !wide && size.width >= 700 && size.height > 900 && !showingResults && textSize <= .xLarge
         let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
         let height: CGFloat = grouped ? (longHand ? 850 : 720) : size.height
         let inline = !wide && hasHandHeader && t.counts.indices.contains(player.seat) && size.width >= 350 && textSize <= .xLarge
@@ -172,8 +175,9 @@ struct FamilyTable: View {
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
             shared(tableWidth: grouped ? 800 : 660, inline: inline)
-                .frame(height: wide || t.finished ? nil : max(148, tableHeight))
+                .frame(height: wide || showingResults ? nil : max(148, tableHeight))
             if !t.finished { personal(inline: inline) }
+            else if landing { Color.clear.accessibilityHidden(true) }
         }
         .frame(maxWidth: grouped ? 920 : .infinity, maxHeight: height)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -183,7 +187,7 @@ struct FamilyTable: View {
 
     private func shared(tableWidth: CGFloat = 660, inline: Bool = false) -> some View {
         GeometryReader { pane in
-            let pinTurn = t.stage == .trick || (t.variant == .guandan && !t.finished &&
+            let pinTurn = (t.variant == .tractor && landing) || t.stage == .trick || (t.variant == .guandan && !showingResults &&
                 (pane.size.height < 300 || textSize > .large))
             VStack(spacing: 0) {
                 tableScroll(tableWidth: tableWidth, inline: inline, pinTurn: pinTurn)
@@ -205,8 +209,8 @@ struct FamilyTable: View {
     }
 
     private var turnPrompt: some View {
-        Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
-            : GameLanguage.text("轮到 \(name(t.turn))"))
+        let prompt = t.turn == player.seat ? GameLanguage.text("轮到你") : GameLanguage.text("轮到 \(name(t.turn))")
+        return Text(verbatim: landing ? GameLanguage.text("本局结束") : prompt)
             .foregroundStyle(gold)
             .accessibilityIdentifier("family-turn")
     }
@@ -235,7 +239,7 @@ struct FamilyTable: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 7) {
-                    if t.finished {
+                    if showingResults {
                         Text("本局结束").font(.headline).foregroundStyle(gold)
                             .accessibilityIdentifier("family-turn")
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: max(96, seatWidth)))], spacing: 8) {
@@ -251,8 +255,8 @@ struct FamilyTable: View {
                             }
                         }
                     }
-                    tableInfo.font(.subheadline)
-                    if !t.finished {
+                    tableInfo(priorTable ?? t).font(.subheadline)
+                    if !showingResults {
                         let infoHeight: CGFloat = switch t.variant {
                         case .landlord, .guandan, .fiftyK, .goldenFlower: 25
                         case .tractor: 50
@@ -261,7 +265,7 @@ struct FamilyTable: View {
                         let padding: CGFloat = pinTurn ? 10 : 18
                         let height = max(140, min(510, proxy.size.height - infoHeight - padding - (inline ? 0 : 34)))
                         CardTable(places: places, width: max(1, min(tableWidth, proxy.size.width - 20)),
-                                  height: height, turn: t.turn, showLocal: !inline) { seat in
+                                  height: height, turn: t.finished ? nil : t.turn, showLocal: !inline) { seat in
                             badge(seat)
                         } center: { width in
                             latestPlay(width: width, compact: height < 296)
@@ -270,8 +274,8 @@ struct FamilyTable: View {
                         }
                         .id(t.number)
                     }
-                    publicPlays
-                    if t.finished { latestPlay(width: min(600, proxy.size.width - 20), compact: true) }
+                    if !landing { publicPlays }
+                    if showingResults { latestPlay(width: min(600, proxy.size.width - 20), compact: true) }
                 }
                 .padding(.vertical, pinTurn ? 5 : 9).padding(.horizontal, 10)
                 .frame(maxWidth: tableWidth + 20).frame(maxWidth: .infinity)
@@ -280,7 +284,7 @@ struct FamilyTable: View {
     }
 
     private func badge(_ seat: Int) -> some View {
-        SeatBadge(count: t.counts[seat], active: seat == t.turn, local: seat == places.bottom) {
+        SeatBadge(count: t.counts[seat], active: !t.finished && seat == t.turn, local: seat == places.bottom) {
             seatName(seat)
         } status: {
             seatStatus(seat)
@@ -303,21 +307,21 @@ struct FamilyTable: View {
     }
 
     @ViewBuilder private func seatStatus(_ seat: Int) -> some View {
-        if t.finished && t.changes.indices.contains(seat) && t.scores.indices.contains(seat) {
+        if showingResults && t.changes.indices.contains(seat) && t.scores.indices.contains(seat) {
             Text(verbatim: String(format: "%+d  ·  Σ %d", t.changes[seat], t.scores[seat]))
                 .font(.headline.monospacedDigit()).foregroundStyle(t.changes[seat] > 0 ? gold : .white)
         } else if t.folded.contains(seat) { Text("弃牌") }
         else if t.variant == .goldenFlower && t.contributions.indices.contains(seat) {
             Text(verbatim: "\(t.seen.contains(seat) ? "◉" : "◌")  ·  \(t.contributions[seat])")
         } else if t.passed.contains(seat) { PassedLabel() }
-        else if t.order.contains(seat) && !arranging {
-            Text(verbatim: "#\((t.order.firstIndex(of: seat) ?? 0) + 1)")
+        else if !arranging, let rank = (priorTable ?? t).order.firstIndex(of: seat) {
+            Text(verbatim: "#\(rank + 1)")
         } else if arranging && t.order.contains(seat) {
             Image(systemName: "checkmark.circle.fill").accessibilityLabel("已摆好")
         }
     }
 
-    @ViewBuilder private var tableInfo: some View {
+    @ViewBuilder private func tableInfo(_ t: ChineseCards.Table) -> some View {
         if t.variant == .landlord {
             if let landlord = t.landlord {
                 Text(verbatim: "♛ \(name(landlord))  ·  \(labels(t.bottom))  ·  ×\(t.stake)")
@@ -353,6 +357,7 @@ struct FamilyTable: View {
         }
         if [.tractor, .fiftyK].contains(t.variant) {
             Text(verbatim: "A  \(t.captured[0])  ·  B  \(t.captured[1])").monospacedDigit()
+                .accessibilityIdentifier("family-captured")
         }
         if t.variant == .goldenFlower {
             Text(verbatim: GameLanguage.text("总分池") + "  \(t.pool)   ·   ×\(t.stake)")
@@ -385,14 +390,8 @@ struct FamilyTable: View {
         }
     }
 
-    /// Tractor plays are public immediately, including the fourth card that closes a trick.
-    private var latest: Play? {
-        if t.variant == .tractor { return t.trick.last ?? t.previousTrick.last }
-        return t.lead ?? t.last
-    }
-
     private func latestPlay(width: CGFloat, compact: Bool) -> some View {
-        let play = latest
+        let play = t.publicPlay
         let stale = t.variant == .tractor ? t.trick.isEmpty : t.lead == nil
         return VStack(spacing: 4) {
             PlayedCards(play: play.map { TablePlay(seat: $0.seat, cards: $0.cards) },
@@ -406,6 +405,7 @@ struct FamilyTable: View {
                 }
                 .font(.subheadline.weight(.medium))
                 .fixedSize(horizontal: false, vertical: true)
+                .opacity(landing ? 0 : 1)
                 if stale && !t.finished { Text("重新领出").font(.footnote).foregroundStyle(gold) }
             } else {
                 HStack(spacing: 9) {
@@ -600,7 +600,7 @@ struct FamilyTable: View {
                 if t.stage == .climb {
                     Button("不出") { send(.pass) }.disabled(!player.accepts(.pass)).accessibilityIdentifier("family-pass")
                 }
-                Button { reset() } label: { Image(systemName: "arrow.uturn.backward") }
+                Button { feedback?.send(.select); reset() } label: { Image(systemName: "arrow.uturn.backward") }
                     .accessibilityLabel("清空选择")
                     .accessibilityIdentifier("family-clear")
                     .buttonStyle(TableActionStyle(icon: true))
@@ -679,12 +679,14 @@ struct FamilyTable: View {
     }
 
     private func hint() {
+        let previous = selection
         reset()
         switch player.suggestion() {
         case .play(let cards), .arrange(let cards), .bury(let cards): selection = cards
         case .pass: passHint = true
         default: break
         }
+        if previous != selection { feedback?.send(.select) }
     }
 }
 

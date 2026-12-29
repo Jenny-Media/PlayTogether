@@ -6,13 +6,15 @@ import SwiftUI
 /// This surface never needs the deal, the host or another player's hand.
 struct BigTwoTable: View {
     let view: BigTwoView
+    let priorScores: [Int]?
     let names: [String]
     let canPlay: Bool
     let pending: BigTwoMove?
     let play: (BigTwoMove) -> Void
 
     var body: some View {
-        BigTwoSurface(view: view, names: names, canPlay: canPlay && pending == nil, pending: pending, play: play)
+        BigTwoSurface(view: view, priorScores: priorScores, names: names,
+                      canPlay: canPlay && pending == nil, pending: pending, play: play)
             .id(DealIdentity(number: view.handNumber, viewer: view.viewer))
     }
 
@@ -24,6 +26,7 @@ struct BigTwoTable: View {
 
 private struct BigTwoSurface: View {
     let view: BigTwoView
+    let priorScores: [Int]?
     let names: [String]
     let canPlay: Bool
     let pending: BigTwoMove?
@@ -33,10 +36,8 @@ private struct BigTwoSurface: View {
     @State private var dropFrame = CGRect.zero
     @State private var handScroll = HandScroll()
     @State private var passHint = false
-    @State private var cue = TableCue(.card)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    @AppStorage("bigTwo.sounds", store: CardTestRun.defaults) private var sounds = true
 
     /// Filter immediately, including the first render of an arriving snapshot.
     private var hand: CardHand<PlayingCard> {
@@ -83,14 +84,7 @@ private struct BigTwoSurface: View {
             drag = nil
             passHint = false
             if new < old { order = CardHand(view.hand) }
-            if new == old + 1, sounds, phase == .active { cue.tap() }
         }
-        .sensoryFeedback(.selection, trigger: order.selected) { _, next in !next.isEmpty }
-        .sensoryFeedback(.success, trigger: view.winner) { _, winner in
-            guard let winner else { return false }
-            return winner == view.viewer && phase == .active
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: view.canAct) { _, active in active && phase == .active }
     }
 
     @ViewBuilder private func dragPreview(faceDown: Bool = false) -> some View {
@@ -135,7 +129,8 @@ private struct BigTwoSurface: View {
     }
 
     private func publicArea(size: CGSize) -> some View {
-        PublicTrick(view: view, names: names, width: size.width, height: min(size.height, size.width > 500 ? 344 : 286),
+        PublicTrick(view: view, priorScores: priorScores, names: names, width: size.width,
+                    height: min(size.height, size.width > 500 ? 344 : 286),
                     drop: drop, dropFrame: $dropFrame)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("bigtwo-table")
@@ -149,7 +144,7 @@ private struct BigTwoSurface: View {
     }
 
     @ViewBuilder private func personalArea(width: CGFloat) -> some View {
-        if view.winner != nil || view.viewer == nil {
+        if priorScores == nil && (view.winner != nil || view.viewer == nil) {
             BigTwoScores(view: view, names: names)
         } else if phase == .active {
             VStack(spacing: 6) {
@@ -168,9 +163,12 @@ private struct BigTwoSurface: View {
                 BigTwoHand(view: view, names: names, width: width, canPlay: canPlay && view.canAct,
                            scrolls: handScroll.overflows,
                            hand: Binding(get: { hand }, set: { order = $0 }),
-                           passHint: $passHint, sounds: $sounds, drag: $drag, dropFrame: dropFrame, play: play)
+                           passHint: $passHint, drag: $drag, dropFrame: dropFrame, play: play)
             }
             .privacySensitive()
+            .opacity(priorScores == nil ? 1 : 0)
+            .accessibilityHidden(priorScores != nil)
+            .allowsHitTesting(priorScores == nil)
         } else {
             Image(systemName: "hand.raised.fill")
                 .font(.largeTitle)
@@ -232,6 +230,7 @@ struct BigTwoSeat: View {
     let view: BigTwoView
     let names: [String]
     let seat: Int
+    var priorScores: [Int]?
 
     var body: some View {
         SeatBadge(count: view.counts[seat], active: view.turn == seat, local: seat == (view.viewer ?? 0)) {
@@ -240,7 +239,7 @@ struct BigTwoSeat: View {
             if let last = view.lastPassedSeat, (last - seat + 4) % 4 < view.passes {
                 PassedLabel()
             } else {
-                Text("\(view.scores[seat]) 分")
+                Text("\((priorScores ?? view.scores)[seat]) 分")
             }
         }
         .accessibilityIdentifier("bigtwo-seat-\(seat)")
@@ -249,6 +248,7 @@ struct BigTwoSeat: View {
 
 private struct PublicTrick: View {
     let view: BigTwoView
+    let priorScores: [Int]?
     let names: [String]
     let width: CGFloat
     let height: CGFloat
@@ -258,12 +258,14 @@ private struct PublicTrick: View {
 
     var body: some View {
         CardTable(places: places, width: width, height: height,
-                  turn: view.turn, showLocal: view.winner != nil || view.viewer == nil) { seat in
-            BigTwoSeat(view: view, names: names, seat: seat)
+                  turn: view.turn, showLocal: priorScores == nil && (view.winner != nil || view.viewer == nil)) { seat in
+            BigTwoSeat(view: view, names: names, seat: seat, priorScores: priorScores)
         } center: { available in
             dropZone(width: available)
         } prompt: {
-            if let winner = view.winner {
+            if priorScores != nil {
+                Text("本局结束").font(.headline).foregroundStyle(Color.tableGold)
+            } else if let winner = view.winner {
                 HStack {
                     Image(systemName: "trophy.fill").accessibilityHidden(true)
                     Text("\(names.display(winner)) 获胜")
@@ -320,7 +322,7 @@ private struct PublicTrick: View {
                 .frame(width: cardWidth, height: cardWidth * 1.4)
                 Text("首手须包含方块 3").font(.subheadline.weight(.medium))
             }
-            if view.winner == nil {
+            if view.winner == nil || priorScores != nil {
                 HStack(spacing: 6) {
                     Image(systemName: drop == .invalid ? "exclamationmark.circle" :
                           drop == .targeted ? "checkmark.circle.fill" : "hand.draw")
