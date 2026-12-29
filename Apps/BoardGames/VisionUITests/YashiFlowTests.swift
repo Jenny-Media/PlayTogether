@@ -149,6 +149,40 @@ import XCTest
         }
     }
 
+    func testFreeBoardKeepsLocalizedTurnAheadOfModeSwitch() {
+        for (language, label, large) in [
+            ("es", "Juegan las rojas", false), ("es", "Juegan las rojas", true), ("en", "Red to move", true)
+        ] {
+            let app = launch("xiangqi", compact: true, largestText: large, window: false,
+                             arguments: ["--practice-view", "-game.language.fixture", language])
+            let toggle = app.buttons["switch-to-window"]
+            XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            let turn = app.staticTexts["xiangqi-turn"]
+            XCTAssertTrue(turn.waitForExistence(timeout: 5))
+            XCTAssertEqual(turn.label, label)
+            // Accessibility still reports the full string when the glyphs are clipped.
+            // Check the space available for the single line, allowing font scaling.
+            XCTAssertGreaterThan(turn.frame.width, turn.frame.height * (language == "es" ? 6 : 4.5))
+            XCTAssertLessThan(turn.frame.maxX, toggle.frame.minX)
+            switchDisplay("window", in: app)
+            app.terminate()
+        }
+    }
+
+    func testHomeLanguageInstructionsWrapOutsideTheToolbar() {
+        for language in ["en", "es"] {
+            let app = launch("home", compact: true, largestText: true,
+                             arguments: ["-game.language.fixture", language])
+            tap("game-language", in: app)
+            let instructions = app.staticTexts["language-instructions"]
+            XCTAssertTrue(instructions.waitForExistence(timeout: 6))
+            XCTAssertGreaterThan(instructions.frame.height, 30, language)
+            XCTAssertLessThanOrEqual(instructions.frame.maxY, app.buttons["language-zh-Hans"].frame.minY)
+            XCTAssertTrue(app.buttons["language-es"].isHittable)
+            app.terminate()
+        }
+    }
+
     func testLargePracticeOptionsFitBeforeScrolling() {
         let app = launch("home", compact: true, largestText: true, savedGame: "star",
                          arguments: ["--show-setup", "-game.language.fixture", "es", "-board.nickname", "Alex"])

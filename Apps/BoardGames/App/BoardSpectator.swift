@@ -141,6 +141,7 @@ struct BoardSpectator: View {
                 } else { Text(position.title.name) }
                 Label { watchState } icon: { Image(systemName: "eye") }
                     .padding(.horizontal, 16).frame(height: 52).background(.black.opacity(0.2), in: Capsule())
+                    .layoutPriority(1)
                 if let snapshot = session.snapshot, let members = snapshot.game?.membersBySeat, members.count == 2 {
                     side(1)
                     Text(verbatim: snapshot.boardPlayerLabel(at: 1) ?? "—")

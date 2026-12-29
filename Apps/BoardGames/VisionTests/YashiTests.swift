@@ -1021,6 +1021,22 @@ final class YashiTests: XCTestCase {
         }
     }
 
+    func testJunqiInscriptionsUseTheChosenScriptBeforeAbbreviating() {
+        let traditional = Locale(identifier: "zh-Hant")
+        let ranks = JunqiRank.allCases
+        XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: traditional) },
+                       ["軍旗", "地雷", "炸彈", "工兵", "排長", "連長", "營長", "團長", "旅長", "師長", "軍長", "司令"])
+        XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: traditional) }.joined(),
+                       "旗雷炸工排連營團旅師軍司")
+        for identifier in ["zh-Hans", "en", "es"] {
+            let locale = Locale(identifier: identifier)
+            XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: locale) },
+                           ["军旗", "地雷", "炸弹", "工兵", "排长", "连长", "营长", "团长", "旅长", "师长", "军长", "司令"])
+            XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: locale) }.joined(),
+                           "旗雷炸工排连营团旅师军司")
+        }
+    }
+
     func testHiddenRanksNeverChangeTheSpatialModel() throws {
         for variant in [JunqiVariant.hidden, .teamHidden] {
             var game = JunqiGame(variant: variant)

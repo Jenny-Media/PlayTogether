@@ -9,6 +9,7 @@ struct YashiCapture: View {
     let frame: String
     let access: BoardAccess
     @Environment(\.dynamicTypeSize) private var systemSize
+    @Environment(FreeBoardSpace.self) private var space
     @State private var host = GroupSession.forGroups()
     @State private var other = GroupSession.forGroups()
     @State private var guest = GroupSession.forGroups()
@@ -97,7 +98,8 @@ struct YashiCapture: View {
                 .sheet(item: $history) { $0.replay }
             }
         }
-        .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
+        .frame(width: compactBoard ? BoardWindowSizing.minimumWidth(compact: space.owner == nil) : nil,
+               height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
             if watching || frame == "lineup" || frame == "goRequest" || deploymentRoom {

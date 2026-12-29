@@ -139,9 +139,11 @@ private struct CompactBoardKey: PreferenceKey {
 struct BoardWindowSizing: ViewModifier {
     @State private var compact = false
 
+    static func minimumWidth(compact: Bool) -> CGFloat { compact ? 720 : 960 }
+
     func body(content: Content) -> some View {
         content
-            .frame(minWidth: compact ? 720 : 960, minHeight: 660)
+            .frame(minWidth: Self.minimumWidth(compact: compact), minHeight: 660)
             .onPreferenceChange(CompactBoardKey.self) { compact = $0 }
     }
 }

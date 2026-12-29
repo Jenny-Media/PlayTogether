@@ -1129,7 +1129,7 @@ private extension BoardTable {
                 }
                 .accessibilityIdentifier("match-leave")
                 .buttonStyle(YashiRoundButton())
-                HStack(spacing: 20) {
+                HStack(spacing: 12) {
                     if spatialNeedsPanel {
                         Text(title.name).font(.headline)
                     } else if deploying {
@@ -1162,13 +1162,14 @@ private extension BoardTable {
                                 XiangqiStatus(board: match.board)
                             }
                         }
-                        .font(.headline).padding(.horizontal, 20).frame(minHeight: 52)
+                        .font(.headline).padding(.horizontal, 12).frame(minHeight: 52)
                         .background(Color.jade.opacity(0.83), in: Capsule())
+                        .layoutPriority(1)
                         participant(first: false)
                     }
                 }
                 .padding(.horizontal, 16).frame(minHeight: 52)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.75)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .yashiPill()
                 spatialReview.buttonStyle(YashiRoundButton())

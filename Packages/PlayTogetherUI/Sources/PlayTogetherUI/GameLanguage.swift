@@ -158,7 +158,14 @@ private struct LanguageChooser: View {
                         Text("游戏语言可以与设备语言不同。你可以随时在首页更改。")
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            #if os(visionOS)
+                            .accessibilityIdentifier("language-instructions")
+                            #endif
                     }
+                    #if os(visionOS)
+                    // The Home toolbar supplies a single-line limit to its sheets.
+                    .lineLimit(nil)
+                    #endif
                     VStack(spacing: 0) {
                         ForEach(GameLanguage.allCases) { language in
                             Button { select(language) } label: {
@@ -188,6 +195,11 @@ private struct LanguageChooser: View {
                 }
                 .frame(maxWidth: 460)
                 .padding(26)
+                #if os(visionOS)
+                // The first launch window is plain. The editor sheet already has glass.
+                .glassBackgroundEffect(in: .rect(cornerRadius: 40),
+                                       displayMode: selected == nil && !cards ? .always : .never)
+                #endif
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
