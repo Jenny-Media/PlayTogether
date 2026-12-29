@@ -59,14 +59,13 @@ extension CardFeedbackTests {
                     if new.step != 0 {
                         XCTAssertEqual(cues.contains(.turn), next.canAct && viewer != actor, game.id)
                     }
-                    if let t = state.player?.table, let result = next.player?.table {
-                        let closing = result.finished && (t.stage == .climb || t.stage == .trick)
-                        let live = FeedbackState.playing(nil, old)
-                        let end = FeedbackState.playing(nil, new)
-                        XCTAssertEqual(end.landsFinalPlay(after: live, reduced: false), closing)
-                        XCTAssertFalse(end.landsFinalPlay(after: live, reduced: true))
-                        XCTAssertFalse(end.landsFinalPlay(after: .silent, reduced: false))
-                    }
+                    let live = FeedbackState.playing(nil, old)
+                    let end = FeedbackState.playing(nil, new)
+                    let closing = next.seat == nil && (old.stage == nil || old.stage == .climb || old.stage == .trick)
+                    XCTAssertEqual(end.landing(after: live, reduced: false), closing ? old : nil, game.id)
+                    XCTAssertNil(end.landing(after: live, reduced: true))
+                    XCTAssertNil(end.landing(after: .silent, reduced: false))
+                    XCTAssertNil(end.landing(after: end, reduced: false))
                     if next.seat == nil {
                         let winner: Bool
                         if let t = next.player?.table {
@@ -112,6 +111,76 @@ extension CardFeedbackTests {
             let new = FeedbackFrame(match.view(for: 0))
             XCTAssertEqual(new.cues(after: old), i == 2 ? [.deal] : [])
             XCTAssertTrue(new.cues(after: new).isEmpty)
+        }
+    }
+}
+
+extension CardFeedbackTests {
+    func testScoreboardWaitsForArrivalAndCanBeCancelled() async throws {
+        let clock = ContinuousClock()
+        let started = clock.now
+        try await PlayedCards.waitForScoreboard()
+        XCTAssertGreaterThanOrEqual(started.duration(to: clock.now), .milliseconds(350))
+        XCTAssertEqual(PlayedCards.scoreDelay, .seconds(PlayedCards.arrivalDuration) + .milliseconds(90))
+        let interrupted = Task { try await PlayedCards.waitForScoreboard() }
+        interrupted.cancel()
+        do {
+            try await interrupted.value
+            XCTFail("A cancelled play must not reveal an obsolete result")
+        } catch is CancellationError {}
+    }
+
+    func testBigTwoWinningPlayRetainsPreviousScoresUntilArrival() throws {
+        var match = CardMatch(practiceSeed: 6)
+        let room = UUID()
+        for _ in 0..<54 {
+            let old = FeedbackFrame(match.view(for: 0))
+            let actor = try XCTUnwrap(old.turn)
+            try match.apply(XCTUnwrap(match.view(for: actor).computerMove()), by: actor)
+            let current = FeedbackFrame(match.view(for: 0))
+            guard current.turn == nil else { continue }
+            let live = FeedbackState.playing(room, old)
+            let result = FeedbackState.playing(room, current)
+            let prior = try XCTUnwrap(result.landing(after: live, reduced: false))
+            XCTAssertEqual(prior.bigTwoScores, [0, 0, 0, 0])
+            XCTAssertEqual(current.bigTwoScores, [-1, 4, -1, -2])
+            XCTAssertNil(result.landing(after: result, reduced: false))
+            XCTAssertNil(result.landing(after: .playing(UUID(), old), reduced: false))
+            XCTAssertNil(result.landing(after: live, reduced: true))
+            return
+        }
+        XCTFail("Expected the winning king of diamonds")
+    }
+
+    func testTeamTotalsRanksAndLevelsWaitForFinalPlay() throws {
+        for (game, seed) in [(Variant.guandan, UInt64(37)), (.tractor, 274), (.fiftyK, 0)] {
+            var deal = try Deal(game, seats: 4, seed: seed, rules: game == .guandan ? .higherTribute : .standard)
+            while !deal.table.finished {
+                let before = FeedbackFrame(CardMatch(practice: deal).view(for: 0))
+                let seat = deal.table.turn
+                let action = try deal.table.stage == .trump ? CardAction.chooseTrump(2)
+                    : XCTUnwrap(deal.view(for: seat).suggestion())
+                try deal.apply(action, by: seat)
+                guard deal.table.finished else { continue }
+                let final = FeedbackFrame(CardMatch(practice: deal).view(for: 0))
+                let live = FeedbackState.playing(nil, before)
+                let result = FeedbackState.playing(nil, final)
+                let header = try XCTUnwrap(result.landing(after: live, reduced: false)?.table)
+                XCTAssertEqual(header.order, before.table?.order)
+                XCTAssertNil(result.landing(after: live, reduced: true))
+                XCTAssertNil(result.landing(after: result, reduced: false))
+                if game == .guandan {
+                    XCTAssertEqual(header.level, 2)
+                    XCTAssertEqual(final.table?.level, 4)
+                    XCTAssertEqual(header.dealer, 0)
+                    XCTAssertEqual(final.table?.dealer, 3)
+                    XCTAssertEqual(header.order, [3, 0])
+                    XCTAssertEqual(final.table?.order, [3, 0, 1, 2])
+                } else {
+                    XCTAssertEqual(header.captured, [game == .tractor ? 70 : 75, 120])
+                    XCTAssertEqual(final.table?.captured, [80, 120])
+                }
+            }
         }
     }
 }

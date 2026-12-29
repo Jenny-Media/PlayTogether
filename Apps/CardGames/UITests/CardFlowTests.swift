@@ -169,6 +169,39 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(relaunched.switches["card-haptics"].value as? String, "0")
     }
 
+    #if targetEnvironment(simulator)
+    func testBigTwoWinnerAndScoresAppearOnlyAfterLanding() {
+        let app = launch("en", arguments: ["--inspect-landing"])
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.staticTexts["Hand complete"].waitForExistence(timeout: 6))
+        let winner = app.descendants(matching: .any)["bigtwo-winner"]
+        let score = app.descendants(matching: .any)["bigtwo-score-0"]
+        let next = app.buttons["card-rematch"]
+        XCTAssertFalse(winner.exists)
+        XCTAssertFalse(score.exists)
+        XCTAssertFalse(next.exists)
+        capture("big-two-landing")
+        XCTAssertTrue(next.waitForExistence(timeout: 7))
+        XCTAssertTrue(winner.exists)
+        XCTAssertTrue(score.exists)
+    }
+
+    func testTractorCaptureChangesOnlyAfterLanding() {
+        let app = launch("en", arguments: ["--inspect-landing"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-tractor"].tap()
+        app.buttons["card-practice"].tap()
+        XCTAssertTrue(app.staticTexts["Hand complete"].waitForExistence(timeout: 6))
+        let totals = app.staticTexts["family-captured"]
+        let next = app.buttons["card-rematch"]
+        XCTAssertTrue(totals.label.contains("70"))
+        XCTAssertFalse(next.exists)
+        capture("tractor-landing")
+        XCTAssertTrue(next.waitForExistence(timeout: 7))
+        XCTAssertTrue(totals.label.contains("80"))
+    }
+    #endif
+
     func testRunFastFinalPlaySettlesAndRematches() {
         let app = launch("en", arguments: ["--run-fast-finish"])
         app.buttons["card-choose"].tap()

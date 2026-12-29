@@ -19,7 +19,11 @@ struct FeedbackFrame: Equatable {
     let play: TablePlay?
     let bomb: Bool
     let won: Bool
-    let stage: Stage?
+    // Keep only public information for the outgoing scoreboard. A player's
+    // hand never needs to survive the move in the presentation state.
+    let table: ChineseCards.Table?
+    let bigTwoScores: [Int]?
+    var stage: Stage? { table?.stage }
 
     init(_ position: CardPosition) {
         game = position.game
@@ -31,7 +35,8 @@ struct FeedbackFrame: Equatable {
             viewer = player.seat
             play = t.publicPlay.map { TablePlay(seat: $0.seat, cards: $0.cards) }
             bomb = t.leadCombination?.shape == .bomb
-            stage = t.stage
+            table = t
+            bigTwoScores = nil
             if t.variant == .shangyou || t.variant == .runFast || t.variant == .goldenFlower {
                 won = t.finished && t.order.first == player.seat
             } else {
@@ -42,7 +47,8 @@ struct FeedbackFrame: Equatable {
             viewer = view?.viewer
             play = view?.lastPlay.map { TablePlay(seat: $0.seat, cards: $0.cards.map(\.id)) }
             bomb = false
-            stage = nil
+            table = nil
+            bigTwoScores = view?.scores
             won = viewer != nil && viewer == view?.winner
         }
     }
@@ -207,12 +213,12 @@ enum FeedbackState: Equatable {
     case lobby(UUID)
     case playing(UUID?, FeedbackFrame)
 
-    /// Big Two retains its pile on the score screen. Only the other public
-    /// piles need the live layout to stay mounted while the final cards arrive.
-    func landsFinalPlay(after old: Self, reduced: Bool) -> Bool {
-        guard !reduced, case .playing(_, let frame) = self, frame.game.variant != nil,
-              frame.turn == nil, frame.play != nil, case .land = cues(after: old).first else { return false }
-        return true
+    /// Keep the preceding scoreboard only for a continuous, public closing play.
+    /// A resume, a showdown or a reduced-motion transition goes straight to results.
+    func landing(after old: Self, reduced: Bool) -> FeedbackFrame? {
+        guard !reduced, case .playing(_, let previous) = old, case .playing(_, let frame) = self,
+              frame.turn == nil, frame.play != nil, case .land = cues(after: old).first else { return nil }
+        return previous
     }
 
     func cues(after old: Self) -> [CardCue] {

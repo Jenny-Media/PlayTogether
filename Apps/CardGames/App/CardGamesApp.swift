@@ -41,6 +41,7 @@ enum CardTestRun {
     // must use the same GameLanguage storage, including its test-language key.
     static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
     #if DEBUG && targetEnvironment(simulator)
+    static let inspectLanding = id != nil && ProcessInfo.processInfo.arguments.contains("--inspect-landing")
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
     static let landlordReply = id != nil && ProcessInfo.processInfo.arguments.contains("--landlord-reply")
     static let tractorReply = id != nil && ProcessInfo.processInfo.arguments.contains("--tractor-reply")
@@ -236,7 +237,7 @@ struct CardGamesRoot: View {
             }
         }
         .onChange(of: state, initial: true) { old, new in
-            if !new.landsFinalPlay(after: old, reduced: reduceMotion) { lastLive = new }
+            if new.landing(after: old, reduced: reduceMotion) == nil { lastLive = new }
             if new == .silent { feedback.stop() }
             else if new != old { feedback.transition(new.cues(after: old)) }
         }
@@ -340,7 +341,7 @@ struct CardGamesRoot: View {
     }
 
     private func table(_ position: CardPosition, state: FeedbackState) -> some View {
-        let landing = state.landsFinalPlay(after: lastLive, reduced: reduceMotion)
+        let landing = state.landing(after: lastLive, reduced: reduceMotion)
         return VStack(spacing: 6) {
             let bar = HStack {
                 Button {
@@ -374,7 +375,8 @@ struct CardGamesRoot: View {
                 connection
             }
             if let view = position.visible {
-                BigTwoTable(view: view, names: names, canPlay: ready && view.canAct, pending: pending?.play) { move in
+                BigTwoTable(view: view, priorScores: landing?.bigTwoScores, names: names,
+                            canPlay: ready && view.canAct, pending: pending?.play) { move in
                     guard ready && view.canAct, self.position == position, let currentTurn else { return }
                     switch move {
                     case .play(let cards): guard view.canPlay(cards) else { return }
@@ -387,7 +389,7 @@ struct CardGamesRoot: View {
                 .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
                 #endif
             } else if let player = position.player {
-                FamilyTable(player: player, names: names, ready: ready, landing: landing) { move in
+                FamilyTable(player: player, names: names, ready: ready, priorTable: landing?.table) { move in
                     guard ready, self.position == position, player.accepts(move) else { return }
                     submit(.action(move))
                 }
@@ -395,7 +397,7 @@ struct CardGamesRoot: View {
                 .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
                 #endif
             }
-            if position.seat == nil && !landing {
+            if position.seat == nil && landing == nil {
                 if !online || session.isHost {
                     Button("下一局", action: rematch)
                         .buttonStyle(.borderedProminent).controlSize(.large)
@@ -410,9 +412,15 @@ struct CardGamesRoot: View {
         .preferredColorScheme(.dark)
         .task(id: landing) {
             // Only defer the score layout. The committed game is already saved.
-            guard landing else { return }
-            do { try await Task.sleep(for: .seconds(PlayedCards.arrivalDuration + 0.09)) } catch { return }
-            lastLive = state
+            guard landing != nil else { return }
+            do {
+                #if DEBUG && targetEnvironment(simulator)
+                // Give XCUITest time to query the intermediate layout without racing the animation.
+                if CardTestRun.inspectLanding { try await Task.sleep(for: .seconds(4)) }
+                #endif
+                try await PlayedCards.waitForScoreboard()
+                lastLive = state
+            } catch { return }
         }
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {
@@ -528,6 +536,21 @@ struct CardGamesRoot: View {
     private func newPractice() {
         do {
             #if DEBUG && targetEnvironment(simulator)
+            if CardTestRun.inspectLanding, selected.variant == nil || selected.variant == .tractor {
+                var match = try selected.variant == nil ? CardMatch(practiceSeed: 6)
+                    : CardMatch(fourPlayerPractice: .tractor, seed: 274)
+                // Stop one move before the computer wins. The normal bot task plays the last card.
+                for _ in 0..<(selected.variant == nil ? 53 : 77) {
+                    guard case .player(let seat) = match.turn else { throw CardError.invalidDeal }
+                    let position = match.view(for: seat)
+                    let move: CardMove? = position.player?.table.stage == .trump
+                        ? .action(.chooseTrump(2)) : position.computerMove()
+                    guard let move else { throw CardError.invalidDeal }
+                    try match.apply(move, by: seat)
+                }
+                begin(match)
+                return
+            }
             if selected.variant == .guandan, CardTestRun.wildcardLead {
                 begin(try CardMatch(fourPlayerPractice: .guandan, seed: 2738))
                 return

@@ -103,7 +103,8 @@ struct FamilyTable: View {
     let player: PlayerView
     let names: [String]
     let ready: Bool
-    let landing: Bool
+    let priorTable: ChineseCards.Table?
+    private var landing: Bool { priorTable != nil }
     let submit: (CardAction) -> Void
     @State private var selection = [Int]()
     @State private var passHint = false
@@ -254,7 +255,7 @@ struct FamilyTable: View {
                             }
                         }
                     }
-                    tableInfo.font(.subheadline)
+                    tableInfo(priorTable ?? t).font(.subheadline)
                     if !showingResults {
                         let infoHeight: CGFloat = switch t.variant {
                         case .landlord, .guandan, .fiftyK, .goldenFlower: 25
@@ -313,14 +314,14 @@ struct FamilyTable: View {
         else if t.variant == .goldenFlower && t.contributions.indices.contains(seat) {
             Text(verbatim: "\(t.seen.contains(seat) ? "◉" : "◌")  ·  \(t.contributions[seat])")
         } else if t.passed.contains(seat) { PassedLabel() }
-        else if t.order.contains(seat) && !arranging {
-            Text(verbatim: "#\((t.order.firstIndex(of: seat) ?? 0) + 1)")
+        else if !arranging, let rank = (priorTable ?? t).order.firstIndex(of: seat) {
+            Text(verbatim: "#\(rank + 1)")
         } else if arranging && t.order.contains(seat) {
             Image(systemName: "checkmark.circle.fill").accessibilityLabel("已摆好")
         }
     }
 
-    @ViewBuilder private var tableInfo: some View {
+    @ViewBuilder private func tableInfo(_ t: ChineseCards.Table) -> some View {
         if t.variant == .landlord {
             if let landlord = t.landlord {
                 Text(verbatim: "♛ \(name(landlord))  ·  \(labels(t.bottom))  ·  ×\(t.stake)")
@@ -356,6 +357,7 @@ struct FamilyTable: View {
         }
         if [.tractor, .fiftyK].contains(t.variant) {
             Text(verbatim: "A  \(t.captured[0])  ·  B  \(t.captured[1])").monospacedDigit()
+                .accessibilityIdentifier("family-captured")
         }
         if t.variant == .goldenFlower {
             Text(verbatim: GameLanguage.text("总分池") + "  \(t.pool)   ·   ×\(t.stake)")

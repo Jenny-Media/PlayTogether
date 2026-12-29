@@ -27,7 +27,13 @@ struct PlayedLayout {
 /// Keep this view mounted even before the first play. A restored deal appears
 /// at rest. Subsequent plays glide from the acting seat inside the public pane.
 struct PlayedCards: View {
-    static let arrivalDuration = 0.26
+    nonisolated static let arrivalDuration = 0.26
+    nonisolated static let scoreDelay = Duration.seconds(arrivalDuration) + .milliseconds(90)
+
+    nonisolated static func waitForScoreboard() async throws {
+        try await Task.sleep(for: scoreDelay)
+        try Task.checkCancellation()
+    }
     let play: TablePlay?
     let places: TableSeats
     let available: CGFloat
