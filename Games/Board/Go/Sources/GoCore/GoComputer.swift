@@ -18,7 +18,7 @@ extension GoGame {
         switch size {
         case .nine: thresholds = (0.82, 0.69, 0.60)
         case .thirteen: thresholds = (0.92, 0.68, 0.61)
-        case .nineteen: thresholds = (0.90, 0.74, 0.62)
+        case .nineteen: thresholds = (0.90, 0.56, 0.46)
         }
         let minimum = difficulty == .medium ? thresholds.medium :
             (difficulty == .hard ? thresholds.hard : thresholds.expert)

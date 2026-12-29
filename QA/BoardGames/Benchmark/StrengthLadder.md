@@ -41,9 +41,13 @@ python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --veri
 
 These are repeat openings. Save the original executable and its bundle
 before rebuilding. Use a new directory for the candidate. Compare the
-engine and network hashes, settings, offsets and sizes across builds.
+engine and network hashes, settings, offsets, sizes and `batchPairs` across builds.
 The native hash should match the corresponding executable. Weakened UCI
-engines can vary their play even against unchanged code.
+engines can vary their play even against unchanged code. A new batch starts
+a new engine process. Keep the same batching and level order between builds.
+KataGo's one- and twelve-visit continuations can vary across process
+boundaries even with fixed seeds and symmetry. Use two visits for the
+primary Go comparison and inspect unchanged Easy and Ultimate replays.
 
 * Use `--games chess xiangqi` to select a subset, or `--pairs 1` to smoke test.
   A full panel plays 190 games per pair. The default is 32 pairs with one job.

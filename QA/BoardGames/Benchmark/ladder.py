@@ -134,7 +134,7 @@ def summarize(rows, batches):
             margin = f"{total / pairs:.3f}"
         result = {k: first[k] for k in ("game", "engine", "nodes", "visits", "skill", "level", "skip",
                                          "nativeSHA256", "binarySHA256", "networkSHA256")}
-        result.update(pairs=pairs, wins=wins, draws=draws, losses=losses,
+        result.update(pairs=pairs, batchPairs=int(first["pairs"]), wins=wins, draws=draws, losses=losses,
                       scorePct=f"{25 * (2 * wins + draws) / pairs:.3f}",
                       firstPct=seat("firstPct"), secondPct=seat("secondPct"), meanGoMargin=margin)
         yield result

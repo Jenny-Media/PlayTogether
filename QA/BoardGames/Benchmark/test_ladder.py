@@ -37,6 +37,7 @@ class LadderTests(unittest.TestCase):
         totals = list(summarize(self.rows, self.batches))
         self.assertEqual(len(totals), 35)
         for row in totals:
+            self.assertEqual((row["pairs"], row["batchPairs"]), (3, 2))
             self.assertEqual((row["wins"], row["draws"], row["losses"]), (4, 1, 1))
             self.assertEqual(row["scorePct"], "75.000")
             self.assertEqual(row["firstPct"], "83.333")
