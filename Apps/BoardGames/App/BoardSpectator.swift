@@ -118,6 +118,8 @@ struct BoardSpectator: View {
     }
 
     #if os(visionOS)
+    @State private var display = BoardDisplay.initial()
+
     private var freeBoard: FreeBoardInputs {
         FreeBoardInputs(position: position, cursor: cursor)
     }
@@ -126,7 +128,7 @@ struct BoardSpectator: View {
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
         YashiTable(title: position.title, watching: true, backTitle: "房间", back: exit,
-                   session: session, freeBoard: freeBoard) {
+                   session: session, freeBoard: freeBoard, display: $display) {
             board
         } header: {
             HStack(spacing: 16) {

@@ -76,7 +76,9 @@ own position. Only moves and existing room messages travel between players.
   controls for nearby play. Both orientation commands wait for placement.
   Each player and spectator can move their own board independently.
 - The spatial board stays active at every text size. Results, connection
-  problems, setup and move requests can add a scrollable panel alongside it.
+  problems and setup can add a scrollable panel alongside it. Free Board
+  also uses this panel for undo and draw requests. Window Board puts these
+  requests below the grid so the intersections stay in place.
   The round back and review buttons keep their own hit areas. The compact
   controls limit text scaling to fit, while the detail panel and recent
   moves sheet use the selected text size.
@@ -138,6 +140,10 @@ Checkers. For a system Home check, press the Digital Crown mid-game and
 resume in each display. Repeat as a spectator while reviewing an earlier
 move. With another app visible, start directly in Window Board and verify
 that the other app stays visible through turns, review and scoring.
+During nearby play, keep looking at an intersection while your opponent
+requests undo. Check that it stays in place as the request appears and
+disappears. After two passes in Go, check that both players see which
+side is reviewing the score.
 
 ## Play
 

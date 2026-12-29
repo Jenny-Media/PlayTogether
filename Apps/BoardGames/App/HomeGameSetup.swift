@@ -147,7 +147,7 @@ struct HomeGameSetup: View {
                     // Start always exposes the hint to VoiceOver. Avoid a cropped
                     // second explanation when large game controls fill the panel.
                     let hasOptions = title == .go || title == .star || title == .junqi
-                    if !textSize.isAccessibilitySize || (entry == nil && (!hasOptions || players > 2)) {
+                    if !textSize.isAccessibilitySize || (entry == nil && (!hasOptions || proposal.players > 2)) {
                         Text(hint(entry)).font(.footnote).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }

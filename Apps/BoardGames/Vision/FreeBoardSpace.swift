@@ -139,6 +139,7 @@ private struct BoardInputs: Equatable {
 
 struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
+    @Binding var display: BoardDisplay
     @ViewBuilder var controls: (@escaping () -> Void) -> Controls
     @ViewBuilder var windowBoard: (@escaping () -> Void) -> WindowBoard
     @ViewBuilder var resume: (@escaping () -> Void, @escaping () -> Void) -> Resume
@@ -149,9 +150,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @Environment(\.yashiCovered) private var covered
     @Environment(\.scenePhase) private var phase
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
-    // Read the user's starting preference once per match. Switching this
-    // presentation never writes another window's preference or game state.
-    @State private var display = BoardDisplay.initial()
     @State private var id = UUID()
     @State private var attempted = false
     @State private var hint = true

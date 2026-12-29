@@ -107,6 +107,7 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
     let back: () -> Void
     let session: GroupSession?
     let freeBoard: FreeBoardInputs
+    @Binding var display: BoardDisplay
     var compact = true
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
@@ -116,7 +117,7 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
     @Environment(FreeBoardSpace.self) private var space
 
     var body: some View {
-        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()))) { showWindow in
+        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board())), display: $display) { showWindow in
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     header()

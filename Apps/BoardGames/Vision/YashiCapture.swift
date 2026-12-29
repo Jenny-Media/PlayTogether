@@ -74,7 +74,7 @@ struct YashiCapture: View {
                 let compact = ProcessInfo.processInfo.arguments.contains("--compact")
                 BoardGamesRoot(access: access, preview: ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)))
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
-            } else if frame == "lineup" {
+            } else if frame == "lineup" || frame == "goRequest" {
                 if show {
                     if host.snapshot?.viewerIsPlaying == true {
                         BoardTable(title: .go, mode: .nearby, players: 2, goSize: size, nearby: host, access: access,
@@ -104,7 +104,7 @@ struct YashiCapture: View {
         .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
-            if watching || frame == "lineup" || deploymentRoom {
+            if watching || frame == "lineup" || frame == "goRequest" || deploymentRoom {
                 do {
                     try await seatRoom(start: frame != "lineup")
                     show = true
@@ -136,6 +136,17 @@ struct YashiCapture: View {
         if start {
             guard let room = host.hostRoom else { throw NearbyRoomError.unavailable }
             try host.startUnified(setup: rules, members: [0,1], expected: room)
+            if frame == "goRequest" {
+                // White wants to undo a pass. Declining and passing as Black
+                // leaves the host waiting for White to review the score.
+                try host.submitBoardMove(.go(.play(.place(0))))
+                try await waitFor { other.snapshot?.canAct == true }
+                try other.submitBoardMove(.go(.play(.pass)))
+                try await waitFor { !other.pendingAction && other.snapshot?.game?.position?.moveCount == 2 }
+                try other.submitBoardMove(.go(.agreement(.request(.undo))))
+                try await waitFor { host.snapshot?.game?.position?.proposal != nil }
+                return
+            }
             if deploymentRoom {
                 try await waitFor { other.snapshot?.phase == .playing }
                 return

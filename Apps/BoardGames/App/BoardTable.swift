@@ -114,6 +114,9 @@ struct BoardTable: View {
     #if os(visionOS)
     @Environment(\.yashiCovered) private var covered
     @State private var focus = YashiFocus.board
+    // The board and its adjoining panel must use the same per-match display.
+    // Switching it never writes the starting preference or game state.
+    @State private var display = BoardDisplay.initial()
     #endif
 
     @Environment(\.scenePhase) private var scenePhase
@@ -978,7 +981,8 @@ private extension BoardTable {
     var spatialNeedsPanel: Bool {
         // Only the active player has a formation to edit. Keep recovery and
         // error panels available even while another player is setting up.
-        (deploying && (!online || activeSeat == viewer)) || finished || proposal != nil || saveFailed || moveFailed ||
+        (deploying && (!online || activeSeat == viewer)) || finished ||
+        (proposal != nil && display == .free) || saveFailed || moveFailed ||
         !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
     }
 
@@ -1073,11 +1077,10 @@ private extension BoardTable {
                     if !local { Text("走棋").fixedSize() }
                 }
             }
-        } else if online && !canPlay { Text("等待对方落子") }
-        else if case .go(let game) = position, scoringGo {
+        } else if case .go(let game) = position, scoringGo {
             Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
                 .accessibilityIdentifier("go-turn")
-        }
+        } else if online && !canPlay { Text("等待对方落子") }
         else if case .go(let game) = position, game.board.passed {
             Text(goHint(game.board)).font(.headline).lineLimit(2)
         } else if title == .go || title == .gomoku {
@@ -1107,7 +1110,7 @@ private extension BoardTable {
         YashiTable(title: title, watching: false,
                    backTitle: unified ? "房间" : mode == .computer ? "返回首页" : "返回",
                    back: leaveSpatialBoard,
-                   session: online ? nearby : nil, freeBoard: freeBoard, compact: !spatialNeedsPanel) {
+                   session: online ? nearby : nil, freeBoard: freeBoard, display: $display, compact: !spatialNeedsPanel) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
@@ -1225,7 +1228,15 @@ private extension BoardTable {
 
     @ViewBuilder func spatialTurnActions(windowed: Bool) -> some View {
         let blocked = pending != nil || (online && nearby.pendingAction)
-        if windowed {
+        // Keep requests in the fixed-height rail. Opening a side panel would
+        // move every intersection while the other player is aiming.
+        if windowed && proposal != nil {
+            VStack(spacing: 2) { roundUndo }
+                .font(.callout)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .minimumScaleFactor(0.65)
+                .disabled(blocked)
+        } else if windowed {
             roundUndo.labelStyle(.titleOnly).disabled(blocked)
             spatialDrawOffer
         } else {
@@ -1237,7 +1248,7 @@ private extension BoardTable {
                 .accessibilityIdentifier("go-accept").disabled(!canPlay)
             Button("继续对弈") { play(.go(.play(.resume))) }
                 .accessibilityIdentifier("go-resume").disabled(!canPlay)
-        } else if case .go = position {
+        } else if case .go = position, proposal == nil {
             Button("停一手") { play(.go(.play(.pass))) }
                 .accessibilityIdentifier("go-pass").disabled(!canPlay || pending != nil)
         } else if case .star(let match) = position, !computerTurn && !hasConfirmation {
