@@ -17,6 +17,7 @@ struct YashiCapture: View {
     @State private var closed = false
 
     private var watching: Bool { frame == "watch" || frame == "watchXiangqi" }
+    private var deploymentRoom: Bool { frame == "junqiWaiting" || frame == "junqiDeploy" }
     private var armyTeams: Bool { frame == "junqiTeamsTilt" }
     private var title: BoardTitle {
         if armyTeams { return .junqi }
@@ -82,10 +83,11 @@ struct YashiCapture: View {
                         UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
                     }
                 } else { ProgressView() }
-            } else if frame == "junqiWaiting" {
+            } else if deploymentRoom {
                 if show {
                     BoardTable(title: .junqi, mode: .nearby, players: 2, variant: .hidden,
-                               nearby: other, access: access, history: $history, purchase: {}, exit: { closed = true })
+                               nearby: frame == "junqiWaiting" ? other : host, access: access,
+                               history: $history, purchase: {}, exit: { closed = true })
                 } else { ProgressView() }
             } else if watching {
                 if show, let position = guest.snapshot?.game?.spectator {
@@ -102,7 +104,7 @@ struct YashiCapture: View {
         .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
-            if watching || frame == "lineup" || frame == "junqiWaiting" {
+            if watching || frame == "lineup" || deploymentRoom {
                 do {
                     try await seatRoom(start: frame != "lineup")
                     show = true
@@ -124,7 +126,7 @@ struct YashiCapture: View {
     }
 
     private func seatRoom(start: Bool) async throws {
-        let rules = frame == "junqiWaiting" ? GroupSetup(.junqi, variant: .hidden)
+        let rules = deploymentRoom ? GroupSetup(.junqi, variant: .hidden)
             : GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
@@ -134,7 +136,7 @@ struct YashiCapture: View {
         if start {
             guard let room = host.hostRoom else { throw NearbyRoomError.unavailable }
             try host.startUnified(setup: rules, members: [0,1], expected: room)
-            if frame == "junqiWaiting" {
+            if deploymentRoom {
                 try await waitFor { other.snapshot?.phase == .playing }
                 return
             }

@@ -976,7 +976,9 @@ struct BoardTable: View {
 #if os(visionOS)
 private extension BoardTable {
     var spatialNeedsPanel: Bool {
-        deploying || finished || proposal != nil || saveFailed || moveFailed ||
+        // Only the active player has a formation to edit. Keep recovery and
+        // error panels available even while another player is setting up.
+        (deploying && (!online || activeSeat == viewer)) || finished || proposal != nil || saveFailed || moveFailed ||
         !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
     }
 
@@ -1049,6 +1051,15 @@ private extension BoardTable {
         }
     }
 
+    var waitingForDeployment: some View {
+        HStack {
+            spatialPlayer
+            Text("正在布阵")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("waiting-deployment")
+    }
+
     @ViewBuilder var windowTurn: some View {
         if title == .junqi || title == .star { spatialPlayer }
         else if online && !canPlay { Text("等待对方落子") }
@@ -1098,6 +1109,8 @@ private extension BoardTable {
                 HStack(spacing: 20) {
                     if spatialNeedsPanel {
                         Text(title.name).font(.headline)
+                    } else if deploying {
+                        waitingForDeployment
                     } else if case .go(let match) = position, scoringGo {
                         GoStatus(game: match.board)
                         Group {
@@ -1141,7 +1154,7 @@ private extension BoardTable {
             spatialReview
         } tools: { _ in
             if canMagnify && !finished { magnify }
-            if !spatialNeedsPanel { spatialTurnActions }
+            if !spatialNeedsPanel && !deploying { spatialTurnActions }
             if !scoringGo && !finished { moveMenu }
             Menu {
                 FreeBoardCommands()
@@ -1175,14 +1188,7 @@ private extension BoardTable {
             else if online && nearby.pendingAction { Text("正在确认落子…") }
             else if deploying {
                 if canPlay { Text("请布阵") }
-                else {
-                    HStack {
-                        spatialPlayer
-                        Text("正在布阵")
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("waiting-deployment")
-                }
+                else { waitingForDeployment }
             }
             else if computerTurn { Text("电脑思考中…") }
             else if windowed { windowTurn }

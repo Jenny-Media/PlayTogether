@@ -276,6 +276,21 @@ import XCTest
         XCTAssertTrue(waiting.label.contains("正在布阵"), waiting.label)
         XCTAssertFalse(app.buttons["jq-deploy"].exists)
         XCTAssertFalse(app.staticTexts["请布阵"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["yashi-details"].firstMatch.exists)
+    }
+
+    func testWindowDeploymentPanelFollowsTheActingPlayer() {
+        let app = launch("junqiDeploy", window: true)
+        XCTAssertTrue(app.buttons["jq-deploy"].wait(for: \.isHittable, toEqual: true, timeout: 15))
+        tap("jq-deploy", in: app)
+        let waiting = app.descendants(matching: .any)["waiting-deployment"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 8))
+        XCTAssertTrue(waiting.label.contains("云舟"), waiting.label)
+        XCTAssertFalse(app.buttons["jq-deploy"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["yashi-details"].firstMatch.exists)
+        switchDisplay("free", in: app)
+        XCTAssertTrue(waiting.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["jq-deploy"].exists)
     }
 
     func testWindowOverrideEndsOnPracticeRematch() {
