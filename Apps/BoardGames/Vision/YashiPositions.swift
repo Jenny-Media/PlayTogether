@@ -17,12 +17,12 @@ enum YashiPositions {
         }
     }
 
-    static func go(_ game: GoGame, grid: BoardGrid, removing: Set<Int> = []) -> [YashiPiece] {
+    static func go(_ game: GoGame, grid: BoardGrid, removing: Set<Int> = [], showingDead: Bool = false) -> [YashiPiece] {
         let n = game.size.rawValue
         return game.stones.indices.compactMap { i in
-            guard let stone = game.stones[i], !game.dead.contains(i), !removing.contains(i) else { return nil }
+            guard let stone = game.stones[i], showingDead || !game.dead.contains(i), !removing.contains(i) else { return nil }
             let center = grid.center(BoardPoint(row: i / n, column: i % n))
-            return YashiPiece(.stone(black: stone == .black), center, grid.step)
+            return YashiPiece(.stone(black: stone == .black), center, grid.step, ghost: game.dead.contains(i))
         }
     }
 

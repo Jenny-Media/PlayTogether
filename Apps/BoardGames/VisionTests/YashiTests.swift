@@ -292,22 +292,178 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testTrackingRecoveryKeepsManipulatedPoseAndWaitsForRelease() {
+    func testDelayedTrackingLevelsBoardWithoutOverwritingAUserMove() async {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
-        rig.place(head: nil)
-        rig.root.scale = SIMD3(repeating: 1.25)
-        rig.root.position += [0.1, 0.02, -0.11]
-        rig.root.orientation *= simd_quatf(angle: 0.56, axis: [0,0,1])
-        let pose = rig.root.transformMatrix(relativeTo: rig.world)
-        rig.placement.begin(rig.root)
-        rig.promoteFallback()
-        XCTAssertFalse(rig.root.parent === rig.world)
-        rig.placement.end(rig.root)
-        rig.promoteFallback()
-        XCTAssertTrue(rig.root.parent === rig.world)
-        for i in 0..<4 {
-            XCTAssertLessThan(simd_distance(pose[i], rig.root.transform.matrix[i]), 0.0001)
+        let pose = Transform(rotation: simd_quatf(angle: -.pi * 35/180, axis: [1,0,0]),
+                             translation: [1,1.35,0]).matrix
+        await rig.placeWhenReady { nil }
+        XCTAssertFalse(rig.root.isEnabled)
+        var attempts = 0
+        await rig.placeWhenReady {
+            attempts += 1
+            return attempts == 1 ? nil : attempts == 2 ? matrix_identity_float4x4 : pose
         }
+        XCTAssertTrue(rig.root.isEnabled)
+        XCTAssertEqual(attempts, 3)
+        XCTAssertTrue(rig.root.parent === rig.world)
+        XCTAssertEqual(rig.root.position.y, 1.01, accuracy: 0.001)
+        XCTAssertEqual(rig.root.position.z, -0.63, accuracy: 0.001)
+        XCTAssertEqual(rig.root.orientation.act([0,0,1]).y, 1, accuracy: 0.001)
+        await rig.placeWhenReady {
+            rig.root.position.x = 2
+            return pose
+        }
+        XCTAssertEqual(rig.root.position.x, 2)
+        await rig.placeWhenReady { nil }
+        XCTAssertTrue(rig.root.isEnabled)
+        XCTAssertEqual(rig.root.position.x, 2)
+        rig.placement.begin(rig.root)
+        await rig.placeWhenReady { pose }
+        XCTAssertEqual(rig.root.position.x, 2)
+        rig.placement.cancel()
+    }
+
+    @MainActor
+    func testSnapSurvivesSmallReleaseDriftButRejectsLostSurfacesAndPullAway() {
+        let foot = FreeBoardGeometry(title: .xiangqi, aspect: 9.6/10.6).footprint
+        let flat = simd_quatf(angle: -.pi/2, axis: [1,0,0])
+        for kind in [BoardSurface.Kind.wall, .floor, .table] {
+            let normal: SIMD3<Float> = kind == .wall ? [0,0,1] : [0,1,0]
+            let surface = BoardSurface(kind: kind, extent: .init(rotation: kind == .wall ? flat.inverse : Transform().rotation),
+                                       width: 2, height: 2)
+            let id = UUID()
+            let board = Entity()
+            let snap = BoardPlacement(footprint: foot, surfaces: [id: surface])
+            let held = Transform(rotation: kind == .wall ? Transform().rotation : flat,
+                                 translation: normal * (foot.footDepth + 0.048))
+            for planeDrift in [false, true] {
+                board.transform = held
+                snap.begin(board)
+                XCTAssertTrue(snap.preview.isEnabled)
+                snap.release(cancelled: false)
+                var refined = surface.extent
+                if planeDrift {
+                    refined.translation -= normal * 0.003
+                    snap.setSurface(.init(kind: kind, extent: refined, width: 2, height: 2), id: id)
+                } else {
+                    board.position += normal * 0.003
+                    snap.update(board)
+                }
+                snap.end(board)
+                XCTAssertLessThan(simd_distance(board.position, refined.translation + normal * foot.footDepth), 0.0001)
+                snap.setSurface(surface, id: id)
+            }
+            board.transform = held
+            snap.begin(board)
+            board.position += normal * 0.003
+            snap.update(board)
+            XCTAssertTrue(snap.preview.isEnabled)
+            board.position += normal * 0.05
+            snap.update(board)
+            XCTAssertFalse(snap.preview.isEnabled)
+            snap.release(cancelled: false)
+            let away = board.position
+            snap.end(board)
+            XCTAssertEqual(board.position, away)
+            board.transform = held
+            snap.begin(board)
+            snap.release(cancelled: false)
+            snap.setSurface(nil, id: id)
+            snap.setSurface(surface, id: id)
+            snap.end(board)
+            XCTAssertEqual(board.position, held.translation)
+            snap.begin(board)
+            snap.release(cancelled: false)
+            board.position += normal * 0.04
+            let pulled = board.position
+            snap.end(board)
+            XCTAssertEqual(board.position, pulled)
+        }
+    }
+
+    @MainActor
+    func testInterruptedSensingClearsCandidatesAndRetriesWithoutPrompting() async {
+        let foot = FreeBoardGeometry(title: .go, aspect: 1).footprint
+        let snap = BoardPlacement(footprint: foot)
+        let board = Entity()
+        board.transform = Transform(rotation: simd_quatf(angle: -.pi/2, axis: [1,0,0]),
+                                    translation: [0,foot.footDepth,0])
+        var attempts: [Bool] = []
+        var delays: [Int] = []
+        await snap.monitor { prompt in
+            attempts.append(prompt)
+            snap.setSurface(.init(kind: .floor, extent: .identity, width: 2, height: 2), id: UUID())
+            snap.begin(board)
+            XCTAssertTrue(snap.preview.isEnabled)
+            return attempts.count < 7
+        } wait: { delay in
+            delays.append(delay)
+            XCTAssertFalse(snap.preview.isEnabled)
+            snap.update(board)
+            XCTAssertFalse(snap.preview.isEnabled)
+        }
+        XCTAssertEqual(attempts, [true, false, false, false, false, false, false])
+        XCTAssertEqual(delays, [1,2,4,8,15,15])
+        XCTAssertFalse(snap.preview.isEnabled)
+        await snap.monitor { _ in true } wait: { delay in
+            XCTAssertEqual(delay, 1)
+            snap.stop()
+        }
+    }
+
+    @MainActor
+    func testScoringKeepsDeadGroupsOnTheSamePlaneAsLiveNeighbors() throws {
+        for size in GoSize.allCases {
+            let n = size.rawValue
+            let far = n / 2
+            var go = GoGame(size: size)
+            for move in [GoMove.place(far), .place(far+n), .pass, .pass, .mark(far)] {
+                let turn = try XCTUnwrap(go.turn)
+                XCTAssertTrue(go.play(move, by: turn))
+            }
+            let grid = BoardGrid(rows: n, columns: n, style: .intersections, size: CGSize(width: 1080, height: 1080))
+            let pieces = YashiPositions.go(go, grid: grid, showingDead: true)
+            XCTAssertEqual(pieces.map(\.ghost), [true, false])
+            XCTAssertEqual(pieces.first?.center, grid.center(.init(row: 0, column: far)))
+            XCTAssertGreaterThan(YashiPiece.goScoringHeight, 0.01 + 0.93 * 23.6 / 50)
+            XCTAssertTrue(go.play(.mark(far), by: .black))
+            XCTAssertTrue(go.dead.isEmpty)
+            XCTAssertEqual(YashiPositions.go(go, grid: grid, showingDead: true).map(\.ghost), [false, false])
+        }
+    }
+
+    @MainActor
+    func testRaisedPiecesDoNotInterceptSightLinesToAdjacentLandings() {
+        // Trace from a landing on the wood towards the eye. Compute where
+        // the ray crosses the selected piece's button plane, in grid points.
+        func projected(_ target: CGPoint, on geometry: FreeBoardGeometry, height: CGFloat) -> CGPoint {
+            let rig = FreeBoardRig(geometry: geometry)
+            rig.place(head: matrix_identity_float4x4)
+            let eye = rig.root.convert(position: .zero, from: rig.world)
+            let fraction = height * CGFloat(geometry.unit / (eye.z - geometry.playHeight))
+            let x = geometry.size.width / 2 + CGFloat(eye.x / geometry.unit)
+            let y = geometry.size.height / 2 - CGFloat(eye.y / geometry.unit)
+            return CGPoint(x: target.x + (x - target.x) * fraction, y: target.y + (y - target.y) * fraction)
+        }
+        let board = FreeBoardGeometry(title: .xiangqi, aspect: 9.6/10.6)
+        let grid = BoardGrid(rows: 10, columns: 9, style: .intersections, size: board.size)
+        let destination = grid.center(.init(row: 0, column: 3))
+        let hit = projected(destination, on: board, height: grid.step * YashiPiece.diskHitHeight)
+        XCTAssertFalse(grid.hitTarget(.init(row: 1, column: 3)).contains(hit))
+
+        let star = FreeBoardGeometry(title: .star, aspect: 0.875)
+        let holes = StarBoard(size: star.size, clockwiseSteps: 0)
+        let game = StarGame()
+        var checked = 0
+        for source in StarPoint.all where game.piece(at: source) == game.turn {
+            let center = holes.center(source)
+            for point in game.legalDestinations(after: [source]) {
+                let p = projected(holes.center(point), on: star, height: holes.step * YashiPiece.marbleHitHeight)
+                XCTAssertGreaterThan(hypot(p.x - center.x, p.y - center.y), holes.step / 2)
+                checked += 1
+            }
+        }
+        XCTAssertGreaterThan(checked, 0)
     }
 
     @MainActor

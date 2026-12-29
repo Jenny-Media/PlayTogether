@@ -425,6 +425,63 @@ struct YashiPlayerOptions: View {
     }
 }
 
+/// A menu anchored to the setup panel can open behind the raised game rail.
+/// Present large text in its own sheet and keep the same per-game preference.
+struct YashiDifficultySheet: View {
+    let title: BoardTitle
+    @Binding var presented: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
+    @AppStorage private var difficulty: BoardDifficulty
+
+    init(title: BoardTitle, presented: Binding<Bool>) {
+        self.title = title
+        _presented = presented
+        _difficulty = AppStorage(wrappedValue: .medium, title.difficultyKey)
+    }
+
+    var body: some View {
+        Button { presented = true } label: {
+            HStack {
+                Text("陪练难度")
+                Spacer()
+                Text(difficulty.homeName).bold()
+                Image(systemName: "chevron.forward")
+            }
+        }
+        .accessibilityIdentifier(title.rawValue + "-difficulty")
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                List(BoardDifficulty.allCases, id: \.self) { level in
+                    Button {
+                        difficulty = level
+                        presented = false
+                    } label: {
+                        HStack {
+                            Text(level.homeName)
+                            Spacer()
+                            if difficulty == level { Image(systemName: "checkmark") }
+                        }
+                        .font(.body.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(height: 50)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(difficulty == level ? .isSelected : [])
+                    .accessibilityIdentifier("difficulty-\(level.rawValue)")
+                }
+                .navigationTitle("陪练难度")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { presented = false }
+                    }
+                }
+            }
+            .environment(\.dynamicTypeSize, textSize)
+            .frame(width: 520, height: 600)
+        }
+    }
+}
+
 struct YashiDifficultyOptions: View {
     let title: BoardTitle
     @AppStorage private var difficulty: BoardDifficulty

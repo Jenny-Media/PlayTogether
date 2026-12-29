@@ -244,11 +244,14 @@ def fingerprint():
                                       "mobile_pieces.py", "pour-716.json")]
     files += [model(name) for name in [*CASES.values(), "BoardAtelier", "GoTable"]]
     files += [image(name) for names in ART.values() for name in names]
-    files += [VISION / "Kaya.png", VISION / "Walnut.png"]
+    # Include new spatial rendering helpers automatically, even when a
+    # material, mesh or lighting recipe moves to a different source file.
+    files += sorted(VISION.rglob("*.swift"))
+    files += sorted(VISION.glob("*.png"))
     files += [image(name).parent / "Contents.json" for names in ART.values() for name in names]
-    files += [VISION / f"{name}.swift" for name in ("YashiCase", "YashiPieces", "YashiPositions", "YashiPreview", "YashiCapture")]
-    files += [BOARD / "App" / f"{name}.swift" for name in ("BoardFinish", "ChessArtwork", "ChessBoard", "JunqiRailBoard",
-                                                       "XiangqiBoard", "GomokuBoard", "StarBoardView", "GoBoard")]
+    files += [BOARD / "App" / f"{name}.swift" for name in (
+        "BoardFinish", "ChessArtwork", "ChessBoard", "JunqiRailBoard", "JunqiSurface",
+        "XiangqiBoard", "GomokuBoard", "StarBoardView", "GoBoard")]
     files += list((ROOT / "References").glob("*.jpg"))
     return {str(p.relative_to(BOARD)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 

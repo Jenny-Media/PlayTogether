@@ -23,7 +23,10 @@ struct YashiCapture: View {
         if frame.hasPrefix("xiangqi") { return .xiangqi }
         return BoardTitle(rawValue: frame.replacingOccurrences(of: "Tilt", with: "")) ?? .go
     }
-    private var size: GoSize { frame == "dense" ? .nineteen : .thirteen }
+    private var size: GoSize {
+        if frame == "goScoringTilt" { return .nine }
+        return frame == "dense" ? .nineteen : .thirteen
+    }
     private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
 
     private var practice: Bool { ProcessInfo.processInfo.arguments.contains("--practice-view") }
@@ -31,7 +34,11 @@ struct YashiCapture: View {
     private var round: BoardRound {
         if title == .go {
             var game = GoGame(size: size)
-            if size == .thirteen {
+            if frame == "goScoringTilt" {
+                for move in [GoMove.place(58), .place(67), .pass, .pass, .mark(58)] {
+                    if let side = game.turn { _ = game.play(move, by: side) }
+                }
+            } else if size == .thirteen {
                 for i in points { if let side = game.turn { _ = game.play(.place(i), by: side) } }
             }
             return .go(GoMatch(board: game))

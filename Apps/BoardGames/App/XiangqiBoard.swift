@@ -158,7 +158,7 @@ struct XiangqiBoard: View {
             }
             #if os(visionOS)
             .buttonStyle(XiangqiFocus(grid: grid, point: position, occupied: cell.piece != nil, legal: cell.legal))
-            .offset(z: freeBoardOverlay && cell.piece != nil ? step * 0.22 : 0)
+            .offset(z: freeBoardOverlay && cell.piece != nil ? step * YashiPiece.diskHitHeight : 0)
             #else
             .buttonStyle(.plain)
             #endif

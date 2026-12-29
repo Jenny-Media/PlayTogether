@@ -1,4 +1,5 @@
 """Mutation tests for failures a successful Blender export cannot catch."""
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -71,6 +72,18 @@ class ArtworkTests(TestCase):
         with patch.object(verify, "image", side_effect=lambda key: original(swap.get(key, key))):
             with self.assertRaisesRegex(ValueError, "darker than the green team"):
                 verify.check_images()
+
+    def test_renderer_changes_invalidate_the_gallery(self):
+        original = Path.read_bytes
+        before = verify.fingerprint()
+        for source in ("App/JunqiSurface.swift", "Vision/FreeBoardScene.swift", "Vision/YashiCraft.swift",
+                       "Vision/YashiStudio.swift", "Vision/YashiPrecision.swift", "Vision/YashiTable.swift",
+                       "Vision/YashiJoinery.swift", "Vision/CaseIcons.png"):
+            def changed(path):
+                data = original(path)
+                return data + b"// revised " if path == verify.BOARD / source else data
+            with self.subTest(source=source), patch.object(Path, "read_bytes", changed):
+                self.assertNotEqual(verify.fingerprint(), before)
 
     def test_native_image_drift(self):
         import gallery

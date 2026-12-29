@@ -40,7 +40,6 @@ struct FreeBoardGeometry: Hashable {
     let underside = Entity()
     var models: YashiModelLayer?
     var subscriptions = [EventSubscription]()
-    private var fallback: AnchorEntity?
     let world = Entity()
     let placement: BoardPlacement
 
@@ -112,7 +111,10 @@ struct FreeBoardGeometry: Hashable {
 
     static func usable(_ head: simd_float4x4) -> Bool {
         let p = head.columns.3
-        return p.x.isFinite && p.y.isFinite && p.z.isFinite && head != matrix_identity_float4x4
+        let back = head.columns.2
+        return p.x.isFinite && p.y.isFinite && p.z.isFinite &&
+            back.x.isFinite && back.z.isFinite && hypot(back.x, back.z) > 0.001 &&
+            head != matrix_identity_float4x4
     }
 
     // Ignore head pitch and roll. A downward glance must not tip the board.
@@ -128,21 +130,8 @@ struct FreeBoardGeometry: Hashable {
                          translation: SIMD3(p.x, p.y, p.z) + facing.act(offset))
     }
 
-    func place(head: simd_float4x4?) {
-        fallback?.removeFromParent()
-        fallback = nil
-        if let head {
-            world.addChild(root)
-            root.transform = startingPose(head: head)
-        } else {
-            // World tracking can be temporarily unavailable. Take one pose
-            // instead of following the wearer's head throughout the game.
-            let once = AnchorEntity(.head, trackingMode: .once)
-            world.addChild(once)
-            once.addChild(root)
-            root.transform = startingPose(head: matrix_identity_float4x4)
-            fallback = once
-        }
+    func place(head: simd_float4x4) {
+        root.transform = startingPose(head: head)
         #if DEBUG && targetEnvironment(simulator)
         if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--test-wall") {
             // Exercise the same placement math with a known vertical surface.
@@ -159,7 +148,7 @@ struct FreeBoardGeometry: Hashable {
         // Rotate about the eye only in this isolated fixture, never a live game.
         if BoardAccess.isolatedHostFixture, let scene = ProcessInfo.processInfo.environment["YASHI_SCENE"],
            (scene.hasSuffix("Tilt") || ["xiangqiHeld", "xiangqiBack"].contains(scene)) {
-            let center = head?.columns.3 ?? SIMD4<Float>(0,0,0,1)
+            let center = head.columns.3
             let eye = SIMD3(center.x, center.y, center.z)
             let axis = root.orientation.act([1,0,0])
             let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.18 : .pi / 6, axis: axis)
@@ -173,29 +162,41 @@ struct FreeBoardGeometry: Hashable {
         root.isEnabled = true
     }
 
-    // A one-shot anchor resolves asynchronously. Keep the user's exact pose
-    // when switching to the coordinate space used by classified room planes.
-    func promoteFallback() {
-        guard let fallback, root.parent === fallback, !placement.holding else { return }
-        root.setParent(world, preservingWorldTransform: true)
-        fallback.removeFromParent()
-        self.fallback = nil
+    // Never parent the board to a head anchor. Its local coordinates
+    // would rotate both the board and the reach offset with head pitch.
+    func placeWhenReady(sample: () async -> simd_float4x4?) async {
+        let initial = root.transform.matrix
+        for _ in 0..<3 {
+            guard !Task.isCancelled else { return }
+            let head = await sample()
+            guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
+            if let head, Self.usable(head) {
+                place(head: head)
+                return
+            }
+        }
     }
 
-    func observeSurfaces(space: FreeBoardSpace) async {
-        #if !targetEnvironment(simulator)
-        guard PlaneDetectionProvider.isSupported else { return }
-        while let anchor = fallback {
-            guard !Task.isCancelled else { return }
-            if anchor.isAnchored, !placement.holding {
-                promoteFallback()
-                break
+    static func trackedHead() async -> simd_float4x4? {
+        guard WorldTrackingProvider.isSupported else { return nil }
+        let session = ARKitSession()
+        let tracking = WorldTrackingProvider()
+        defer { session.stop() }
+        do {
+            try await session.run([tracking])
+            for _ in 0..<35 {
+                try Task.checkCancellation()
+                if tracking.state == .running,
+                   let anchor = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
+                   anchor.isTracked, usable(anchor.originFromAnchorTransform) {
+                    return anchor.originFromAnchorTransform
+                }
+                try await Task.sleep(for: .milliseconds(30))
             }
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+        } catch {
+            try? await Task.sleep(for: .milliseconds(250))
         }
-        guard !Task.isCancelled, root.parent === world else { return }
-        await placement.observe(space: space)
-        #endif
+        return nil
     }
 
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
@@ -226,6 +227,8 @@ struct FreeBoardScene: View {
 
 private struct FreeBoardView: View {
     @Environment(FreeBoardSpace.self) private var space
+    @Environment(\.dismissImmersiveSpace) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var rig: FreeBoardRig
     let frame: FreeBoardFrame
 
@@ -269,7 +272,7 @@ private struct FreeBoardView: View {
                     rig.placement.release(cancelled: event.wasCancelled)
                 },
                 content.subscribe(to: ManipulationEvents.WillEnd.self, on: rig.root) { event in
-                    rig.placement.end(event.entity)
+                    rig.placement.end(event.entity, animated: !reduceMotion)
                     moving = false
                 }
             ]
@@ -311,39 +314,26 @@ private struct FreeBoardView: View {
         .task(id: space.reset) {
             let request = space.reset
             rig.placement.cancel()
-            defer { if !Task.isCancelled { placed = request } }
+            let owner = space.owner
             #if DEBUG && targetEnvironment(simulator)
             if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.environment["YASHI_SCENE"] == "xiangqiHeld" {
                 moving = true
             }
             #endif
-            // Start in reach before requesting optional world sensing.
-            let session = ARKitSession()
-            let tracking = WorldTrackingProvider()
-            defer { session.stop() }
-            if WorldTrackingProvider.isSupported {
-                do {
-                    try await session.run([tracking])
-                    // The provider can initially report a tracked identity
-                    // transform before it has resolved the floor origin.
-                    for _ in 0..<35 {
-                        try Task.checkCancellation()
-                        if tracking.state == .running,
-                           let head = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()), head.isTracked,
-                           FreeBoardRig.usable(head.originFromAnchorTransform) {
-                            rig.place(head: head.originFromAnchorTransform)
-                            return
-                        }
-                        try await Task.sleep(for: .milliseconds(30))
-                    }
-                } catch is CancellationError { return }
-                catch { /* Fall through to the one-shot head anchor. */ }
+            await rig.placeWhenReady { await FreeBoardRig.trackedHead() }
+            guard !Task.isCancelled, let owner, owner == space.owner, request == space.reset else { return }
+            if rig.root.isEnabled {
+                // A failed reset preserves the last playable pose.
+                placed = request
+            } else {
+                // No reliable world origin. Keep this match playable in its
+                // window and let the wearer retry from More when ready.
+                space.leave(owner) { await dismiss() }
             }
-            if !Task.isCancelled { rig.place(head: nil) }
         }
         .task(id: sense) {
             guard sense else { return }
-            await rig.observeSurfaces(space: space)
+            await rig.placement.observe(space: space)
         }
         .onChange(of: sense) { if !sense { rig.placement.stop() } }
         .onChange(of: visible && !space.locked) { _, movable in

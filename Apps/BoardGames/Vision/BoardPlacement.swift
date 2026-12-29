@@ -35,13 +35,15 @@ struct BoardSurface {
                   width: bounds.width, height: bounds.height)
     }
 
-    func target(for board: Transform, footprint: BoardFootprint) -> Transform? {
+    func target(for board: Transform, footprint: BoardFootprint, retaining: Bool = false) -> Transform? {
         let normal = extent.rotation.act([0,1,0])
         let front = board.rotation.act([0,0,1])
-        guard simd_dot(normal, front) >= cos(Float.pi / 12) else { return nil }
+        // Once acquired, keep the preview through small hand tremors.
+        let angle: Float = retaining ? 19 : 15
+        guard simd_dot(normal, front) >= cos(angle * .pi / 180) else { return nil }
         let delta = board.translation - extent.translation
         let distance = simd_dot(delta, normal) - footprint.footDepth * board.scale.z
-        guard abs(distance) <= 0.05 else { return nil }
+        guard abs(distance) <= (retaining ? 0.065 : 0.05) else { return nil }
         let rotation: simd_quatf
         if kind == .wall {
             // Mount upright even if the wearer held the board diagonally.
@@ -69,7 +71,14 @@ struct BoardSurface {
     let footprint: BoardFootprint
     private var surfaces = [UUID: BoardSurface]()
     private var observing: UUID?
-    private var candidate: UUID?
+    private struct Landing {
+        let id: UUID
+        let kind: BoardSurface.Kind
+        let pose: Transform
+        let target: Transform
+    }
+    private var candidate: Landing?
+    private var settling: AnimationPlaybackController?
     private var released = false
     private weak var heldBoard: Entity?
     var holding: Bool { heldBoard != nil }
@@ -99,6 +108,8 @@ struct BoardSurface {
     }
 
     func cancel() {
+        settling?.stop()
+        settling = nil
         released = false
         heldBoard = nil
         candidate = nil
@@ -114,15 +125,17 @@ struct BoardSurface {
     func update(_ board: Entity) {
         guard heldBoard === board, !released else { return }
         let pose = board.transform
+        let previous = candidate?.id
         var nearest: Float = .infinity
         candidate = nil
         if tracking {
             for (id, surface) in surfaces {
-                guard let target = surface.target(for: pose, footprint: footprint) else { continue }
+                guard let target = surface.target(for: pose, footprint: footprint,
+                                                  retaining: id == previous) else { continue }
                 let distance = simd_distance_squared(pose.translation, target.translation)
                 if distance < nearest {
                     nearest = distance
-                    candidate = id
+                    candidate = Landing(id: id, kind: surface.kind, pose: pose, target: target)
                     preview.transform = target
                 }
             }
@@ -135,64 +148,109 @@ struct BoardSurface {
         else { released = true }
     }
 
-    func end(_ board: Entity) {
-        defer { cancel() }
-        // Only accept the last previewed surface. A tracking change, cancelled
-        // gesture, a lock, or a release in midair leaves the pose alone.
-        guard heldBoard === board, released, tracking, let candidate,
-              let target = surfaces[candidate]?.target(for: board.transform, footprint: footprint) else { return }
-        board.transform = target
+    func end(_ board: Entity, animated: Bool = false) {
+        // RealityKit may refine the final transform after WillRelease. Honor
+        // the visible landing, never a new plane discovered after letting go.
+        let landing = candidate
+        let accept = heldBoard === board && released && tracking
+        cancel()
+        guard accept, let landing, let surface = surfaces[landing.id], surface.kind == landing.kind,
+              simd_distance(board.position, landing.pose.translation) <= 0.025,
+              abs(simd_dot(board.orientation.vector, landing.pose.rotation.vector)) >= cos(Float.pi / 36),
+              simd_distance(board.scale, landing.pose.scale) < 0.05,
+              let target = surface.target(for: landing.target, footprint: footprint),
+              simd_distance(target.translation, landing.target.translation) <= 0.02 else { return }
+        if animated, board.scene != nil {
+            settling = board.move(to: target, relativeTo: board.parent, duration: 0.14, timingFunction: .easeOut)
+        } else {
+            board.transform = target
+        }
+    }
+
+    func setSurface(_ surface: BoardSurface?, id: UUID) {
+        surfaces[id] = surface
+        if candidate?.id == id, surface?.kind != candidate?.kind {
+            candidate = nil
+            preview.isEnabled = false
+        }
+        if let heldBoard { update(heldBoard) }
     }
 
     func stop() {
         cancel()
         observing = nil
+        clearTracking()
+    }
+
+    private func clearTracking() {
         session?.stop()
         session = nil
         provider = nil
         surfaces.removeAll()
+        candidate = nil
+        preview.isEnabled = false
+    }
+
+    // Both startup failures and interrupted streams need a fresh provider.
+    // A stale task must never stop the next board's session or prompt again.
+    func monitor(attempt: (Bool) async -> Bool,
+                 wait: (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) async {
+        guard !Task.isCancelled else { return }
+        stop()
+        let token = UUID()
+        observing = token
+        defer { if token == observing { stop() } }
+        var delay = 1
+        while !Task.isCancelled, observing == token {
+            let retry = await attempt(delay == 1)
+            guard !Task.isCancelled, observing == token, retry else { return }
+            clearTracking()
+            do { try await wait(delay) } catch { return }
+            delay = min(15, delay * 2)
+        }
     }
 
     func observe(space: FreeBoardSpace) async {
         #if !targetEnvironment(simulator)
         guard PlaneDetectionProvider.isSupported else { return }
-        stop()
-        let token = UUID()
-        observing = token
-        defer { if token == observing { stop() } }
-        // A resolved head anchor can precede plane tracking. Retry a failed
-        // provider with a fresh session, without repeating a permission prompt.
-        var delay = 1
-        while !Task.isCancelled, observing == token {
+        await monitor { prompt in
             let session = ARKitSession()
             self.session = session
-            let authorization = delay == 1
+            let authorization = prompt
                 ? await session.requestAuthorization(for: [.worldSensing])
                 : await session.queryAuthorization(for: [.worldSensing])
-            guard !Task.isCancelled, observing == token else { return }
+            guard !Task.isCancelled, self.session === session else { return false }
             space.sensingDenied = authorization[.worldSensing] == .denied
-            guard authorization[.worldSensing] == .allowed else { return }
+            guard authorization[.worldSensing] == .allowed else { return false }
             let planes = PlaneDetectionProvider(alignments: [.horizontal, .vertical])
-            do {
-                try await session.run([planes])
-            } catch {
-                guard !Task.isCancelled, observing == token else { return }
-                session.stop()
-                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-                delay = min(15, delay * 2)
-                continue
-            }
-            guard !Task.isCancelled, observing == token else { return }
+            do { try await session.run([planes]) }
+            catch { return true }
+            guard !Task.isCancelled, self.session === session else { return false }
             provider = planes
-            for await update in planes.anchorUpdates {
-                guard !Task.isCancelled, observing == token else { return }
-                let id = update.anchor.id
-                surfaces[id] = update.event == .removed ? nil : BoardSurface(update.anchor)
-                // A plane may first be identified while a player holds still.
-                if let heldBoard { self.update(heldBoard) }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    for await update in planes.anchorUpdates {
+                        guard !Task.isCancelled else { return }
+                        await self.receive(update, from: planes)
+                    }
+                }
+                group.addTask {
+                    for await event in session.events {
+                        if Task.isCancelled || planes.state == .stopped { return }
+                        if case .dataProviderStateChanged(_, .stopped, _) = event { return }
+                    }
+                }
+                await group.next()
+                group.cancelAll()
+                session.stop()
             }
-            return
+            return true
         }
         #endif
+    }
+
+    private func receive(_ update: AnchorUpdate<PlaneAnchor>, from planes: PlaneDetectionProvider) {
+        guard provider === planes else { return }
+        setSurface(update.event == .removed ? nil : BoardSurface(update.anchor), id: update.anchor.id)
     }
 }

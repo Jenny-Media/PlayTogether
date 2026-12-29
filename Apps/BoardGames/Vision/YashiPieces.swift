@@ -34,6 +34,12 @@ struct YashiPiece: Equatable {
     static let lift: CGFloat = 0.11
     // Measured from the board, including the placement offset. See YashiTests.
     static let gomokuMarkHeight: CGFloat = 0.41
+    // Scoring marks and hit regions share a plane just above the shell.
+    static let goScoringHeight: CGFloat = 0.46
+    // Keep the ray to a neighboring landing clear, even when the artwork
+    // rises on selection. These are interaction depths, in grid steps.
+    static let diskHitHeight: CGFloat = 0.16
+    static let marbleHitHeight: CGFloat = 0.30
     static let chessDepth: CGFloat = 0.72
     var tabletop = false
 

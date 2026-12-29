@@ -9,12 +9,16 @@ import XCTest
     }
 
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
-                        window: Bool = false, wall: Bool = false, confirm: Bool = false) -> XCUIApplication {
+                        window: Bool = false, wall: Bool = false, confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
         app.launchEnvironment["BOARD_HOST_TEST"] = UUID().uuidString
+        if savedXiangqi {
+            app.launchArguments.append("--sample-save")
+            app.launchEnvironment["YASHI_CASE"] = "xiangqi"
+        }
         if confirm {
             let key = UUID().uuidString
             app.launchEnvironment["BOARD_MODE_TEST"] = key
@@ -89,6 +93,45 @@ import XCTest
         tap("setup-start", in: app)
         XCTAssertTrue(app.buttons["go-point-8-8"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["go-point-9-9"].exists)
+    }
+
+    func testMarkingADeadGoStoneLeavesItsNeighborAlone() {
+        let app = launch("goScoringTilt")
+        let marked = app.buttons["go-point-6-4"]
+        let neighbor = app.buttons["go-point-7-4"]
+        XCTAssertTrue(marked.waitForExistence(timeout: 15))
+        XCTAssertTrue(marked.isSelected)
+        XCTAssertFalse(neighbor.isSelected)
+        marked.tap()
+        XCTAssertTrue(marked.wait(for: \.isSelected, toEqual: false, timeout: 5))
+        XCTAssertFalse(neighbor.isSelected)
+    }
+
+    func testLargeDifficultySheetClearsTheGameRail() {
+        for compact in [true, false] {
+            let app = launch("home", compact: compact, largestText: true, savedXiangqi: true)
+            tap("board-practice", in: app)
+            tap("xiangqi-difficulty", in: app)
+            let last = app.buttons["difficulty-ultimate"]
+            XCTAssertTrue(last.waitForExistence(timeout: 5))
+            for id in ["easy", "medium", "hard", "expert", "ultimate"] {
+                XCTAssertTrue(app.buttons["difficulty-" + id].isHittable, id)
+            }
+            // Hittability alone previously passed even with the rail drawn on top.
+            for id in ["choose-xiangqi", "setup-start"] {
+                let underlying = app.buttons[id]
+                XCTAssertFalse(underlying.exists && underlying.isHittable, id)
+            }
+            last.tap()
+            XCTAssertTrue(last.waitForNonExistence(timeout: 5))
+            tap("xiangqi-difficulty", in: app)
+            XCTAssertTrue(last.waitForExistence(timeout: 5))
+            XCTAssertTrue(last.isSelected)
+            tap("difficulty-medium", in: app)
+            XCTAssertTrue(app.buttons["setup-resume"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(app.buttons["setup-start"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            app.terminate()
+        }
     }
 
     func testCompactSavedPracticeActionsStayVisible() {

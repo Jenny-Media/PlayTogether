@@ -152,7 +152,7 @@ private struct YashiRegionView: View {
                                 .accessibilityHidden(true).allowsHitTesting(false)
                         }
                     }
-                    .offset(z: free && black(p) != nil ? grid.step * 0.43 : 0)
+                    .offset(z: free && black(p) != nil ? grid.step * YashiPiece.goScoringHeight : 0)
                     .position(x: b.midX, y: b.midY)
                 }
             }

@@ -37,7 +37,7 @@ own position. Only moves and existing room messages travel between players.
   on Home to configure a game against the computer. Opening the case or
   selecting the highlighted game again opens the same practice options.
   Resume and New Game stay below the scrolling options. When text is large,
-  a menu replaces the row of five difficulty buttons.
+  a separate sheet presents all five levels in front of the game selector.
   Gaze feedback follows the wood of the case and its hinged lid.
   Create and Join stay separate below the case. Same-device
   play remains available on iPhone and iPad. Reduce Motion skips the exchange animation.
@@ -57,8 +57,10 @@ own position. Only moves and existing room messages travel between players.
   the direction of play. Snapping never changes the size. Free placement
   continues when detection is off, denied or unavailable.
 - **Lock Board** disables the rim while keeping pieces playable. **Reset
-  Position** brings it back within reach even when locked. If the space
-  cannot open or the wearer closes it, the game continues in its window.
+  Position** brings it back within reach even when locked. If tracking is
+  slow, the board waits for a level starting pose. A failed reset keeps the
+  previous position. If the space cannot open, initial tracking fails or
+  the wearer closes the space, the game continues in its window.
   **More → Free Board** retries presentation. Each player and spectator
   can move their own copy without affecting other devices.
 - The spatial board stays active at every text size. Results, connection
@@ -91,8 +93,13 @@ logical grid or send a move. Device tracking provides a starting pose on entry
 and reset. Optional plane detection uses only classified surfaces, their
 poses and extents while the board is active and unlocked. The app discards
 these local measurements when sensing stops. It does not save or transmit
-the room geometry. A preview uses a 5 cm distance and 15° angle tolerance,
-and the entire scaled rim must fit within the detected extent.
+the room geometry. After interruption, sensing retries with increasing
+delays while permission is still granted. A preview starts within 5 cm
+and 15° of a surface and stays visible up to 6.5 cm and 19° to tolerate
+hand tremor. The entire scaled rim must fit within the detected extent.
+Release locks in the previewed surface. Small tracking corrections can
+refine the landing. A canceled grab, pulling away or losing the surface
+cancels it.
 
 For validation, run the BoardGamesVision scheme on a reserved Vision Pro
 simulator with a separate validation bundle suffix. Its UI tests use an

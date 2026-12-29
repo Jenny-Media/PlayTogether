@@ -138,7 +138,7 @@ struct StarBoardView: View {
         #if os(visionOS)
         .buttonStyle(YashiPointStyle(circular: true, destination: move == nil ? .none : .move))
         .offset(z: freeBoardOverlay && cell.owner != nil
-                ? grid.step * (0.30 + (cell.selected ? YashiPiece.lift : 0)) : 0)
+                ? grid.step * YashiPiece.marbleHitHeight : 0)
         #else
         .buttonStyle(.plain)
         #endif

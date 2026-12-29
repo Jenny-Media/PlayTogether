@@ -14,6 +14,7 @@ struct HomeGameSetup: View {
     let access: BoardAccess
     #if os(visionOS)
     @Environment(\.yashiCovered) private var covered
+    @State private var showingDifficulty = false
     #endif
     var changingFrom: BoardRound? = nil
     let cancel: () -> Void
@@ -113,6 +114,9 @@ struct HomeGameSetup: View {
             Text("存档已变更或暂时不可用，请重新选择。")
         }
         .onOpenURL { _ in
+            #if os(visionOS)
+            showingDifficulty = false
+            #endif
             showingRules = false
             replacement = nil
             failure = false
@@ -143,7 +147,7 @@ struct HomeGameSetup: View {
                     default: EmptyView()
                     }
                     if textSize > .xLarge {
-                        DifficultyPicker(title: title).pickerStyle(.menu).id(title)
+                        YashiDifficultySheet(title: title, presented: $showingDifficulty).id(title)
                     } else {
                         Text("陪练难度").font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,7 +219,7 @@ struct HomeGameSetup: View {
         .background(.black.opacity(0.46), in: .rect(cornerRadius: 36))
         .glassBackgroundEffect(in: .rect(cornerRadius: 36))
         .tint(.mint)
-        .preference(key: YashiSetupCovered.self, value: showingRules || replacement != nil || failure)
+        .preference(key: YashiSetupCovered.self, value: showingRules || showingDifficulty || replacement != nil || failure)
     }
     #endif
 

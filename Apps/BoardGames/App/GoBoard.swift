@@ -120,8 +120,8 @@ struct GoBoard: View {
         }
         #if os(visionOS)
         .buttonStyle(YashiPointStyle())
-        .offset(z: freeBoardOverlay && game.scoring && game.stones[i] != nil && !game.dead.contains(i)
-                ? grid.step * 0.41 : 0)
+        .offset(z: freeBoardOverlay && game.scoring && game.stones[i] != nil
+                ? grid.step * YashiPiece.goScoringHeight : 0)
         #else
         .buttonStyle(.plain)
         #endif
@@ -168,7 +168,8 @@ struct GoBoard: View {
                 #endif
             #if os(visionOS)
             if layer != .lens {
-                YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed)), goban: true)
+                YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed),
+                                                         showingDead: freeBoardOverlay), goban: true)
             }
             #endif
             ForEach(game.stones.indices, id: \.self) { i in
@@ -176,7 +177,7 @@ struct GoBoard: View {
                 if let stone = game.stones[i] {
                     GoStone(black: stone == .black, diameter: step * 0.93)
                         #if os(visionOS)
-                        .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
+                        .opacity((!freeBoardOverlay && game.dead.contains(i)) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
                         #else
                         .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : 1)
                         #endif
@@ -184,6 +185,9 @@ struct GoBoard: View {
                     if game.dead.contains(i) {
                         Image(systemName: "xmark").font(.system(size: step * 0.52, weight: .bold))
                             .foregroundStyle(.red).position(center)
+                            #if os(visionOS)
+                            .offset(z: freeBoardOverlay ? step * YashiPiece.goScoringHeight : 0)
+                            #endif
                     } else if last == i {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)
                             .frame(width: step * 0.38, height: step * 0.38).position(center)
