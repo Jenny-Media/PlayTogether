@@ -24,6 +24,50 @@ final class GoGameTests: XCTestCase {
         }
     }
 
+    func testMediumRejectsSupportedEndgameMoveInOwnTerritory() throws {
+        // 9×9 seed 9978. Black has support and enough liberties at 35,
+        // but filling its own territory takes no stones.
+        let game = try position([
+            34, 70, 20, 47, 56, 24, 23, 60, 61, 33, 69, 51, 71, 59, 79, 30, 42, 21, 50, 29,
+            38, 22, 48, 32, 46, 14, 15, 58, 13, 57, 5, 31, 23, 39, 40, 14, 28, 49, 23, 41,
+            43, 47, 37, 14, 48, 25, 23, 47, 66, 14, 48, 10, 23, 47, 19, 14, 48, 11, 23, 47,
+            12, 14, 48, 16, 23, 47, 52, 14, 48, 6, 68, 4, 67, 3, 26, 47, 1, 64, 48, 55,
+            65, 47, 17, 2, 48, 0, 18, 47, 9, 7, 48, 73, 47, 54, 1, 74, 45, 0, 75, 8
+        ])
+        XCTAssertEqual(game.playCount, 100)
+        XCTAssertEqual(game.turn, .black)
+        XCTAssertEqual(game.policyMove(minimumPrior: 0.82), .place(35))
+        XCTAssertEqual(game.score.territory[35], .black)
+        XCTAssertTrue(game.neighbors(35).contains { game.stones[$0] == .black })
+        let move = try XCTUnwrap(game.placement(35, by: .black))
+        XCTAssertTrue(move.captured.isEmpty)
+        let liberties = game.chain(35, on: move.board).boundary.filter { move.board[$0] == nil }
+        XCTAssertEqual(liberties.count, 4)
+        XCTAssertEqual(game.computerMove(difficulty: .medium), .place(1))
+    }
+
+    func testHardRejectsSupportedEndgameMoveWithOneLiberty() throws {
+        // 9×9 seed 9993. White can extend into neutral space at 0,
+        // but the joined chain would have just one liberty.
+        let game = try position([
+            11, 57, 59, 24, 56, 47, 48, 39, 49, 55, 65, 40, 38, 46, 58, 29, 66, 37, 30, 31,
+            21, 22, 23, 20, 12, 32, 14, 13, 33, 42, 34, 15, 5, 6, 28, 4, 19, 25, 38, 29,
+            20, 43, 35, 26, 38, 44, 29, 51, 14, 23, 16, 5, 34, 33, 52, 35, 60, 7, 50, 17,
+            41, 53, 61, 62, 64, 3, 2, 71, 70, 80, 79, 68, 67, 54, 69, 77, 76, 63, 78, 9,
+            10, 36, 18
+        ])
+        XCTAssertEqual(game.playCount, 83)
+        XCTAssertEqual(game.turn, .white)
+        XCTAssertEqual(game.policyMove(minimumPrior: 0.69), .place(0))
+        XCTAssertNil(game.score.territory[0])
+        XCTAssertTrue(game.neighbors(0).contains { game.stones[$0] == .white })
+        let move = try XCTUnwrap(game.placement(0, by: .white))
+        XCTAssertTrue(move.captured.isEmpty)
+        let liberties = game.chain(0, on: move.board).boundary.filter { move.board[$0] == nil }
+        XCTAssertEqual(liberties.count, 1)
+        XCTAssertEqual(game.computerMove(difficulty: .hard), .place(27))
+    }
+
     // Pass and resume to vary the number of plays without changing stones.
     // Scoring actions themselves must not advance either endgame threshold.
     private func position(size: GoSize, plays: Int, stones: [Int]) throws -> GoGame {
