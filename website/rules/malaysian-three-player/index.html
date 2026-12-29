@@ -17,6 +17,7 @@
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/fei.css">
+  <script defer src="/fei.js"></script>
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -74,10 +75,45 @@
             <div><dt><span class="tile tile-bonus" aria-hidden="true">花</span>花牌等</dt><dd>× 16</dd></div>
             <div><dt><span class="tile tile-fei" aria-hidden="true">飞</span>飞牌</dt><dd>× 4</dd></div>
         </dl>
+        <fieldset class="kl-kit" id="tile-check">
+          <legend>普通的 144 张麻将能打马来西亚三人麻将吗？</legend>
+          <p>先拿掉全部条子和万子，共 72 张。核对剩下的 72 张，再补齐最后两组。每凑齐一组就勾选一次。</p>
+          <label><input type="checkbox" value="36"><span>一筒到九筒，各 4 张</span><b>× 36</b></label>
+          <label><input type="checkbox" value="28"><span>东南西北、中发白，各 4 张</span><b>× 28</b></label>
+          <label><input type="checkbox" value="8"><span>梅兰竹菊、春夏秋冬，各 1 张</span><b>× 8</b></label>
+          <label><input type="checkbox" value="8"><span>动物牌和人脸牌各 4 张</span><b>× 8</b></label>
+          <label><input type="checkbox" value="4"><span>飞牌 4 张，别和白板混淆</span><b>× 4</b></label>
+          <output hidden data-ready="84 张齐了。三面牌墙，每面 14 墩，每墩 2 张。">已核对 <b></b><span></span></output>
+          <noscript><p>确认这五组牌共 84 张后，再码三面牌墙，每面 14 墩，每墩 2 张。</p></noscript>
+        </fieldset>
+        <a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/guides/how-to-play-mahjong-with-three-players/">对比马来西亚和日本三人麻将 <span aria-hidden="true">↗</span></a>
       </section>
       <section id="scoring">
         <h2>胡牌与计分</h2>
         <p>通常四组一对才算成牌。按飞牌版的牌型表计番，标准桌五番起胡、支付最多十番。飞牌可配将，不能凑杠。</p>
+        <details id="fan-chart" class="kl-chart">
+          <summary>常见番数速查</summary>
+          <dl>
+            <div><dt>混一色，或中、发、白每种刻子各一番</dt><dd>1</dd></div>
+            <div><dt>四组顺子，筒子作将</dt><dd>2</dd></div>
+            <div><dt>四组刻子或杠，加一对将</dt><dd>3</dd></div>
+            <div><dt>七对，不能吃、碰、杠</dt><dd>4</dd></div>
+            <div><dt>全筒七对，按五番算，不再加普通七对的四番</dt><dd>5</dd></div>
+          </dl>
+          <p>能叠加的牌型可以累计。自摸时两家都付，但自摸本身不加番。</p>
+          <table class="kl-payments">
+            <caption>普通胡牌，每注 1 分</caption>
+            <thead><tr><th scope="col">番数</th><th scope="col">每家应付</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">5</th><td>10</td></tr>
+              <tr><th scope="row">6</th><td>12</td></tr>
+              <tr><th scope="row">7</th><td>14</td></tr>
+              <tr><th scope="row">8</th><td>16</td></tr>
+              <tr><th scope="row">9</th><td>18</td></tr>
+              <tr><th scope="row">10</th><td>20</td></tr>
+            </tbody>
+          </table>
+        </details>
       </section>
       <section id="comparison">
         <h2>开局前先确认</h2>
@@ -104,9 +140,19 @@
             <div id="offer-description"><h3>加一番，补一张</h3><p>把飞牌亮在手牌外，得一番，再从牌墙尾补一张。这张飞牌不能再拿回来和四筒配对。</p></div>
           </div>
         </fieldset>
+        <div class="kl-score" id="five-fan">
+          <h3>这手牌够五番吗？</h3>
+          <p>东风圈，你坐南家。碰过二筒，另有五筒、八筒和西风各一刻，四筒作将。之前只亮过 1 号花。它不是南家的正花，不加番，但有了这张花就不算无花胡。这里只考虑普通自摸或接炮。</p>
+          <label><input type="checkbox"> 把三张西风换成三张红中</label>
+          <div role="status">
+            <div class="kl-before"><span aria-hidden="true" class="tile">西</span><p>4 番，还差 1 番。碰碰胡 3 番，混一色 1 番。西风既不是门风也不是圈风。</p></div>
+            <div class="kl-after"><span aria-hidden="true" class="tile tile-fei">中</span><p>5 番，可以胡。原来的 4 番加上红中刻子的 1 番。</p></div>
+          </div>
+          <p>按每注 1 分算，这手五番牌由放炮的一家付 10 分，自摸则另外两家各付 10 分。普通胡牌每家应付的分数是番数的两倍，最多 20 分。特殊情况另算。</p>
+        </div>
         <div class="fei-setup">
           <h3>三个人想一起玩？</h3>
-          <a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/tools/mahjong-game-night-planner/">安排三人牌局 <span aria-hidden="true">↗</span></a>
+          <a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/tools/mahjong-game-night-planner/#three-players">安排三人牌局 <span aria-hidden="true">↗</span></a>
           <a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/guides/play-mahjong-nearby-without-internet/">怎么在没有网络时一起玩 <span aria-hidden="true">↗</span></a>
         </div>
       </section>

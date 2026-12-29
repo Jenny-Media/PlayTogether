@@ -7,6 +7,14 @@ const path = require('node:path');
 
 const root = '/rules/malaysian-three-player/';
 const baseURL = 'http://127.0.0.1:' + (process.env.SITE_PORT || 8000);
+// South has a zero-fan flower from an earlier turn. With no flowers at all,
+// both versions of the hand trigger No Flower Win and the example breaks.
+const lesson = {
+  'en/': [/flower #1, exposed on an earlier turn.*scores nothing for South.*No Flower Win/, /^Once you’ve checked/],
+  '': [/之前只亮过 1 号花.*不加番.*不算无花胡/, /^确认这五组牌/],
+  'zh-hant/': [/之前只亮過 1 號花.*不加番.*不能算無花胡/, /^確認這五組牌/],
+  'es/': [/flor n.º 1, expuesta en un turno anterior.*No suma fan para Sur.*victoria sin flores/, /^Cuando hayas revisado/]
+};
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
@@ -14,6 +22,30 @@ after(async () => { await browser?.close(); });
 for (const [prefix, directory, lang] of [
   ['en/', 'en', 'en'], ['', 'zh', 'zh-CN'], ['zh-hant/', 'tw', 'zh-TW'], ['es/', 'en', 'en']
 ]) {
+  test('KL inventory, exact count and Taiwan guide destinations for ' + directory + prefix, async t => {
+    const page = await browser.newPage({ baseURL, viewport: {width: 390, height: 850} });
+    t.after(() => page.close());
+    await page.goto(root + prefix);
+    const kit = page.locator('#tile-check');
+    const boxes = kit.locator('input');
+    const progress = kit.locator('output b');
+    assert.equal(await progress.textContent(), '0 / 84');
+    for (const [i, count] of [36, 64, 72, 80, 84].entries()) {
+      await boxes.nth(i).check();
+      assert.equal(await progress.textContent(), count + ' / 84');
+      assert.equal(Boolean(await kit.locator('output span').textContent()), count === 84);
+    }
+    await boxes.nth(3).uncheck();
+    assert.equal(await progress.textContent(), '76 / 84');
+    assert.equal(await kit.locator('output span').textContent(), '');
+    const guides = 'https://jenny.media/' + directory + '/apps/guides/';
+    assert.equal(await page.locator('#basics a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
+    await page.goto('/rules/taiwanese/' + prefix);
+    assert.deepEqual(await page.locator('#examples a.text-link').evaluateAll(links => links.map(a => [a.href, a.hreflang])), [
+      [guides + 'taiwanese-mahjong-scoring/#calculator', lang], [guides + 'mahjong-tiles/', lang]
+    ]);
+  });
+
   test('Fei choices, printed explanations and localized setup links for ' + (prefix || 'zh-Hans'), async t => {
     const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: {width: 320, height: 800} });
     t.after(() => page.close());
@@ -21,6 +53,12 @@ for (const [prefix, directory, lang] of [
     await page.route('**/*', route => route.request().url().startsWith(baseURL + '/') ? route.continue() : route.abort());
     await page.goto(root + prefix);
     const sample = page.locator('#examples');
+    const kit = page.locator('#tile-check');
+    assert.equal(await kit.locator('input:checked').count(), 0);
+    assert.ok(await kit.locator('output').isHidden());
+    assert.match(await kit.locator('noscript').innerText(), lesson[prefix][1]);
+    assert.ok(!(await kit.innerText()).includes(await kit.locator('output').getAttribute('data-ready')));
+    assert.match(await sample.locator('#five-fan > p').first().innerText(), lesson[prefix][0]);
     const keep = sample.locator('#keep-result');
     const offer = sample.locator('#offer-result');
     // A reference to a hidden result can expose its decorative tiles in Chromium.
@@ -33,6 +71,11 @@ for (const [prefix, directory, lang] of [
       assert.deepEqual(radios.map(node => node.description?.value), explanations);
     }
     assert.deepEqual(await page.locator('.tile-set dd').allTextContents(), ['× 36', '× 28', '× 16', '× 4']);
+    await page.locator('.kl-chart summary').click();
+    assert.deepEqual(await page.locator('.kl-chart dd').allTextContents(), ['1','2','3','4','5']);
+    assert.deepEqual(await page.locator('.kl-payments tbody tr').evaluateAll(rows =>
+      rows.map(row => Array.from(row.cells, cell => Number(cell.textContent)))),
+      [[5,10], [6,12], [7,14], [8,16], [9,18], [10,20]]);
     assert.equal(await page.locator('a[href="#examples"]').innerText(), await sample.locator('h2').innerText());
     assert.equal(await keep.isVisible(), true);
     assert.equal(await offer.isVisible(), false);
@@ -49,10 +92,20 @@ for (const [prefix, directory, lang] of [
     assert.ok(await keep.isVisible());
     assert.ok(await keep.locator('.tile-dots').isVisible());
     assert.equal(await offer.isVisible(), false);
+    const toggle = sample.locator('.kl-score input');
+    assert.match(await sample.locator('.kl-before p').innerText(), /^4\s/);
+    await toggle.check();
+    assert.ok(await sample.locator('.kl-after').isVisible());
+    assert.match(await sample.locator('.kl-after p').innerText(), /^5\s/);
+    assert.match(await sample.locator('#five-fan > p').last().innerText(), /\b10\b.*\b10\b/);
+    assert.ok(!await sample.locator('.kl-before').isVisible());
+    await toggle.press('Space');
+    assert.ok(await sample.locator('.kl-before').isVisible());
+    assert.ok(!await sample.locator('.kl-after').isVisible());
     const links = sample.locator('.fei-setup a');
     const base = 'https://jenny.media/' + directory + '/apps/';
     assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => [a.href, a.hreflang])), [
-      [base + 'tools/mahjong-game-night-planner/', lang],
+      [base + 'tools/mahjong-game-night-planner/#three-players', lang],
       [base + 'guides/play-mahjong-nearby-without-internet/', lang],
     ]);
     if (prefix === 'es/') assert.ok((await links.allTextContents()).every(text => text.includes('(en inglés)')));
@@ -62,12 +115,22 @@ for (const [prefix, directory, lang] of [
     }
     await page.setViewportSize({ width: 320, height: 800 });
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    const table = page.locator('.kl-payments');
+    assert.ok(await table.locator('tbody th, tbody td').evaluateAll(cells =>
+      cells.length === 12 && cells.every(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getClientRects().length === 1 && cell.scrollWidth <= cell.clientWidth + 1;
+      })), 'fan and payment values must stay on one line at 200%');
+    assert.ok(await table.evaluate(el => el.scrollWidth <= el.parentElement.clientWidth),
+      'each fan and payment pair fits within the chart');
     assert.equal(await page.locator('.tile-set').evaluate(key => getComputedStyle(key).gridTemplateColumns.split(' ').length), 1);
     assert.ok(await page.locator('.tile-set dt').evaluateAll(terms => terms.every(t => t.scrollWidth <= t.clientWidth)));
     await sample.locator('label').last().click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.emulateMedia({media: 'print', forcedColors: 'none'});
     assert.ok(await keep.isVisible() && await offer.isVisible());
+    assert.ok(await sample.locator('.kl-before').isVisible() && await sample.locator('.kl-after').isVisible());
     assert.equal(await sample.locator('.fei-options').isVisible(), false);
     for (const selector of ['.tile-set .tile-dots', '#keep-result .tile-dots', '#offer-result .tile-back']) {
       const tile = page.locator(selector);
