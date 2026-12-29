@@ -473,6 +473,23 @@ import XCTest
         }
     }
 
+    func testRematchFromGameSetupKeepsTheCurrentBoard() {
+        let app = launch(window: false)
+        for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+        switchDisplay("window", in: app)
+        for action in ["yashi-more", "gomoku-resign", "confirm-resign", "change-game"] {
+            tap(action, in: app)
+        }
+        let rematch = app.buttons["setup-start"]
+        XCTAssertTrue(rematch.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertEqual(rematch.label, "再来一局")
+        rematch.tap()
+        XCTAssertTrue(rematch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["gomoku-rematch"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["switch-to-free"].wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertTrue(app.buttons["point-7-7"].isHittable)
+    }
+
     func testNearbyRematchKeepsWindowAfterLeavingFreeBoard() {
         let app = launch("lineup", window: false)
         for action in ["room-players", "lineup-member-1", "lineup-member-2", "lineup-start"] {

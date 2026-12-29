@@ -701,10 +701,18 @@ final class YashiTests: XCTestCase {
         let first = UUID()
         await space.present(first, board: frame, locale: .current, covered: false, presentation: choice) {
             space.leave(first) { XCTFail("The space is still opening") }
-            return false
-        } dismiss: { XCTFail() }
+            return true
+        } dismiss: {}
         XCTAssertEqual(mode, .free)
 
+        let cancelled = UUID()
+        await space.present(cancelled, board: frame, locale: .current, covered: false, presentation: choice) {
+            space.leave(cancelled) { XCTFail("The space is still opening") }
+            return false
+        } dismiss: { XCTFail() }
+        XCTAssertEqual(mode, .suspended)
+
+        mode = .free
         let second = UUID()
         await space.present(second, board: frame, locale: .current, covered: false, presentation: choice) {
             true

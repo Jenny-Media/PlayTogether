@@ -429,6 +429,16 @@ struct BoardTable: View {
                           goSize: $changeSize, mode: .constant(mode), access: access, changingFrom: local,
                           cancel: { chooseNext = false }, purchase: { changePurchase = true }) { choice, round in
                 chooseNext = false
+                #if os(visionOS)
+                // Changing only the difficulty is still a rematch. Setup
+                // already started this round, so reuse the current table.
+                if choice == .computer, mode == .computer, HomeRules(round) == HomeRules(local) {
+                    lastLocalStar = nil
+                    local = round
+                    moveFailed = false
+                    return
+                }
+                #endif
                 launch(choice, round)
             }
             .sheet(isPresented: $changePurchase) { BoardPurchaseView(access: access) }

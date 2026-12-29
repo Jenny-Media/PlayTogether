@@ -60,7 +60,15 @@ import XiangqiCore
         locked = false
         update(id, board: board, locale: locale, covered: covered)
         defer { busy = false }
-        guard await open() else { didClose(id); return }
+        guard await open() else {
+            // A new round may already have retired this scene. The original
+            // session still owns the request until the system replies.
+            if owner != id, presentation?.wrappedValue == .free {
+                presentation?.wrappedValue = .suspended
+            }
+            didClose(id)
+            return
+        }
         // Leaving the match while the system is opening the space must
         // neither orphan the board nor dismiss a subsequent match.
         guard owner == id else { await dismiss(); return }
