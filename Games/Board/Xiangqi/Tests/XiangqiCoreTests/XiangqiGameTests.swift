@@ -35,6 +35,70 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
     return game
 }
 
+final class XiangqiNotationTests: XCTestCase {
+    func testFileEdgesFromBothSeats() {
+        let columns = Array(0..<9)
+        XCTAssertEqual(columns.map(XiangqiSide.red.fileLabel).joined(), "九八七六五四三二一")
+        XCTAssertEqual(columns.map(XiangqiSide.black.fileLabel).joined(), "123456789")
+        XCTAssertEqual(columns.reversed().map(XiangqiSide.red.fileLabel).joined(), "一二三四五六七八九")
+        XCTAssertEqual(columns.reversed().map(XiangqiSide.black.fileLabel).joined(), "987654321")
+    }
+
+    func testHistoryUsesPositionBeforeEachMove() throws {
+        var game = XiangqiGame()
+        XCTAssertNil(game.notation(at: -1))
+        XCTAssertNil(game.notation(at: 0))
+        for action in [move(7, 7, 7, 4), move(0, 7, 2, 6), move(7, 4, 3, 4)] {
+            XCTAssertTrue(game.play(action, by: try XCTUnwrap(game.turn)))
+        }
+        XCTAssertEqual(game.notation(at: 0)?.chinese(), "炮二平五")
+        XCTAssertEqual(game.notation(at: 0)?.international, "C2.5")
+        XCTAssertEqual(game.notation(at: 1)?.chinese(), "马8进7")
+        XCTAssertEqual(game.notation(at: 1)?.international, "H8+7")
+        XCTAssertEqual(game.notation(at: 2)?.chinese(), "炮五进四")
+        let restored = try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+        XCTAssertEqual(restored.notation(at: 0)?.chinese(), "炮二平五")
+        let replay = restored.replay(through: 2)
+        XCTAssertEqual(replay.notation(at: 1)?.chinese(traditional: true), "馬8進7")
+        XCTAssertNil(replay.notation(at: 2))
+        XCTAssertTrue(game.undo())
+        XCTAssertTrue(game.play(move(6, 4, 5, 4), by: .red))
+        XCTAssertEqual(game.notation(at: 2)?.chinese(), "兵五进一")
+    }
+
+    func testStackedPiecesAndDiagonalDestinations() {
+        let board = XiangqiPosition(pieces: [
+            point(1, 3): black(.chariot), point(6, 3): black(.chariot),
+            point(9, 2): red(.elephant), point(5, 2): red(.elephant),
+            point(6, 7): red(.cannon), point(4, 7): red(.cannon)
+        ], side: .red)
+        func record(_ action: XiangqiMove) -> XiangqiNotation? {
+            XiangqiNotation(move: action, position: board)
+        }
+        XCTAssertEqual(record(move(1, 3, 0, 3))?.chinese(traditional: true), "後車退1")
+        XCTAssertEqual(record(move(6, 3, 6, 6))?.chinese(), "前车平7")
+        XCTAssertEqual(record(move(9, 2, 7, 4))?.chinese(), "相七进五")
+        XCTAssertEqual(record(move(4, 7, 5, 7))?.international, "C+-1")
+        XCTAssertEqual(record(move(6, 7, 6, 6))?.chinese(), "后炮平三")
+    }
+
+    func testSoldiersInOneOrSeveralStacks() {
+        var pieces = [point(1, 5): red(.soldier), point(3, 5): red(.soldier), point(4, 5): red(.soldier)]
+        func notation(_ row: Int, _ column: Int) -> XiangqiNotation? {
+            XiangqiNotation(move: move(row, column, row, 4), position: .init(pieces: pieces, side: .red))
+        }
+        XCTAssertEqual(notation(3, 5)?.chinese(), "中兵平五")
+        pieces[point(2, 5)] = red(.soldier)
+        XCTAssertEqual(notation(3, 5)?.chinese(), "三兵平五")
+        pieces[point(2, 5)] = nil
+        pieces[point(2, 3)] = red(.soldier)
+        XCTAssertEqual(notation(2, 3)?.chinese(), "兵六平五")
+        pieces[point(4, 3)] = red(.soldier)
+        XCTAssertEqual(notation(2, 3)?.chinese(), "四兵平五")
+        XCTAssertEqual(notation(4, 3)?.international, "Pe.5")
+    }
+}
+
 final class XiangqiGameTests: XCTestCase {
     // The explicit node limits in these tests already account for throttling.
     private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }

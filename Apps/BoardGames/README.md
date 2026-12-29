@@ -179,6 +179,11 @@ two-player game.
 In Gomoku and Go, tap once or drag to an intersection and lift. In Xiangqi,
 tap a piece and its destination, or drag it there. The current side faces the player in
 shared-screen mode. Each nearby player sees their own side at the bottom.
+The nine Xiangqi files count from each player's right. Red uses Chinese
+numerals and Black uses Arabic digits. Flipping swaps the two edges and
+keeps the numbers upright. Recent moves and replay use the mover's files,
+so a spectator sees the same move even when looking from the other side.
+For example, 炮二平五 and 马8进7 appear as C2.5 and H8+7 in English and Spanish.
 The family rules simplify perpetual check and chase. Flip the board
 without changing seats. Replay shows the stone sequence as it was when opened.
 The live game continues and closing replay returns to its current state.

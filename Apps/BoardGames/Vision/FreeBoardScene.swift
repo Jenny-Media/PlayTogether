@@ -299,7 +299,25 @@ private struct FreeBoardView: View {
             if let surface = attachments.entity(for: "play") {
                 rig.attach(surface, height: geometry.playHeight)
             }
+            if geometry.title == .xiangqi {
+                // A raised back rank hides the far wood margin at shallow viewing
+                // angles. Inlay the numbers on the rails, clear of the pieces.
+                for top in [true, false] {
+                    guard let files = attachments.entity(for: top) else { continue }
+                    rig.attach(files, height: 0.001 + geometry.gridHeight)
+                    files.position.y = (top ? 1 : -1) * (geometry.height + geometry.rim) / 2
+                    files.isEnabled = !moving  // Give the gold grab indicator the rail.
+                }
+            }
         } attachments: {
+            if geometry.title == .xiangqi {
+                ForEach([true, false], id: \.self) { top in
+                    Attachment(id: top) {
+                        XiangqiFiles(flipped: frame.inputs.flipped, top: top, onWalnut: true)
+                            .frame(width: size.width, height: CGFloat(geometry.rim / geometry.unit))
+                    }
+                }
+            }
             Attachment(id: "grid") {
                 FreeBoardFace(inputs: frame.inputs, geometry: geometry)
                     .frame(width: size.width, height: size.height)

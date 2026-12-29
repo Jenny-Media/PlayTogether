@@ -1,7 +1,45 @@
 import GoCore
 import BoardKit
+import PlayTogetherUI
 import SwiftUI
 import XiangqiCore
+
+extension XiangqiNotation {
+    var displayText: String {
+        switch GameLanguage.current {
+        case .simplified: chinese()
+        case .traditional: chinese(traditional: true)
+        case .english, .spanish: international
+        }
+    }
+
+    var spokenText: String {
+        switch GameLanguage.current {
+        case .simplified, .traditional: return displayText
+        case .english, .spanish:
+            // VoiceOver can omit punctuation in C2.5 or H8+7. Read both
+            // intersections from the mover's edge, regardless of the camera.
+            var name = piece.name
+            name.locale = GameLanguage.current.locale
+            func address(_ point: XiangqiPoint) -> String {
+                let file = piece.side.fileNumber(column: point.column)
+                let rank = piece.side == .red ? 10 - point.row : point.row + 1
+                return GameLanguage.text("第 \(file) 路，第 \(rank) 横线")
+            }
+            let route = GameLanguage.text("从 \(address(move.from)) 到 \(address(move.to))")
+            return "\(String(localized: name)), \(route)"
+        }
+    }
+}
+
+struct XiangqiMoveLabel: View {
+    let notation: XiangqiNotation
+
+    var body: some View {
+        Text(verbatim: notation.displayText)
+            .accessibilityLabel(Text(verbatim: notation.spokenText))
+    }
+}
 
 struct BoardHistory: Identifiable {
     let id = UUID()
@@ -45,12 +83,11 @@ private struct XiangqiReplay: View {
                 XiangqiBoard(game: game.replay(through: replay.cursor), flipped: flipped,
                              allowsInput: false, selection: .constant(XiangqiSelection())) { _ in }
                     .frame(maxWidth: 640)
-                ReplayControls(replay: $replay, previous: "上一手", next: "下一手") { count, move in
+                ReplayControls(replay: $replay, previous: "上一手", next: "下一手") { count, _ in
                     VStack {
                         Text("第 \(count) 手").font(.headline)
-                        if let move {
-                            Text("第 \(move.to.row + 1) 行，第 \(move.to.column + 1) 列")
-                                .font(.subheadline)
+                        if let notation = game.notation(at: count - 1) {
+                            XiangqiMoveLabel(notation: notation).font(.subheadline)
                         }
                     }
                 }

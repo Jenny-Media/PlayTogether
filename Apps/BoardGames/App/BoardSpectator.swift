@@ -65,8 +65,9 @@ struct BoardRecentMoves: View {
             let point = game.board.moves[index]
             Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列")
         case .xiangqi(let game):
-            let point = game.board.moves[index].to
-            Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列")
+            if let notation = game.board.notation(at: index) {
+                XiangqiMoveLabel(notation: notation)
+            }
         case .chess(let game):
             let move = game.board.moves[index]
             Text(verbatim: "\(move.from.notation) → \(move.to.notation)")

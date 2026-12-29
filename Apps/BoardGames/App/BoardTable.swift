@@ -484,8 +484,9 @@ struct BoardTable: View {
                 UIAccessibility.post(notification: .announcement, argument: last.to.notation)
                 return
             case .xiangqi(let match):
-                guard let last = match.board.lastMove else { return }
-                (row, column) = (last.to.row, last.to.column)
+                guard let last = match.board.notation(at: match.board.moves.count - 1) else { return }
+                UIAccessibility.post(notification: .announcement, argument: last.spokenText)
+                return
             }
             let label = GameLanguage.text("第 \(row + 1) 行，第 \(column + 1) 列")
             UIAccessibility.post(notification: .announcement, argument: label)

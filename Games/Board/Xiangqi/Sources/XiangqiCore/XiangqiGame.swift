@@ -34,6 +34,13 @@ public struct XiangqiGame: Codable, Sendable, Equatable {
     public var inCheck: Bool { current.inCheck }
     public var checkedSide: XiangqiSide? { inCheck ? current.side : nil }
     public var lastMove: XiangqiMove? { moves.last }
+
+    /// The source piece and any namesakes must be read before this ply, even
+    /// if they have moved again or been captured by the time we open replay.
+    public func notation(at index: Int) -> XiangqiNotation? {
+        guard moves.indices.contains(index) else { return nil }
+        return XiangqiNotation(move: moves[index], position: positions[index])
+    }
     public var winner: XiangqiSide? {
         switch outcome {
         case .playing, .draw: nil

@@ -291,6 +291,7 @@ import XCTest
                 tap("chess-point-4-4", in: app)
                 XCTAssertTrue(app.staticTexts["chess-turn"].wait(for: \.label, toEqual: "黑方走棋", timeout: 5))
             case "xiangqi":
+                XCTAssertEqual(app.buttons["xq-point-9-0"].label, "红方第 9 路，第 1 横线")
                 tap("xq-point-6-4", in: app)
                 tap("xq-point-5-4", in: app)
                 XCTAssertTrue(app.staticTexts["xiangqi-turn"].wait(for: \.label, toEqual: "黑方走棋", timeout: 5))
@@ -687,6 +688,7 @@ import XCTest
         let app = launch("xiangqi", largestText: true)
         let soldier = app.buttons["xq-point-6-4"]
         XCTAssertTrue(soldier.waitForExistence(timeout: 18))
+        XCTAssertEqual(soldier.label, "红方第 5 路，第 4 横线")
         XCTAssertTrue(hasPlayablePoint("xq-point-", in: app))
         XCTAssertFalse(app.buttons["yashi-inspect"].exists)
         XCTAssertFalse(app.sliders.firstMatch.exists)
@@ -750,6 +752,34 @@ import XCTest
         XCTAssertTrue((horse.value as? String)?.contains("红炮") == true)
     }
 
+    func testXiangqiSpectatorNotationTracksTheCursor() {
+        let app = launch("watchXiangqi", window: true)
+        XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 25))
+        tap("watch-roster", in: app)
+        XCTAssertTrue(app.staticTexts["兵五进一"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["卒5进1"].firstMatch.exists)
+        tap("watch-dismiss", in: app)
+        tap("watch-previous", in: app)
+        XCTAssertTrue(app.staticTexts["1 / 2"].firstMatch.waitForExistence(timeout: 5))
+        tap("watch-roster", in: app)
+        XCTAssertTrue(app.staticTexts["兵五进一"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["卒5进1"].exists)
+    }
+
+    func testXiangqiSpokenMovesUseTheGameLanguage() {
+        for (language, label) in [
+            ("zh-Hant", "兵五進一"),
+            ("en", "Red soldier, From file 5, rank 4 to file 5, rank 5"),
+            ("es", "Soldado rojo, De columna 5, fila 4 a columna 5, fila 5")
+        ] {
+            let app = launch("watchXiangqi", window: true, arguments: ["-game.language.fixture", language])
+            XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 25))
+            tap("watch-roster", in: app)
+            XCTAssertTrue(app.staticTexts[label].firstMatch.waitForExistence(timeout: 5), language)
+            app.terminate()
+        }
+    }
+
     func testFreeXiangqiSpectatorScrubsWithoutPlaying() {
         let app = launch("watchXiangqi")
         let point = app.buttons["xq-point-5-4"]
@@ -760,7 +790,13 @@ import XCTest
         XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 5))
         tap("yashi-more", in: app)
         XCTAssertTrue(app.buttons["free-vertical"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        tap("free-reset", in: app)
+        // A presented menu hides the timeline from the accessibility tree.
+        // Verify the actual menu action and dismissal before querying the cursor.
+        let reset = app.buttons["free-reset"]
+        XCTAssertTrue(reset.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 5))
         XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
         tap("watch-live", in: app)
         XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 5))
