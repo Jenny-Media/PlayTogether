@@ -80,17 +80,24 @@ breaks ties in row order. Easy never loads the network.
 
 Medium, Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
 and [offline CC0 evaluator](Weights.md). They search up to 1,900, 4,500,
-11,000 and 40,000 nodes respectively. If the network is missing or damaged,
+11,000 and 200,000 nodes respectively. Ultimate stops at the node limit
+or a 2.8-second search deadline, whichever comes first. Low Power Mode
+halves both limits. Serious and critical thermal states reduce both to
+one quarter and one eighth respectively. The clock is checked periodically,
+so returning the move can take slightly longer.
+
+If the network is missing or damaged,
 Medium checks for mate and legal recaptures in the recorded history.
 Hard, Expert and Ultimate revert to material and positioning at 1,100,
-5,500 and 40,000 nodes. See the [calibration](../../../QA/BoardGames/Benchmark/XiangqiLadder.md).
+5,500 and 40,000 nodes. The Ultimate fallback keeps the same deadline.
+See the [calibration](../../../QA/BoardGames/Benchmark/XiangqiLadder.md)
+and [Ultimate results](../../../QA/BoardGames/Benchmark/Xiangqi200K.md).
 
 The search checks for an immediate win, then looks for a defense that
 survives every legal reply. It checks known winning replies first on each
 new board, including wins by stalemate or repetition.
 If interrupted, it keeps a verified defense when available
-and prefers an unchecked move over a known loss. Low Power Mode and thermal
-pressure reduce the limits. All levels use the same adjudication of
+and prefers an unchecked move over a known loss. All levels use the same adjudication of
 repeated checks and chases.
 
 Run `swift test` from this directory to exercise the package.

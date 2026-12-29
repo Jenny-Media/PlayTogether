@@ -1,5 +1,5 @@
 import XCTest
-@testable import XiangqiCore
+@_spi(Benchmark) @testable import XiangqiCore
 
 final class XiangqiNetworkTests: XCTestCase {
     func testRejectsUnknownOrTruncatedNetworks() {
@@ -20,10 +20,14 @@ final class XiangqiNetworkTests: XCTestCase {
 
     #if os(macOS) && !DEBUG
     func testUltimateUsesTheNetworkAndRetainsTheClassicalFallback() throws {
-        // Opening 28973 has different full-budget decisions with the two evaluators.
+        // Opening 28973 separates the new neural limit from both previous searches.
         let game = try position("7775 2726 9170 2125")
         let classical = XiangqiMove(from: .init(row: 7, column: 1), to: .init(row: 7, column: 4))
-        let neural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 6))
+        let oldNeural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 6))
+        let neural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 8))
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
+        XCTAssertEqual(game.tacticalMove(nodes: 40_000, network: network), oldNeural)
+        XCTAssertEqual(game.benchmarkClassicalUltimateMove(), classical)
         XCTAssertEqual(game.tacticalMove(nodes: 40_000, network: nil), classical)
         XCTAssertEqual(game.computerMove(difficulty: .ultimate), neural)
         XCTAssertEqual(game.computerMove(difficulty: .ultimate, network: nil), classical)

@@ -153,9 +153,9 @@ final class XiangqiGameTests: XCTestCase {
             for level in [BoardDifficulty.medium, .hard, .expert, .ultimate] {
                 XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
             }
-            // Exercise Low Power, serious and critical budgets for all three new tiers.
+            // Exercise the effective node limits when power or heat restricts the search.
             let network = try XCTUnwrap(XiangqiNetwork.shared)
-            for nodes in [1_900, 4_500, 11_000] {
+            for nodes in [1_900, 4_500, 11_000, XiangqiGame.ultimateNodes] {
                 for divisor in [2, 4, 8] {
                     let move = game.tacticalMove(nodes: nodes / divisor, budget: nominal, network: network)
                     XCTAssertEqual(move, defense, "\(trap), \(nodes / divisor) nodes")
@@ -165,6 +165,19 @@ final class XiangqiGameTests: XCTestCase {
                 XCTAssertEqual(game.tacticalMove(nodes: nodes, budget: nominal), defense, "\(trap), \(nodes) nodes")
             }
         }
+    }
+
+    func testUltimateBudgetAndExpiredDeadline() throws {
+        XCTAssertEqual(XiangqiGame.ultimateNodes, 200_000)
+        XCTAssertEqual(XiangqiGame.ultimateTimeLimit, .milliseconds(2_800))
+        let expired = PracticeBudget(thermalState: .nominal, lowPower: false,
+                                     timeLimit: XiangqiGame.ultimateTimeLimit,
+                                     start: .now.advanced(by: .milliseconds(-2_801)))
+        let game = try restoredPosition("7775 2726 9170 2125")
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
+        let choice = game.tacticalMove(nodes: XiangqiGame.ultimateNodes, budget: expired, network: network)
+        XCTAssertTrue(expired.shouldStop)
+        XCTAssertEqual(try XCTUnwrap(choice), game.legalMoves.first)
     }
 
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {

@@ -14,7 +14,9 @@ extension XiangqiGame {
             if let network { return tacticalMove(nodes: 1_900, network: network) }
         case .hard: return tacticalMove(nodes: network == nil ? 1_100 : 4_500, network: network)
         case .expert: return tacticalMove(nodes: network == nil ? 5_500 : 11_000, network: network)
-        case .ultimate: return tacticalMove(nodes: Self.ultimateNodes, network: network)
+        case .ultimate:
+            let nodes = network == nil ? Self.classicalUltimateNodes : Self.ultimateNodes
+            return tacticalMove(nodes: nodes, budget: PracticeBudget(timeLimit: Self.ultimateTimeLimit), network: network)
         }
 
         guard let side = turn else { return nil }
@@ -85,7 +87,9 @@ private extension XiangqiKind {
 }
 
 extension XiangqiGame {
-    private static let ultimateNodes = 40_000
+    static let ultimateNodes = 200_000
+    static let ultimateTimeLimit: Duration = .milliseconds(2_800)
+    private static let classicalUltimateNodes = 40_000
 
     /// Benchmarks require the verified model. The app can keep playing with
     /// the previous Ultimate evaluator if its resources are damaged.
@@ -94,7 +98,7 @@ extension XiangqiGame {
     #if os(macOS)
     @_spi(Benchmark)
     public func benchmarkClassicalUltimateMove() -> XiangqiMove? {
-        tacticalMove(nodes: Self.ultimateNodes)
+        tacticalMove(nodes: Self.classicalUltimateNodes)
     }
     #endif
 

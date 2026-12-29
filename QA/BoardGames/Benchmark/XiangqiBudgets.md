@@ -2,7 +2,7 @@
 
 December 29, 2026 · [Xiangqi ladder](XiangqiLadder.md) at `073c6ce` · Release
 
-**Choose 200K nodes for a three-second move limit on the iPhone 17 Pro Max.** It scored 78.1% against the current 40K Ultimate and stayed below three seconds in all 102 timed searches. The longest took 1.740 seconds. This experiment leaves the app at 40K.
+**Choose 200K nodes for a three-second move limit on the iPhone 17 Pro Max.** It scored 78.1% against the current 40K Ultimate and stayed below three seconds in all 102 timed searches. The longest took 1.740 seconds. The [subsequent adoption](Xiangqi200K.md) adds the 2.8-second search deadline and tests the integrated 200K player.
 
 ## Phone timing
 

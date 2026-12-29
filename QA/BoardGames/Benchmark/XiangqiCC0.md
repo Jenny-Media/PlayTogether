@@ -1,6 +1,6 @@
 # Xiangqi Ultimate with the CC0 network
 
-The app uses the [bundled CC0 network](../../../Games/Board/Xiangqi/Weights.md) for Ultimate. The Swift search, 40,000-node limit, forced-reply checks, practice budget and repetition rules are shared with the previous Ultimate. The benchmark uses that earlier evaluator as its classical control. Only the macOS comparison starts Fairy-Stockfish, as an external opponent. Its `--network` option selects the file for the external process. No third-party engine or standard Pikafish weights ship in the app.
+The app uses the [bundled CC0 network](../../../Games/Board/Xiangqi/Weights.md) for Ultimate. At initial adoption, the Swift search, 40,000-node limit, forced-reply checks, practice budget and repetition rules were shared with the previous Ultimate. See the [200K follow-up](Xiangqi200K.md) for the current limits. The benchmark uses that earlier evaluator as its classical control. Only the macOS comparison starts Fairy-Stockfish, as an external opponent. Its `--network` option selects the file for the external process. No third-party engine or standard Pikafish weights ship in the app.
 
 ## Adoption checks
 
