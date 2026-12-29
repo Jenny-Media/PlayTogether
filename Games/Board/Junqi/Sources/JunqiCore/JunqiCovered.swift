@@ -9,6 +9,6 @@ extension JunqiView {
         if seatCount == 4, let team = TeamTactics(view: self, seat: seat) {
             return team.choose(budget: budget)
         }
-        return computerMove(difficulty: .expert)
+        return positionalMove(difficulty: .expert)
     }
 }

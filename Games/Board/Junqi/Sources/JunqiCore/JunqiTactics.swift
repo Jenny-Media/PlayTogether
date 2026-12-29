@@ -39,15 +39,15 @@ struct JunqiTactics {
         var move: JunqiMove { .move(from: from, to: to) }
     }
 
-    mutating func choose(for seat: Int) -> JunqiMove? {
+    mutating func choose(for seat: Int, depthLimit: Int = 4) -> JunqiMove? {
         // Unknown flips quickly make a long principal variation unreliable.
-        let horizon = view.variant == .flip ? Self.flipHorizon : 4
+        let horizon = view.variant == .flip ? Self.flipHorizon : depthLimit
         for depth in 1...horizon {
             guard let score = search(view.pieces, seat, depth, 0, 0, -200_000, 200_000) else { break }
             if abs(score) >= 90_000 { break }
         }
         if Task.isCancelled { return nil }
-        return choice ?? view.computerMove(difficulty: .expert)
+        return choice ?? view.positionalMove(difficulty: .expert)
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,

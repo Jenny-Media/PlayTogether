@@ -539,7 +539,7 @@ final class JunqiGameTests: XCTestCase {
             XCTAssertEqual(Set(before.flagCandidates()[1]), [119, 153])
             XCTAssertEqual(before.flagCandidates()[3], [135])
             XCTAssertEqual(view.possibleRanks()[153], [.flag])
-            for level in [BoardDifficulty.expert, .ultimate] {
+            for level in [BoardDifficulty.hard, .expert, .ultimate] {
                 XCTAssertEqual(view.computerMove(difficulty: level), .move(from: 170, to: 153))
             }
             XCTAssertTrue(game.play(.move(from: 170, to: 153), by: 0))
@@ -547,7 +547,7 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
-    func testExpertTradesToStopAnImmediateFlagCaptureInBothDuels() throws {
+    func testHardAndExpertTradeToStopAnImmediateFlagCaptureInBothDuels() throws {
         let armies: [[JunqiRank]] = [
             [.mine, .battalion, .mine, .flag, .regiment, .platoon, .company, .company, .mine,
              .bomb, .engineer, .company, .brigade, .bomb, .division, .battalion, .brigade, .engineer,
@@ -582,6 +582,7 @@ final class JunqiGameTests: XCTestCase {
             XCTAssertTrue(blunder.play(.move(from: 6, to: 1), by: 0))
             XCTAssertEqual(blunder.result, .win(0))
 
+            XCTAssertEqual(view.computerMove(difficulty: .hard), .move(from: 32, to: 6))
             let defense = try XCTUnwrap(view.computerMove(difficulty: .expert))
             XCTAssertEqual(defense, .move(from: 32, to: 6))
             XCTAssertTrue(game.play(defense, by: 1))

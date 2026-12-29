@@ -99,15 +99,18 @@ A waiting room can withhold the entire position. The host resolves
 battles and announces the result without sending private casualty ranks.
 Computer decisions use the acting seat's projection. Easy prefers nearby
 captures and avoids known losing battles in Open. Medium weighs visible
-battles, escapes from danger in Flip and uses camps to approach a possible
-flag in Hidden. Hard checks visible recaptures, guards the flag and
-reserves engineers and bombs for possible mines in the back two rows.
-Expert considers follow-up attacks, guards revealed flags and estimates
-unknown defenders from the starting army and possible mine rows. In
-Team Open it preserves routes for the partner's visible engineers and
-strong pieces. Flip also checks for newly exposed lines to the flag.
-Reconnecting players
-get the same projection as a continuously connected player.
+battles, considers recaptures in Open and protects approaches to the flag.
+In Open the nominal search depths for Hard, Expert and Ultimate are one,
+two and four plies, with tactical extensions. Flip Hard checks for newly
+exposed lines to the flag and discounts follow-up attacks more than Expert.
+Flip Expert retains its existing evaluation.
+
+In Hidden and both team modes Hard uses public flag deductions, guards
+the rear and favors repositioning over uncertain exchanges. Expert also
+estimates unknown defenders and looks for follow-up attacks. With 38 or
+fewer pieces in Hidden or 84 or fewer across four armies, Expert switches
+to the same public-information reply search that Ultimate uses throughout.
+Reconnecting players get the same projection as a continuously connected player.
 
 Move zero is the opening after deployment. The replay contains the
 viewer's permitted opening and public events. A flag revealed on turn 8

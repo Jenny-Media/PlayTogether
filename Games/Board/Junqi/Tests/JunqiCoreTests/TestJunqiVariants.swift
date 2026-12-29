@@ -24,7 +24,15 @@ final class JunqiVariantTests: XCTestCase {
         XCTAssertTrue(loss.play(.move(from: 10, to: 15), by: 0))
         XCTAssertTrue(loss.play(.move(from: 5, to: 0), by: 1))
         XCTAssertEqual(loss.result, .win(1))
+        XCTAssertEqual(g.computerMove(difficulty: .hard), .move(from: 10, to: 5))
         XCTAssertEqual(g.computerMove(difficulty: .ultimate), .move(from: 10, to: 5))
+    }
+
+    func testFlipHardWinsImmediatelyEvenWithAnAttackOnItsOwnFlag() throws {
+        var game = try revealed([(0, 0, .flag), (5, 1, .commander), (10, 0, .bomb), (15, 1, .flag)])
+        let move = try XCTUnwrap(game.computerMove(difficulty: .hard))
+        XCTAssertTrue(game.play(move, by: 0))
+        XCTAssertEqual(game.result, .win(0))
     }
 
     func testFlipUltimateRejectsCampAttackThatOpensRailToOwnFlag() throws {
