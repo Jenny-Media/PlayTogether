@@ -329,6 +329,7 @@ struct FamilyTable: View {
                     .accessibilityIdentifier("family-lead-shape")
             }
             Text(verbatim: "\(name(play.seat))   \(labels(play.cards))").font(.subheadline.bold())
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
                 .accessibilityIdentifier("family-last")
             if t.lead != nil && play.cards.count <= 8 {
