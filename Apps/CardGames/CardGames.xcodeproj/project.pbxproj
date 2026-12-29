@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		03C0F5F1621AE3A7E5FBD7D6 /* ChineseCards in Frameworks */ = {isa = PBXBuildFile; productRef = CD6E380D8840CC535A126CB1 /* ChineseCards */; };
+		0727455AC8E57558AFFF0798 /* TableSeats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97B6769404EABCC24EBB2FC5 /* TableSeats.swift */; };
 		083B48723A2E140A05AB6819 /* CardGames.storekit in Resources */ = {isa = PBXBuildFile; fileRef = BBEF0B7F849947DA0B6FCA0B /* CardGames.storekit */; };
 		0851788C9127AA420E3A7E66 /* CardHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BDEB33781B6D3A58B8B32A /* CardHome.swift */; };
 		09076FBB785FCF40E6DAECB7 /* CardRoomLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30D9606F603D29A2CCC46D8 /* CardRoomLabelTests.swift */; };
@@ -103,6 +104,7 @@
 		8718ACFF066000B630CE21E4 /* LobbyLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LobbyLabels.swift; sourceTree = "<group>"; };
 		8F20311D1623DEC552BF47D6 /* CardInvite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardInvite.swift; sourceTree = "<group>"; };
 		91BCE51CA7E16927347CA4E7 /* CardGamesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CardGamesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		97B6769404EABCC24EBB2FC5 /* TableSeats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableSeats.swift; sourceTree = "<group>"; };
 		97E53FBC65F538FC61FD12BB /* CardPurchasesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CardPurchasesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A30D9606F603D29A2CCC46D8 /* CardRoomLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardRoomLabelTests.swift; sourceTree = "<group>"; };
 		A4EAADD0F194C2DB9F37C02D /* HandFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandFace.swift; sourceTree = "<group>"; };
@@ -265,6 +267,7 @@
 				B510627598CD1F412D4044E7 /* HandLayout.swift */,
 				A8FAB81EC36313165F14F226 /* HandRack.swift */,
 				8718ACFF066000B630CE21E4 /* LobbyLabels.swift */,
+				97B6769404EABCC24EBB2FC5 /* TableSeats.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -487,6 +490,7 @@
 				56A96FF4085F5ACEC10C2662 /* HandLayout.swift in Sources */,
 				AED18A2035AB828FFAD03DF2 /* HandRack.swift in Sources */,
 				71B97AEE854681CC42AD1B29 /* LobbyLabels.swift in Sources */,
+				0727455AC8E57558AFFF0798 /* TableSeats.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

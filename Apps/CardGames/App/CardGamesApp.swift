@@ -42,6 +42,7 @@ enum CardTestRun {
     static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
     #if DEBUG && targetEnvironment(simulator)
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
+    static let landlordReply = id != nil && ProcessInfo.processInfo.arguments.contains("--landlord-reply")
     // 375 × 667 phone, excluding the status bar and table toolbar.
     static let compactTable = id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table")
     #endif
@@ -486,6 +487,10 @@ struct CardGamesRoot: View {
             #if DEBUG && targetEnvironment(simulator)
             if selected.variant == .guandan, CardTestRun.wildcardLead {
                 begin(try CardMatch(guanDanSeed: 2738))
+                return
+            }
+            if selected.variant == .landlord, CardTestRun.landlordReply {
+                begin(try CardMatch(landlordReplySeed: 8))
                 return
             }
             #endif

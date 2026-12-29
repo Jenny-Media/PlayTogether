@@ -34,6 +34,7 @@ private struct BigTwoSurface: View {
     @State private var handScroll = HandScroll()
     @State private var passHint = false
     @State private var cue = TableCue(.card)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @AppStorage("bigTwo.sounds", store: CardTestRun.defaults) private var sounds = true
 
@@ -61,7 +62,7 @@ private struct BigTwoSurface: View {
                     pane { publicArea(width: $0) }
                         .overlay { dragPreview(faceDown: true).clipped() }
                 } secondary: {
-                    pane(containsHand: true) { personalArea(width: $0) }
+                    pane(containsHand: true) { personalArea(width: $0) }.clipped()
                         .overlay { dragPreview().clipped() }
                 }
                 .arrangementViewStyle(.split)
@@ -93,7 +94,7 @@ private struct BigTwoSurface: View {
     }
 
     @ViewBuilder private func dragPreview(faceDown: Bool = false) -> some View {
-        if let drag, phase == .active, canPlay, view.canAct {
+        if let drag, dropFrame.contains(drag.location), !reduceMotion, phase == .active, canPlay, view.canAct {
             DraggedCards(drag: drag, faceDown: faceDown)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -140,9 +141,9 @@ private struct BigTwoSurface: View {
 
     private var drop: DropStatus {
         guard canPlay && view.canAct && phase == .active && !handScroll.overflows else { return .inactive }
-        guard let drag else { return .available }
+        guard let drag, drag.armed || dropFrame.contains(drag.location) else { return .available }
         guard drag.legal(in: view, hand: hand, canPlay: canPlay) else { return .invalid }
-        return drag.armed || dropFrame.contains(drag.location) ? .targeted : .available
+        return .targeted
     }
 
     @ViewBuilder private func personalArea(width: CGFloat) -> some View {
@@ -191,7 +192,7 @@ private struct DraggedCards: View {
                         if faceDown { CardBack(label: "") }
                         else {
                             HandFace(id: card.id, width: width, exposed: card == drag.cards.last ? width : width * 0.6,
-                                     selected: false)
+                                     selected: true, armed: drag.armed, rejected: !drag.armed)
                         }
                     }
                     .frame(width: width, height: width * 1.4)
@@ -232,39 +233,26 @@ private struct PublicTrick: View {
     let drop: DropStatus
     @Binding var dropFrame: CGRect
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var textSize
-    private var seats: [Int] {
-        let base = view.viewer ?? 0
-        return [3, 2, 1].map { (base + $0) % 4 }
-    }
-
     var body: some View {
-        VStack(spacing: 10) {
-            if textSize.isAccessibilitySize {
-                ForEach(seats, id: \.self) { seat in player(seat) }
-            } else {
-                HStack(spacing: 6) {
-                    ForEach(seats, id: \.self) { seat in player(seat) }
+        CardTable(count: view.counts.count, viewer: view.viewer ?? 0, width: width) { seat, side in
+            SeatBadge(count: view.counts[seat], active: view.turn == seat, side: side) {
+                Text(verbatim: names.display(seat))
+            } status: {
+                if let last = view.lastPassedSeat, (last - seat + 4) % 4 < view.passes {
+                    Text("不出").foregroundStyle(Color.tableGold)
+                } else {
+                    Text("\(view.scores[seat]) 分")
                 }
             }
-            dropZone
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .foregroundStyle(.white)
-        .multilineTextAlignment(.center)
-        .background {
-            let rim = RoundedRectangle(cornerRadius: 26, style: .continuous)
-            rim.fill(RadialGradient(colors: [Color(red: 0.04, green: 0.45, blue: 0.35),
-                                              Color(red: 0.02, green: 0.22, blue: 0.19)],
-                                    center: .center, startRadius: 0, endRadius: width * 0.65))
-            rim.inset(by: 5).stroke(Color.tableGold.opacity(0.42), lineWidth: 0.8)
+            .accessibilityIdentifier("bigtwo-seat-\(seat)")
+        } center: { available in
+            dropZone(width: available)
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: view.moveCount)
     }
 
-    private var dropZone: some View {
-        VStack(spacing: 8) {
+    private func dropZone(width: CGFloat) -> some View {
+        VStack(spacing: 5) {
             if let winner = view.winner {
                 HStack {
                     Image(systemName: "trophy.fill").accessibilityHidden(true)
@@ -278,17 +266,20 @@ private struct PublicTrick: View {
                     if view.canAct { Text("轮到你出牌") }
                     else { Text("轮到\(names.display(turn))出牌") }
                 }
-                .font(.title3.bold())
+                .font(.headline).minimumScaleFactor(0.8)
                 .foregroundStyle(view.canAct ? Color.tableGold : .white)
                 .accessibilityIdentifier("bigtwo-turn")
             }
-            let cardWidth = min(76, max(22, (width - 64) / 5))
+            let count = CGFloat(max(1, view.lastPlay?.cards.count ?? 1))
+            let cardWidth = max(18, min(64, width * 0.26, (width - 16 - 3 * (count - 1)) / count))
             if let last = view.lastPlay {
-                HStack(spacing: 5) {
+                HStack(spacing: 3) {
                     ForEach(last.cards) { card in
-                        CardFace(card, label: card.spoken)
+                        HandFace(id: card.id, width: cardWidth, exposed: cardWidth, selected: false)
                             .frame(width: cardWidth, height: cardWidth * 1.4)
-                            .shadow(color: .black.opacity(0.28), radius: 2, y: 2)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityHidden(false)
+                            .accessibilityLabel(Text(verbatim: card.spoken))
                     }
                 }
                 .environment(\.layoutDirection, .leftToRight)
@@ -346,38 +337,6 @@ private struct PublicTrick: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropFrame = $0 }
     }
-
-    private func player(_ seat: Int) -> some View {
-        let active = view.turn == seat
-        return VStack(spacing: 3) {
-            HStack(spacing: 4) {
-                if active { Image(systemName: "play.fill").font(.caption2).accessibilityHidden(true) }
-                Text(verbatim: names.display(seat)).font(.subheadline.bold())
-                    .lineLimit(textSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.78)
-            }
-            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 3))
-                                                    : AnyLayout(HStackLayout(spacing: 5))
-            layout {
-                HStack(spacing: 3) {
-                    Image(systemName: "rectangle.portrait.on.rectangle.portrait.fill").accessibilityHidden(true)
-                    Text("\(view.counts[seat]) 张")
-                }
-                Text("\(view.scores[seat]) 分")
-            }
-            .font(.caption.monospacedDigit())
-            .lineLimit(1).minimumScaleFactor(0.68)
-        }
-        .foregroundStyle(active ? Color(red: 0.08, green: 0.19, blue: 0.15) : .white)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(active ? Color.tableGold : .black.opacity(0.19), in: RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("bigtwo-seat-\(seat)")
-    }
-}
-
-private extension Color {
-    static let tableGold = Color(red: 1, green: 0.87, blue: 0.56)
 }
 
 private extension Array where Element == String {
@@ -399,7 +358,7 @@ private struct BigTwoScores: View {
                     Text(verbatim: names.display(seat)).lineLimit(2).fontWeight(.medium)
                     if seat == view.winner { Image(systemName: "crown.fill").foregroundStyle(.orange) }
                     Spacer()
-                    Text("\(view.counts[seat]) 张").foregroundStyle(.secondary)
+                    Text.cardCount(view.counts[seat]).foregroundStyle(.secondary)
                     if view.winner != nil {
                         Text(verbatim: view.scoreChanges[seat].formatted(.number.sign(strategy: .always())))
                             .fontWeight(.semibold)

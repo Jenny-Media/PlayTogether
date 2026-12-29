@@ -8,6 +8,7 @@ struct HandFace: View {
     let exposed: CGFloat
     let selected: Bool
     var armed = false
+    var rejected = false
 
     private var face: Int { id % 54 }
     private var card: PlayingCard? {
@@ -28,6 +29,7 @@ struct HandFace: View {
         let column = min(width * 0.54, exposed)
         let size = min(width * 0.5, column * 1.06)
         let gold = Color(red: 1, green: 0.81, blue: 0.36)
+        let accent = rejected ? Color.red : gold
         let paper = selected ? Color(red: 1, green: 0.95, blue: 0.78) : Color(red: 0.97, green: 0.97, blue: 0.95)
         ZStack(alignment: .topLeading) {
             shape.fill(LinearGradient(colors: [.white, paper], startPoint: .top, endPoint: .bottom))
@@ -54,13 +56,15 @@ struct HandFace: View {
                     .padding(width * 0.07)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
-            shape.strokeBorder(selected ? gold : .black.opacity(0.24), lineWidth: selected ? 1.6 : 0.7)
+            shape.strokeBorder(rejected || selected ? accent : .black.opacity(0.24),
+                               lineWidth: rejected || armed ? 3 : selected ? 1.6 : 0.7)
         }
         .foregroundStyle((card?.suit.isRed ?? (face == 53))
             ? Color(red: 0.80, green: 0.07, blue: 0.17)
             : Color(red: 0.08, green: 0.11, blue: 0.15))
         .frame(width: width, height: width * 1.4)
-        .shadow(color: armed ? gold : .black.opacity(0.26), radius: armed ? 5 : 1.6, x: -1, y: 1.5)
+        .shadow(color: armed || rejected ? accent : .black.opacity(0.26),
+                radius: armed || rejected ? 5 : 1.6, x: -1, y: 1.5)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }

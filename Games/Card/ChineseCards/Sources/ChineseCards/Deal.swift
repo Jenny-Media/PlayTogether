@@ -132,12 +132,27 @@ public struct Table: Equatable, Codable, Sendable {
     }
 }
 
+/// Explanations use only the public table and the acting player's own hand.
+public enum PlayRejection: Equatable, Sendable {
+    case invalid, openingSpadeThree, highestSingle, tooLow, wrongShape, beatPair
+    case trickLead, matchCount, followSuit, followPair, followTrain, usePairs
+}
+
 /// The only round data sent to guests or used to choose a computer's moves.
 public struct PlayerView: Codable, Equatable, Sendable {
     public let table: Table
     public let seat: Int
     public let hand: [Int]
     public var canAct: Bool { table.turn == seat && !table.finished && table.counts.indices.contains(seat) }
+
+    public func playRejection(for cards: [Int]) -> PlayRejection? {
+        guard canAct, owns(cards) else { return .invalid }
+        switch table.stage {
+        case .climb: return table.climbRejection(cards, in: hand)
+        case .trick: return table.trickRejection(cards, in: hand)
+        default: return .invalid
+        }
+    }
 
     /// Use the same interpretation as an ordinary play, including the shape being answered.
     public func playableCombination(for cards: [Int]) -> Combination? {
@@ -160,9 +175,8 @@ public struct PlayerView: Codable, Equatable, Sendable {
         case (.trump, .chooseTrump(let suit)): return (0..<4).contains(suit)
         case (.bury, .bury(let cards)): return cards.count == 8 && owns(cards)
         case (.arrange, .arrange(let cards)): return cards.count == 13 && owns(cards) && Poker.valid(cards)
-        case (.climb, .play(let cards)): return owns(cards) && t.legalClimb(cards, in: hand)
+        case (.climb, .play(let cards)), (.trick, .play(let cards)): return playRejection(for: cards) == nil
         case (.climb, .declare(let cards, let play)): return declarations(for: cards).contains(play)
-        case (.trick, .play(let cards)): return owns(cards) && t.legalTrick(cards, in: hand)
         case (.climb, .pass):
             return t.lead != nil && (t.variant != .runFast || t.runFastReply(hand) == nil)
         case (.compare, .peek): return !t.seen.contains(seat)

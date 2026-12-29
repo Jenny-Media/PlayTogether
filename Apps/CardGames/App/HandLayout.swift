@@ -77,6 +77,8 @@ struct HandScroll: Equatable {
 struct HandInteraction: Equatable {
     var draft: [Int]?
     var ready = false
+    var rejected: [Int]?
+    var targetingTable = false
     var isActive: Bool { draft != nil }
 
     // During a sweep the raised cards must match the live count, even on reversal.
@@ -85,9 +87,13 @@ struct HandInteraction: Equatable {
     init() {}
 
     init(stroke: HandStroke, targetingTable: Bool, accepts: ([Int]) -> Bool) {
+        self.targetingTable = targetingTable
         if targetingTable || (stroke.mode == .play && stroke.startedOnPlay) {
             draft = stroke.play
-            ready = (targetingTable || stroke.reachedRelease) && accepts(stroke.play)
+            if targetingTable || stroke.reachedRelease {
+                ready = accepts(stroke.play)
+                if !ready { rejected = stroke.play }
+            }
         } else {
             draft = stroke.selection
         }
@@ -131,6 +137,13 @@ struct HandStroke: Equatable {
     }
 
     var source: Int { row[index] }
+    /// Measure from the resting face. Already raised cards start at their selection height.
+    func travel(lift: CGFloat, reduceMotion: Bool) -> CGFloat {
+        guard mode == .play, !reduceMotion else { return lift }
+        let rise = min(110, max(0, -translation.height))
+        return original.isEmpty ? max(lift, rise) : lift + rise
+    }
+
     var reachedRelease: Bool {
         // A stroke that starts upward can finish almost horizontally across the hand.
         mode == .play && startedOnPlay && -translation.height >= 48

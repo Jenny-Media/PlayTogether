@@ -79,6 +79,25 @@ extension Combination.Shape {
     }
 }
 
+private extension PlayRejection {
+    var message: LocalizedStringKey {
+        switch self {
+        case .openingSpadeThree: "首手须包含黑桃 3"
+        case .highestSingle: "须出手中最大的单张"
+        case .tooLow: "牌太小，请出更大的牌"
+        case .wrongShape: "请用相同牌型或炸弹"
+        case .beatPair: "请出更大的对子或炸弹"
+        case .trickLead: "请领出单张、对子或拖拉机"
+        case .matchCount: "请出相同张数的牌"
+        case .followSuit: "请先跟足同门的牌"
+        case .followPair: "请跟同门对子"
+        case .followTrain: "请跟同门拖拉机"
+        case .usePairs: "请跟足同门对子"
+        case .invalid: "请选择有效牌型"
+        }
+    }
+}
+
 struct FamilyTable: View {
     let player: PlayerView
     let names: [String]
@@ -129,11 +148,20 @@ struct FamilyTable: View {
 
     private func layout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
-        let tableShare = t.variant == .goldenFlower ? 0.48 : 0.40
+        // Keep space for three rows in the double-deck games, including after a play.
+        let tableHeight: CGFloat
+        if [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging {
+            tableHeight = size.height * 0.40
+        } else if t.variant == .goldenFlower {
+            tableHeight = size.height * 0.48
+        } else {
+            // Reserve two rows plus the play controls on a compact phone.
+            tableHeight = max(size.height * 0.40, min(size.height * 0.48, size.height - 346))
+        }
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
             shared
-                .frame(maxHeight: wide || t.finished ? .infinity : max(148, size.height * tableShare))
+                .frame(maxHeight: wide || t.finished ? .infinity : max(148, tableHeight))
             if !t.finished { personal }
         }
     }
@@ -141,67 +169,85 @@ struct FamilyTable: View {
     private func name(_ seat: Int) -> String { names.indices.contains(seat) ? names[seat] : "—" }
 
     private var shared: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Text(t.finished ? GameLanguage.text("本局结束") : GameLanguage.text("轮到 \(name(t.turn))"))
-                    .font(.headline).foregroundStyle(gold)
-                    .accessibilityIdentifier("family-turn")
-                let seats = GridItem(.adaptive(minimum: max(96, seatWidth), maximum: max(180, seatWidth * 1.5)))
-                LazyVGrid(columns: [seats], spacing: 8) {
-                    ForEach(t.counts.indices, id: \.self) { seat in
-                        seatBadge(seat)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 8) {
+                    if t.finished {
+                        Text("本局结束").font(.headline).foregroundStyle(gold)
+                            .accessibilityIdentifier("family-turn")
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: max(96, seatWidth)))], spacing: 8) {
+                            ForEach(t.counts.indices, id: \.self) { seat in
+                                VStack {
+                                    seatName(seat).font(.subheadline.bold())
+                                    seatStatus(seat)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 52).padding(4)
+                                .background(.black.opacity(0.19), in: RoundedRectangle(cornerRadius: 12))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("family-seat-\(seat)")
+                            }
+                        }
+                    } else {
+                        CardTable(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0,
+                                  width: max(1, min(660, proxy.size.width - 20))) { seat, side in
+                            SeatBadge(count: t.counts[seat], active: seat == t.turn, side: side) {
+                                seatName(seat)
+                            } status: {
+                                seatStatus(seat)
+                            }
+                            .accessibilityIdentifier("family-seat-\(seat)")
+                        } center: { width in
+                            VStack(spacing: 4) {
+                                Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
+                                    : GameLanguage.text("轮到 \(name(t.turn))"))
+                                    .font(.headline).foregroundStyle(gold)
+                                    .accessibilityIdentifier("family-turn")
+                                latestPlay(width: width)
+                            }.frame(minHeight: 42)
+                        }
                     }
+                    publicPlays
+                    if !t.finished && t.last == nil && t.trick.isEmpty && t.previousTrick.isEmpty && t.step < 4 {
+                        Text(TableSetup(game: CardTitle(t.variant), seats: t.counts.count, people: 1, rules: t.rules).overview)
+                            .font(.subheadline).multilineTextAlignment(.center)
+                            .foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 500)
+                            .padding(.horizontal, 6)
+                    }
+                    if t.finished { latestPlay(width: min(600, proxy.size.width)) }
                 }
-                publicPlays
-                if !t.finished && t.last == nil && t.trick.isEmpty && t.previousTrick.isEmpty && t.step < 4 {
-                    Text(TableSetup(game: CardTitle(t.variant), seats: t.counts.count, people: 1, rules: t.rules).overview)
-                        .font(.subheadline).multilineTextAlignment(.center)
-                        .foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 500)
-                        .padding(.horizontal, 6)
-                }
-            }
-            .padding(14).frame(maxWidth: 640).frame(maxWidth: .infinity)
-        }.scrollBounceBehavior(.basedOnSize)
+                .padding(.vertical, 6).padding(.horizontal, 10)
+                .frame(maxWidth: 680).frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize)
+        }
     }
 
-    private func seatBadge(_ seat: Int) -> some View {
-        let activeSeat = seat == t.turn && !t.finished
-        return VStack(spacing: 4) {
-            HStack(spacing: 3) {
-                if t.redHolders?.contains(seat) == true {
-                    Image(systemName: "10.circle.fill").foregroundStyle(gold).accessibilityLabel("持有红十")
-                }
-                if seat == t.landlord { Image(systemName: "crown.fill").foregroundStyle(gold).accessibilityLabel("地主") }
-                if [.guandan, .tractor, .fiftyK].contains(t.variant) {
-                    Text(verbatim: seat.isMultiple(of: 2) ? "A" : "B").foregroundStyle(gold)
-                }
-                Text(verbatim: name(seat)).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }.font(.subheadline.bold())
-            if t.finished && t.changes.indices.contains(seat) && t.scores.indices.contains(seat) {
-                Text(verbatim: String(format: "%+d  ·  Σ %d", t.changes[seat], t.scores[seat]))
-                    .font(.headline.monospacedDigit()).foregroundStyle(t.changes[seat] > 0 ? gold : .white)
-            } else if t.folded.contains(seat) { Text("弃牌") }
-            else if t.variant == .goldenFlower && t.contributions.indices.contains(seat) {
-                Text(verbatim: "\(t.seen.contains(seat) ? "◉" : "◌")  ·  \(t.contributions[seat])")
-            } else if t.passed.contains(seat) { Text("不出") }
-            else if t.order.contains(seat) && !arranging {
-                Text(verbatim: "#\((t.order.firstIndex(of: seat) ?? 0) + 1)")
-            } else if arranging && t.order.contains(seat) {
-                Image(systemName: "checkmark.circle.fill").accessibilityLabel("已摆好")
-            } else {
-                Label {
-                    Text(t.counts[seat], format: .number)
-                } icon: {
-                    Image(systemName: "rectangle.stack.fill")
-                }.monospacedDigit()
+    private func seatName(_ seat: Int) -> some View {
+        HStack(spacing: 3) {
+            if t.redHolders?.contains(seat) == true {
+                Image(systemName: "10.circle.fill").foregroundStyle(gold).accessibilityLabel("持有红十")
             }
+            if seat == t.landlord { Image(systemName: "crown.fill").foregroundStyle(gold).accessibilityLabel("地主") }
+            if [.guandan, .tractor, .fiftyK].contains(t.variant) {
+                Text(verbatim: seat.isMultiple(of: 2) ? "A" : "B").foregroundStyle(gold)
+            }
+            Text(verbatim: name(seat)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 52).padding(4)
-        .background(.black.opacity(0.19), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(activeSeat ? gold : .clear, lineWidth: 2))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("family-seat-\(seat)")
+    }
+
+    @ViewBuilder private func seatStatus(_ seat: Int) -> some View {
+        if t.finished && t.changes.indices.contains(seat) && t.scores.indices.contains(seat) {
+            Text(verbatim: String(format: "%+d  ·  Σ %d", t.changes[seat], t.scores[seat]))
+                .font(.headline.monospacedDigit()).foregroundStyle(t.changes[seat] > 0 ? gold : .white)
+        } else if t.folded.contains(seat) { Text("弃牌") }
+        else if t.variant == .goldenFlower && t.contributions.indices.contains(seat) {
+            Text(verbatim: "\(t.seen.contains(seat) ? "◉" : "◌")  ·  \(t.contributions[seat])")
+        } else if t.passed.contains(seat) { Text("不出") }
+        else if t.order.contains(seat) && !arranging {
+            Text(verbatim: "#\((t.order.firstIndex(of: seat) ?? 0) + 1)")
+        } else if arranging && t.order.contains(seat) {
+            Image(systemName: "checkmark.circle.fill").accessibilityLabel("已摆好")
+        }
     }
 
     @ViewBuilder private var publicPlays: some View {
@@ -241,25 +287,6 @@ struct FamilyTable: View {
         if t.variant == .goldenFlower {
             Text(verbatim: GameLanguage.text("总分池") + "  \(t.pool)   ·   ×\(t.stake)")
         }
-        if let play = t.lead ?? t.last {
-            // Older hosts only supply a reliable level while the hand is in progress.
-            if t.variant == .guandan, let combination = t.leadCombination,
-               let level = t.leadLevel ?? (t.finished ? nil : t.level) {
-                Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: level))
-                    .font(.headline).foregroundStyle(gold)
-                    .accessibilityIdentifier("family-lead-shape")
-            }
-            Text(verbatim: "\(name(play.seat))   \(labels(play.cards))").font(.title3.bold())
-                .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
-                .accessibilityIdentifier("family-last")
-            if t.lead != nil && play.cards.count <= 8 {
-                HStack(spacing: 4) {
-                    ForEach(play.cards, id: \.self) { id in faceView(id) }
-                }.frame(maxWidth: CGFloat(play.cards.count) * 64)
-                .accessibilityHidden(true)
-            }
-            if t.lead == nil && !t.finished { Text("重新领出").foregroundStyle(gold) }
-        }
         ForEach(t.trick, id: \.seat) { item in line(item) }
         if !t.previousTrick.isEmpty {
             DisclosureGroup("上一轮") {
@@ -282,6 +309,28 @@ struct FamilyTable: View {
                     rows(item.cards)
                 }
             } else { line(item) }
+        }
+    }
+
+    @ViewBuilder private func latestPlay(width: CGFloat) -> some View {
+        if let play = t.lead ?? t.last {
+            // Older hosts only supply a reliable level while the hand is in progress.
+            if t.variant == .guandan, let combination = t.leadCombination,
+               let level = t.leadLevel ?? (t.finished ? nil : t.level) {
+                Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: level))
+                    .font(.headline).foregroundStyle(gold)
+                    .accessibilityIdentifier("family-lead-shape")
+            }
+            Text(verbatim: "\(name(play.seat))   \(labels(play.cards))").font(.subheadline.bold())
+                .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
+                .accessibilityIdentifier("family-last")
+            if t.lead != nil && play.cards.count <= 8 {
+                HStack(spacing: 4) {
+                    ForEach(play.cards, id: \.self) { id in faceView(id) }
+                }.frame(maxWidth: min(width, CGFloat(play.cards.count) * 48))
+                .accessibilityHidden(true)
+            }
+            if t.lead == nil && !t.finished { Text("重新领出").foregroundStyle(gold) }
         }
     }
 
@@ -333,7 +382,7 @@ struct FamilyTable: View {
                 let lines = textSize >= .xxLarge || width < 350 ? 2 : 1
                 selectionSummary
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(selected.isEmpty ? Color.white.opacity(0.82) : gold)
+                    .foregroundStyle(interaction.rejected != nil ? Color.playWarning : selected.isEmpty ? Color.white.opacity(0.82) : gold)
                     .multilineTextAlignment(.center)
                     .lineLimit(lines, reservesSpace: true).minimumScaleFactor(0.75)
                     .padding(.horizontal, 8)
@@ -362,13 +411,16 @@ struct FamilyTable: View {
 
     private var selectionSummary: Text {
         if interaction.ready { return Text("松开出牌") }
+        if let cards = interaction.rejected, let reason = player.playRejection(for: cards) {
+            return Text("\(Image(systemName: "exclamationmark.circle.fill")) \(Text(reason.message))")
+        }
         if passHint && !interaction.isActive { return Text("不出") }
         let selection = selected
         if selection.isEmpty {
             return handScroll.overflows ? Text("横滑选牌，点“出牌”") : Text("轻点或横滑选牌，上滑或点“出牌”")
         }
         if t.stage == .trick {
-            return player.accepts(choice) ? Text("\(selection.count) 张") : Text("不能这样出牌")
+            return player.accepts(choice) ? Text.cardCount(selection.count) : Text("不能这样出牌")
         }
         guard let play = player.playableCombination(for: selection) else { return Text("不能这样出牌") }
         if t.variant == .guandan {
@@ -492,14 +544,16 @@ struct FamilyTable: View {
         }
     }
 
-    private func playCards(_ cards: [Int]) {
-        guard active, player.accepts(.play(cards)) else { return }
+    @discardableResult
+    private func playCards(_ cards: [Int]) -> Bool {
+        guard active, player.accepts(.play(cards)) else { return false }
         if player.declarations(for: cards).count > 1 {
             selection = cards
             choosingPlay = true
-        } else {
-            send(.play(cards))
+            return false
         }
+        send(.play(cards))
+        return true
     }
 
     private func reset() {

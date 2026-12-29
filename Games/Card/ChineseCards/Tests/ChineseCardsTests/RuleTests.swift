@@ -131,11 +131,51 @@ final class RuleTests: XCTestCase {
         XCTAssertNil(t.suggestion([2,15]))
     }
 
+    func testPlayFeedbackDistinguishesRanksAndShapesWithoutDisallowingBombs() throws {
+        for variant in [Variant.landlord, .runFast, .guandan, .redTen, .shangyou, .fiftyK] {
+            var t = try Deal(variant, seats: variant.seats.lowerBound, seed: 1).table
+            t.stage = .climb
+            t.step = 2
+            t.turn = 1
+            t.lead = Play(seat: 0, cards: [6, 19])
+            let hand = [2, 15, 28, 41, 7, 20]
+            let view = PlayerView(table: t, seat: 1, hand: hand)
+            XCTAssertEqual(view.playRejection(for: [2, 15]), .tooLow)
+            XCTAssertEqual(view.playRejection(for: [7]), .beatPair)
+            XCTAssertEqual(view.playRejection(for: [7, 7]), .invalid)
+            XCTAssertNil(view.playRejection(for: [7, 20]))
+            XCTAssertNil(view.playRejection(for: [2, 15, 28, 41]))
+            t.lead = Play(seat: 0, cards: [6])
+            XCTAssertEqual(t.climbRejection([7, 20], in: hand), .wrongShape)
+        }
+    }
+
+    func testTractorPlayFeedbackUsesRequiredSuitAndAvailablePairs() throws {
+        var t = try Deal(.tractor, seats: 4, seed: 43).table
+        t.stage = .trick
+        t.trump = 3
+        let hand = [3, 57, 4, 58, 5, 59, 17]
+        func rejection(_ cards: [Int]) -> PlayRejection? {
+            PlayerView(table: t, seat: t.turn, hand: hand).playRejection(for: cards)
+        }
+        XCTAssertEqual(rejection([3, 4]), .trickLead)
+        t.trick = [Play(seat: 1, cards: [6, 60])]
+        XCTAssertEqual(rejection([3]), .matchCount)
+        XCTAssertEqual(rejection([3, 17]), .followSuit)
+        XCTAssertEqual(rejection([3, 4]), .followPair)
+        XCTAssertNil(rejection([3, 57]))
+        t.trick = [Play(seat: 1, cards: [6, 60, 7, 61])]
+        XCTAssertEqual(rejection([3, 57, 5, 59]), .followTrain)
+        XCTAssertEqual(t.trickRejection([3, 4, 5, 8], in: [3, 57, 4, 5, 8]), .usePairs)
+        XCTAssertNil(rejection([3, 57, 4, 58]))
+    }
+
     func testSelectionSummaryRequiresLegalOwnedCardsOnThisTurn() throws {
         var deal = try Deal(.runFast, seats: 3, seed: 1)
         let first = deal.table.turn
         let player = deal.view(for: first)
         XCTAssertEqual(player.playableCombination(for: [41]), Combination(.set, 3))
+        XCTAssertEqual(player.playRejection(for: [try XCTUnwrap(player.hand.first { $0 != 41 })]), .openingSpadeThree)
         XCTAssertNil(player.playableCombination(for: [try XCTUnwrap(player.hand.first { $0 != 41 })]))
         XCTAssertNil(player.playableCombination(for: [41, 41]))
         try deal.apply(.play([41]), by: first)
@@ -335,6 +375,7 @@ final class RuleTests: XCTestCase {
             table.lead = lead
             let view = PlayerView(table: table, seat: 2, hand: [10, 0]) // Jack and ace
             XCTAssertFalse(view.accepts(.play([10])))
+            XCTAssertEqual(view.playRejection(for: [10]), .highestSingle)
             XCTAssertTrue(view.accepts(.play([0])))
         }
         table.counts[0] = 2
