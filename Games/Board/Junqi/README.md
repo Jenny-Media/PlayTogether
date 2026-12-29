@@ -110,6 +110,8 @@ the rear and favors repositioning over uncertain exchanges. Expert also
 estimates unknown defenders and looks for follow-up attacks. With 38 or
 fewer pieces in Hidden or 84 or fewer across four armies, Expert switches
 to the same public-information reply search that Ultimate uses throughout.
+In a Hidden duel, Expert also uses that search to reconsider repeated
+quiet moves before the armies have thinned out.
 Reconnecting players get the same projection as a continuously connected player.
 
 Move zero is the opening after deployment. The replay contains the

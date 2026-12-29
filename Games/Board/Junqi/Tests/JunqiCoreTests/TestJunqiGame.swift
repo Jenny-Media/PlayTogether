@@ -261,6 +261,28 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testHiddenExpertBreaksASixMoveCycleBeforeTheEndgame() throws {
+        // Seed 22365. Hard and Expert previously circled 40–45–46 and
+        // 5–10–11 all the way to the 240-move draw.
+        let armies: [[JunqiRank]] = [
+            [.mine, .flag, .mine, .bomb, .regiment, .platoon, .army, .engineer, .mine, .commander,
+             .regiment, .brigade, .battalion, .platoon, .company, .battalion, .engineer, .bomb,
+             .company, .division, .division, .brigade, .platoon, .engineer, .company],
+            [.battalion, .mine, .company, .flag, .mine, .mine, .company, .bomb, .platoon, .company,
+             .division, .engineer, .platoon, .commander, .regiment, .bomb, .division, .engineer,
+             .brigade, .engineer, .brigade, .regiment, .battalion, .platoon, .army]
+        ]
+        var game = JunqiGame(variant: .hidden)
+        for (seat, army) in armies.enumerated() {
+            XCTAssertTrue(game.play(.deploy(army), by: seat))
+        }
+        while let seat = game.turn {
+            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 1 ? .expert : .hard))
+            XCTAssertTrue(game.play(move, by: seat))
+        }
+        XCTAssertNotEqual(game.result, .draw)
+    }
+
     func testDifficultyChangesDecisionsWithFixedDeployments() throws {
         var easyDiffers = false, hardDiffers = false, expertDiffers = false
         for variant in [JunqiVariant.open, .hidden] {

@@ -24,6 +24,18 @@ extension JunqiView {
             let remaining = pieces.reduce(0) { $0 + ($1 == nil ? 0 : 1) }
             let threshold = seatCount == 4 ? 84 : 38
             if remaining <= threshold { return coveredMove(for: seat) }
+
+            // Quiet cycles can keep both armies above the threshold until
+            // the turn limit. Ask the reply search to reconsider a repeated
+            // route, leaving it available when it is the only safe defense.
+            if variant == .hidden {
+                let move = positionalMove(difficulty: .expert)
+                if case let .move(from, to) = move, pieces[to] == nil,
+                   repeatedRoute(from: from, to: to) > 0 {
+                    return coveredMove(for: seat)
+                }
+                return move
+            }
         }
         return positionalMove(difficulty: difficulty)
     }
