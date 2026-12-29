@@ -863,9 +863,25 @@ import XCTest
     }
 
     func testSpectatorCanUseStripWithFreeBoardAsDefault() {
+        // End the previous simulator fixture before opening the lobby. A
+        // relaunch from an active space can leave XCTest on its old scene.
+        let previousApp = XCUIApplication()
+        if previousApp.state != .notRunning {
+            previousApp.terminate()
+            XCTAssertTrue(previousApp.wait(for: .notRunning, timeout: 10))
+        }
         let app = launch("watchXiangqiTilt", window: false, arguments: ["--enter-from-room"])
-        tap("fixture-watch", in: app)
+        let watch = app.buttons["fixture-watch"]
+        XCTAssertTrue(watch.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        watch.tap()
         XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 20))
+        // The match window appears before the immersive scene. Verify that
+        // the strip is interactive in both states, including after collapse.
+        let placed = app.buttons["switch-to-window"]
+        XCTAssertTrue(placed.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        let previous = app.buttons["strip-previous"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         let close = app.buttons["free-info"]
         XCTAssertTrue(close.wait(for: \.isEnabled, toEqual: true, timeout: 12))
         close.tap()
