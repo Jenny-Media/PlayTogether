@@ -132,16 +132,22 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(inputs.position.title.name).font(.title2.bold())
-                        HStack(spacing: 7) {
-                            status()
+                        HStack(spacing: 10) {
+                            Text(inputs.position.title.name).font(.title2.bold())
                             if !watching {
-                                Text(verbatim: "·").accessibilityHidden(true)
                                 Text("第 \(inputs.position.moveCount) 手")
-                                    .monospacedDigit().foregroundStyle(.secondary)
+                                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
                             }
                         }
+                        HStack(spacing: 7) {
+                            status()
+                        }
                         .font(.callout)
+                        if !watching, case .go(let game) = inputs.position, game.board.scoring {
+                            let score = game.board.score
+                            Text("黑 \(score.black) · 白 \(score.white.formatted())")
+                                .font(.callout).monospacedDigit().accessibilityIdentifier("go-score")
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     accessory()

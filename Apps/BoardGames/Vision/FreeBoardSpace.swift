@@ -115,6 +115,7 @@ struct FreeBoardInputs: Equatable {
     var deployment: JunqiDraft?
     var pending: UUID?
     var revision: Int?
+    var practiceRound = 0
 
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
@@ -170,13 +171,12 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     }
 
     private func showWindow() {
-        guard !space.busy else { return }
         display = .window
         space.leave(id) { await dismiss() }
     }
 
     private func showFreeBoard() {
-        guard !space.busy, space.owner == nil else { return }
+        guard space.owner == nil else { return }
         // A late disappearance of the previous space must not close a new one.
         controlsOrigin = Entity()
         id = UUID()
@@ -246,6 +246,13 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             } dismiss: { await dismiss() }
         }
         .onChange(of: space.alignment) { hint = false }
+        .onChange(of: board.inputs.practiceRound) {
+            // Practice rematches reuse the host. Restore the starting choice
+            // without moving a free board that's already in the right mode.
+            let preferred = BoardDisplay.initial()
+            guard display != preferred else { return }
+            if preferred == .window { showWindow() } else { showFreeBoard() }
+        }
         .onChange(of: inputs) {
             if board.inputs.hasSelection { hint = false }
             space.update(id, board: board, locale: locale, covered: inputs.covered)

@@ -82,6 +82,11 @@ struct YashiCapture: View {
                         UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
                     }
                 } else { ProgressView() }
+            } else if frame == "junqiWaiting" {
+                if show {
+                    BoardTable(title: .junqi, mode: .nearby, players: 2, variant: .hidden,
+                               nearby: other, access: access, history: $history, purchase: {}, exit: { closed = true })
+                } else { ProgressView() }
             } else if watching {
                 if show, let position = guest.snapshot?.game?.spectator {
                     BoardSpectator(session: guest, access: access, position: position) { closed = true }
@@ -97,9 +102,9 @@ struct YashiCapture: View {
         .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
-            if watching || frame == "lineup" {
+            if watching || frame == "lineup" || frame == "junqiWaiting" {
                 do {
-                    try await seatRoom(start: watching)
+                    try await seatRoom(start: frame != "lineup")
                     show = true
                 } catch { print("Yashi scene failed", error) }
             }
@@ -119,7 +124,8 @@ struct YashiCapture: View {
     }
 
     private func seatRoom(start: Bool) async throws {
-        let rules = GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
+        let rules = frame == "junqiWaiting" ? GroupSetup(.junqi, variant: .hidden)
+            : GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
         guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
@@ -128,6 +134,10 @@ struct YashiCapture: View {
         if start {
             guard let room = host.hostRoom else { throw NearbyRoomError.unavailable }
             try host.startUnified(setup: rules, members: [0,1], expected: room)
+            if frame == "junqiWaiting" {
+                try await waitFor { other.snapshot?.phase == .playing }
+                return
+            }
         }
         try guest.join(ad, name: "小静", token: UUID())
         try await waitFor { guest.status == .joined }

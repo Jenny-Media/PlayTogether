@@ -268,6 +268,31 @@ import XCTest
         }
     }
 
+    func testWindowGuestWaitsForJunqiDeployment() {
+        let app = launch("junqiWaiting", window: true)
+        let waiting = app.descendants(matching: .any)["waiting-deployment"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 15))
+        XCTAssertTrue(waiting.label.contains("青禾"), waiting.label)
+        XCTAssertTrue(waiting.label.contains("正在布阵"), waiting.label)
+        XCTAssertFalse(app.buttons["jq-deploy"].exists)
+        XCTAssertFalse(app.staticTexts["请布阵"].exists)
+    }
+
+    func testWindowOverrideEndsOnPracticeRematch() {
+        for window in [false, true] {
+            let app = launch(window: window)
+            for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+            switchDisplay(window ? "free" : "window", in: app)
+            for action in ["yashi-more", "gomoku-resign", "confirm-resign", "gomoku-rematch"] {
+                tap(action, in: app)
+            }
+            let toggle = app.buttons[window ? "switch-to-free" : "switch-to-window"]
+            XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
+            app.terminate()
+        }
+    }
+
     func testWindowGoScoringCanResume() {
         let app = launch("go", compact: true, largestText: true, window: true)
         tap("go-point-6-6", in: app)

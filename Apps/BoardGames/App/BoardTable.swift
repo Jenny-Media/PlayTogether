@@ -55,6 +55,7 @@ struct BoardTable: View {
     @State private var roundUI = RoundPresentation()
     #if os(visionOS)
     @State private var showingRecord = false
+    @State private var practiceRound = 0
     #endif
     @State private var roomDetails = false
     @State private var chooseNext = false
@@ -760,6 +761,9 @@ struct BoardTable: View {
                             }
                             lastLocalStar = nil
                             local = next
+                            #if os(visionOS)
+                            practiceRound += 1
+                            #endif
                         }
                         moveFailed = false
                     } catch { moveFailed = true }
@@ -1028,7 +1032,7 @@ private extension BoardTable {
         FreeBoardInputs(position: position, flipped: flipped, orientation: starOrientation,
                         playable: canPlay, focus: focus, selection: selection, chess: chessSelection,
                         route: route, pick: pick, deployment: deployment, pending: pending?.id,
-                        revision: online ? playRevision : nil)
+                        revision: online ? playRevision : nil, practiceRound: practiceRound)
     }
 
     func leaveSpatialBoard() {
@@ -1038,8 +1042,24 @@ private extension BoardTable {
         else { prompt = .leave }
     }
 
+    @ViewBuilder var spatialPlayer: some View {
+        if let activeSeat {
+            StarSeatBadge(seat: activeSeat)
+            if online {
+                Text(verbatim: nearby.snapshot?.boardPlayerLabel(at: activeSeat) ?? "—")
+            } else if mode == .computer {
+                Text(activeSeat == 0 ? "你" : "电脑")
+            } else { Text("棋手 \(activeSeat + 1)") }
+        }
+    }
+
     @ViewBuilder var windowTurn: some View {
-        if online && !canPlay { Text("等待对方落子") }
+        if title == .junqi || title == .star { spatialPlayer }
+        else if online && !canPlay { Text("等待对方落子") }
+        else if case .go(let game) = position, scoringGo {
+            Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
+                .accessibilityIdentifier("go-turn")
+        }
         else if case .go(let game) = position, game.board.passed {
             Text(goHint(game.board)).lineLimit(2)
         } else if title == .go || title == .gomoku {
@@ -1054,10 +1074,6 @@ private extension BoardTable {
             }
             if case .chess(let game) = position, game.board.inCheck { Text("将军") }
             if case .xiangqi(let game) = position, game.board.inCheck { Text("将军") }
-        } else if let activeSeat {
-            StarSeatBadge(seat: activeSeat)
-            if online { Text(verbatim: nearby.snapshot?.boardPlayerLabel(at: activeSeat) ?? "—") }
-            else { Text(mode == .computer ? "轮到你了" : "棋手 \(activeSeat + 1)") }
         }
     }
 
@@ -1096,16 +1112,7 @@ private extension BoardTable {
                         }.font(.title3).lineLimit(2)
                     } else if title == .star || title == .junqi {
                         Text(title.name).font(.headline)
-                        if let activeSeat {
-                            HStack {
-                                StarSeatBadge(seat: activeSeat)
-                                if online {
-                                    Text(verbatim: nearby.snapshot?.boardPlayerLabel(at: activeSeat) ?? "—")
-                                } else if mode == .computer {
-                                    Text(activeSeat == 0 ? "你" : "电脑")
-                                } else { Text("棋手 \(activeSeat + 1)") }
-                            }.fixedSize()
-                        }
+                        HStack { spatialPlayer }.fixedSize()
                         boardProgress
                     } else {
                         participant(first: true)
@@ -1169,16 +1176,19 @@ private extension BoardTable {
             if finished { Text("终局", tableName: "Yashi") }
             else if online && nearby.snapshot?.phase == .paused { Text("棋局暂停", tableName: "Yashi") }
             else if !connected { Text("连接中断", tableName: "Yashi") }
-            else if deploying { Text("请布阵") }
-            else if windowed, case .go(let game) = position, scoringGo {
-                let score = game.board.score
-                Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
-                    .accessibilityIdentifier("go-turn")
-                Text("黑 \(score.black) · 白 \(score.white.formatted())")
-                    .monospacedDigit().accessibilityIdentifier("go-score")
+            else if online && nearby.pendingAction { Text("正在确认落子…") }
+            else if deploying {
+                if canPlay { Text("请布阵") }
+                else {
+                    HStack {
+                        spatialPlayer
+                        Text("正在布阵")
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("waiting-deployment")
+                }
             }
             else if computerTurn { Text("电脑思考中…") }
-            else if online && nearby.pendingAction { Text("正在确认落子…") }
             else if windowed { windowTurn }
             else { Text(canPlay ? "轮到你了" : "等待对方落子") }
         }
