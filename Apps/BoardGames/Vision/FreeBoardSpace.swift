@@ -41,6 +41,7 @@ import XiangqiCore
 
     // Owned by the presenting window. Sample only when opening or resetting.
     @ObservationIgnored private weak var controlsOrigin: Entity?
+    @ObservationIgnored private var presentation: Binding<BoardPresentation>?
 
     var controlsPosition: SIMD3<Float>? {
         guard let matrix = controlsOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
@@ -49,10 +50,12 @@ import XiangqiCore
     }
 
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
-                 controlsOrigin: Entity? = nil, open: () async -> Bool, dismiss: () async -> Void) async {
+                 controlsOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
+                 open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
         self.controlsOrigin = controlsOrigin
+        self.presentation = presentation
         busy = true
         locked = false
         update(id, board: board, locale: locale, covered: covered)
@@ -71,10 +74,10 @@ import XiangqiCore
         self.covered = covered
     }
 
-    func leave(_ id: UUID, dismiss: @escaping @MainActor () async -> Void) {
+    func leave(_ id: UUID, interrupted: Bool = false, dismiss: @escaping @MainActor () async -> Void) {
         guard owner == id else { return }
         let close = opened
-        didClose(id)
+        didClose(id, interrupted: interrupted)
         guard close else { return }
         busy = true
         Task {
@@ -83,8 +86,14 @@ import XiangqiCore
         }
     }
 
-    func didClose(_ id: UUID) {
+    func didClose(_ id: UUID, interrupted: Bool = true) {
         guard owner == id else { return }
+        // A rematch intentionally retires the old scene. Only a system
+        // dismissal, denied request or failed placement needs local consent.
+        if interrupted, presentation?.wrappedValue == .free {
+            presentation?.wrappedValue = .suspended
+        }
+        presentation = nil
         owner = nil
         controlsOrigin = nil
         alignment = nil
@@ -136,7 +145,7 @@ private struct BoardInputs: Equatable {
 
 struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
-    @Binding var display: BoardDisplay
+    @Binding var display: BoardPresentation
     @ViewBuilder var controls: (@escaping () -> Void) -> Controls
     @ViewBuilder var windowBoard: (@escaping () -> Void) -> WindowBoard
     @ViewBuilder var resume: (@escaping () -> Void, @escaping () -> Void) -> Resume
@@ -148,7 +157,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
     @State private var id = UUID()
-    @State private var attempted = false
     @State private var hint = true
     #if DEBUG && targetEnvironment(simulator)
     @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
@@ -164,7 +172,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     // for that transition without cancelling our own in-flight open. A real
     // denial or Crown dismissal still requires an explicit retry.
     private var shouldPresent: Bool {
-        display == .free && !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+        display == .free && (space.owner == id || (!space.busy && space.owner == nil))
     }
 
     private func showWindow() {
@@ -178,7 +186,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         controlsOrigin = Entity()
         id = UUID()
         hint = false
-        attempted = false
         display = .free
     }
 
@@ -186,7 +193,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         Group {
             if display == .window {
                 windowBoard(showFreeBoard)
-            } else if space.owner == id || (!attempted && space.owner == nil) {
+            } else if display == .free && (space.owner == id || space.owner == nil) {
                 controls(showWindow)
                     .background {
                         // An empty reference entity provides the live window
@@ -232,12 +239,11 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         }
         .task(id: shouldPresent) {
             guard shouldPresent, !Task.isCancelled else { return }
-            defer { attempted = true }
             #if DEBUG && targetEnvironment(simulator)
-            if simulateDenial { simulateDenial = false; return }
+            if simulateDenial { simulateDenial = false; display = .suspended; return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
-                                controlsOrigin: controlsOrigin) {
+                                controlsOrigin: controlsOrigin, presentation: $display) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }

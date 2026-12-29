@@ -356,7 +356,7 @@ private struct FreeBoardView: View {
                 space.didPosition(owner, request: request)
             } else {
                 // Without a reliable origin, offer a retry in the match window.
-                space.leave(owner) { await dismiss() }
+                space.leave(owner, interrupted: true) { await dismiss() }
             }
         }
         .onChange(of: space.alignment) { _, request in

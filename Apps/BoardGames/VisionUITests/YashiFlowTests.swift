@@ -488,6 +488,26 @@ import XCTest
         XCTAssertFalse(app.buttons["switch-to-window"].exists)
     }
 
+    func testNearbyRematchAfterClosingSpaceWaitsForLocalChoice() {
+        let app = launch("lineup", canDismiss: true)
+        for action in ["room-players", "lineup-member-1", "lineup-member-2", "lineup-start"] {
+            tap(action, in: app)
+        }
+        switchDisplay("free", in: app)
+        for action in ["yashi-more", "go-resign", "confirm-resign"] { tap(action, in: app) }
+        let rematch = app.buttons["go-rematch"]
+        XCTAssertTrue(rematch.waitForExistence(timeout: 8))
+        let dismiss = app.buttons["free-test-dismiss"]
+        XCTAssertTrue(dismiss.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        dismiss.tap()
+        checkResume(app)
+        rematch.tap()
+        XCTAssertTrue(rematch.waitForNonExistence(timeout: 5))
+        checkResume(app)
+        switchDisplay("window", in: app)
+        XCTAssertTrue(app.buttons["go-point-6-6"].waitForExistence(timeout: 12))
+    }
+
     func testWindowGoScoringCanResume() {
         let app = launch("go", compact: true, largestText: true, window: true)
         tap("go-point-6-6", in: app)

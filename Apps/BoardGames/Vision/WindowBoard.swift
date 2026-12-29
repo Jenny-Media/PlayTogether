@@ -2,7 +2,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var windowBoard = false
-    @Entry fileprivate var roomBoardDisplay: Binding<BoardDisplay>?
+    @Entry fileprivate var roomBoardDisplay: Binding<BoardPresentation>?
 }
 
 /// The starting display is a device preference, never part of room rules.
@@ -42,10 +42,20 @@ enum BoardDisplay: String, CaseIterable {
     }
 }
 
+/// Only the two board modes are preferences. A dismissed or denied space
+/// stays suspended for this session until the wearer chooses a board.
+enum BoardPresentation: Equatable {
+    case window, free, suspended
+
+    @MainActor static func initial() -> Self {
+        BoardDisplay.initial() == .window ? .window : .free
+    }
+}
+
 /// A nearby rematch replaces the round view. Keep the choice above that
 /// boundary, scoped to this window's current room, even when changing seats.
 struct RoomBoardDisplay: ViewModifier {
-    @State private var display = BoardDisplay.initial()
+    @State private var display = BoardPresentation.initial()
 
     func body(content: Content) -> some View {
         content.environment(\.roomBoardDisplay, $display)
@@ -57,10 +67,10 @@ struct RoomBoardDisplay: ViewModifier {
 @MainActor
 struct BoardDisplayChoice: DynamicProperty {
     @Environment(\.roomBoardDisplay) private var room
-    @State private var practice = BoardDisplay.initial()
+    @State private var practice = BoardPresentation.initial()
 
-    var projectedValue: Binding<BoardDisplay> { room ?? $practice }
-    var wrappedValue: BoardDisplay {
+    var projectedValue: Binding<BoardPresentation> { room ?? $practice }
+    var wrappedValue: BoardPresentation {
         get { projectedValue.wrappedValue }
         nonmutating set { projectedValue.wrappedValue = newValue }
     }

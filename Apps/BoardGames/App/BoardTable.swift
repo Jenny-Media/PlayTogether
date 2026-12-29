@@ -981,7 +981,7 @@ private extension BoardTable {
         // Only the active player has a formation to edit. Keep recovery and
         // error panels available even while another player is setting up.
         (deploying && (!online || activeSeat == viewer)) || finished ||
-        (proposal != nil && display == .free) || saveFailed || moveFailed ||
+        (proposal != nil && display != .window) || saveFailed || moveFailed ||
         !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
     }
 

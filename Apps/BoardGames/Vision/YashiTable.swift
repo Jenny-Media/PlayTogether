@@ -107,7 +107,7 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
     let back: () -> Void
     let session: GroupSession?
     let freeBoard: FreeBoardInputs
-    @Binding var display: BoardDisplay
+    @Binding var display: BoardPresentation
     var compact = true
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header

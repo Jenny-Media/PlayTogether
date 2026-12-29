@@ -692,6 +692,36 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyInterruptedSpacesSuspendTheRoomPresentation() async {
+        let space = FreeBoardSpace()
+        let frame = FreeBoardFrame(inputs: .init(position: BoardTitle.go.newRound().view(for: 0)),
+                                   surface: AnyView(EmptyView()))
+        var mode = BoardPresentation.free
+        let choice = Binding(get: { mode }, set: { mode = $0 })
+        let first = UUID()
+        await space.present(first, board: frame, locale: .current, covered: false, presentation: choice) {
+            space.leave(first) { XCTFail("The space is still opening") }
+            return false
+        } dismiss: { XCTFail() }
+        XCTAssertEqual(mode, .free)
+
+        let second = UUID()
+        await space.present(second, board: frame, locale: .current, covered: false, presentation: choice) {
+            true
+        } dismiss: { XCTFail() }
+        space.didClose(first)
+        XCTAssertEqual(mode, .free)
+        space.didClose(second)
+        XCTAssertEqual(mode, .suspended)
+
+        mode = .free
+        await space.present(UUID(), board: frame, locale: .current, covered: false, presentation: choice) {
+            false
+        } dismiss: { XCTFail() }
+        XCTAssertEqual(mode, .suspended)
+    }
+
+    @MainActor
     func testExitingDuringPresentationAndSystemDismissalReleaseTheBoard() async {
         let space = FreeBoardSpace()
         let id = UUID()
