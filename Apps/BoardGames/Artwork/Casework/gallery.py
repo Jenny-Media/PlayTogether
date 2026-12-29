@@ -15,7 +15,7 @@ VIEWS = {"home": "Vision Pro · Home", "vision": "Vision Pro · Play", "phone": 
 REFERENCES = ROOT / "References"
 NOTES = {
     "junqi": "Red and blue trays match the first two seats. Face-down pieces share one neutral back.",
-    "xiangqi": "Look for 砲 in black and 炮 in red on the same warm pearwood. Playing disks have a lower profile.",
+    "xiangqi": "Compare 砲 in black and 炮 in red on warm pearwood. Check both numbered edges, including the far rail behind the raised pieces.",
     "star": "The trays and playing marbles use the same six agates. Check the white symbols on orange and teal.",
     "gomoku": "Both views use the same stone profile. Grid lines should disappear beneath the stones.",
     "chess": "Boxwood and blackwood in the case and on the spatial board. The overhead view keeps readable silhouettes.",

@@ -57,16 +57,23 @@ final class XiangqiFlowTests: XCTestCase {
         let first = app.buttons["xq-point-9-0"]
         let second = app.buttons["xq-point-0-0"]
         XCTAssertGreaterThan(first.frame.midY, second.frame.midY)
+        XCTAssertEqual(first.label, "红方第 9 路，第 1 横线")
+        capture("xiangqi-opening")
         soldier(app)
         XCTAssertGreaterThan(second.frame.midY, first.frame.midY)
+        XCTAssertEqual(second.label, "黑方第 1 路，第 1 横线")
         XCTAssertFalse(first.isEnabled)
         XCTAssertTrue(second.isEnabled)
         app.buttons["review-board"].tap()
         let previous = app.buttons["replay-previous"]
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
+        let notation = app.staticTexts["红方，兵五进一"]
+        XCTAssertTrue(notation.waitForExistence(timeout: 3))
         previous.tap()
         XCTAssertFalse(previous.isEnabled)
+        XCTAssertTrue(notation.waitForNonExistence(timeout: 3))
         app.buttons["replay-next"].tap()
+        XCTAssertTrue(notation.waitForExistence(timeout: 3))
         capture("xiangqi-replay")
         app.buttons["close-replay"].tap()
         app.buttons["request-undo"].tap()
@@ -84,6 +91,54 @@ final class XiangqiFlowTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 4))
         confirm.tap()
         XCTAssertTrue(app.staticTexts["xiangqi-outcome"].waitForExistence(timeout: 4))
+    }
+
+    func testReplayAnnouncesTheMoverForMirroredHorseMoves() {
+        let app = open("local")
+        app.buttons["xq-point-9-7"].tap()
+        app.buttons["xq-point-7-6"].tap()
+        let blackHorse = app.buttons["xq-point-0-1"]
+        XCTAssertTrue(blackHorse.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        blackHorse.tap()
+        app.buttons["xq-point-2-2"].tap()
+        app.buttons["review-board"].tap()
+        XCTAssertTrue(app.staticTexts["黑方，马2进3"].waitForExistence(timeout: 5))
+        app.buttons["replay-previous"].tap()
+        XCTAssertTrue(app.staticTexts["红方，马二进三"].waitForExistence(timeout: 5))
+    }
+
+    func testFilesStayWithEachSideAcrossFoldAndTurn() throws {
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
+            throw XCTSkip("Requires an iPhone Duo simulator")
+        }
+        let angle = hinge.angle
+        let orientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in
+            XCUIDevice.shared.orientation = orientation
+            XCUIDevice.shared.hinge?.angle = angle
+        }
+        hinge.angle = .pi
+        let app = open("local")
+        hinge.angle = .pi * 0.56
+        let red = app.buttons["xq-point-9-0"]
+        let black = app.buttons["xq-point-0-0"]
+        let placement = app.buttons["tabletop-placement"]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(placement.waitForExistence(timeout: 5))
+        XCTAssertEqual(red.label, "红方第 9 路，第 1 横线")
+        capture("xiangqi-tabletop")
+        app.tapBoardAction("xq-point-6-4")
+        app.tapBoardAction("xq-point-5-4")
+        XCTAssertTrue(black.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(placement.waitForNonExistence(timeout: 5))
+        XCTAssertGreaterThan(black.frame.midY, red.frame.midY)
+        XCTAssertEqual(black.label, "黑方第 1 路，第 1 横线")
+        capture("xiangqi-book")
+        #else
+        throw XCTSkip("Requires simulator hinge support")
+        #endif
     }
 
     func testPracticeResumeAndUndo() {

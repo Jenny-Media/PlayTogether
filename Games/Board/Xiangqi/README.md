@@ -24,6 +24,17 @@ row 0 and red at row 9. Columns increase from 0 to 8 from red's left. The
 river separates rows 4 and 5. Palaces span columns 3 through 5 in the three
 ranks nearest each side.
 
+## Reading a move
+
+Count files from the moving side's right, starting at one. Red's right cannon
+moving to the central file is 炮二平五 (C2.5). Black's horse from file eight
+advancing to file seven is 马8进7 (H8+7). For straight advances and retreats,
+the final number counts steps. For other moves it names the destination file.
+
+The game uses the [Chinese and WXF notation conventions](https://www.xqbase.com/protocol/cchess_move.htm)
+for pieces sharing a file. The record comes from the position immediately
+before each move. The saved and network formats still use intersections.
+
 ## Ending a game
 
 The player with no legal move loses, both in check (checkmate) and out of

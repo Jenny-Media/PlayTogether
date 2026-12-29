@@ -3116,6 +3116,27 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "第 %lld 手" } }
       }
     },
+    "红方第 %lld 路，第 %lld 横线": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Red file %lld, rank %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Rojas, columna %lld, fila %lld" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "紅方第 %lld 路，第 %lld 橫線" } }
+      }
+    },
+    "黑方第 %lld 路，第 %lld 横线": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Black file %lld, rank %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Negras, columna %lld, fila %lld" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "黑方第 %lld 路，第 %lld 橫線" } }
+      }
+    },
+    "第 %lld 路，第 %lld 横线": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "file %lld, rank %lld" } },
+        "es": { "stringUnit": { "state": "translated", "value": "columna %lld, fila %lld" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "第 %lld 路，第 %lld 橫線" } }
+      }
+    },
     "第 %lld 行，第 %lld 列": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Row %lld, column %lld" } },

@@ -29,6 +29,14 @@ struct XiangqiSelection: Equatable {
 
 private extension XiangqiPoint {
     init(_ point: BoardPoint) { self.init(row: point.row, column: point.column) }
+
+    func address(flipped: Bool) -> Text {
+        if flipped {
+            Text("黑方第 \(XiangqiSide.black.fileNumber(column: column)) 路，第 \(row + 1) 横线")
+        } else {
+            Text("红方第 \(XiangqiSide.red.fileNumber(column: column)) 路，第 \(10 - row) 横线")
+        }
+    }
 }
 
 struct XiangqiBoard: View {
@@ -67,6 +75,13 @@ struct XiangqiBoard: View {
                            valid: drag == nil || target == origin || target.map(destinations.contains) == true) { layer in
                 ZStack {
                     XiangqiSurface(step: grid.step)
+                        .overlay {
+                            VStack(spacing: 0) {
+                                XiangqiFiles(flipped: flipped, top: true).frame(height: grid.step * 0.4)
+                                Spacer(minLength: 0)
+                                XiangqiFiles(flipped: flipped, top: false).frame(height: grid.step * 0.4)
+                            }
+                        }
                         .frame(width: grid.frame.width, height: grid.frame.height)
                         .position(x: grid.frame.midX, y: grid.frame.midY)
                         .accessibilityHidden(true)
@@ -164,7 +179,7 @@ struct XiangqiBoard: View {
             #endif
             .disabled(!enabled)
             .accessibilityIdentifier("xq-point-\(point.row)-\(point.column)")
-            .accessibilityLabel(Text("第 \(point.row + 1) 行，第 \(point.column + 1) 列"))
+            .accessibilityLabel(point.address(flipped: flipped))
             .accessibilityValue(cell.value)
             .accessibilityHint(enabled ? cell.hint : Text(""))
             .accessibilityAddTraits(cell.selected || cell.preview ? .isSelected : [])
@@ -245,7 +260,7 @@ private struct XiangqiCell {
     }
 
     var value: Text {
-        var label = piece?.name ?? Text("空位")
+        var label = piece.map { Text($0.name) } ?? Text("空位")
         if lastFrom { label = Text("上一手起点") }
         if lastTo { label = Text("\(label)，最后一手") }
         if checked { label = Text("\(label)，被将军") }
@@ -306,7 +321,7 @@ private struct XiangqiCell {
     }
 }
 
-private extension XiangqiPiece {
+extension XiangqiPiece {
     var glyph: String {
         switch kind {
         case .general: side == .red ? "帥" : "將"
@@ -319,15 +334,15 @@ private extension XiangqiPiece {
         }
     }
 
-    var name: Text {
+    var name: LocalizedStringResource {
         switch kind {
-        case .general: side == .red ? Text("红帅") : Text("黑将")
-        case .advisor: side == .red ? Text("红仕") : Text("黑士")
-        case .elephant: side == .red ? Text("红相") : Text("黑象")
-        case .horse: side == .red ? Text("红马") : Text("黑马")
-        case .chariot: side == .red ? Text("红车") : Text("黑车")
-        case .cannon: side == .red ? Text("红炮") : Text("黑炮")
-        case .soldier: side == .red ? Text("红兵") : Text("黑卒")
+        case .general: side == .red ? "红帅" : "黑将"
+        case .advisor: side == .red ? "红仕" : "黑士"
+        case .elephant: side == .red ? "红相" : "黑象"
+        case .horse: side == .red ? "红马" : "黑马"
+        case .chariot: side == .red ? "红车" : "黑车"
+        case .cannon: side == .red ? "红炮" : "黑炮"
+        case .soldier: side == .red ? "红兵" : "黑卒"
         }
     }
 }
@@ -360,8 +375,35 @@ struct XiangqiToken: View {
     }
 }
 
-/// The unoccupied board has half-turn symmetry. Only the pieces and input
-/// targets rotate, keeping the river lettering upright from either seat.
+/// Both inscriptions face the reader. A flip swaps edges and reverses the
+/// files along with the pieces, without changing the underlying coordinates.
+struct XiangqiFiles: View {
+    let flipped: Bool
+    let top: Bool
+    var onWalnut = false
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 0 else { return }
+            let step = size.width / 9.6
+            let side: XiangqiSide = (top == flipped) ? .red : .black
+            let red = side == .red
+            let ink = red ? Color(red: 0.54, green: 0.09, blue: 0.045) : Color(red: 0.29, green: 0.16, blue: 0.065)
+            let inlay = red ? Color(red: 1, green: 0.63, blue: 0.44) : Color(red: 1, green: 0.91, blue: 0.70)
+            let scale: CGFloat = onWalnut ? 0.35 : (red ? 0.245 : 0.285)
+            for column in 0..<9 {
+                let x = size.width / 2 + CGFloat(flipped ? 4 - column : column - 4) * step
+                let label = Text(verbatim: side.fileLabel(column: column))
+                    .font(.system(size: step * scale, weight: .semibold, design: .serif))
+                    .foregroundStyle(onWalnut ? inlay : ink)
+                context.draw(label, at: CGPoint(x: x, y: size.height / 2))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct XiangqiSurface: View {
     let step: CGFloat
 
