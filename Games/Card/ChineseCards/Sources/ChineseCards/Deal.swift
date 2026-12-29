@@ -134,7 +134,7 @@ public struct Table: Equatable, Codable, Sendable {
 
 /// Explanations use only the public table and the acting player's own hand.
 public enum PlayRejection: Equatable, Sendable {
-    case invalid, openingSpadeThree, highestSingle, tooLow, wrongShape, beatPair
+    case invalid, openingSpadeThree, highestSingle, tooLow, unbeatable, wrongShape, beatPair
     case trickLead, matchCount, followSuit, followPair, followTrain, usePairs
 }
 

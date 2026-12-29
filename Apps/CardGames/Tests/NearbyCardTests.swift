@@ -260,6 +260,19 @@ final class NearbyCardTests: XCTestCase {
         XCTAssertEqual(roster[2], "3 · Player")
     }
 
+    func testTableNumbersDistinguishNicknamesWithTheSameVisiblePrefix() throws {
+        let setup = TableSetup(game: CardTitle(.goldenFlower), seats: 4, people: 4)
+        var room = try CardMatch.room(host: "Host", setup: setup, computerName: "CPU")
+        let prefix = "福州周末纸牌俱乐部成员"
+        for name in [prefix + "甲", "Player", prefix + "乙"] {
+            try room.join(name: name, token: UUID(), connection: UUID())
+        }
+        let table = CardNickname.labels(for: room.seats, viewer: 0, humanCount: 4)
+        XCTAssertEqual(table[1], "2 · \(prefix)甲")
+        XCTAssertEqual(table[3], "4 · \(prefix)乙")
+        XCTAssertEqual(CardNickname.labels(for: room.seats)[1], prefix + "甲")
+    }
+
     func testSeatSetupOwnershipAndPrivateSnapshot() throws {
         for count in [0, 1, 5] {
             XCTAssertThrowsError(try CardMatch.room(host: "A", humanCount: count, computerName: "CPU"))

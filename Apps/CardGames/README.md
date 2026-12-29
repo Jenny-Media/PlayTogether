@@ -107,12 +107,16 @@ Golden Flower, before preparing new store materials or rating answers.
 Your seat is at the bottom. Play goes around the table toward your right.
 Read the number on each opponent’s card backs for their remaining count.
 One or two cards left turn the count coral. Passing leaves the count
-visible. A gold highlight follows the turn. Narrow panes and accessibility
-text sizes use a vertical list with the same counts and statuses.
+visible. In nearby rooms the same seat numbers appear beside names at the
+table and in the Golden Flower comparison menu. A gold highlight follows
+the turn. Narrow panes and accessibility text sizes use a vertical list
+with the same counts and statuses.
 
 Played cards glide into the center from the seat that played them. A pass
 leaves the previous play in place. The center shows public cards only,
-including the most recent play in a Tractor trick.
+including the most recent play in a Tractor trick. The opening play stays
+beside the turn prompt so you can see what to follow while reviewing
+the trick.
 
 All ten titles use upright cards with the rank and suit at the top left.
 Small hands show the full faces. Longer hands overlap in straight rows

@@ -280,6 +280,7 @@ struct SeatBadge<Name: View, Status: View>: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(active && !local ? Color.tableGold : .white)
                 .lineLimit(stacked ? nil : 1)
+                .truncationMode(.middle)
                 .minimumScaleFactor(0.78)
                 .animation(reduced ? nil : .easeInOut(duration: 0.2), value: active)
             if !fan {

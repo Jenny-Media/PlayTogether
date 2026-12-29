@@ -150,6 +150,36 @@ final class RuleTests: XCTestCase {
         }
     }
 
+    func testRunFastPairTakesPriorityOverHighestSingleAdvice() throws {
+        var deal = try Deal(.runFast, seats: 3, seed: 4)
+        for _ in 0..<22 {
+            let seat = deal.table.turn
+            try deal.apply(XCTUnwrap(deal.view(for: seat).suggestion()), by: seat)
+        }
+        let view = deal.view(for: 1)
+        XCTAssertEqual(view.table.counts, [6, 10, 1])
+        XCTAssertEqual(view.table.lead?.cards.map(\.rank), [6, 6])
+        for rank in [3, 14] {
+            let card = try XCTUnwrap(view.hand.first { $0.rank == rank })
+            XCTAssertEqual(view.playRejection(for: [card]), .beatPair)
+        }
+        XCTAssertFalse(view.accepts(.pass))
+        XCTAssertTrue(view.accepts(.play(view.hand.filter { $0.rank == 7 })))
+    }
+
+    func testUnbeatableLeadSuggestsPassEvenAgainstABomb() throws {
+        var deal = try Deal(.landlord, seats: 3, seed: 72)
+        try deal.apply(.bid(3), by: 0)
+        try deal.apply(.play([52, 53]), by: 0)
+        let view = deal.view(for: 1)
+        let bomb = view.hand.filter { $0.rank == 8 }
+        XCTAssertEqual(bomb.count, 4)
+        XCTAssertEqual(view.playRejection(for: bomb), .unbeatable)
+        XCTAssertFalse(view.accepts(.play(bomb)))
+        XCTAssertTrue(view.accepts(.pass))
+        XCTAssertEqual(view.suggestion(), .pass)
+    }
+
     func testTractorPlayFeedbackUsesRequiredSuitAndAvailablePairs() throws {
         var t = try Deal(.tractor, seats: 4, seed: 43).table
         t.stage = .trick
@@ -160,6 +190,7 @@ final class RuleTests: XCTestCase {
         }
         XCTAssertEqual(rejection([3, 4]), .trickLead)
         t.trick = [Play(seat: 1, cards: [6, 60])]
+        XCTAssertFalse(t.trickLeadIsTrump)
         XCTAssertEqual(rejection([3]), .matchCount)
         XCTAssertEqual(rejection([3, 17]), .followSuit)
         XCTAssertEqual(rejection([3, 4]), .followPair)
@@ -168,6 +199,10 @@ final class RuleTests: XCTestCase {
         XCTAssertEqual(rejection([3, 57, 5, 59]), .followTrain)
         XCTAssertEqual(t.trickRejection([3, 4, 5, 8], in: [3, 57, 4, 5, 8]), .usePairs)
         XCTAssertNil(rejection([3, 57, 4, 58]))
+        for first in [1, 41, 52] { // Off-suit level, trump suit, joker.
+            t.trick = [Play(seat: 1, cards: [first]), Play(seat: 2, cards: [3])]
+            XCTAssertTrue(t.trickLeadIsTrump)
+        }
     }
 
     func testSelectionSummaryRequiresLegalOwnedCardsOnThisTurn() throws {

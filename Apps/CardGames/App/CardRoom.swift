@@ -75,12 +75,12 @@ struct CardMatch: RoomGame, Equatable {
         try round.apply(.pass, by: 2)
         deal = round
     }
-    #endif
 
-    init(guanDanSeed: UInt64) throws {
+    init(fourPlayerPractice variant: Variant, seed: UInt64) throws {
         humanCount = 1
-        deal = try Deal(.guandan, seats: 4, seed: guanDanSeed)
+        deal = try Deal(variant, seats: 4, seed: seed)
     }
+    #endif
 
     init(practiceSeed: UInt64) {
         humanCount = 1

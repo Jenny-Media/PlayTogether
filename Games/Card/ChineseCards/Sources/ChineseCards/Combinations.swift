@@ -22,15 +22,16 @@ extension Table {
     }
 
     func climbRejection(_ cards: [Int], in hand: [Int]) -> PlayRejection? {
-        if variant == .runFast {
-            if step == 0 && !cards.contains(41) { return .openingSpadeThree }
-            if cards.count == 1 && counts[(turn + 1) % 3] == 1 &&
-                hand.contains(where: { $0.rank > cards[0].rank }) {
-                // The compulsory ♠3 opening takes priority.
-                if step != 0 { return .highestSingle }
-            }
+        if variant == .runFast && step == 0 && !cards.contains(41) { return .openingSpadeThree }
+        // Only recommend a higher single if a single can answer the lead.
+        if let reason = climbResult(cards, goingOut: cards.count == hand.count).rejection {
+            return reason
         }
-        return climbResult(cards, goingOut: cards.count == hand.count).rejection
+        if variant == .runFast && step != 0 && cards.count == 1 && counts[(turn + 1) % 3] == 1 &&
+            hand.contains(where: { $0.rank > cards[0].rank }) {
+            return .highestSingle
+        }
+        return nil
     }
 
     private var opening: Combination? {
@@ -48,9 +49,13 @@ extension Table {
         guard let lead else { return (play, play == nil ? .invalid : nil) }
         guard let previous else { return (nil, .invalid) }
         let sameLength = lead.cards.count == cards.count
-        if let play {
-            if play.beats(previous, sameLength: sameLength) { return (play, nil) }
-            if previous.tier > 0 || play.shape == previous.shape && sameLength { return (nil, .tooLow) }
+        if let play, play.beats(previous, sameLength: sameLength) { return (play, nil) }
+        // Joker rockets and the two red tens are absolute winners in their own games.
+        if previous.tier == 21 || (variant == .redTen && previous.tier == 20) {
+            return (nil, .unbeatable)
+        }
+        if let play, previous.tier > 0 || play.shape == previous.shape && sameLength {
+            return (nil, .tooLow)
         }
         let pair = previous.shape == .set && lead.cards.count == 2
         return (nil, pair ? .beatPair : .wrongShape)

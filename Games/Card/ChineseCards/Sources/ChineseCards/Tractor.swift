@@ -1,6 +1,13 @@
 extension Table {
     // Trump is a fifth suit, including level cards and jokers.
     func family(_ id: Int) -> Int { id.rank == levelRank || id.rank >= 16 || id.suit == trump ? 4 : id.suit }
+
+    /// Level cards and jokers follow trump even when the printed suit differs.
+    public var trickLeadIsTrump: Bool {
+        guard let card = trick.first?.cards.first else { return false }
+        return family(card) == 4
+    }
+
     func weight(_ id: Int) -> Int {
         // The twelve ordinary ranks occupy 2...13, immediately below side levels.
         if id.rank >= 16 { return id.rank }

@@ -986,6 +986,31 @@ final class CardFlowTests: XCTestCase {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    func testTractorPinsOpeningPairWhenLastPlayerShowsMixedSpades() {
+        let app = launch("en", arguments: ["--tractor-reply"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-tractor"].tap()
+        app.buttons["card-practice"].tap()
+        app.buttons["trump-2"].tap()
+        // Bury eight and lead the first trick. The next trick comes back to us fourth.
+        for _ in 0..<2 {
+            app.buttons["family-hint"].tap()
+            app.buttons["family-play"].tap()
+        }
+        let last = app.staticTexts["family-last"]
+        let mixed = expectation(for: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                 "Spades 5", "Spades 6"), evaluatedWith: last)
+        wait(for: [mixed], timeout: 10)
+        let turn = app.staticTexts["family-turn"]
+        let opening = app.staticTexts["tractor-lead"]
+        XCTAssertEqual(turn.label, "Your turn")
+        XCTAssertEqual(opening.label, "Lead, Spades 3, Spades 3")
+        XCTAssertTrue(opening.isHittable && turn.isHittable)
+        let local = app.descendants(matching: .any)["family-seat-0"]
+        XCTAssertLessThanOrEqual(opening.frame.maxY, local.frame.minY)
+        capture("tractor-opening-and-reply")
+    }
+
     func testCompactTableWildcardLeadUsesPlayButton() throws {
         try checkWildcardLead(compact: true)
     }
@@ -1037,6 +1062,12 @@ final class CardFlowTests: XCTestCase {
             XCTAssertEqual(anchor.frame.maxY, bottom, accuracy: 1, "The hand moved when the turn changed")
         }
         XCTAssertEqual(lead.label, "两连三 · 10–J")
+        if compact {
+            let turn = app.staticTexts["family-turn"]
+            let local = app.descendants(matching: .any)["family-seat-0"]
+            XCTAssertTrue(turn.isHittable)
+            XCTAssertLessThanOrEqual(turn.frame.maxY, local.frame.minY, "The entire prompt must stay above the hand")
+        }
         capture("guandan-declared")
         #else
         throw XCTSkip("The wildcard fixture requires a Debug simulator build")

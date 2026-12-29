@@ -661,6 +661,13 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "選擇主牌" } }
       }
     },
+    "领牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lead" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Salida" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "領牌" } }
+      }
+    },
     "重新领出": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "New lead" } },

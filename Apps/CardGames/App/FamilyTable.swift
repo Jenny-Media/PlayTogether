@@ -85,6 +85,7 @@ private extension PlayRejection {
         case .openingSpadeThree: "首手须包含黑桃 3"
         case .highestSingle: "须出手中最大的单张"
         case .tooLow: "牌太小，请出更大的牌"
+        case .unbeatable: "没有更大的牌，可以不出"
         case .wrongShape: "请用相同牌型或炸弹"
         case .beatPair: "请出更大的对子或炸弹"
         case .trickLead: "请领出单张、对子或拖拉机"
@@ -181,6 +182,56 @@ struct FamilyTable: View {
     private func name(_ seat: Int) -> String { names.indices.contains(seat) ? names[seat] : "—" }
 
     private func shared(tableWidth: CGFloat = 660, inline: Bool = false) -> some View {
+        GeometryReader { pane in
+            let pinTurn = t.stage == .trick || (t.variant == .guandan && !t.finished &&
+                (pane.size.height < 300 || textSize > .large))
+            VStack(spacing: 0) {
+                tableScroll(tableWidth: tableWidth, inline: inline, pinTurn: pinTurn)
+                if pinTurn {
+                    HStack(spacing: 12) {
+                        if let opening = t.trick.first {
+                            trickLead(opening)
+                            Spacer(minLength: 0)
+                        }
+                        turnPrompt
+                    }
+                    .font(.subheadline.bold())
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .padding(.vertical, 5).padding(.horizontal, 14)
+                    .frame(maxWidth: tableWidth)
+                }
+            }
+        }
+    }
+
+    private var turnPrompt: some View {
+        Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
+            : GameLanguage.text("轮到 \(name(t.turn))"))
+            .foregroundStyle(gold)
+            .accessibilityIdentifier("family-turn")
+    }
+
+    /// Pin the opener independently of the scrollable play history and the last arrival.
+    private func trickLead(_ play: Play) -> some View {
+        let title = GameLanguage.text("领牌")
+        let cards = play.cards
+        let trump = GameLanguage.text("主牌")
+        let prefix = t.trickLeadIsTrump ? "\(title) · \(trump)" : title
+        let detail: String
+        if cards.count <= 2 {
+            detail = labels(cards)
+        } else {
+            let face = cards[0] % 54
+            let suit = !t.trickLeadIsTrump && faces.indices.contains(face) ? faces[face].suit.symbol + " " : ""
+            detail = suit + GameLanguage.text("连对") + " × \(cards.count / 2)"
+        }
+        return Text(verbatim: "\(prefix)  \(detail)")
+            .layoutPriority(1)
+            .accessibilityLabel(Text(verbatim: "\(prefix), \(spokenCards(cards))"))
+            .accessibilityIdentifier("tractor-lead")
+    }
+
+    private func tableScroll(tableWidth: CGFloat, inline: Bool, pinTurn: Bool) -> some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 7) {
@@ -207,24 +258,22 @@ struct FamilyTable: View {
                         case .tractor: 50
                         default: 0
                         }
-                        let height = max(140, min(510, proxy.size.height - infoHeight - (inline ? 18 : 52)))
+                        let padding: CGFloat = pinTurn ? 10 : 18
+                        let height = max(140, min(510, proxy.size.height - infoHeight - padding - (inline ? 0 : 34)))
                         CardTable(places: places, width: max(1, min(tableWidth, proxy.size.width - 20)),
                                   height: height, turn: t.turn, showLocal: !inline) { seat in
                             badge(seat)
                         } center: { width in
                             latestPlay(width: width, compact: height < 296)
                         } prompt: {
-                            Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
-                                : GameLanguage.text("轮到 \(name(t.turn))"))
-                                .foregroundStyle(gold)
-                                .accessibilityIdentifier("family-turn")
+                            if !pinTurn { turnPrompt }
                         }
                         .id(t.number)
                     }
                     publicPlays
                     if t.finished { latestPlay(width: min(600, proxy.size.width - 20), compact: true) }
                 }
-                .padding(.vertical, 9).padding(.horizontal, 10)
+                .padding(.vertical, pinTurn ? 5 : 9).padding(.horizontal, 10)
                 .frame(maxWidth: tableWidth + 20).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }
@@ -411,6 +460,9 @@ struct FamilyTable: View {
                     }
                     .frame(minHeight: 24)
                     .padding(.horizontal, 14)
+                    // A top-row swipe can travel beyond the hand's scroll bounds.
+                    .zIndex(1)
+                    .allowsHitTesting(false)
                 }
                 HandScrollView(sizes: $handScroll) {
                     VStack(spacing: 10) {
@@ -457,6 +509,12 @@ struct FamilyTable: View {
             .multilineTextAlignment(inline ? .trailing : .center)
             .lineLimit(lines, reservesSpace: !inline).minimumScaleFactor(0.75)
             .frame(minHeight: inline ? summaryHeight : nil, alignment: .trailing)
+            .background {
+                if inline && (interaction.rejected != nil || interaction.ready) {
+                    RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.02, green: 0.17, blue: 0.16))
+                        .padding(.horizontal, -6)
+                }
+            }
             .privacySensitive()
             .accessibilityIdentifier("family-selection")
     }
