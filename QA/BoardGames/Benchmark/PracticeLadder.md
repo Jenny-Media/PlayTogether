@@ -1,0 +1,224 @@
+# Practice difficulty in Gomoku, Chinese Checkers and Junqi
+
+December 28, 2026 · Swift 6.4.4 · arm64 macOS · Release
+
+All 40 steps favored the higher level on the held-out openings, with
+each paired 95% interval above 50%. **23 steps met the progression bands,
+up from 16.** Medium and Hard account for the improvement. Expert and
+Ultimate still need playtesting, especially in multiplayer games.
+The initial setting remains Medium. These policies run offline in Swift.
+
+## Adjacent levels
+
+Each column shows the higher level's share of points against the preceding
+level, before → after. Bold values miss the [progression bands](StrengthLadder.md#native-progression).
+These are 70–85% for Medium and Ultimate and 65–80% for Hard and Expert.
+The stretch goal for Ultimate is 75–85%. Only
+two-player Chinese Checkers clears 75%, and it exceeds 85%.
+
+| Higher level (%) | Medium | Hard | Expert | Ultimate |
+| --- | ---: | ---: | ---: | ---: |
+| Gomoku | 65.4 → 70.0 | 68.3 → 78.8 | 55.4 → 65.2 | 93.5 → 70.6 |
+| Chinese Checkers · 2 | 70.0 → 79.6 | 67.1 → 72.1 | 70.8 → **86.2** | 100.0 → **87.5** |
+| Chinese Checkers · 3 | 75.8 → 76.0 | 69.8 → 71.0 | 70.6 → 72.1 | 90.4 → **68.3** |
+| Chinese Checkers · 4 | 67.1 → **68.3** | 59.8 → 68.3 | 67.9 → 70.2 | 80.8 → **58.5** |
+| Chinese Checkers · 6 | 60.0 → **60.6** | 58.8 → 68.3 | 67.9 → **62.1** | 77.7 → **63.5** |
+| Junqi Hidden | 64.0 → **67.4** | 60.1 → 65.7 | 65.1 → 71.4 | 88.2 → **65.4** |
+| Junqi Open | 62.4 → 70.5 | 59.1 → **59.7** | 61.4 → 73.2 | 85.0 → 72.8 |
+| Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.6 | 73.0 → **58.2** | 85.5 → **68.9** |
+| Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.6 | 71.7 → **58.2** | 84.8 → 70.3 |
+| Junqi Flip | 61.9 → **65.8** | 61.5 → 67.2 | 63.9 → **57.2** | 64.6 → **64.6** |
+
+Medium reached its band in six modes, up from two. Hard reached nine,
+up from three. Expert reached five, down from seven. Ultimate reached
+three, down from four. The largest remaining jumps are both in two-player
+Chinese Checkers. The narrowest is Flip Expert over Hard. We kept Flip
+Expert unchanged because even the original Ultimate scored just 64.6%
+against it. No Ultimate policy was tuned.
+
+## Direct matches against the previous level of the same name
+
+Each revised player faced its counterpart at `856d9e7` with seats swapped.
+The brackets give paired 95% intervals. This separates improvement in a
+player from changes in the opponents on either side of it.
+
+| Revised vs frozen (%) | Medium | Hard | Expert |
+| --- | ---: | ---: | ---: |
+| Gomoku | 59.2 [56.0, 62.5] | 68.3 [63.1, 73.3] | 82.1 [78.1, 86.0] |
+| Chinese Checkers · 2 | 59.6 [54.2, 65.0] | 61.7 [55.8, 67.5] | 77.5 [72.5, 82.5] |
+| Chinese Checkers · 3 | 62.7 [58.1, 67.1] | 70.0 [64.2, 75.6] | 74.8 [69.6, 80.0] |
+| Chinese Checkers · 4 | 60.0 [55.0, 64.8] | 68.1 [63.5, 72.9] | 68.5 [62.5, 74.4] |
+| Chinese Checkers · 6 | 50.2 [46.7, 53.8] | 65.2 [60.2, 70.2] | 56.2 [51.0, 61.7] |
+| Junqi Hidden | 60.4 [56.9, 63.8] | 60.4 [56.1, 64.6] | 71.4 [67.9, 74.8] |
+| Junqi Open | 57.2 [53.7, 60.7] | 61.7 [57.9, 65.5] | 77.9 [74.6, 81.3] |
+| Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 62.7 [59.8, 65.6] |
+| Junqi Team Open | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 63.3 [60.5, 66.0] |
+| Junqi Flip | 53.3 [51.4, 55.5] | 56.4 [53.7, 59.4] | 50.0 [50.0, 50.0] |
+
+Of the 29 changed players, 28 scored above 50% with the whole interval
+above 50%. Six-player Medium was inconclusive in the main sample. A separate
+720-pair check at offset 22,500 scored 53.3% [51.9, 54.8], with 318 wins,
+one draw, 222 losses and 899 wins by other seats. This is a small gain.
+
+### Gomoku
+
+Medium gives more weight to open threes. Hard and Expert use the forcing
+search after five placements with extra nodes for White. Black retains a
+large advantage. Expert scored 91.25% as Black and 39.2% as White against
+Hard. Against frozen Expert, the new Expert scored 71.25% as White. Against
+100-node Rapfi it scored 18.75% as White, up from 6.25%. These are different
+opponents on two different panels.
+
+| Nodes per move | Easy | Medium | Hard | Expert | Ultimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | 23.4 → 23.4 | 66.4 → 77.3 | 69.5 → 90.6 | 78.9 → 95.3 | 98.4 → 98.4 |
+| 100 | 3.1 → 3.1 | 2.3 → 10.2 | 20.3 → 34.4 | 18.8 → 53.1 | 73.4 → 73.4 |
+| 1,000 | 4.7 → 4.7 | 1.6 → 7.0 | 9.4 → 34.4 | 13.3 → 42.2 | 62.5 → 62.5 |
+
+Rapfi played both colors against each level. All 384 Easy and Ultimate
+replays matched across builds. Even the 1,000-node profile uses a small
+budget. These results measure performance against those specific settings.
+
+### Chinese Checkers
+
+Medium keeps the back marbles moving. Hard looks for future jumps and,
+with six players, predicts a full rotation. Expert compares continuations
+after the intervening rivals move. Ultimate still forecasts opponents
+using its original internal policies.
+
+The counts below show wins / draws / losses / other winners for each
+revised matchup. Easy won only one of the 240 six-player races against
+Medium. Four more seats playing Medium took 187, which explains why
+the paired score was just 60.6%.
+
+| Players | Medium | Hard | Expert | Ultimate |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 125 / 0 / 0 / 115 | 151 / 0 / 50 / 39 | 168 / 0 / 62 / 10 | 163 / 0 / 75 / 2 |
+| 4 | 88 / 0 / 0 / 152 | 121 / 0 / 33 / 86 | 149 / 0 / 52 / 39 | 137 / 0 / 96 / 7 |
+| 6 | 52 / 0 / 1 / 187 | 108 / 0 / 20 / 112 | 112 / 0 / 54 / 74 | 128 / 0 / 63 / 49 |
+
+### Junqi
+
+Hard and Expert search visible replies in Open. Hard uses public flag
+deductions and checks for exposed lines to the flag in Flip. In Hidden
+and the two team games, Expert starts the existing reply search partway
+through the game. The switch uses the public number of occupied squares.
+Team Hidden and Team Open had identical results through Hard on these
+deals. This does not establish equivalent play for all possible layouts.
+
+The first Hidden Expert candidate drew 261 of 512 games against Hard.
+In 158 draws the last six moves repeated the preceding six. Quiet routes
+could cycle before enough pieces were removed to start the reply search.
+Expert now asks the search to reconsider a repeated quiet route. It can
+still choose that route if needed for defense.
+
+* Replaying the same deals reduced draws to 39 of 512. None ended in
+  that six-move pattern. The original version had zero draws here.
+* On 256 separate pairs, revised Expert scored 71.4% against Hard
+  with 343 wins, 45 draws and 124 losses. The old matchup drew
+  three times. Ultimate vs Expert drew 80 games, up from 21. Turn-limit
+  draws remain a tradeoff. The main tables use these separate pairs.
+
+### Scripted players from a normal start
+
+The [learner test](BeginnerTuning.md) rotated a simple player and a mixed
+player through every seat on 32 seeds per mode at offset 22,140. The mixed
+player uses Easy on about four moves in five and a simple rule otherwise.
+For Junqi these are the first 32 deals of the held-out panel. The other
+games start with the normal board. Each build played 3,968 games, including
+1,984 against Easy. All Easy records matched across builds.
+
+The mixed player's share against Medium went from 40.6% to 17.2% in
+Gomoku, 9.4% to 0% in two-player Chinese Checkers and 44.5% to 28.1%
+in Hidden. Neither build conceded a point to the mixed player in races
+with three or more seats. Flip went from 40.6% to 37.5% and Open from
+32.8% to 29.7%. Both team variants went from 40.6% to 42.2%. A learner
+on a team also gets a Medium partner. These small samples describe one
+scripted style. Human playtesting is needed to judge whether the new
+default experience feels too demanding.
+
+## How to read the results
+
+The [native CSV](PracticeLadder.csv) reports all four steps for each mode
+and the three direct comparisons with the previous players. Scores count
+a win as one point, a draw as half and a loss as zero. A race won by a
+third player gives both compared seats half a point. In Junqi, seats 0
+and 2 form one side and seats 1 and 3 form the other. Any teammate winning
+earns the team a full point.
+
+* `initial` covers the panel run before tuning, 64 pairs per mode at
+  offset 9,660. The initial Rapfi panel used 16 pairs per level and
+  setting at 14,336, a repeat of earlier openings. Together these account
+  for 5,120 native games and 480 external games.
+* `old` and `new` compare adjacent levels within the same build. Each build
+  played 15,040 games. Both use 120 held-out pairs for Gomoku and
+  each Chinese Checkers layout and 256 per Junqi mode. Hidden starts at
+  offset 33,280. All other modes start at 22,140. A pair plays the same start twice with sides
+  exchanged. Seeds, initial positions, assignments and results were
+  checked against the native replay logs. The benchmark validates legal
+  play and a round trip of each final save.
+* `peer` compares one revised level with its frozen counterpart on those
+  same positions, another 11,280 games. A local Swift driver linked the
+  game cores from `856d9e7` under separate module names and used the same
+  opening generator, turn order and score calculation. Both rules
+  implementations applied every move. The final positions had to agree
+  after decoding. For teams, both partners play the side's policy.
+  In multiplayer races the challenger rotates through the other seats.
+  Extra seats use frozen Medium in these comparisons and the respective
+  build's Medium in the adjacent tests.
+* For Hidden at 22,140, `repeatBase`, `trial` and `repeat` record the base,
+  first candidate and cycle fix. `trialPeer` and `repeatPeer` record their
+  same-level comparisons against the base. `extraPeer` records the separate
+  six-player Medium check. Altogether the CSV covers 57,136 games.
+* The 95% intervals use 5,000 resamples of complete opening pairs after
+  pooling the batches in seed order. They describe the score in each row.
+  They do not measure the uncertainty of a change between rows. Small
+  differences around the bands can move with different openings.
+* The [Rapfi CSV](PracticeRapfi.csv) compares all five levels on 32 other
+  pairs at 22,000 with four pairs per batch. The same external freestyle
+  binary ran at 10, 100 and 1,000 nodes. The complete panels passed
+  `ladder.py --verify`. An earlier candidate run ended with a Rapfi mutex
+  error. After a protocol failure on the replacement run, we retained
+  21 complete batches and ran the three remaining four-pair batches
+  serially from scratch. No partial games entered the results.
+* The unchanged levels matched on 1,008 sampled decisions. Each mode
+  contributed 48 positions from the frozen Ultimate vs Expert logs
+  (12 openings, sampled at the start, one third, two thirds and the last
+  turn). The two builds agreed on Easy and Ultimate for all 480 positions
+  and on Flip Expert for its 48 positions. These samples and the package
+  tests run on macOS. Concurrent workers make the timings unsuitable for
+  device performance claims.
+
+## Repeat the comparisons
+
+Build the release benchmark in separate checkouts of `856d9e7` and this
+revision. The first candidate is `acedadc`. Only the Hidden Expert
+policy changed in `7850c30`, so we reran Hidden on the original and
+new offsets. The other game results use `acedadc`. Run the following from
+each repository root with [Rapfi configured separately](External.md).
+The native command can run unsharded. To reproduce the smaller batches,
+split each mode into contiguous groups of 12 pairs for Gomoku, 20 for
+Chinese Checkers and 32 for Junqi, advancing the skip by the corresponding
+count and using a fresh output path each time. The cross-build matches
+above used a separate local driver. The ordinary CLI runs adjacent levels.
+
+```sh
+qa=QA/BoardGames/Benchmark
+swift build -c release --package-path "$qa" --product BoardBenchmark
+bench="$qa/.build/release/BoardBenchmark"
+out=$(mktemp -d) || exit 1
+"$bench" --games gomoku,star2,star3,star4,star6 --skip 22140 --pairs 120 --output "$out/races"
+"$bench" --games open,teamHidden,teamOpen,flip --skip 22140 --pairs 256 --output "$out/junqi"
+"$bench" --games hidden --skip 33280 --pairs 256 --output "$out/hidden"
+"$bench" --games hidden --skip 22140 --pairs 256 --output "$out/repeat"
+"$bench" beginner --games gomoku,star2,star3,star4,star6,hidden,open,teamHidden,teamOpen,flip --from-start --skip 22140 --pairs 32 --output "$out/learner"
+python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --pairs 32 --batch-pairs 4 --jobs 2
+python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --pairs 32 --batch-pairs 4 --verify --summary "$out/rapfi.csv"
+```
+
+| Executable | SHA-256 |
+| --- | --- |
+| Baseline | `8dbaa3ccb5d56aeccc63e9b74ae7496daf21c3b374b45bcdb4f69cf1502470ec` |
+| First candidate | `199c5459f83144b72218a256f99ea325e65dba931e510ef62b7d7ea535e80fdf` |
+| Hidden rerun | `9a0dd0842c09d8769723fd3c67b64479439758d7fb83b99f56d8c486fb16f832` |
+| Rapfi | `9bfc22c4457088687c2194c3829198981f1c2b7a0f73c43ddc4e1d28f20fc912` |

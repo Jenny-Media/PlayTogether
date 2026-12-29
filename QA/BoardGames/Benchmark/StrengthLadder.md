@@ -3,7 +3,8 @@
 See the [first five-level results](StrengthResults.md) for the baseline,
 the three-game rebalance and the follow-up on 19×19 Go. The
 [Go endgame rerun](GoEndgame.md) covers all three sizes after the
-placement filter changed.
+placement filter changed. The [remaining ten modes](PracticeLadder.md)
+cover Gomoku, all Chinese Checkers layouts and all five Junqi variants.
 
 Use the macOS [external runner](External.md) to measure each level against
 fixed opponents. The native test suite measures the steps between levels.
