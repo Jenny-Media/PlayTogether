@@ -595,8 +595,11 @@ final class YashiTests: XCTestCase {
             await rig.placeWhenReady(controls: {
                 samples += 1
                 return samples == 1 ? nil : eye + SIMD3(0, -0.1, -1.5)
-            }) { head.matrix }
-            XCTAssertEqual(samples, 2)
+            }) {
+                XCTAssertEqual(samples, 2, "Wait for the window before sampling the wearer")
+                return head.matrix
+            }
+            XCTAssertEqual(samples, 3, "Refresh the controls immediately after tracking")
             XCTAssertEqual(rig.root.position.x, eye.x, accuracy: 0.001)
             XCTAssertLessThan(rig.root.position.y, eye.y - 0.1)
             XCTAssertEqual(rig.root.position.z, eye.z - (title == .chess ? 0.55 : 0.63), accuracy: 0.001)
@@ -607,6 +610,108 @@ final class YashiTests: XCTestCase {
             XCTAssertLessThan(delta.x, 0)
             XCTAssertEqual(rig.root.orientation.act([0,0,1]).y, 1, accuracy: 0.001)
         }
+    }
+
+    @MainActor
+    func testReturningBoardKeepsAdjustmentRelativeToTheNewSeatAndWindow() throws {
+        let turn = simd_quatf(angle: .pi / 2, axis: [0, 1, 0])
+        let movedEye = SIMD3<Float>(1, 1.5, -2)
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let original = FreeBoardRig(geometry: geometry)
+            original.place(head: matrix_identity_float4x4)
+            // A full zoom at the normal seat still clears the nearest piece.
+            original.root.scale = .init(repeating: 2)
+            let zoomed = try XCTUnwrap(original.savedPose)
+            let next = FreeBoardRig(geometry: geometry)
+            next.place(head: matrix_identity_float4x4, returning: zoomed)
+            XCTAssertEqual(next.root.scale.x, 2, accuracy: 0.001, title.rawValue)
+            original.root.position += [0.14, 0.16, -0.08]
+            original.root.orientation = simd_quatf(angle: -0.23, axis: [1, 0, 0])
+            original.root.scale = .init(repeating: 1.24)
+            let pose = try XCTUnwrap(original.savedPose)
+            next.place(head: matrix_identity_float4x4, returning: pose)
+            XCTAssertLessThan(distance(next.root.position, original.root.position), 0.001)
+            next.place(head: Transform(translation: movedEye).matrix,
+                       controls: movedEye + [-1, 0, 0], returning: pose)
+            XCTAssertLessThan(distance(next.root.position, movedEye + turn.act(original.root.position)), 0.001)
+            XCTAssertEqual(abs(dot(next.root.orientation.vector, (turn * original.root.orientation).vector)),
+                           1, accuracy: 0.001)
+            XCTAssertLessThan(distance(next.root.scale, original.root.scale), 0.001)
+        }
+    }
+
+    @MainActor
+    func testUnusableOrUnrelatedPoseFallsBackToStartingPosition() {
+        let board = FreeBoardGeometry(title: .go, aspect: 1)
+        let rig = FreeBoardRig(geometry: board)
+        rig.place(head: matrix_identity_float4x4)
+        let start = rig.root.transform
+        for center: SIMD3<Float> in [[0, 0, 0.7], [0, -0.1, -0.39], [0, 0, -3], [.nan, 0, -0.7]] {
+            let pose = FreeBoardPose(geometry: board, origin: start,
+                                     current: Transform(rotation: start.rotation, translation: center))
+            XCTAssertNil(pose.restored(for: board, origin: start, eye: .zero))
+            rig.place(head: matrix_identity_float4x4, returning: pose)
+            XCTAssertEqual(rig.root.position, start.translation)
+        }
+        rig.root.scale = .init(repeating: 3)
+        XCTAssertNil(rig.savedPose?.restored(for: board, origin: start, eye: .zero))
+        rig.root.scale = .one
+        XCTAssertNil(rig.savedPose?.restored(for: .init(title: .chess, aspect: 1), origin: start, eye: .zero))
+        rig.placement.begin(rig.root)
+        XCTAssertNil(rig.savedPose)
+    }
+
+    @MainActor
+    func testRestoreClearanceIncludesTheRaisedKingAndFeet() {
+        let board = FreeBoardGeometry(title: .chess, aspect: 1)
+        let rig = FreeBoardRig(geometry: board)
+        rig.place(head: matrix_identity_float4x4)
+        let initial = rig.root.transform
+        rig.root.scale = .init(repeating: 2)
+        // The wood alone clears 22 cm. The near king would be closer.
+        rig.root.position = [0, -0.32, -0.38]
+        XCTAssertNil(rig.savedPose?.restored(for: board, origin: initial, eye: .zero))
+        rig.root.position.y = -0.4
+        XCTAssertNotNil(rig.savedPose?.restored(for: board, origin: initial, eye: .zero))
+        // Turn the board over with a felt foot directly below the eye.
+        rig.root.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+        rig.root.position = [0.43, -0.32, -0.43]
+        XCTAssertNil(rig.savedPose?.restored(for: board, origin: initial, eye: .zero))
+    }
+
+    @MainActor
+    func testOnlyCurrentMatchRetainsPlacementAndResetClearsIt() async throws {
+        let space = FreeBoardSpace()
+        let frame = FreeBoardFrame(inputs: .init(position: BoardTitle.go.newRound().view(for: 0)),
+                                   surface: AnyView(EmptyView()))
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        var pose: FreeBoardPose?
+        let binding = Binding(get: { pose }, set: { pose = $0 })
+        let first = UUID(), second = UUID()
+        await space.present(first, board: frame, locale: .current, covered: false, pose: binding) { true } dismiss: {}
+        rig.place(head: matrix_identity_float4x4)
+        space.didPosition(first, request: space.reset, rig: rig)
+        rig.root.scale = .init(repeating: 1.2)
+        rig.placement.align(rig.root, to: .vertical, animated: false)
+        space.didClose(first, interrupted: false)
+        XCTAssertNil(space.returningPose)
+        await space.present(second, board: frame, locale: .current, covered: false, pose: binding) { true } dismiss: {}
+        space.didClose(first)
+        let next = FreeBoardRig(geometry: rig.geometry)
+        next.place(head: matrix_identity_float4x4, returning: try XCTUnwrap(space.returningPose))
+        XCTAssertEqual(next.root.orientation.act([0,0,1]).y, 0, accuracy: 0.001)
+        XCTAssertEqual(next.root.scale.x, 1.2, accuracy: 0.001)
+        space.didPosition(second, request: space.reset, rig: next)
+        space.resetPosition()
+        XCTAssertNil(space.returningPose)
+        await next.placeWhenReady { nil }
+        XCTAssertTrue(next.root.isEnabled, "A failed reset must leave the visible board usable")
+        space.didPosition(second, request: space.reset, rig: next)
+        space.didClose(second)
+        XCTAssertNil(pose, "A failed reset must not bring back the old adjustment on reopening")
+        next.root.position.x += 0.1
+        XCTAssertNotNil(next.savedPose, "A new adjustment after a failed reset should still be kept")
     }
 
     @MainActor

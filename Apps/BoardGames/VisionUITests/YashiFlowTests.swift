@@ -554,6 +554,19 @@ import XCTest
         XCTAssertTrue(app.staticTexts["go-turn"].wait(for: \.label, toEqual: "白棋落子", timeout: 5))
     }
 
+    func testFirstFreeBoardHintAfterSwitchIsShownOnlyOnce() {
+        let app = launch("xiangqi", canDismiss: true, window: true)
+        let hint = app.descendants(matching: .any)["free-movement-hint"]
+        let ready = app.buttons["free-test-dismiss"]
+        switchDisplay("free", in: app)
+        XCTAssertTrue(hint.waitForExistence(timeout: 12))
+        switchDisplay("window", in: app)
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 5))
+        switchDisplay("free", in: app)
+        XCTAssertTrue(ready.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        XCTAssertFalse(hint.waitForExistence(timeout: 2))
+    }
+
     func testWindowAfterDenialAndCrownKeepsXiangqi() {
         let app = launch("xiangqi", denySpace: true, canDismiss: true, window: false)
         checkResume(app)
@@ -563,6 +576,7 @@ import XCTest
         switchDisplay("free", in: app)
         let dismiss = app.buttons["free-test-dismiss"]
         XCTAssertTrue(dismiss.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        XCTAssertTrue(app.descendants(matching: .any)["free-movement-hint"].waitForExistence(timeout: 4))
         dismiss.tap()
         checkResume(app)
         switchDisplay("window", in: app)

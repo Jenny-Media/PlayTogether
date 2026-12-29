@@ -56,10 +56,17 @@ own position. Only moves and existing room messages travel between players.
   apps’ windows return when you leave it. Pinch a walnut edge to move the
   board. The gold inlay lights up on both faces while you hold it. Use both
   hands to turn, tilt or resize it. The controls remain in the game window.
+  The first time the board is ready, a short tip explains these gestures.
+  Hover over either board choice to see how it affects other windows.
 - Use the switch in the game controls to change boards while playing or
   watching. The position, turn, pending move and spectator replay cursor
   stay intact. Rematches keep this choice for the current practice session
   or nearby room. Switching leaves the saved default and other devices alone.
+  Returning to Free Board at the same table restores your adjustments
+  relative to your current seat and controls, if still within reach.
+  Practice rematches reuse the table. A new nearby round starts with
+  fresh placement. Reset Position clears the adjustment. Placement stays
+  on this device.
 - **More → Lay Flat** and **Stand Upright** turn the board in place.
   Both preserve its center and scale. **Smart Alignment** gently straightens
   the board as you rotate it close to horizontal or vertical. Mint corners
@@ -143,7 +150,9 @@ Checkers. For a system Home check, press the Digital Crown mid-game and
 resume in each display. Repeat as a spectator while reviewing an earlier
 move. With another app visible, start directly in Window Board and verify
 that the other app stays visible through turns, review and scoring.
-Switch boards, start a rematch and check that the board stays in the
+Move, resize and stand the board upright. Switch to Window Board and back.
+Check its placement, then reset it and repeat. Switch boards, start a
+rematch and check that the board stays in the
 chosen mode. Return Home and verify a new game uses the saved default.
 During nearby play, keep looking at an intersection while your opponent
 requests undo. Check that it stays in place as the request appears and

@@ -34,6 +34,13 @@ enum BoardDisplay: String, CaseIterable {
         self == .free ? "move.3d" : "macwindow"
     }
 
+    var explanation: Text {
+        switch self {
+        case .window: Text("使用窗口棋盘时，可以同时查看其他 App。", tableName: "Yashi")
+        case .free: Text("可自由移动、旋转和缩放棋盘。其他 App 的窗口会暂时隐藏。", tableName: "Yashi")
+        }
+    }
+
     var switchLabel: Text {
         switch self {
         case .free: Text("切换到自由棋盘", tableName: "Yashi")
@@ -85,11 +92,13 @@ struct BoardDisplayPicker: View {
             Picker(selection: $display) {
                 ForEach(BoardDisplay.allCases, id: \.self) { mode in
                     mode.label.tag(mode)
+                        .help(mode.explanation)
+                        .accessibilityHint(mode.explanation)
                 }
             } label: { Text("默认棋盘", tableName: "Yashi") }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("board-display")
-            Text("使用窗口棋盘时，可以同时查看其他 App。", tableName: "Yashi")
+            display.explanation
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -115,7 +124,8 @@ struct BoardDisplayButton: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel(destination.switchLabel)
         .accessibilityIdentifier(destination == .free ? "switch-to-free" : "switch-to-window")
-        .help(destination.switchLabel)
+        .help(destination.explanation)
+        .accessibilityHint(destination.explanation)
     }
 }
 

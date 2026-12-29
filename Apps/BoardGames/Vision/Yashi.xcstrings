@@ -675,6 +675,28 @@
         }
       }
     },
+    "可自由移动、旋转和缩放棋盘。其他 App 的窗口会暂时隐藏。": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可自由移動、旋轉和縮放棋盤。其他 App 的視窗會暫時隱藏。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move, rotate, and resize the board freely. Other apps’ windows are temporarily hidden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mueve, gira y cambia el tamaño del tablero. Las ventanas de otras apps se ocultan temporalmente."
+          }
+        }
+      }
+    },
     "使用窗口棋盘时，可以同时查看其他 App。": {
       "localizations": {
         "zh-Hant": {

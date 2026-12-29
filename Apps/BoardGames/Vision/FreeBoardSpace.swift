@@ -28,16 +28,22 @@ import XiangqiCore
     var canAlign: Bool { opened && positioned && !locked }
 
     func resetPosition() {
+        pose?.wrappedValue = nil
         positioned = false
         reset += 1
     }
 
     // The space can open before its first tracked pose. A late completion
     // from the last game or reset must never enable the new board's controls.
-    func didPosition(_ id: UUID, request: Int) {
+    func didPosition(_ id: UUID, request: Int, rig: FreeBoardRig? = nil) {
         guard owner == id, reset == request else { return }
+        self.rig = rig
         positioned = true
     }
+
+    @ObservationIgnored private weak var rig: FreeBoardRig?
+    @ObservationIgnored private var pose: Binding<FreeBoardPose?>?
+    var returningPose: FreeBoardPose? { pose?.wrappedValue }
 
     // Owned by the presenting window. Sample only when opening or resetting.
     @ObservationIgnored private weak var controlsOrigin: Entity?
@@ -51,11 +57,13 @@ import XiangqiCore
 
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
                  controlsOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
+                 pose: Binding<FreeBoardPose?>? = nil,
                  open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
         self.controlsOrigin = controlsOrigin
         self.presentation = presentation
+        self.pose = pose
         busy = true
         locked = false
         update(id, board: board, locale: locale, covered: covered)
@@ -96,6 +104,11 @@ import XiangqiCore
 
     func didClose(_ id: UUID, interrupted: Bool = true) {
         guard owner == id else { return }
+        // The match window outlives the immersive scene. Only the current
+        // owner can write to its pose, and only after tracking succeeded.
+        if positioned, let saved = rig?.savedPose { pose?.wrappedValue = saved }
+        rig = nil
+        pose = nil
         // A rematch intentionally retires the old scene. Only a system
         // dismissal, denied request or failed placement needs local consent.
         if interrupted, presentation?.wrappedValue == .free {
@@ -165,7 +178,9 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
     @State private var id = UUID()
-    @State private var hint = true
+    @State private var pose: FreeBoardPose?
+    @AppStorage(BoardDisplay.key + ".movementHintSeen") private var hintSeen = false
+    @State private var hint = false
     #if DEBUG && targetEnvironment(simulator)
     @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
         ProcessInfo.processInfo.arguments.contains("--deny-first-space")
@@ -193,7 +208,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         // A late disappearance of the previous space must not close a new one.
         controlsOrigin = Entity()
         id = UUID()
-        hint = false
         display = .free
     }
 
@@ -211,7 +225,8 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     .overlay {
-                        if hint, space.opened, !space.locked, !inputs.covered, !board.inputs.hasSelection {
+                        if hint || !hintSeen, space.owner == id, space.opened, space.positioned,
+                           !space.locked, !inputs.covered, !board.inputs.hasSelection {
                             Label {
                                 Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
                             } icon: { Image(systemName: "chevron.down") }
@@ -220,6 +235,12 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                             .glassBackgroundEffect(in: Capsule())
                             .offset(y: 142)
                             .allowsHitTesting(false)
+                            .accessibilityIdentifier("free-movement-hint")
+                            .onAppear {
+                                hint = true
+                                hintSeen = true
+                            }
+                            .onDisappear { hint = false }
                             .task {
                                 do { try await Task.sleep(for: .seconds(9)) } catch { return }
                                 hint = false
@@ -251,7 +272,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             if simulateDenial { simulateDenial = false; display = .suspended; return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
-                                controlsOrigin: controlsOrigin, presentation: $display) {
+                                controlsOrigin: controlsOrigin, presentation: $display, pose: $pose) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }
