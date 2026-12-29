@@ -42,6 +42,8 @@ enum CardTestRun {
     static let defaults = id.flatMap { UserDefaults(suiteName: "CardGames.UITests." + $0) } ?? .standard
     #if DEBUG && targetEnvironment(simulator)
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
+    static let landlordReply = id != nil && ProcessInfo.processInfo.arguments.contains("--landlord-reply")
+    static let tractorReply = id != nil && ProcessInfo.processInfo.arguments.contains("--tractor-reply")
     // 375 × 667 phone, excluding the status bar and table toolbar.
     static let compactTable = id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table")
     #endif
@@ -375,11 +377,8 @@ struct CardGamesRoot: View {
                 } else { Text("等待房主发牌").foregroundStyle(.secondary) }
             }
         }
-        .background {
-            LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { TableFelt() }
         .environment(\.cardRoomRevision, online ? session.snapshot?.revision : nil)
         .preferredColorScheme(.dark)
         .task(id: botJob) { await playComputer() }
@@ -485,7 +484,15 @@ struct CardGamesRoot: View {
         do {
             #if DEBUG && targetEnvironment(simulator)
             if selected.variant == .guandan, CardTestRun.wildcardLead {
-                begin(try CardMatch(guanDanSeed: 2738))
+                begin(try CardMatch(fourPlayerPractice: .guandan, seed: 2738))
+                return
+            }
+            if selected.variant == .tractor, CardTestRun.tractorReply {
+                begin(try CardMatch(fourPlayerPractice: .tractor, seed: 274))
+                return
+            }
+            if selected.variant == .landlord, CardTestRun.landlordReply {
+                begin(try CardMatch(landlordReplySeed: 8))
                 return
             }
             #endif

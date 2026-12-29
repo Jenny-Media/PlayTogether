@@ -64,10 +64,23 @@ struct CardMatch: RoomGame, Equatable {
     }
 
     #if DEBUG
-    init(guanDanSeed: UInt64) throws {
+    #if targetEnvironment(simulator)
+    init(landlordReplySeed: UInt64) throws {
         humanCount = 1
-        deal = try Deal(.guandan, seats: 4, seed: guanDanSeed)
+        var round = try Deal(.landlord, seats: 3, seed: landlordReplySeed)
+        try round.apply(.bid(0), by: 0)
+        try round.apply(.bid(3), by: 1)
+        guard let high = round.view(for: 1).hand.last else { throw CardError.invalidDeal }
+        try round.apply(.play([high]), by: 1)
+        try round.apply(.pass, by: 2)
+        deal = round
     }
+
+    init(fourPlayerPractice variant: Variant, seed: UInt64) throws {
+        humanCount = 1
+        deal = try Deal(variant, seats: 4, seed: seed)
+    }
+    #endif
 
     init(practiceSeed: UInt64) {
         humanCount = 1

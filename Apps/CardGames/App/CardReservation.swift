@@ -20,7 +20,9 @@ enum CardNickname {
             guard let name = seat.name, !name.isEmpty else { return GameLanguage.text("玩家 \(seat.id + 1)") }
             return name
         }
-        guard Set(names).count < names.count else { return names }
+        // In a game, even distinct names can truncate to the same text on narrow
+        // seats. Use the same leading seat number on the table and in actions.
+        guard viewer != nil || Set(names).count < names.count else { return names }
         // Number the whole roster so another nickname cannot impersonate a numbered entry.
         return zip(seats, names).map { seat, name in "\(seat.id + 1) · \(name)" }
     }

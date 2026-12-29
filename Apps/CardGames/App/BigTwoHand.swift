@@ -35,6 +35,7 @@ struct BigTwoDrag: Equatable {
 
 struct BigTwoHand: View {
     let view: BigTwoView
+    let names: [String]
     let width: CGFloat
     let canPlay: Bool
     let scrolls: Bool
@@ -67,14 +68,10 @@ struct BigTwoHand: View {
         VStack(spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("你的手牌").font(.headline)
-                    if let seat = view.viewer {
-                        HStack(spacing: 8) {
-                            Text("第 \(view.handNumber) 局")
-                            Text("\(view.counts[seat]) 张")
-                            Text("\(view.scores[seat]) 分")
-                        }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    if let viewer = view.viewer {
+                        BigTwoSeat(view: view, names: names, seat: viewer)
                     }
+                    Text("第 \(view.handNumber) 局").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 sorting
@@ -83,7 +80,7 @@ struct BigTwoHand: View {
             HandRack(position: view, cards: hand.cards.map(\.id), width: width,
                      prefix: "bigtwo", label: { PlayingCard.standardDeck[$0].spoken },
                      selection: selectedIDs, interaction: $interaction, canSelect: true, canSwipe: canPlay && !scrolls,
-                     accepts: { view.canPlay(cards($0)) }, play: { submit(.play(cards($0))) },
+                     accepts: { view.canPlay(cards($0)) }, play: { submit(.play(cards($0))); return true },
                      move: { move(PlayingCard.standardDeck[$0], by: $1) },
                      preview: showPreview, dropFrame: dropFrame, drop: drop)
             ZStack {
@@ -92,7 +89,9 @@ struct BigTwoHand: View {
                     Text("轻点或横滑选牌，上滑或点“出牌”").hidden().accessibilityHidden(true)
                 }
                 HStack(spacing: 5) {
-                    if legal {
+                    if interaction.rejected != nil {
+                        Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
+                    } else if legal {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityHidden(true)
                     }
                     if let message {
@@ -103,7 +102,7 @@ struct BigTwoHand: View {
                 }
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(legal ? Color.primary : .secondary)
+            .foregroundStyle(interaction.rejected != nil ? Color.playWarning : legal ? Color.primary : .secondary)
             .multilineTextAlignment(.center)
             .frame(minHeight: 24)
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
@@ -125,10 +124,12 @@ struct BigTwoHand: View {
                 .accessibilityLabel("清空选择")
                 .disabled(selected.isEmpty && !passHint)
                 .accessibilityIdentifier("bigtwo-clear")
+                .buttonStyle(TableActionStyle(icon: true))
                 Button("出牌") {
                     guard !interaction.isActive, legal else { return }
                     submit(.play(selected))
                 }
+                .buttonStyle(TableActionStyle(primary: true))
                 .disabled(!legal)
                 .accessibilityIdentifier("bigtwo-play")
             }
@@ -183,6 +184,14 @@ struct BigTwoHand: View {
     }
 
     private var message: LocalizedStringKey? {
+        if interaction.ready { return "松开出牌" }
+        if let ids = interaction.rejected {
+            let attempt = cards(ids)
+            if view.isOpening && !attempt.contains(BigTwoRules.openingCard) { return "首手须包含方块 3" }
+            if let lead = view.lead, lead.cards.count != attempt.count { return "请出相同张数的牌" }
+            if BigTwoRules.kind(of: attempt, lowAce: view.lowAce) == nil { return "请选择有效牌型" }
+            return "牌太小，请出更大的牌"
+        }
         if passHint && !interaction.isActive { return "没有更大的牌，可以不出" }
         if selected.isEmpty { return nil }
         if view.isOpening && view.canAct && !selected.contains(BigTwoRules.openingCard) {

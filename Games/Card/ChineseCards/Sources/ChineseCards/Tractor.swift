@@ -1,6 +1,13 @@
 extension Table {
     // Trump is a fifth suit, including level cards and jokers.
     func family(_ id: Int) -> Int { id.rank == levelRank || id.rank >= 16 || id.suit == trump ? 4 : id.suit }
+
+    /// Level cards and jokers follow trump even when the printed suit differs.
+    public var trickLeadIsTrump: Bool {
+        guard let card = trick.first?.cards.first else { return false }
+        return family(card) == 4
+    }
+
     func weight(_ id: Int) -> Int {
         // The twelve ordinary ranks occupy 2...13, immediately below side levels.
         if id.rank >= 16 { return id.rank }
@@ -33,15 +40,22 @@ extension Table {
     }
 
     func legalTrick(_ cards: [Int], in hand: [Int]) -> Bool {
-        guard let opening = trick.first?.cards else { return trickShape(cards) }
-        guard cards.count == opening.count else { return false }
+        trickRejection(cards, in: hand) == nil
+    }
+
+    func trickRejection(_ cards: [Int], in hand: [Int]) -> PlayRejection? {
+        guard let opening = trick.first?.cards else { return trickShape(cards) ? nil : .trickLead }
+        guard cards.count == opening.count else { return .matchCount }
         let suit = family(opening[0])
         let suited = hand.filter { family($0) == suit }
         let played = cards.filter { family($0) == suit }
-        guard played.count == min(suited.count, cards.count) else { return false }
-        if cards.count == 1 || suited.count < cards.count { return true }
-        if train(suited, length: cards.count / 2) != nil { return trickShape(cards) }
-        return pairs(cards).count == min(pairs(suited).count, cards.count / 2)
+        guard played.count == min(suited.count, cards.count) else { return .followSuit }
+        if cards.count == 1 || suited.count < cards.count { return nil }
+        if train(suited, length: cards.count / 2) != nil {
+            if trickShape(cards) { return nil }
+            return cards.count == 2 ? .followPair : .followTrain
+        }
+        return pairs(cards).count == min(pairs(suited).count, cards.count / 2) ? nil : .usePairs
     }
 
     func trickSuggestion(_ hand: [Int]) -> [Int] {

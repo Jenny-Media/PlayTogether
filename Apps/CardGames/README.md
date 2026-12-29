@@ -104,6 +104,20 @@ Golden Flower, before preparing new store materials or rating answers.
 
 ## Playing a hand
 
+Your seat is at the bottom. Play goes around the table toward your right.
+Read the number on each opponent’s card backs for their remaining count.
+One or two cards left turn the count coral. Passing leaves the count
+visible. In nearby rooms the same seat numbers appear beside names at the
+table and in the Golden Flower comparison menu. A gold highlight follows
+the turn. Narrow panes and accessibility text sizes use a vertical list
+with the same counts and statuses.
+
+Played cards glide into the center from the seat that played them. A pass
+leaves the previous play in place. The center shows public cards only,
+including the most recent play in a Tractor trick. The opening play stays
+beside the turn prompt so you can see what to follow while reviewing
+the trick.
+
 All ten titles use upright cards with the rank and suit at the top left.
 Small hands show the full faces. Longer hands overlap in straight rows
 that fit the available pane. Tap to select or deselect a card, or slide
@@ -117,6 +131,11 @@ If the turn changes while your finger is down, lift it and start a new swipe.
 With no selection, swipe up on one card to play it alone. Pull back before
 release to cancel. You can also tap **Play**. The same rules apply either
 way, including the choice of declaration for a Guan Dan wildcard play.
+The cards follow your finger. Gold and a light tap mean the play is ready.
+Release an invalid play to see why it failed and feel one warning on
+supported devices. Your selection stays intact. Reduce Motion keeps
+the highlights and instructions while disabling card travel, animated lifts,
+turn fades and shaking.
 When the hand area needs scrolling, vertical swipes scroll the table.
 Select the cards and tap **Play** in that layout.
 

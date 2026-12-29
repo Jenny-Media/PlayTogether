@@ -18,15 +18,20 @@ public struct Combination: Hashable, Codable, Sendable {
 
 extension Table {
     func legalClimb(_ cards: [Int], in hand: [Int]) -> Bool {
-        if variant == .runFast {
-            if step == 0 && !cards.contains(41) { return false }
-            if cards.count == 1 && counts[(turn + 1) % 3] == 1 &&
-                hand.contains(where: { $0.rank > cards[0].rank }) {
-                // The compulsory ♠3 opening takes priority.
-                if step != 0 { return false }
-            }
+        climbRejection(cards, in: hand) == nil
+    }
+
+    func climbRejection(_ cards: [Int], in hand: [Int]) -> PlayRejection? {
+        if variant == .runFast && step == 0 && !cards.contains(41) { return .openingSpadeThree }
+        // Only recommend a higher single if a single can answer the lead.
+        if let reason = climbResult(cards, goingOut: cards.count == hand.count).rejection {
+            return reason
         }
-        return resolve(cards, goingOut: cards.count == hand.count) != nil
+        if variant == .runFast && step != 0 && cards.count == 1 && counts[(turn + 1) % 3] == 1 &&
+            hand.contains(where: { $0.rank > cards[0].rank }) {
+            return .highestSingle
+        }
+        return nil
     }
 
     private var opening: Combination? {
@@ -35,11 +40,25 @@ extension Table {
     }
 
     func resolve(_ cards: [Int], goingOut: Bool) -> Combination? {
-        guard let lead else { return combination(cards, goingOut: goingOut) }
-        guard let previous = opening,
-              let play = combination(cards, goingOut: goingOut, answering: previous.shape),
-              play.beats(previous, sameLength: lead.cards.count == cards.count) else { return nil }
-        return play
+        climbResult(cards, goingOut: goingOut).play
+    }
+
+    private func climbResult(_ cards: [Int], goingOut: Bool) -> (play: Combination?, rejection: PlayRejection?) {
+        let previous = opening
+        let play = combination(cards, goingOut: goingOut, answering: previous?.shape)
+        guard let lead else { return (play, play == nil ? .invalid : nil) }
+        guard let previous else { return (nil, .invalid) }
+        let sameLength = lead.cards.count == cards.count
+        if let play, play.beats(previous, sameLength: sameLength) { return (play, nil) }
+        // Joker rockets and the two red tens are absolute winners in their own games.
+        if previous.tier == 21 || (variant == .redTen && previous.tier == 20) {
+            return (nil, .unbeatable)
+        }
+        if let play, previous.tier > 0 || play.shape == previous.shape && sameLength {
+            return (nil, .tooLow)
+        }
+        let pair = previous.shape == .set && lead.cards.count == 2
+        return (nil, pair ? .beatPair : .wrongShape)
     }
 
     func combination(_ cards: [Int], goingOut: Bool, answering shape: Combination.Shape? = nil) -> Combination? {

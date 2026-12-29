@@ -633,6 +633,13 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "跟分 %lld" } }
       }
     },
+    "轮到你": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Your turn" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Tu turno" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輪到你" } }
+      }
+    },
     "轮到 %@": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "%@ to play" } },
@@ -652,6 +659,13 @@
         "en": { "stringUnit": { "state": "translated", "value": "Choose trump" } },
         "es": { "stringUnit": { "state": "translated", "value": "Elige el triunfo" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "選擇主牌" } }
+      }
+    },
+    "领牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lead" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Salida" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "領牌" } }
       }
     },
     "重新领出": {
@@ -878,10 +892,94 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "%lld 分" } }
       }
     },
+    "1 张": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "1 card" } },
+        "es": { "stringUnit": { "state": "translated", "value": "1 carta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "1 張" } }
+      }
+    },
+    "首手须包含黑桃 3": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open with the 3 of spades" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Abre con el 3 de picas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "首手須包含黑桃 3" } }
+      }
+    },
+    "须出手中最大的单张": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play your highest single" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega tu carta más alta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "須出手中最大的單張" } }
+      }
+    },
+    "牌太小，请出更大的牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Too low. Play higher" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega una mano más alta" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "牌太小，請出更大的牌" } }
+      }
+    },
+    "请用相同牌型或炸弹": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Match the play or use a bomb" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Iguala la jugada o usa una bomba" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請用相同牌型或炸彈" } }
+      }
+    },
+    "请出更大的对子或炸弹": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play a higher pair or a bomb" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega un par mayor o una bomba" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請出更大的對子或炸彈" } }
+      }
+    },
+    "请领出单张、对子或拖拉机": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lead a single, pair or tractor" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sal con una carta, un par o un tractor" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請領出單張、對子或拖拉機" } }
+      }
+    },
+    "请出相同张数的牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Match the number of cards" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega el mismo número de cartas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請出相同張數的牌" } }
+      }
+    },
+    "请先跟足同门的牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Follow suit as far as possible" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sigue el palo mientras puedas" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請先跟足同門的牌" } }
+      }
+    },
+    "请跟同门对子": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Follow with a pair in suit" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sigue con un par del mismo palo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請跟同門對子" } }
+      }
+    },
+    "请跟同门拖拉机": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Follow with a tractor in suit" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Sigue con un tractor del mismo palo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請跟同門拖拉機" } }
+      }
+    },
+    "请跟足同门对子": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play all required pairs in suit" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Juega los pares requeridos del palo" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "請跟足同門對子" } }
+      }
+    },
     "%lld 张": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Cards %lld" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Cartas %lld" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%lld cards" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld cartas" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "%lld 張" } }
       }
     },
@@ -975,6 +1073,20 @@
         "en": { "stringUnit": { "state": "translated", "value": "Next hand" } },
         "es": { "stringUnit": { "state": "translated", "value": "Siguiente mano" } },
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "下一局" } }
+      }
+    },
+    "已过牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Passed" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pasó" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "已過牌" } }
+      }
+    },
+    "轻点选牌，上滑出牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to select. Swipe up to play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca para elegir. Desliza arriba para jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點選牌，上滑出牌" } }
       }
     },
     "不出": {
