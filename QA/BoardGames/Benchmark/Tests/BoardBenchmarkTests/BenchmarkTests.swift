@@ -48,11 +48,11 @@ final class BenchmarkTests: XCTestCase {
     }
 
     func testProgressionUsesSeparateInclusiveBands() throws {
-        let flags = ["--games", "chess,xiangqi,go9,go13,go19", "--check-progression"]
+        let flags = ["--games", "all", "--check-progression"]
         XCTAssertThrowsError(try Options(flags + ["--check-target"]))
         XCTAssertThrowsError(try Options(flags + ["--pairs", "31"]))
-        XCTAssertThrowsError(try Options(["--games", "gomoku", "--check-progression"]))
         let options = try Options(flags + ["--pairs", "40"])
+        XCTAssertEqual(options.games, Mode.allCases)
         for match in Matchup.allCases {
             let outer = match == .medium || match == .ultimate
             let limits = outer ? 28...34 : 26...32

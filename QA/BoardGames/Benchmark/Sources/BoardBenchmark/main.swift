@@ -17,8 +17,8 @@ struct Options {
     --match ultimate selects Ultimate vs Expert in the selected games.
     --check requires at least 32 pairs and a lower bootstrap bound above 50% in each matchup.
     --check-target requires at least 32 pairs and a score of 60–75% through Expert or at least 75% for Ultimate.
-    --check-progression checks Chess, Xiangqi and Go with at least 32 pairs, 70–85% for Medium and Ultimate,
-    and 65–80% for Hard and Expert. Specify these modes with --games.
+    --check-progression checks the selected modes with at least 32 pairs, 70–85% for Medium and Ultimate,
+    and 65–80% for Hard and Expert. Use --games all to include all variants.
     --max-go-gap sets an absolute Black/White difference limit in percentage points.
     """
     var games = Mode.standard
@@ -80,12 +80,7 @@ struct Options {
             }
         }
         if maxGoGap != nil && !games.contains(where: { $0.isGo }) { throw Failure("Select a Go mode") }
-        if checkProgression {
-            guard !checkTarget else { throw Failure("Choose one target scheme") }
-            guard games.allSatisfy({ $0 == .chess || $0 == .xiangqi || $0.isGo }) else {
-                throw Failure("Select only chess, xiangqi, go9, go13 or go19 for --check-progression")
-            }
-        }
+        if checkProgression && checkTarget { throw Failure("Choose one target scheme") }
         if (check || checkTarget || checkProgression || maxGoGap != nil) && pairs < 32 {
             throw Failure("Use at least 32 pairs for checks")
         }
