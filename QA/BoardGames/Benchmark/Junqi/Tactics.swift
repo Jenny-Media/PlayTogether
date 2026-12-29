@@ -70,7 +70,7 @@ struct Fixture: Decodable {
         return true
     }
 
-    func check(hidden: HiddenChecks?, start: Int = 0) throws -> (Int, Int) {
+    func check(hidden: HiddenChecks?, start: Int = 0, level: BoardDifficulty = .ultimate) throws -> (Int, Int) {
         guard armies.count == 2, let g = restore(armies, start: start), let s = g.turn else {
             throw Problem("Invalid fixture \(name)")
         }
@@ -81,7 +81,7 @@ struct Fixture: Decodable {
         if let hidden {
             actions = try hidden.moves(roundTrip)
         } else {
-            actions = roundTrip.computerMove(difficulty: .ultimate).map { [$0] } ?? []
+            actions = roundTrip.computerMove(difficulty: level).map { [$0] } ?? []
         }
         guard let action = actions.first else {
             throw Problem("No move after restoring \(name)")
@@ -105,7 +105,7 @@ struct Fixture: Decodable {
                         throw Problem("Hidden decision changed under an invisible swap in \(name)")
                     }
                     try checkHiddenEvidence(game, view: actor)
-                } else if game.computerMove(difficulty: .ultimate) != action {
+                } else if game.computerMove(difficulty: level) != action {
                     throw Problem("Different decision for the same view in \(name)")
                 }
                 // Test-only oracle. Inference is complete before inspecting
@@ -120,7 +120,7 @@ struct Fixture: Decodable {
                 if !actions.allSatisfy({ passes($0, in: game) }) { failed += 1 }
             }
         }
-        print(name, action, "passed", checked - failed, "/", checked)
+        print(name, level, action, "passed", checked - failed, "/", checked)
         return (checked, failed)
     }
 }
@@ -129,6 +129,22 @@ func tactics(hidden: HiddenChecks? = nil) throws {
     let path = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
     let cases = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: path.appendingPathComponent("positions.json")))
     guard cases.count >= 30, Set(cases.map(\.name)).count == cases.count else { throw Problem("Empty or duplicate cases") }
+    if hidden == nil {
+        // Both practice policies must keep a possible escape, including
+        // when another move defends the flag but loses the last mobile unit.
+        for (name, expected) in [("two-defenders", 49), ("last-regiment", 57)] {
+            guard let test = cases.first(where: { $0.name == name }) else { throw Problem("Missing \(name)") }
+            for level in [BoardDifficulty.medium, .hard] {
+                for start in 0...1 {
+                    let fixture = start == 0 ? test : test.rotated()
+                    let (count, failed) = try fixture.check(hidden: nil, start: start, level: level)
+                    guard count == expected, failed == 0 else {
+                        throw Problem("Failed \(level) at \(fixture.name), \(failed) misses in \(count)/\(expected) layouts")
+                    }
+                }
+            }
+        }
+    }
     var total = 0, failures = 0, missed = 0, positions = 0
     for test in cases {
         for start in 0..<(hidden == nil ? 1 : 2) {

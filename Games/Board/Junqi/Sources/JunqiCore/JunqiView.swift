@@ -362,9 +362,15 @@ extension JunqiView {
     // The heat notice can check whether a route is available again without
     // knowing the rank at its origin or asking the computer to pick a move.
     var hasRepeatableQuietRoute: Bool {
+        guard let turn else { return false }
         for step in history.suffix(32).reversed() {
             guard case let .moved(from, to, nil) = step.event else { break }
-            if pieces[from]?.owner == turn && pieces[to] == nil { return true }
+            guard pieces[from]?.owner == turn, pieces[to] == nil else { continue }
+            // Test the broadest public reach. Even an engineer cannot
+            // repeat a blocked route. Never inspect the opponent's rank.
+            var publicBoard = pieces
+            publicBoard[from] = JunqiPiece(owner: turn, rank: .engineer)
+            if board.targets(from: from, for: turn, pieces: publicBoard).contains(to) { return true }
         }
         return false
     }

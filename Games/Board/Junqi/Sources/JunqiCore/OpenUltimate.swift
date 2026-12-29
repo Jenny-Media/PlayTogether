@@ -24,10 +24,13 @@ struct OpenUltimate {
         flags = [first, second]
     }
 
+    // Practice Expert starts a separate search with its own budget.
+    var fallback: JunqiMove? { root.positionalMove(difficulty: .expert) }
+
     /// First secure an incumbent. The test-only refinement cutoff is an
     /// absolute work count, effective once this bounded step has finished.
     func choose(budget: PracticeBudget = PracticeBudget(), stopAfter: Int = .max) -> Decision? {
-        guard !Task.isCancelled, let fallback = root.computerMove(difficulty: .expert) else { return nil }
+        guard !Task.isCancelled, let fallback else { return nil }
         var search = Search(root: root, seat: seat, board: root.board, flags: flags, budget: budget,
                             limit: stopAfter, remaining: budget.limit(12_800), choice: fallback)
         if let position = root.openSimulation() {

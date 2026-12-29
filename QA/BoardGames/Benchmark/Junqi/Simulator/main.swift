@@ -70,6 +70,7 @@ struct Failure: Error, CustomStringConvertible {
 struct Run {
     let mode: JunqiVariant
     var games = 0, plays = 0, battles = 0, flips = 0, flags = 0, draws = 0, decisions = 0
+    var exactDecisions = 0
     var nanos = [UInt64]()
 
     mutating func game(seed: UInt64) throws {
@@ -160,6 +161,17 @@ struct Run {
                     let actor = sim.view(for: s)
                     guard actor.simulation(armies: armies, deck: deck) == sim else { throw fail("reconstruction") }
                     for level in BoardDifficulty.allCases {
+                        // All five policies must return a legal move through the
+                        // same player view as the host. Only unchanged policies
+                        // are expected to choose the historical move.
+                        guard let action = actor.computerMove(difficulty: level),
+                              legal.contains(where: { convert($0) == action }) else {
+                            throw fail("missing or illegal decision \(level)")
+                        }
+                        decisions += 1
+                        guard level == .easy || level == .ultimate || (mode == .flip && level == .expert) else {
+                            continue
+                        }
                         guard let original = v.computerMove(difficulty: level) else {
                             throw fail("missing reference decision \(level)")
                         }
@@ -177,10 +189,10 @@ struct Run {
                             }
                             expected = corrected
                         }
-                        guard sim.legalPlays.contains(expected), actor.computerMove(difficulty: level) == expected else {
+                        guard action == expected else {
                             throw fail("decision \(level), expected \(expected)")
                         }
-                        decisions += 1
+                        exactDecisions += 1
                     }
                 }
             }
@@ -223,12 +235,14 @@ struct Run {
         }
         while plays < 100_000 { try game(seed: UInt64(firstSeed + games)) }
         guard battles > 0, flags > 0, draws > 0, games > flags + draws,
-              decisions == 20 * BoardDifficulty.allCases.count, mode != .flip || flips > 0 else {
+              decisions == 20 * BoardDifficulty.allCases.count, exactDecisions == (mode == .flip ? 60 : 40),
+              mode != .flip || flips > 0 else {
             throw Failure("Missing coverage for \(mode)")
         }
         nanos.sort()
         print(mode.rawValue, "games", games, "plays", plays, "battles", battles, "flips", flips,
               "flags", flags, "immobilizations", games - flags - draws, "draws", draws, "decisions", decisions,
+              "frozen matches", exactDecisions,
               "branch ns p50", nanos[nanos.count / 2], "p95", nanos[nanos.count * 95 / 100])
     }
 }

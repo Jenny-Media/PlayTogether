@@ -3,6 +3,30 @@ import XCTest
 @testable import BoardBenchmark
 
 final class BenchmarkTests: XCTestCase {
+    func testBlockedRailDoesNotEnableTheExpertHeatNotice() throws {
+        let cases: [(UInt64, [(Int, Int)], Int, Int)] = [
+            (7, [(31,36), (32,38), (30,32), (32,31)], 30, 32),
+            (237, [(35,36), (44,48), (40,46), (30,40), (48,42), (36,35), (47,48), (42,47), (31,25)], 20, 30)
+        ]
+        for (seed, moves, start, end) in cases {
+            var rng = Generator(seed: seed)
+            var game = try rng.junqi(.hidden).position
+            for (index, move) in moves.enumerated() {
+                XCTAssertTrue(game.play(.move(from: move.0, to: move.1), by: 0))
+                if index + 1 < moves.count {
+                    XCTAssertTrue(game.play(try XCTUnwrap(game.computerMove(difficulty: .expert)), by: 1))
+                }
+            }
+            let human = game.view(for: 0)
+            XCTAssertEqual(human.turn, 1)
+            XCTAssertEqual(human.pieces[start]?.owner, 1)
+            XCTAssertNil(human.pieces[start]?.rank)
+            XCTAssertNil(human.pieces[end])
+            XCTAssertFalse(game.view(for: 1).targets(from: start).contains(end))
+            XCTAssertFalse(human.canUseSearchBudget(at: .expert), "Seed \(seed)")
+        }
+    }
+
     func testHumanRetracingAQuietRouteDoesNotEnableTheExpertHeatNotice() throws {
         var rng = Generator(seed: 1)
         var game = try rng.junqi(.hidden).position

@@ -46,6 +46,23 @@ struct HiddenDuel {
         return Task.isCancelled ? nil : best
     }
 
+    /// Medium and Hard keep their own positional scores. Only veto an
+    /// immediate loss if every supported exchange leaves a winning reply.
+    /// A flag attempt, a possible blockade or the last ply can still save us.
+    func losesOnReply(from: Int, to: Int, rank: JunqiRank) -> Bool {
+        guard turns > 1 else { return false }
+        for battle in outcomes(rank, at: to) {
+            if battle == .flagCaptured { return false }
+            var position = view.pieces
+            JunqiBattle.apply(battle, from: from, to: to, on: &position)
+            let possible = army.after(battle, attacking: to, with: rank)
+            if !bestReply(on: position, destination: to, army: possible).forcedWin { return false }
+        }
+        return true
+    }
+
+    func ranks(at point: Int) -> [JunqiRank] { army.options[point] }
+
     private func distance(_ p: Int) -> Int {
         goals.map { distance(p, to: $0) }.min() ?? 20
     }

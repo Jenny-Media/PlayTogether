@@ -135,13 +135,17 @@ extension JunqiView {
                 }
             }
         }
+        // Only Hidden practice uses this guard. Expert and Ultimate have
+        // their own reply searches, including their static fallbacks.
+        let safety = variant == .hidden && (difficulty == .medium || difficulty == .hard)
+            ? HiddenDuel(view: self, seat: seat) : nil
         // Duel headquarters have only direct roads. A sole attacker must
         // be removed, and a trade also stops it. Use only the ranks still
         // possible from this player's public history.
         var flagThreat: (point: Int, ranks: [JunqiRank])?
         if advanced, variant == .hidden || variant == .open,
            intruders.count == 1, let point = intruders.first {
-            let ranks = pieces[point]?.rank.map { [$0] } ?? possibleRanks()[point]
+            let ranks = pieces[point]?.rank.map { [$0] } ?? safety?.ranks(at: point) ?? possibleRanks()[point]
             if !ranks.isEmpty && ranks.allSatisfy(\.mobile) { flagThreat = (point, ranks) }
         }
         // In Team Open we can avoid blocking the visible partner's advance.
@@ -160,6 +164,7 @@ extension JunqiView {
         let maneuverBonus = max(0, 60 - 6 * max(0, quiet - 3))
         var best: JunqiMove?
         var bestDefendsFlag = false
+        var bestLoses = false
         var score = Int.min
         if let point = revealPoint(for: seat, difficulty: difficulty, distance: distance) {
             best = .flip(point)
@@ -342,9 +347,15 @@ extension JunqiView {
                         JunqiBattle.resolve(rank, against: $0) != .defenderWins
                     }
                 } ?? false
-                if defendsFlag != bestDefendsFlag ? defendsFlag : value > score {
+                // Keep the ordinary ranking as the tie-breaker, including
+                // when every legal move loses. Never prune the last move.
+                let preferred = defendsFlag != bestDefendsFlag ? defendsFlag : value > score
+                if !preferred && !bestLoses { continue }
+                let loses = safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
+                if best == nil || (loses != bestLoses ? !loses : preferred) {
                     best = .move(from: start, to: target)
                     bestDefendsFlag = defendsFlag
+                    bestLoses = loses
                     score = value
                 }
             }
