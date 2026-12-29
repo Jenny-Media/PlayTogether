@@ -381,6 +381,7 @@ import XCTest
         let app = launch("xiangqi", largestText: true)
         let soldier = app.buttons["xq-point-6-4"]
         XCTAssertTrue(soldier.waitForExistence(timeout: 18))
+        XCTAssertTrue(hasPlayablePoint("xq-point-", in: app))
         XCTAssertFalse(app.buttons["yashi-inspect"].exists)
         XCTAssertFalse(app.sliders.firstMatch.exists)
         tap("yashi-more", in: app)
@@ -446,17 +447,18 @@ import XCTest
     func testFreeXiangqiSpectatorScrubsWithoutPlaying() {
         let app = launch("watchXiangqi")
         let point = app.buttons["xq-point-5-4"]
-        XCTAssertTrue(point.waitForExistence(timeout: 20))
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 25))
+        XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
         XCTAssertFalse(app.buttons["watch-adjust"].exists)
         tap("watch-previous", in: app)
         XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 5))
         tap("yashi-more", in: app)
+        XCTAssertTrue(app.buttons["free-vertical"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
         tap("free-reset", in: app)
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
         tap("watch-live", in: app)
         XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 5))
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
         tap("watch-back", in: app)
         XCTAssertTrue(app.buttons["board-practice"].waitForExistence(timeout: 8))
         XCTAssertFalse(point.exists)
@@ -686,28 +688,35 @@ import XCTest
         XCTAssertTrue(app.buttons["yashi-more"].isHittable)
     }
 
+    // A spectator's entire play surface ignores hits. visionOS may omit every
+    // disabled intersection from XCUI. Check all targets it does publish, and
+    // separately require the live free-board controls and replay transitions.
+    private func hasPlayablePoint(_ prefix: String, in app: XCUIApplication) -> Bool {
+        let actionable = NSPredicate(format: "identifier BEGINSWITH %@ AND enabled == YES", prefix)
+        return app.buttons.matching(actionable).firstMatch.exists
+    }
+
     func testWatchingGoOnFreeBoardStaysReadOnlyWhileScrubbing() {
         let app = launch("watch")
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 25))
-        let point = app.buttons["go-point-6-6"]
-        XCTAssertTrue(point.waitForExistence(timeout: 8))
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("watch-mark-0", in: app)
         XCTAssertTrue(app.staticTexts["0 / 30"].waitForExistence(timeout: 5))
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("watch-mark-2", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 5))
         tap("yashi-more", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["free-alignment"].exists)
+        XCTAssertTrue(app.buttons["free-vertical"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
         tap("free-vertical", in: app)
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("yashi-more", in: app)
         tap("free-horizontal", in: app)
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         XCTAssertTrue(app.staticTexts["15 / 30"].exists)
         tap("watch-live", in: app)
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 5))
-        XCTAssertFalse(point.isEnabled)
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
     }
 
     func testWindowFallbackSpectatorScrubsAndReturnsToLive() {
@@ -780,6 +789,7 @@ import XCTest
         let point = app.buttons["go-point-6-6"]
         XCTAssertTrue(point.waitForExistence(timeout: 18))
         XCTAssertTrue(point.isEnabled)
+        XCTAssertTrue(hasPlayablePoint("go-point-", in: app))
         tap("move-mode", in: app)
         tap("move-mode-confirm", in: app)
         let center = point.frame
