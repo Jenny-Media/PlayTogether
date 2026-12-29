@@ -27,9 +27,8 @@ public struct TacticalSearch<Board: TacticalBoard> {
     private var killers = [Int: Board.Move]()
     private let mate = 100_000
 
-    public init(_ board: Board, nodes: Int) {
+    public init(_ board: Board, nodes: Int, budget: PracticeBudget = PracticeBudget()) {
         self.board = board
-        let budget = PracticeBudget()
         self.budget = budget
         remaining = budget.limit(nodes)
     }

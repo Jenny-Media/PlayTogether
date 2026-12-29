@@ -1,4 +1,4 @@
-import BoardKit
+@testable import BoardKit
 import XCTest
 
 final class TacticalSearchTests: XCTestCase {
@@ -34,23 +34,34 @@ final class TacticalSearchTests: XCTestCase {
         mutating func unmake() { position.removeLast() }
     }
 
+    // These counts already describe the effective limit. Start a fresh
+    // deadline for every search without applying the host's power state.
+    private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
+
+    func testPowerReductionIsAppliedOnce() {
+        let lowPower = PracticeBudget(thermalState: .nominal, lowPower: true)
+        var search = TacticalSearch(Trap(canDraw: false), nodes: 10, budget: lowPower)
+        // Five nodes pick .second, two pick .first and ten pick .defense.
+        XCTAssertEqual(search.choose(), .second)
+    }
+
     func testIncompleteScreeningDiscardsOnlyProvenLosses() {
         // Three roots and two replies refute the first move. The sixth
         // node must try the same threat before the quiet reply on the second.
-        var five = TacticalSearch(Trap(canDraw: false), nodes: 5)
+        var five = TacticalSearch(Trap(canDraw: false), nodes: 5, budget: nominal)
         XCTAssertEqual(five.choose(), .second)
-        var six = TacticalSearch(Trap(canDraw: false), nodes: 6)
+        var six = TacticalSearch(Trap(canDraw: false), nodes: 6, budget: nominal)
         XCTAssertEqual(six.choose(), .defense)
     }
 
     func testKnownDrawSurvivesInterruptedReplyCheck() {
-        var search = TacticalSearch(Trap(canDraw: true), nodes: 5)
+        var search = TacticalSearch(Trap(canDraw: true), nodes: 5, budget: nominal)
         XCTAssertEqual(search.choose(), .draw)
     }
 
     func testPartialSearchCannotReplaceVerifiedDefenseWithQuietMate() {
         for nodes in 7...24 {
-            var search = TacticalSearch(Trap(canDraw: false), nodes: nodes)
+            var search = TacticalSearch(Trap(canDraw: false), nodes: nodes, budget: nominal)
             XCTAssertEqual(search.choose(), .defense, "\(nodes) nodes")
         }
     }

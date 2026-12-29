@@ -20,8 +20,8 @@ extension ChessGame {
         return tacticalMove(nodes: nodes)
     }
 
-    func tacticalMove(nodes: Int) -> ChessMove? {
-        var search = TacticalSearch(ChessAnalysis(game: self), nodes: nodes)
+    func tacticalMove(nodes: Int, budget: PracticeBudget = PracticeBudget()) -> ChessMove? {
+        var search = TacticalSearch(ChessAnalysis(game: self), nodes: nodes, budget: budget)
         return search.choose()
     }
 

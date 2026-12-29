@@ -77,8 +77,8 @@ private extension XiangqiKind {
 }
 
 extension XiangqiGame {
-    func tacticalMove(nodes: Int) -> XiangqiMove? {
-        var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: nodes)
+    func tacticalMove(nodes: Int, budget: PracticeBudget = PracticeBudget()) -> XiangqiMove? {
+        var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: nodes, budget: budget)
         return search.choose()
     }
 }

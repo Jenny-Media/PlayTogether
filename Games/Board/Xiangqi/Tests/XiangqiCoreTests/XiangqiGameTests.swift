@@ -1,4 +1,4 @@
-import BoardKit
+@testable import BoardKit
 import XCTest
 @testable import XiangqiCore
 
@@ -36,6 +36,9 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
+    // The explicit node limits in these tests already account for throttling.
+    private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
+
     private func tacticalPosition(continuation: String) throws -> XiangqiGame {
         // Each move encodes source row, column, destination row, column.
         // Keep the entire history for check, chase and repetition decisions.
@@ -87,7 +90,7 @@ final class XiangqiGameTests: XCTestCase {
                 XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
             }
             for nodes in [137, 275, 550, 687, 1_100] {
-                XCTAssertEqual(game.tacticalMove(nodes: nodes), defense, "\(trap), \(nodes) nodes")
+                XCTAssertEqual(game.tacticalMove(nodes: nodes, budget: nominal), defense, "\(trap), \(nodes) nodes")
             }
         }
     }
@@ -98,7 +101,7 @@ final class XiangqiGameTests: XCTestCase {
             XCTAssertEqual(game.turn, .black)
             for nodes in [5_000, 10_000, 20_000, 40_000] {
                 var defended = game
-                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes))
+                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
                 XCTAssertTrue(defended.play(choice, by: .black))
                 XCTAssertNotEqual(defended.winner, .red)
                 for reply in defended.legalMoves {
@@ -119,7 +122,7 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertEqual(trap.winner, .red)
         for nodes in [5_000, 10_000, 40_000] {
             var next = game
-            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes))
+            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
             XCTAssertEqual(win, move(6, 6, 6, 3))
             XCTAssertTrue(next.play(win, by: .black))
             XCTAssertEqual(next.finish, .checkmate)

@@ -8,6 +8,6 @@ let package = Package(
     dependencies: [.package(path: "../../../Packages/BoardKit")],
     targets: [
         .target(name: "ChessCore", dependencies: ["BoardKit"]),
-        .testTarget(name: "ChessCoreTests", dependencies: ["ChessCore"]),
+        .testTarget(name: "ChessCoreTests", dependencies: ["ChessCore", "BoardKit"]),
     ]
 )

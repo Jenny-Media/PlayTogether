@@ -1,3 +1,4 @@
+@testable import BoardKit
 import XCTest
 @testable import ChessCore
 
@@ -17,7 +18,8 @@ final class ChessResultsTests: XCTestCase {
         // Effective Hard budgets on critical heat, serious heat and low power,
         // plus Expert on critical heat and the nominal Hard budget.
         for nodes in [137, 275, 550, 687, 1_100] {
-            XCTAssertEqual(restored.tacticalMove(nodes: nodes), defense, "\(nodes) nodes")
+            let nominal = PracticeBudget(thermalState: .nominal, lowPower: false)
+            XCTAssertEqual(restored.tacticalMove(nodes: nodes, budget: nominal), defense, "\(nodes) nodes")
         }
     }
 
@@ -196,17 +198,27 @@ final class ChessResultsTests: XCTestCase {
     func testTacticalSearchDefendsKnightAgainstFourthPlyRecapture() throws {
         var game = ChessGame()
         game.play("g1f3 b7b5 b2b3 b8c6 b1c3 e7e6 c3b5 a7a6 b5d4 d8f6")
-        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. Both c3 and Bb2
-        // defend d4. Verify the recapture on the line the AI actually chose.
+        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. White can defend
+        // d4 with c3 or Bb2, or exchange the attacking knight immediately.
         let start = game
         XCTAssertEqual(game.computerMove(difficulty: .medium), move("a2a4"))
-        for level in [ChessDifficulty.hard, .expert] {
+        let critical = PracticeBudget(thermalState: .critical, lowPower: false)
+        for choice in [game.tacticalMove(nodes: 1_100, budget: critical),
+                       game.computerMove(difficulty: .hard),
+                       game.computerMove(difficulty: .expert)] {
             var line = start
-            let defense = try XCTUnwrap(game.computerMove(difficulty: level))
+            let defense = try XCTUnwrap(choice)
             XCTAssertEqual(game, start)
             XCTAssertTrue(line.play(defense, by: .white))
-            line.play("c6d4 f3d4 f6d4")
-            XCTAssertTrue(line.legalMoves.contains { $0.to == square("d4") })
+            if defense == move("d4c6") {
+                XCTAssertEqual(start.piece(at: square("c6"))?.kind, .knight)
+                line.play("d7c6")
+                XCTAssertEqual(line.piece(at: square("c6"))?.kind, .pawn)
+            } else {
+                XCTAssertEqual(line.piece(at: square("d4"))?.kind, .knight)
+                line.play("c6d4 f3d4 f6d4")
+                XCTAssertTrue(line.legalMoves.contains { $0.to == square("d4") })
+            }
         }
     }
 
