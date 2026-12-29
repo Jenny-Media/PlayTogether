@@ -26,6 +26,19 @@ final class YashiTests: XCTestCase {
         XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
     }
 
+    @MainActor
+    func testOnlyLivePlayersObserveRoundBoundaries() throws {
+        var round = BoardTitle.gomoku.newRound()
+        try round.apply(.gomoku(.resign), by: 0)
+        let next = try round.nextRound()
+        for viewer in 0...1 {
+            let result = round.view(for: viewer)
+            XCTAssertTrue(FreeBoardInputs(position: result).finishedRound)
+            XCTAssertFalse(FreeBoardInputs(position: next.view(for: viewer)).finishedRound)
+            XCTAssertFalse(FreeBoardInputs(position: result, cursor: result.moveCount).finishedRound)
+        }
+    }
+
     private func pitch(_ degrees: Float) -> simd_quatf {
         simd_quatf(angle: degrees * .pi / 180, axis: [1,0,0])
     }

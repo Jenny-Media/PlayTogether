@@ -55,7 +55,6 @@ struct BoardTable: View {
     @State private var roundUI = RoundPresentation()
     #if os(visionOS)
     @State private var showingRecord = false
-    @State private var practiceRound = 0
     #endif
     @State private var roomDetails = false
     @State private var chooseNext = false
@@ -761,9 +760,6 @@ struct BoardTable: View {
                             }
                             lastLocalStar = nil
                             local = next
-                            #if os(visionOS)
-                            practiceRound += 1
-                            #endif
                         }
                         moveFailed = false
                     } catch { moveFailed = true }
@@ -1032,7 +1028,7 @@ private extension BoardTable {
         FreeBoardInputs(position: position, flipped: flipped, orientation: starOrientation,
                         playable: canPlay, focus: focus, selection: selection, chess: chessSelection,
                         route: route, pick: pick, deployment: deployment, pending: pending?.id,
-                        revision: online ? playRevision : nil, practiceRound: practiceRound)
+                        revision: online ? playRevision : nil)
     }
 
     func leaveSpatialBoard() {
