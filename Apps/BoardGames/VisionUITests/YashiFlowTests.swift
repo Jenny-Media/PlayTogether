@@ -225,6 +225,7 @@ import XCTest
         for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
         XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["switch-to-window"].exists)
+        XCTAssertEqual(app.buttons["undo-move"].label, "悔棋")
         tap("point-7-7", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
         tap("yashi-more", in: app)
@@ -239,6 +240,9 @@ import XCTest
             XCTAssertTrue(app.buttons["match-leave"].isHittable, scene)
             XCTAssertFalse(app.buttons["switch-to-window"].exists, scene)
             let review = app.buttons["review-board"]
+            let offersDraw = scene == "chess" || scene == "xiangqi"
+            XCTAssertEqual(app.buttons["offer-draw"].exists, offersDraw, scene)
+            XCTAssertFalse(app.buttons[scene + "-resign"].exists, scene)
             switch scene {
             case "chess":
                 tap("chess-point-6-4", in: app)
@@ -264,8 +268,33 @@ import XCTest
                 XCTAssertTrue(app.buttons[point].wait(for: \.isEnabled, toEqual: false, timeout: 5), scene)
             }
             XCTAssertTrue(review.wait(for: \.isEnabled, toEqual: true, timeout: 6), scene)
+            if offersDraw {
+                let undo = app.buttons["request-undo"]
+                let draw = app.buttons["offer-draw"]
+                XCTAssertEqual(undo.label, "请求悔棋")
+                XCTAssertTrue(undo.isHittable && draw.isHittable, scene)
+                XCTAssertFalse(undo.frame.intersects(draw.frame), scene)
+            }
             app.terminate()
         }
+    }
+
+    func testWindowDrawAndUndoRespectConfirmationAndFreeBoard() {
+        let app = launch("chess", compact: true, largestText: true, confirm: true, window: true)
+        let draw = app.buttons["offer-draw"]
+        XCTAssertTrue(draw.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        tap("chess-point-6-4", in: app)
+        tap("chess-point-4-4", in: app)
+        XCTAssertTrue(draw.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        XCTAssertFalse(app.buttons["request-undo"].isEnabled)
+        tap("confirm-move", in: app)
+        XCTAssertTrue(draw.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["request-undo"].isHittable)
+        switchDisplay("free", in: app)
+        XCTAssertFalse(draw.exists)
+        tap("yashi-more", in: app)
+        XCTAssertTrue(draw.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chess-resign"].exists)
     }
 
     func testWindowGuestWaitsForJunqiDeployment() {

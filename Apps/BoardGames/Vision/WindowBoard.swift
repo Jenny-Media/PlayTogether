@@ -131,23 +131,25 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
                                         in: .rect(cornerRadius: 14))
                             .accessibilityHidden(true)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 7) { status() }
+                            .font(.title.bold())
+                            .allowsTightening(true)
+                            .layoutPriority(1)
                         HStack(spacing: 10) {
-                            Text(inputs.position.title.name).font(.title2.bold())
+                            Text(inputs.position.title.name)
                             if !watching {
-                                Text("第 \(inputs.position.moveCount) 手")
-                                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                                if case .go(let game) = inputs.position, game.board.scoring {
+                                    let score = game.board.score
+                                    Text("黑 \(score.black) · 白 \(score.white.formatted())")
+                                        .accessibilityIdentifier("go-score")
+                                        .layoutPriority(1)
+                                } else {
+                                    Text("第 \(inputs.position.moveCount) 手")
+                                }
                             }
                         }
-                        HStack(spacing: 7) {
-                            status()
-                        }
-                        .font(.callout)
-                        if !watching, case .go(let game) = inputs.position, game.board.scoring {
-                            let score = game.board.score
-                            Text("黑 \(score.black) · 白 \(score.white.formatted())")
-                                .font(.callout).monospacedDigit().accessibilityIdentifier("go-score")
-                        }
+                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     accessory()

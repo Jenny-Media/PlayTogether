@@ -1061,14 +1061,16 @@ private extension BoardTable {
     }
 
     @ViewBuilder var windowTurn: some View {
-        if title == .junqi || title == .star { spatialPlayer }
-        else if online && !canPlay { Text("等待对方落子") }
+        if title == .junqi || title == .star {
+            spatialPlayer
+            Text("走棋").fixedSize()
+        } else if online && !canPlay { Text("等待对方落子") }
         else if case .go(let game) = position, scoringGo {
             Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
                 .accessibilityIdentifier("go-turn")
         }
         else if case .go(let game) = position, game.board.passed {
-            Text(goHint(game.board)).lineLimit(2)
+            Text(goHint(game.board)).font(.headline).lineLimit(2)
         } else if title == .go || title == .gomoku {
             Text(activeSeat == position.firstSeat ? "黑棋落子" : "白棋落子")
                 .accessibilityIdentifier(title.rawValue + "-turn")
@@ -1152,9 +1154,9 @@ private extension BoardTable {
             }
         } accessory: {
             spatialReview
-        } tools: { _ in
+        } tools: { windowed in
             if canMagnify && !finished { magnify }
-            if !spatialNeedsPanel && !deploying { spatialTurnActions }
+            if !spatialNeedsPanel && !deploying { spatialTurnActions(windowed: windowed) }
             if !scoringGo && !finished { moveMenu }
             Menu {
                 FreeBoardCommands()
@@ -1166,11 +1168,7 @@ private extension BoardTable {
                 .accessibilityIdentifier("flip-board")
                 Button { showingRecord = true } label: { Label("最近落子", systemImage: "list.number") }
                 if !spatialNeedsPanel {
-                    if (title == .xiangqi || title == .chess) && mode != .computer {
-                        Button("提议和棋") { play(position.offer(.request(.draw))) }
-                            .disabled(pending != nil || (online && nearby.pendingAction))
-                            .accessibilityIdentifier("offer-draw")
-                    }
+                    if !windowed { spatialDrawOffer }
                     Button("认输", role: .destructive) {
                         resignRevision = playRevision
                         prompt = .resign
@@ -1208,8 +1206,22 @@ private extension BoardTable {
         }
     }
 
-    @ViewBuilder var spatialTurnActions: some View {
-        roundUndo.labelStyle(.iconOnly).disabled(pending != nil || (online && nearby.pendingAction))
+    @ViewBuilder var spatialDrawOffer: some View {
+        if (title == .xiangqi || title == .chess) && mode != .computer {
+            Button("提议和棋") { play(position.offer(.request(.draw))) }
+                .disabled(pending != nil || (online && nearby.pendingAction))
+                .accessibilityIdentifier("offer-draw")
+        }
+    }
+
+    @ViewBuilder func spatialTurnActions(windowed: Bool) -> some View {
+        let blocked = pending != nil || (online && nearby.pendingAction)
+        if windowed {
+            roundUndo.labelStyle(.titleOnly).disabled(blocked)
+            spatialDrawOffer
+        } else {
+            roundUndo.labelStyle(.iconOnly).disabled(blocked)
+        }
         if scoringGo {
             Button("确认计分") { play(.go(.play(.accept))) }
                 .buttonStyle(.borderedProminent).tint(Color.jade)
@@ -1226,7 +1238,13 @@ private extension BoardTable {
             junqiControls.dynamicTypeSize(.xxLarge).frame(maxWidth: hasConfirmation ? 275 : 490)
         }
         if hasConfirmation {
-            confirmation().frame(width: 310).tint(Color.jade)
+            if windowed {
+                // Reserve a stable pair of labeled controls without squeezing
+                // undo, pass or draw out of the smallest window.
+                confirmation().labelStyle(.titleOnly).frame(width: 234).tint(Color.jade)
+            } else {
+                confirmation().frame(width: 310).tint(Color.jade)
+            }
         }
     }
 }

@@ -368,6 +368,11 @@ struct StarSurface: View {
     let orientation: Int
     let game: StarGame
     let showsCampNumbers: Bool
+    #if os(visionOS)
+    @Environment(\.windowBoard) private var framed
+    #else
+    private let framed = true
+    #endif
 
     var body: some View {
         let step = grid.step
@@ -378,9 +383,9 @@ struct StarSurface: View {
             (0 ..< game.seatCount).first { game.targetCamp(for: $0) == camp }
         }
         let wood = YashiCarving(outline: .star)
-            #if !os(visionOS)
-            .background { Image(uiImage: BoardTimber.walnut).resizable().clipShape(edge) }
-            #endif
+            .background {
+                if framed { Image(uiImage: BoardTimber.walnut).resizable().clipShape(edge) }
+            }
         return wood
             .overlay {
                 Canvas { context, size in
@@ -426,12 +431,12 @@ struct StarSurface: View {
                 .clipShape(edge)
                 #endif
             }
-            #if !os(visionOS)
             .overlay {
-                edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.74), .brown.opacity(0.56)],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: step * 0.10)
+                if framed {
+                    edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.74), .brown.opacity(0.56)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: step * 0.10)
+                }
             }
-            #endif
             .shadow(color: .brown.opacity(0.20), radius: step * 0.26, y: step * 0.16)
     }
 
