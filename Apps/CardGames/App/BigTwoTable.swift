@@ -59,10 +59,10 @@ private struct BigTwoSurface: View {
                }) {
                 // Clip each preview to its own pane. No part of a face can cross the hinge.
                 ArrangementView {
-                    pane { publicArea(width: $0) }
+                    pane { publicArea(size: $0) }
                         .overlay { dragPreview(faceDown: true).clipped() }
                 } secondary: {
-                    pane(containsHand: true) { personalArea(width: $0) }.clipped()
+                    pane(containsHand: true) { personalArea(width: $0.width) }.clipped()
                         .overlay { dragPreview().clipped() }
                 }
                 .arrangementViewStyle(.split)
@@ -105,15 +105,15 @@ private struct BigTwoSurface: View {
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
         if size.width >= 640 && size.width > size.height * 1.18 {
             HStack(spacing: 0) {
-                pane { publicArea(width: $0) }
-                pane(containsHand: true) { personalArea(width: $0) }
+                pane { publicArea(size: $0) }
+                pane(containsHand: true) { personalArea(width: $0.width) }
             }
             .overlay { dragPreview() }
         } else {
-            pane(containsHand: true) { width in
+            pane(containsHand: true) { size in
                 VStack(spacing: 12) {
-                    publicArea(width: width)
-                    personalArea(width: width)
+                    publicArea(size: size)
+                    personalArea(width: size.width)
                 }
             }
             .overlay { dragPreview() }
@@ -121,20 +121,22 @@ private struct BigTwoSurface: View {
     }
 
     private func pane<Content: View>(containsHand: Bool = false,
-                                     @ViewBuilder content: @escaping (CGFloat) -> Content) -> some View {
+                                     @ViewBuilder content: @escaping (CGSize) -> Content) -> some View {
         GeometryReader { geometry in
             let width = max(1, min(800, geometry.size.width - 24))
+            let height = max(0, geometry.size.height - 12)
             HandScrollView(sizes: containsHand ? $handScroll : .constant(HandScroll())) {
-                content(width)
+                content(CGSize(width: width, height: height))
                     .frame(width: width)
-                    .frame(maxWidth: .infinity, minHeight: max(0, geometry.size.height - 12))
+                    .frame(maxWidth: .infinity, minHeight: height)
                     .padding(.vertical, 6)
             }
         }
     }
 
-    private func publicArea(width: CGFloat) -> some View {
-        PublicTrick(view: view, names: names, width: width, drop: drop, dropFrame: $dropFrame)
+    private func publicArea(size: CGSize) -> some View {
+        PublicTrick(view: view, names: names, width: size.width, height: min(size.height, size.width > 500 ? 344 : 286),
+                    drop: drop, dropFrame: $dropFrame)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("bigtwo-table")
     }
@@ -249,12 +251,13 @@ private struct PublicTrick: View {
     let view: BigTwoView
     let names: [String]
     let width: CGFloat
+    let height: CGFloat
     let drop: DropStatus
     @Binding var dropFrame: CGRect
     private var places: TableSeats { TableSeats(count: view.counts.count, viewer: view.viewer ?? 0) }
 
     var body: some View {
-        CardTable(places: places, width: width, height: width > 500 ? 344 : 286,
+        CardTable(places: places, width: width, height: height,
                   turn: view.turn, showLocal: view.winner != nil || view.viewer == nil) { seat in
             BigTwoSeat(view: view, names: names, seat: seat)
         } center: { available in

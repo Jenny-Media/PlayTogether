@@ -148,6 +148,7 @@ struct FamilyTable: View {
     }
 
     private var playStage: Bool { t.stage == .climb || t.stage == .trick }
+    private var hasHandHeader: Bool { playStage || t.stage == .trump || t.stage == .bury }
     private var places: TableSeats {
         TableSeats(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0)
     }
@@ -157,7 +158,7 @@ struct FamilyTable: View {
         let grouped = !wide && size.width >= 700 && size.height > 900 && !t.finished && textSize <= .xLarge
         let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
         let height: CGFloat = grouped ? (longHand ? 850 : 720) : size.height
-        let inline = !wide && playStage && t.counts.indices.contains(player.seat) && size.width >= 350 && textSize <= .xLarge
+        let inline = !wide && hasHandHeader && t.counts.indices.contains(player.seat) && size.width >= 350 && textSize <= .xLarge
         let shortHand = (t.variant == .shangyou && t.counts.count == 6) || (t.variant == .redTen && t.counts.count == 5)
         let tableHeight: CGFloat
         if longHand {
@@ -400,11 +401,13 @@ struct FamilyTable: View {
                 if inline {
                     HStack(spacing: 8) {
                         badge(places.bottom)
-                            .frame(maxWidth: width * 0.41, alignment: .leading)
+                            .frame(maxWidth: playStage ? width * 0.41 : nil, alignment: .leading)
                         Spacer(minLength: 0)
-                        summary(width: width, inline: true)
-                            .opacity(active && phase == .active ? 1 : 0)
-                            .accessibilityHidden(!active || phase != .active)
+                        if playStage {
+                            summary(width: width, inline: true)
+                                .opacity(active && phase == .active ? 1 : 0)
+                                .accessibilityHidden(!active || phase != .active)
+                        }
                     }
                     .frame(minHeight: 24)
                     .padding(.horizontal, 14)
@@ -500,7 +503,7 @@ struct FamilyTable: View {
         // Keep the engine's suit grouping for tricks and the player's order for arrangements.
         let order = t.stage == .climb || t.stage == .bid ? Array(player.hand.reversed()) : player.hand
         // Reserve the same control space on every turn so the cards keep their size.
-        let limit = size.height - 24 - 64 - (arranging ? 84 : 0) - (playStage ? 32 : 0)
+        let limit = size.height - 24 - 64 - (arranging ? 84 : 0) - (hasHandHeader ? 32 : 0)
         return HandRack(position: player, cards: order, width: min(896, max(1, size.width - 24)),
                         heightLimit: limit, prefix: "family", label: spokenCard,
                         selection: Binding(get: { selection }, set: { selection = $0; passHint = false }),

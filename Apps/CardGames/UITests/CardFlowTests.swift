@@ -785,6 +785,9 @@ final class CardFlowTests: XCTestCase {
                 let diamond = app.buttons["bigtwo-card-2"]
                 let pending = app.staticTexts["bigtwo-pending"]
                 let midY = app.frame.midY
+                let table = app.descendants(matching: .any)["bigtwo-table"]
+                XCTAssertTrue(table.exists)
+                XCTAssertLessThanOrEqual(table.frame.maxY, midY)
                 XCTAssertTrue(drop.isHittable)
                 diamond.press(forDuration: 0.25, thenDragTo: drop)
                 XCTAssertTrue(pending.exists)
@@ -1153,6 +1156,14 @@ final class CardFlowTests: XCTestCase {
                     let card = hand(in: app).firstMatch
                     XCTAssertTrue(suits.contains(where: { card.label.hasPrefix($0) }))
                     app.buttons["trump-2"].tap()
+                    if app.frame.width >= 350 && app.frame.width < 500 && app.frame.height >= 800 {
+                        let local = app.descendants(matching: .any)["family-seat-0"]
+                        XCTAssertTrue(local.label.contains("33"), local.label)
+                        let table = app.scrollViews.containing(.staticText, identifier: "family-turn").firstMatch
+                        XCTAssertTrue(table.exists)
+                        XCTAssertGreaterThanOrEqual(local.frame.minY, table.frame.maxY - 1)
+                        XCTAssertLessThanOrEqual(local.frame.maxY, hand(in: app).firstMatch.frame.minY)
+                    }
                 }
                 XCTAssertTrue(app.buttons["family-hint"].waitForExistence(timeout: 6))
                 app.buttons["family-hint"].tap()
