@@ -145,12 +145,15 @@ extension JunqiView {
         // their own reply searches, including their static fallbacks.
         let safety = variant == .hidden && (difficulty == .medium || difficulty == .hard)
             ? HiddenDuel(view: self, seat: seat) : nil
-        // Duel headquarters have only direct roads. A sole attacker must
-        // be removed, and a trade also stops it. Use only the ranks still
-        // possible from this player's public history.
+        // Headquarters have only direct roads. A trade stops a lone attacker.
+        // In team games the partner acts before the other rival, so only
+        // the next seat can force an immediate flag defense.
+        let teamDefense = seatCount == 4 && difficulty == .hard
+            && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
+        let immediate = teamDefense ? intruders.filter { pieces[$0]?.owner == (seat + 1) % seatCount } : intruders
         var flagThreat: (point: Int, ranks: [JunqiRank])?
-        if advanced, variant == .hidden || variant == .open,
-           intruders.count == 1, let point = intruders.first {
+        if advanced, variant == .hidden || variant == .open || teamDefense,
+           immediate.count == 1, let point = immediate.first {
             let ranks = pieces[point]?.rank.map { [$0] } ?? safety?.ranks(at: point) ?? possibleRanks()[point]
             if !ranks.isEmpty && ranks.allSatisfy(\.mobile) { flagThreat = (point, ranks) }
         }
