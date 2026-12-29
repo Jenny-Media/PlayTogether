@@ -15,6 +15,12 @@ const lesson = {
   'zh-hant/': [/之前只亮過 1 號花.*不加番.*不能算無花胡/, /^確認這五組牌/],
   'es/': [/flor n.º 1, expuesta en un turno anterior.*No suma fan para Sur.*victoria sin flores/, /^Cuando hayas revisado/]
 };
+const dragonBonus = {
+  'en/': [/dragon pung or kong.*each kind/i, /in addition to.*mixed/i],
+  '': [/中、发、白.*刻子或杠.*每种/, /混一色.*叠加/],
+  'zh-hant/': [/中、發、白.*刻子或槓.*每種/, /混一色.*合併計算/],
+  'es/': [/trío o kong de dragones.*cada tipo/i, /se suma.*círculos con honores/i]
+};
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
@@ -71,8 +77,21 @@ for (const [prefix, directory, lang] of [
       assert.deepEqual(radios.map(node => node.description?.value), explanations);
     }
     assert.deepEqual(await page.locator('.tile-set dd').allTextContents(), ['× 36', '× 28', '× 16', '× 4']);
-    await page.locator('.kl-chart summary').click();
-    assert.deepEqual(await page.locator('.kl-chart dd').allTextContents(), ['1','2','3','4','5']);
+    const chart = page.locator('.kl-chart');
+    const rows = chart.locator('dl div');
+    assert.ok(await rows.first().isHidden());
+    await page.emulateMedia({media: 'print'});
+    assert.ok(await page.locator('.skip-link').isHidden(), 'the fixed skip link cannot cover printed text');
+    assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
+    assert.equal(await chart.locator('dd').first().evaluate(el => getComputedStyle(el).color), 'rgb(0, 0, 0)');
+    assert.equal(await chart.locator('dl div:visible').count(), 6);
+    assert.equal(await chart.locator('tbody tr:visible').count(), 6);
+    await page.emulateMedia({media: 'screen'});
+    assert.ok(await rows.first().isHidden(), 'printing preserves the collapsed chart');
+    await chart.locator('summary').click();
+    assert.deepEqual(await chart.locator('dd').allTextContents(), ['1','1','2','3','4','5']);
+    assert.match(await rows.nth(1).locator('dt').innerText(), dragonBonus[prefix][0]);
+    assert.match(await chart.locator('p').innerText(), dragonBonus[prefix][1]);
     assert.deepEqual(await page.locator('.kl-payments tbody tr').evaluateAll(rows =>
       rows.map(row => Array.from(row.cells, cell => Number(cell.textContent)))),
       [[5,10], [6,12], [7,14], [8,16], [9,18], [10,20]]);
@@ -129,6 +148,7 @@ for (const [prefix, directory, lang] of [
     await sample.locator('label').last().click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.emulateMedia({media: 'print', forcedColors: 'none'});
+    assert.ok(await rows.first().isVisible(), 'an open chart also prints');
     assert.ok(await keep.isVisible() && await offer.isVisible());
     assert.ok(await sample.locator('.kl-before').isVisible() && await sample.locator('.kl-after').isVisible());
     assert.equal(await sample.locator('.fei-options').isVisible(), false);
@@ -140,6 +160,8 @@ for (const [prefix, directory, lang] of [
         return style.printColorAdjust === 'exact' && style.backgroundImage !== 'none';
       }), 'Print the markings even when background graphics are disabled on ' + selector);
     }
+    await page.emulateMedia({media: 'screen'});
+    assert.ok(await rows.first().isVisible(), 'printing preserves the expanded chart');
   });
 }
 
