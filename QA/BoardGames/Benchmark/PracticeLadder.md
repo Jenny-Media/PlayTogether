@@ -27,7 +27,7 @@ two-player Chinese Checkers clears 75%, and it exceeds 85%.
 | Junqi Open | 60.5 → 70.3 | 63.0 → **61.8** | 60.9 → 73.4 | 86.4 → 74.5 |
 | Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.6 | 73.0 → **58.2** | 85.5 → **68.9** |
 | Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.6 | 71.7 → **58.2** | 84.8 → 70.3 |
-| Junqi Flip | 61.9 → **65.8** | 61.5 → 67.2 | 63.9 → **57.2** | 64.6 → **64.6** |
+| Junqi Flip | 61.9 → **66.2** | 61.5 → 66.4 | 63.9 → **57.2** | 64.6 → **64.6** |
 
 Medium reached its band in seven modes, up from two. Hard reached eight,
 up from three. Expert reached five, down from seven. Ultimate reached
@@ -53,7 +53,7 @@ player from changes in the opponents on either side of it.
 | Junqi Open | 59.8 [56.4, 63.1] | 69.6 [66.0, 73.2] | 80.9 [77.5, 84.0] |
 | Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 62.7 [59.8, 65.6] |
 | Junqi Team Open | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 63.3 [60.5, 66.0] |
-| Junqi Flip | 53.3 [51.4, 55.5] | 56.4 [53.7, 59.4] | 50.0 [50.0, 50.0] |
+| Junqi Flip | 53.9 [52.0, 56.1] | 56.4 [53.7, 59.4] | 50.0 [50.0, 50.0] |
 
 Of the 29 changed players, 28 scored above 50% with the whole interval
 above 50%. Six-player Medium was inconclusive in the main sample. A separate
@@ -182,13 +182,27 @@ continues with rear moves if the shuttle is blocked. In a separate
 128-game rear-move test, draws fell from 28 to 10. One of the ten still
 ended after more than 100 quiet plies.
 
-Hard checks for terminal replies before discarding quiet moves and
-trades. The safety check agreed with the host rules for 1,400 legal
+Hard and Expert check for terminal replies before discarding quiet moves
+and trades. The safety check agreed with the host rules for 1,400 legal
 moves and 45,040 replies on 60 Open positions. In a diagnostic scan
 of seeds 1–520 with Expert first, five avoidable immediate losses after
 ply six fell to zero. Two of those five were regressions against the
 frozen move at the same position. These samples do not measure frequency
 in human games.
+
+In Open Expert self-play on deals 1–800, two of 60,562 decisions on
+`27d1cbe` allowed an immediate win that the frozen Expert avoided on the
+same board. Both involved trades outside the reply shortlist. After
+the fix, none of 60,795 decisions met that condition on the same deals.
+The number of moves changed because some games played out differently.
+On deal 671 with five plies left in a reconstructed game, the revised
+Expert drew on ply 240 instead of losing on ply 237.
+
+Flip Medium now uses legal moves to identify threats to the flag.
+It blocks the exposed railway in both orientations of the locked
+headquarters test. On the main panel it scored 66.2% against Easy,
+up from 65.8%. Hard scored 66.4% against the revised Medium, down
+from 67.2%. The mixed learner's score against Medium stayed at 37.5%.
 
 Open Medium improved against frozen Medium from 57.8% to 59.8%. Hard
 held at 69.6% against frozen Hard. Against each other, Hard scored
@@ -295,11 +309,14 @@ build also reproduced all 960 Gomoku replays against Rapfi and supplied
 the additional 512 Medium vs Easy games at 35,840 for the safety comparison.
 The shared check in `db853bf` was tested on all four Hidden matchups
 at all three offsets (6,144 games), plus the Hidden learner and peer
-comparisons. The final safety checks in `e9e804c` ran on all 6,144
+comparisons. The safety checks in `e9e804c` ran on all 6,144
 Hidden and 4,096 Open games. The rerun used the same deals and seats,
 and all 2,560 Ultimate vs Expert replays matched. We reran 1,024
 learner games for these modes and all 43 cross-build rows.
-Unaffected rows retain their earlier results.
+For the Open Expert and Flip Medium fixes in `3a94e50`, we repeated
+4,096 Open and 2,048 Flip games, 512 learner games and all 43
+cross-build rows. One Ultimate vs Expert replay changed at 22,140 in
+Open without changing its outcome. Unaffected rows retain earlier results.
 We repeated all 3,968 learner games at 22,140, 96 native Gomoku games
 at 22,140 and 120 Rapfi games at 22,000 on the Open rerun build.
 The learner records and game replays matched the earlier runs.
@@ -339,6 +356,7 @@ python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --p
 | Hidden Hard rerun | `836ec60e8ec741e6edacc9e2833ba070659ed180b14cf9a53791498134eb7bfd` |
 | Hidden shared safety check | `018659aa1291da696b0e409d376681be7a8a864b6932dea9c459786df1b45690` |
 | Hidden and Open reply checks | `b2a557c83e1fb2a91d58f2de12644db10ef3c8c01e3934e3e41378070c2fc8ee` |
+| Open Expert and Flip Medium fixes | `9c6db26cfde8ea137a964461934e32fe10c4a4436fd9d70df90bcf7bb5756e8f` |
 | Rapfi | `9bfc22c4457088687c2194c3829198981f1c2b7a0f73c43ddc4e1d28f20fc912` |
 
 ### Cross-build comparisons
@@ -353,7 +371,7 @@ same-level rows (18,864 games), including the first candidate's rows.
 ```sh
 qa=QA/BoardGames/Benchmark
 out=$(mktemp -d) || exit 1
-bash "$qa/Peers/build.sh" "$out/current" e9e804c5cf42d39393a97749ff723d8e030bac17
+bash "$qa/Peers/build.sh" "$out/current" 3a94e502ce896e6cdde14330237153f631ae6704
 bash "$qa/Peers/build.sh" "$out/trial" acedadc603de14c770ed7b5f0055eb6d5620f029
 python3 -B "$qa/Peers/verify.py" "$out/current/peers" "$out/trial/peers" --jobs 3
 "$out/current/peers" hidden 256 33280 hard

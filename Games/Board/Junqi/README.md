@@ -101,7 +101,12 @@ Computer decisions use the acting seat's projection. Easy prefers nearby
 captures and avoids known losing battles in Open. Medium weighs visible
 battles, considers recaptures in Open and protects approaches to the flag.
 In Open the nominal search depths for Hard, Expert and Ultimate are one,
-two and four plies, with tactical extensions. Flip Hard checks for newly
+two and four plies, with tactical extensions. Medium, Hard and Expert
+check the opponent's immediate winning replies before accepting an
+Open move. An interrupted Expert search retains the last completed
+safe choice. Flip Medium checks legal attacks from revealed pieces and
+can block a flag attack before capturing elsewhere. A piece locked in
+headquarters cannot attack an adjacent flag. Flip Hard checks for newly
 exposed lines to the flag and discounts follow-up attacks more than Expert.
 Flip Expert retains its existing evaluation.
 

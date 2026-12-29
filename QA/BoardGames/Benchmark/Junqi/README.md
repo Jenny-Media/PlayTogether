@@ -78,11 +78,15 @@ has 56 matching layouts per seat orientation and level. This gives
 424 checks for the first two deals and 672 more for the third.
 
 The `--duel-prototype open` command also verifies the shared reply check
-against every legal move and reply on 60 Open positions. It checks Medium,
-Hard and Hard's expired-budget fallback for an immediately losing choice
-when a safe alternative exists. The [Open practice tests](../Tests/BoardBenchmarkTests/OpenDuelTests.swift)
+against every legal move and reply on 60 Open positions. It tests Medium,
+Hard, Expert and both search fallbacks with expired budgets. Each must
+avoid immediate loss when a safe alternative exists.
+The [Open practice tests](../Tests/BoardBenchmarkTests/OpenDuelTests.swift)
 replay fixed sequences covering a protected camp, a quiet blockade and
 an equal trade, plus a game against a player repeating a rear move.
+The Junqi package tests replay a bomb trade on Open deal 671 with both
+seat assignments and three budgets. They also check a Flip rail attack
+beside a locked headquarters piece, a quiet block and a winning counterattack.
 
 The tactical run exits unsuccessfully for any miss. The 30 Hidden positions include restored endgames, direct flag attacks, exchanges opening railway lines, ranks inferred from movement, immobilization and the move limit. Each fixture contains legal deployments and coordinate pairs in play order. The test swaps every pair of unequal opposing ranks, retains only valid games with an identical masked history and checks that the decision stays identical. Variants test robustness and are correlated. They are not independent games.
 
