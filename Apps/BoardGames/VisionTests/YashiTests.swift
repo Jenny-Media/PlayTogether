@@ -12,6 +12,20 @@ import XiangqiCore
 @testable import BoardGames
 
 final class YashiTests: XCTestCase {
+    @MainActor
+    func testWindowModeIsOptIn() throws {
+        let suite = "test.board-display." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
+        defaults.set("unrecognized", forKey: BoardDisplay.key)
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
+        defaults.set("window", forKey: BoardDisplay.key)
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .window)
+        defaults.set("free", forKey: BoardDisplay.key)
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
+    }
+
     private func pitch(_ degrees: Float) -> simd_quatf {
         simd_quatf(angle: degrees * .pi / 180, axis: [1,0,0])
     }

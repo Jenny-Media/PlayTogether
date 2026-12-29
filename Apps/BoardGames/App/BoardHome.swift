@@ -661,6 +661,9 @@ private struct HomeSettings: View {
                     LabeledContent("你的昵称") { BoardNicknameButton() }
                 }
                 Section {
+                    #if os(visionOS)
+                    BoardDisplayPicker()
+                    #endif
                     VStack(alignment: .leading, spacing: 8) {
                         Text("落子方式")
                         BoardMovePicker()

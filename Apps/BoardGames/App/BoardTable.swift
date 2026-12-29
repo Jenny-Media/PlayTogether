@@ -1038,11 +1038,42 @@ private extension BoardTable {
         else { prompt = .leave }
     }
 
+    @ViewBuilder var windowTurn: some View {
+        if online && !canPlay { Text("等待对方落子") }
+        else if case .go(let game) = position, game.board.passed {
+            Text(goHint(game.board)).lineLimit(2)
+        } else if title == .go || title == .gomoku {
+            Text(activeSeat == position.firstSeat ? "黑棋落子" : "白棋落子")
+                .accessibilityIdentifier(title.rawValue + "-turn")
+        } else if title == .xiangqi || title == .chess {
+            let first = activeSeat == position.firstSeat
+            if title == .xiangqi {
+                Text(first ? "红方走棋" : "黑方走棋").accessibilityIdentifier("xiangqi-turn")
+            } else {
+                Text(first ? "白方走棋" : "黑方走棋").accessibilityIdentifier("chess-turn")
+            }
+            if case .chess(let game) = position, game.board.inCheck { Text("将军") }
+            if case .xiangqi(let game) = position, game.board.inCheck { Text("将军") }
+        } else if let activeSeat {
+            StarSeatBadge(seat: activeSeat)
+            if online { Text(verbatim: nearby.snapshot?.boardPlayerLabel(at: activeSeat) ?? "—") }
+            else { Text(mode == .computer ? "轮到你了" : "棋手 \(activeSeat + 1)") }
+        }
+    }
+
+    var spatialReview: some View {
+        Button { history = BoardHistory(position: position, flipped: flipped, orientation: starOrientation) } label: {
+            Label("复盘", systemImage: "clock.arrow.circlepath").labelStyle(.iconOnly)
+        }
+        .accessibilityIdentifier("review-board")
+        .disabled(position.moveCount == 0 || pending != nil)
+    }
+
     var spatialPlay: some View {
         YashiTable(title: title, watching: false,
                    backTitle: unified ? "房间" : mode == .computer ? "返回首页" : "返回",
                    back: leaveSpatialBoard,
-                   session: online ? nearby : nil, freeBoard: freeBoard) {
+                   session: online ? nearby : nil, freeBoard: freeBoard, compact: !spatialNeedsPanel) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
@@ -1101,14 +1132,11 @@ private extension BoardTable {
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .yashiPill()
-                Button { history = BoardHistory(position: position, flipped: flipped, orientation: starOrientation) } label: {
-                    Label("复盘", systemImage: "clock.arrow.circlepath").labelStyle(.iconOnly)
-                }
-                .accessibilityIdentifier("review-board")
-                .disabled(position.moveCount == 0 || pending != nil)
-                .buttonStyle(YashiRoundButton())
+                spatialReview.buttonStyle(YashiRoundButton())
             }
-        } tools: {
+        } accessory: {
+            spatialReview
+        } tools: { _ in
             if canMagnify && !finished { magnify }
             if !spatialNeedsPanel { spatialTurnActions }
             if !scoringGo && !finished { moveMenu }
@@ -1137,13 +1165,21 @@ private extension BoardTable {
                 Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("yashi-more")
-        } status: {
+        } status: { windowed in
             if finished { Text("终局", tableName: "Yashi") }
             else if online && nearby.snapshot?.phase == .paused { Text("棋局暂停", tableName: "Yashi") }
             else if !connected { Text("连接中断", tableName: "Yashi") }
             else if deploying { Text("请布阵") }
+            else if windowed, case .go(let game) = position, scoringGo {
+                let score = game.board.score
+                Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
+                    .accessibilityIdentifier("go-turn")
+                Text("黑 \(score.black) · 白 \(score.white.formatted())")
+                    .monospacedDigit().accessibilityIdentifier("go-score")
+            }
             else if computerTurn { Text("电脑思考中…") }
             else if online && nearby.pendingAction { Text("正在确认落子…") }
+            else if windowed { windowTurn }
             else { Text(canPlay ? "轮到你了" : "等待对方落子") }
         }
         .onChange(of: selection.origin) { if title == .xiangqi { clearReplacedPreview() } }

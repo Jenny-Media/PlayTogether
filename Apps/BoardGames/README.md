@@ -45,11 +45,18 @@ own position. Only moves and existing room messages travel between players.
   directly. Joining from setup puts matching games first. Invite friends by
   sharing a link or reading out the four-character code. On the headset, use
   nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
-- Practice, nearby play and watching all open a horizontal **Free Board**.
+- Practice, nearby play and watching start on a horizontal **Free Board** by default.
   Passthrough and Apple environments work in the same mixed space. Other
   apps’ windows return when you leave it. Pinch a walnut edge to move the
   board. The gold inlay lights up on both faces while you hold it. Use both
   hands to turn, tilt or resize it. The controls remain in the game window.
+- Choose **Window Board** in the controls to continue playing or watching
+  alongside other apps. The board and its controls share one upright window.
+  Resize it with the system window controls. **Free Board** returns to
+  immersive play. Switching displays keeps the position, turn, local move
+  confirmation and spectator replay cursor. It has no effect on other devices.
+  To start new games in a window, choose **Settings → Default Board → Window
+  Board** on Home. Switching during a match leaves this preference alone.
 - **More → Lay Flat** and **Stand Upright** turn the board in place.
   Both preserve its center and scale. **Smart Alignment** gently straightens
   the board as you rotate it close to horizontal or vertical. Mint corners
@@ -62,7 +69,8 @@ own position. Only moves and existing room messages travel between players.
   slow, the board waits for a level starting pose. A failed reset keeps the
   previous position. If the space cannot open, initial tracking fails or
   the wearer closes the space, a compact window offers **Resume Free Board**
-  or **Resume Watching**. Reopening keeps the match and spectator replay cursor.
+  or **Resume Watching**, plus a choice to continue in a window.
+  Reopening keeps the match and spectator replay cursor.
   Closing the space alone does not leave a nearby room. The game can advance
   while the window is open. Return to Home from practice or use the room
   controls for nearby play. Both orientation commands wait for placement.
@@ -127,7 +135,9 @@ On a headset, check direct lift-off and indirect pinch gestures after a
 quarter turn. Try selecting a pawn and pinching its head again to deselect it.
 Check the adjacent landing after flipping Army Chess and rotating Chinese
 Checkers. For a system Home check, press the Digital Crown mid-game and
-resume from the window. Repeat as a spectator while reviewing an earlier move.
+resume in each display. Repeat as a spectator while reviewing an earlier
+move. With another app visible, start directly in Window Board and verify
+that the other app stays visible through turns, review and scoring.
 
 ## Play
 

@@ -10,12 +10,15 @@ import XCTest
 
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
                         denySpace: Bool = false, canDismiss: Bool = false,
-                        confirm: Bool = false, savedXiangqi: Bool = false) -> XCUIApplication {
+                        confirm: Bool = false, savedXiangqi: Bool = false,
+                        window: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
-        app.launchEnvironment["BOARD_HOST_TEST"] = UUID().uuidString
+        let run = UUID().uuidString
+        app.launchEnvironment["BOARD_HOST_TEST"] = run
+        if window { app.launchArguments += ["-board.display.test." + run, "window"] }
         if savedXiangqi {
             app.launchArguments.append("--sample-save")
             app.launchEnvironment["YASHI_CASE"] = "xiangqi"
@@ -196,11 +199,133 @@ import XCTest
         let resume = app.buttons["free-retry"]
         XCTAssertTrue(resume.wait(for: \.isHittable, toEqual: true, timeout: 12))
         XCTAssertEqual(resume.label, watching ? "继续观战" : "继续自由棋盘")
+        XCTAssertTrue(app.buttons["switch-to-window"].isHittable)
         XCTAssertTrue(app.buttons[watching ? "watch-back" : "match-leave"].isHittable)
         XCTAssertFalse(app.buttons["yashi-more"].exists)
         XCTAssertFalse(app.otherElements["yashi-board"].exists)
         XCTAssertFalse(app.buttons["yashi-inspect"].exists)
         XCTAssertFalse(app.sliders.firstMatch.exists)
+    }
+
+    private func switchDisplay(_ destination: String, in app: XCUIApplication) {
+        let toggle = app.buttons["switch-to-" + destination]
+        XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        toggle.tap()
+        let other = app.buttons[destination == "window" ? "switch-to-free" : "switch-to-window"]
+        XCTAssertTrue(other.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertFalse(app.buttons["free-retry"].exists)
+    }
+
+    func testWindowChoiceInSettingsStartsPracticeWithoutOpeningSpace() {
+        let app = launch()
+        tap("board-settings", in: app)
+        tap("窗口棋盘", in: app)
+        tap("settings-close", in: app)
+        for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+        XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["switch-to-window"].exists)
+        tap("point-7-7", in: app)
+        XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        tap("yashi-more", in: app)
+        XCTAssertTrue(app.buttons["flip-board"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["free-reset"].exists)
+    }
+
+    func testWindowHandlesAllSixGames() {
+        for scene in ["chess", "xiangqi", "star", "junqi", "go", "gomoku"] {
+            let app = launch(scene, compact: true, largestText: true, window: true)
+            XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 15), scene)
+            XCTAssertTrue(app.buttons["match-leave"].isHittable, scene)
+            XCTAssertFalse(app.buttons["switch-to-window"].exists, scene)
+            let review = app.buttons["review-board"]
+            switch scene {
+            case "chess":
+                tap("chess-point-6-4", in: app)
+                tap("chess-point-4-4", in: app)
+                XCTAssertTrue(app.staticTexts["chess-turn"].wait(for: \.label, toEqual: "黑方走棋", timeout: 5))
+            case "xiangqi":
+                tap("xq-point-6-4", in: app)
+                tap("xq-point-5-4", in: app)
+                XCTAssertTrue(app.staticTexts["xiangqi-turn"].wait(for: \.label, toEqual: "黑方走棋", timeout: 5))
+            case "star":
+                tap("star-point--4-6", in: app)
+                tap("star-point--4-4", in: app)
+            case "junqi":
+                let tile = app.buttons["jq-point-30"]
+                XCTAssertTrue((tile.value as? String)?.contains("暗子") == true)
+                tile.press(forDuration: 0.7)
+                XCTAssertTrue(review.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+                XCTAssertTrue((tile.value as? String)?.contains("暗子") == false)
+                XCTAssertTrue((app.buttons["jq-point-31"].value as? String)?.contains("暗子") == true)
+            default:
+                let point = scene == "go" ? "go-point-6-6" : "point-5-5"
+                tap(point, in: app)
+                XCTAssertTrue(app.buttons[point].wait(for: \.isEnabled, toEqual: false, timeout: 5), scene)
+            }
+            XCTAssertTrue(review.wait(for: \.isEnabled, toEqual: true, timeout: 6), scene)
+            app.terminate()
+        }
+    }
+
+    func testWindowGoScoringCanResume() {
+        let app = launch("go", compact: true, largestText: true, window: true)
+        tap("go-point-6-6", in: app)
+        tap("go-pass", in: app)
+        tap("go-pass", in: app)
+        XCTAssertTrue(app.staticTexts["go-score"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["go-accept"].isHittable)
+        tap("go-resume", in: app)
+        XCTAssertTrue(app.buttons["go-pass"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["go-point-6-6"].isEnabled)
+    }
+
+    func testWindowAndFreeKeepOnePendingMove() {
+        let app = launch("go", confirm: true)
+        let confirm = app.buttons["confirm-move"]
+        tap("go-point-6-6", in: app)
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        switchDisplay("window", in: app)
+        XCTAssertTrue(app.buttons["go-point-6-6"].isSelected)
+        XCTAssertTrue(confirm.isEnabled)
+        switchDisplay("free", in: app)
+        XCTAssertTrue(confirm.isEnabled)
+        switchDisplay("window", in: app)
+        confirm.tap()
+        XCTAssertTrue(app.buttons["go-point-6-6"].wait(for: \.isEnabled, toEqual: false, timeout: 6))
+        XCTAssertFalse(confirm.isEnabled)
+        XCTAssertTrue(app.staticTexts["go-turn"].wait(for: \.label, toEqual: "白棋落子", timeout: 5))
+    }
+
+    func testWindowAfterDenialAndCrownKeepsXiangqi() {
+        let app = launch("xiangqi", denySpace: true, canDismiss: true)
+        checkResume(app)
+        switchDisplay("window", in: app)
+        tap("xq-point-6-4", in: app)
+        tap("xq-point-5-4", in: app)
+        switchDisplay("free", in: app)
+        let dismiss = app.buttons["free-test-dismiss"]
+        XCTAssertTrue(dismiss.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        dismiss.tap()
+        checkResume(app)
+        switchDisplay("window", in: app)
+        XCTAssertEqual(app.staticTexts["xiangqi-turn"].label, "黑方走棋")
+        XCTAssertTrue(app.buttons["review-board"].isEnabled)
+    }
+
+    func testWindowSpectatorPreservesCursorAndCantPlay() {
+        let app = launch("watch")
+        tap("watch-mark-2", in: app)
+        switchDisplay("window", in: app)
+        XCTAssertTrue(app.staticTexts["15 / 30"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
+        tap("watch-previous", in: app)
+        switchDisplay("free", in: app)
+        XCTAssertTrue(app.staticTexts["14 / 30"].waitForExistence(timeout: 6))
+        switchDisplay("window", in: app)
+        tap("watch-live", in: app)
+        XCTAssertTrue(app.staticTexts["30 / 30"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
     }
 
     func testSpaceDenialOffersResumeAndReturnsToHome() {
@@ -330,7 +455,14 @@ import XCTest
     }
 
     func testPromotionSurvivesLoweringTheSpatialBoard() {
-        let app = launch("chess")
+        checkPromotion(launch("chess"))
+    }
+
+    func testWindowPromotionInCompactBoard() {
+        checkPromotion(launch("chess", compact: true, largestText: true, window: true))
+    }
+
+    private func checkPromotion(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["chess-point-6-0"].waitForExistence(timeout: 12))
         // 1. a4 h5 2. a5 h4 3. a6 h3 4. axb7 hxg2 5. bxa8=Q
         for (from, to) in [("6-0", "4-0"), ("1-7", "3-7"), ("4-0", "3-0"), ("3-7", "4-7"),

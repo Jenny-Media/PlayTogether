@@ -134,10 +134,11 @@ private struct BoardInputs: Equatable {
     let mode: BoardMoveMode
 }
 
-struct FreeBoardHost<Controls: View, Resume: View>: View {
+struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
-    @ViewBuilder var controls: () -> Controls
-    @ViewBuilder var resume: (@escaping () -> Void) -> Resume
+    @ViewBuilder var controls: (@escaping () -> Void) -> Controls
+    @ViewBuilder var windowBoard: (@escaping () -> Void) -> WindowBoard
+    @ViewBuilder var resume: (@escaping () -> Void, @escaping () -> Void) -> Resume
     @Environment(FreeBoardSpace.self) private var space
     @Environment(\.openImmersiveSpace) private var open
     @Environment(\.dismissImmersiveSpace) private var dismiss
@@ -145,6 +146,9 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
     @Environment(\.yashiCovered) private var covered
     @Environment(\.scenePhase) private var phase
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
+    // Read the user's starting preference once per match. Switching this
+    // presentation never writes another window's preference or game state.
+    @State private var display = BoardDisplay.initial()
     @State private var id = UUID()
     @State private var attempted = false
     @State private var hint = true
@@ -162,13 +166,31 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
     // for that transition without cancelling our own in-flight open. A real
     // denial or Crown dismissal still requires an explicit retry.
     private var shouldPresent: Bool {
-        !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+        display == .free && !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+    }
+
+    private func showWindow() {
+        guard !space.busy else { return }
+        display = .window
+        space.leave(id) { await dismiss() }
+    }
+
+    private func showFreeBoard() {
+        guard !space.busy, space.owner == nil else { return }
+        // A late disappearance of the previous space must not close a new one.
+        controlsOrigin = Entity()
+        id = UUID()
+        hint = false
+        attempted = false
+        display = .free
     }
 
     var body: some View {
         Group {
-            if space.owner == id || (!attempted && space.owner == nil) {
-                controls()
+            if display == .window {
+                windowBoard(showFreeBoard)
+            } else if space.owner == id || (!attempted && space.owner == nil) {
+                controls(showWindow)
                     .background {
                         // An empty reference entity provides the live window
                         // centre in metres, without a new input surface.
@@ -208,14 +230,7 @@ struct FreeBoardHost<Controls: View, Resume: View>: View {
             } else {
                 // Dismissing the space leaves the window in charge of the
                 // same match. Only a deliberate action re-enters immersion.
-                resume {
-                    guard !space.busy, space.owner == nil else { return }
-                    // The previous RealityView may still own its anchor while
-                    // the system tears it down. Give the new scene its own.
-                    controlsOrigin = Entity()
-                    id = UUID()
-                    attempted = false
-                }
+                resume(showFreeBoard, showWindow)
             }
         }
         .task(id: shouldPresent) {

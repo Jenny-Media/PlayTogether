@@ -94,6 +94,7 @@ struct YashiCapture: View {
                 .sheet(item: $history) { $0.replay }
             }
         }
+        .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
             if watching || frame == "lineup" {
@@ -103,6 +104,10 @@ struct YashiCapture: View {
                 } catch { print("Yashi scene failed", error) }
             }
         }
+    }
+
+    private var compactBoard: Bool {
+        !closed && frame != "home" && ProcessInfo.processInfo.arguments.contains("--compact")
     }
 
     private func waitFor(_ ready: () -> Bool) async throws {

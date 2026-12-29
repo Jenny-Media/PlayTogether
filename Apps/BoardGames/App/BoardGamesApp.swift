@@ -29,7 +29,7 @@ struct BoardGamesApp: App {
             }
             #if os(visionOS)
             .environment(freeBoard)
-            .frame(minWidth: 960, minHeight: 660)
+            .modifier(BoardWindowSizing())
             #else
             .modifier(PracticeHeatMonitor())
             #endif

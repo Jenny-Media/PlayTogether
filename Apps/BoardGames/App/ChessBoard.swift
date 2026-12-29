@@ -67,6 +67,7 @@ struct ChessBoard: View {
     #if os(visionOS)
     @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.yashiAngled) private var angled
+    @Environment(\.windowBoard) private var windowBoard
     #endif
     @GestureState private var contact: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -98,7 +99,9 @@ struct ChessBoard: View {
                 ZStack {
                     #if os(visionOS)
                     if layer != .lens {
-                        YashiRelief(pieces: YashiPositions.chess(game, grid: grid, selected: origin,
+                        // The upright window shows the Blender profiles directly
+                        // against the squares. Keep medallions for other overhead views.
+                        YashiRelief(pieces: windowBoard ? [] : YashiPositions.chess(game, grid: grid, selected: origin,
                                                                   preview: projection, angled: angled, tabletop: freeBoardOverlay),
                                     margin: grid.step * 0.32)
                     }
@@ -175,8 +178,8 @@ struct ChessBoard: View {
         // the phone. At an angle the full sculptures are distinguishable.
         if !angled, !useFlatPreview, let piece = (projection ?? game).piece(at: point) {
             ChessToken(piece: piece)
-                .frame(width: grid.step * 0.83, height: grid.step * 0.83)
-                .offset(z: grid.step * (cell.selected ? 0.34 : 0.23))
+                .frame(width: grid.step * (windowBoard ? 0.98 : 0.83), height: grid.step * (windowBoard ? 0.98 : 0.83))
+                .offset(z: grid.step * (windowBoard ? (cell.selected ? 0.12 : 0.01) : (cell.selected ? 0.34 : 0.23)))
                 .opacity(changed ? 0.65 : 1)
                 .position(x: area.midX, y: area.midY)
                 .accessibilityHidden(true)

@@ -1,0 +1,180 @@
+import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var windowBoard = false
+}
+
+/// The starting display is a device preference, never part of room rules.
+enum BoardDisplay: String, CaseIterable {
+    case free, window
+
+    @MainActor static let key: String = {
+        #if DEBUG && targetEnvironment(simulator)
+        if BoardAccess.isolatedHostFixture, let run = ProcessInfo.processInfo.environment["BOARD_HOST_TEST"] {
+            return "board.display.test." + run
+        }
+        #endif
+        return "board.display"
+    }()
+
+    @MainActor static func initial(in defaults: UserDefaults = .standard) -> Self {
+        defaults.string(forKey: key).flatMap(Self.init(rawValue:)) ?? .free
+    }
+
+    var label: Text {
+        switch self {
+        case .free: Text("自由棋盘", tableName: "Yashi")
+        case .window: Text("窗口棋盘", tableName: "Yashi")
+        }
+    }
+
+    var symbol: String {
+        self == .free ? "move.3d" : "macwindow"
+    }
+}
+
+struct BoardDisplayPicker: View {
+    @AppStorage(BoardDisplay.key) private var display = BoardDisplay.free
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("默认棋盘", tableName: "Yashi")
+            Picker(selection: $display) {
+                ForEach(BoardDisplay.allCases, id: \.self) { mode in
+                    mode.label.tag(mode)
+                }
+            } label: { Text("默认棋盘", tableName: "Yashi") }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("board-display")
+            Text("使用窗口棋盘时，可以同时查看其他 App。", tableName: "Yashi")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct BoardDisplayButton: View {
+    let destination: BoardDisplay
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ViewThatFits(in: .horizontal) {
+                Label { destination.label } icon: { Image(systemName: destination.symbol) }
+                    .fixedSize()
+                Image(systemName: destination.symbol)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Color.jade)
+        .font(.headline)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel(destination.label)
+        .accessibilityIdentifier(destination == .free ? "switch-to-free" : "switch-to-window")
+        .help(destination.label)
+    }
+}
+
+// The shelf, lobby and free-board controls need the original minimum width.
+// Let only this window shrink when its board is the sole pane.
+private struct CompactBoardKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+struct BoardWindowSizing: ViewModifier {
+    @State private var compact = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: compact ? 720 : 960, minHeight: 660)
+            .onPreferenceChange(CompactBoardKey.self) { compact = $0 }
+    }
+}
+
+/// Keep one upright playing surface between two stable rails. The board owns
+/// its full proposal so gaze targets, hit testing and drag coordinates agree.
+struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: View {
+    let inputs: FreeBoardInputs
+    let compact: Bool
+    let backTitle: LocalizedStringKey
+    let back: () -> Void
+    let open: () -> Void
+    @ViewBuilder let board: () -> Board
+    @ViewBuilder let status: () -> Status
+    @ViewBuilder let accessory: () -> Accessory
+    @ViewBuilder let tools: () -> Tools
+    @Environment(FreeBoardSpace.self) private var space
+    @Environment(\.yashiCovered) private var covered
+    @Environment(\.scenePhase) private var phase
+
+    private var watching: Bool { inputs.cursor != nil }
+
+    var body: some View {
+        GeometryReader { bounds in
+            let aspect = inputs.focus == .board ? inputs.position.boardAspect : 1
+            let height = max(0, bounds.size.height - 184)
+            let width = min(bounds.size.width, max(720, height * aspect + 40))
+            let boardWidth = max(0, min(width - 40, height * aspect))
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    Button(action: back) {
+                        Label(backTitle, systemImage: "chevron.left")
+                            .labelStyle(.iconOnly)
+                    }
+                    .accessibilityIdentifier(watching ? "watch-back" : "match-leave")
+                    if width >= 700 {
+                        Text(verbatim: "棋")
+                            .font(.system(size: 30, weight: .medium, design: .serif))
+                            .frame(width: 50, height: 50)
+                            .background(.linearGradient(colors: [.red, Color(red: 0.48, green: 0.09, blue: 0.05)],
+                                                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        in: .rect(cornerRadius: 14))
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(inputs.position.title.name).font(.title2.bold())
+                        HStack(spacing: 7) {
+                            status()
+                            if !watching {
+                                Text(verbatim: "·").accessibilityHidden(true)
+                                Text("第 \(inputs.position.moveCount) 手")
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.callout)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    accessory()
+                    BoardDisplayButton(destination: .free, action: open)
+                        .disabled(space.busy || space.owner != nil)
+                }
+                .frame(height: 88)
+                .padding(.horizontal, 4)
+                board()
+                    .environment(\.windowBoard, true)
+                    .frame(width: boardWidth, height: boardWidth / aspect)
+                    .frame(height: height)
+                    .disabled(covered || phase != .active)
+                    .allowsHitTesting(!covered && phase == .active)
+                    .accessibilityHidden(covered || phase != .active)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("window-" + inputs.position.title.rawValue)
+                HStack(spacing: 8) { tools() }
+                    .frame(height: 96)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("yashi-controls")
+            }
+            .font(.title3)
+            .lineLimit(1).minimumScaleFactor(0.76)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(.white, .white.opacity(0.87))
+            .tint(.white.opacity(0.15))
+            .padding(.horizontal, 20)
+            .frame(width: width)
+            .background(.black.opacity(0.16), in: .rect(cornerRadius: 46))
+            .glassBackgroundEffect(in: .rect(cornerRadius: 46))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .preference(key: CompactBoardKey.self, value: compact)
+    }
+}
