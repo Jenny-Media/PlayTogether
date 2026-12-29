@@ -105,7 +105,9 @@ struct HomeGameSetup: View {
     #if os(visionOS)
     private func caseOptions(_ entry: HomePractice?) -> some View {
         let proposal = rules
-        return VStack(spacing: 10) {
+        let largeText = textSize > .xLarge
+        let spacing: CGFloat = largeText ? 6 : 10
+        return VStack(spacing: spacing) {
             HStack {
                 Text(title.name).font(.system(.title, design: .serif, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.72)
@@ -118,20 +120,22 @@ struct HomeGameSetup: View {
             }
             .tint(.white.opacity(0.17))
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: spacing) {
                     switch title {
                     case .go: YashiSizeOptions(goSize: $goSize)
                     case .star: YashiPlayerOptions(players: $players)
-                    case .junqi: gameOptions
+                    case .junqi where !largeText: gameOptions
                     default: EmptyView()
                     }
-                    if textSize > .xLarge {
+                    if largeText {
                         YashiDifficultySheet(title: title, presented: $showingDifficulty).id(title)
                     } else {
                         Text("陪练难度").font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity, alignment: .leading)
                         YashiDifficultyOptions(title: title).id(title)
                     }
+                    // Leave the wrapping variant instructions below both controls.
+                    if title == .junqi && largeText { gameOptions }
                     if let entry, let moves = entry.moves {
                         let saved: LocalizedStringKey = textSize.isAccessibilitySize && entry.rules == proposal
                             ? "第 \(moves) 手" : "已有存档 · \(Text(entry.rules.summary)) · 第 \(moves) 手"
@@ -140,7 +144,10 @@ struct HomeGameSetup: View {
                     } else if entry != nil {
                         Text("无法读取陪练存档").font(.subheadline)
                     }
-                    if !textSize.isAccessibilitySize || entry?.game == nil {
+                    // Start always exposes the hint to VoiceOver. Avoid a cropped
+                    // second explanation when large game controls fill the panel.
+                    let hasOptions = title == .go || title == .star || title == .junqi
+                    if !textSize.isAccessibilitySize || (entry == nil && (!hasOptions || players > 2)) {
                         Text(hint(entry)).font(.footnote).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -172,7 +179,7 @@ struct HomeGameSetup: View {
                     }
                 } label: {
                     Group {
-                        if entry?.game != nil, title != .star {
+                        if entry?.game != nil {
                             Text("新棋局", tableName: "Yashi")
                         } else {
                             Text(startLabel(entry))
@@ -181,6 +188,7 @@ struct HomeGameSetup: View {
                     .frame(maxWidth: .infinity, minHeight: 28)
                 }
                 .accessibilityIdentifier("setup-start")
+                .accessibilityValue(title == .star && entry?.game != nil ? Text("\(players) 人") : Text(""))
                 .accessibilityHint(Text(hint(entry)))
                 if entry?.game != nil {
                     newGame.buttonStyle(.bordered).tint(.white.opacity(0.2))
@@ -193,7 +201,8 @@ struct HomeGameSetup: View {
             .tint(Color(red: 0.12, green: 0.39, blue: 0.26))
             .layoutPriority(1)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, largeText ? 8 : 16)
         .frame(maxHeight: 354)
         .background(.black.opacity(0.46), in: .rect(cornerRadius: 36))
         .glassBackgroundEffect(in: .rect(cornerRadius: 36))

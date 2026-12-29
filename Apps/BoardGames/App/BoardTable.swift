@@ -1062,8 +1062,17 @@ private extension BoardTable {
 
     @ViewBuilder var windowTurn: some View {
         if title == .junqi || title == .star {
-            spatialPlayer
-            Text("走棋").fixedSize()
+            if let activeSeat {
+                let local = mode.isLocalPlayer(activeSeat, in: nearby.snapshot)
+                if local && canPlay {
+                    StarSeatBadge(seat: activeSeat)
+                    Text("轮到你了")
+                        .accessibilityIdentifier(title.rawValue + "-turn")
+                } else {
+                    spatialPlayer
+                    if !local { Text("走棋").fixedSize() }
+                }
+            }
         } else if online && !canPlay { Text("等待对方落子") }
         else if case .go(let game) = position, scoringGo {
             Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")

@@ -376,19 +376,19 @@ private struct YashiChoices<Value: Hashable>: View {
     let label: LocalizedStringKey
     let values: [Value]
     @Binding var selection: Value
+    var abbreviated: ((Value) -> Text)? = nil
     let name: (Value) -> Text
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let row = textSize > .xLarge ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 5))
-        row {
+        HStack(spacing: 5) {
             ForEach(values, id: \.self) { value in
                 let active = value == selection
                 Button {
                     selection = value
                 } label: {
-                    name(value)
+                    (abbreviated ?? name)(value)
                         .font(.subheadline.weight(active ? .bold : .medium))
+                        .lineLimit(1).minimumScaleFactor(0.68)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(.white.opacity(active ? 0.2 : 0), in: Capsule())
@@ -397,6 +397,7 @@ private struct YashiChoices<Value: Hashable>: View {
                         .hoverEffect()
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(name(value))
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
@@ -418,10 +419,19 @@ struct YashiSizeOptions: View {
 
 struct YashiPlayerOptions: View {
     @Binding var players: Int
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        YashiChoices(label: "对弈人数", values: Array(StarGame.supportedSeatCounts), selection: $players) { Text("\($0) 人") }
+        HStack {
+            if textSize > .xLarge {
+                Image(systemName: "person.2").accessibilityHidden(true)
+            }
+            YashiChoices(label: "对弈人数", values: Array(StarGame.supportedSeatCounts), selection: $players,
+                         abbreviated: textSize > .xLarge ? { Text(verbatim: String($0)) } : nil) {
+                Text("\($0) 人")
+            }
             .accessibilityIdentifier("player-count")
+        }
     }
 }
 
@@ -442,12 +452,15 @@ struct YashiDifficultySheet: View {
     var body: some View {
         Button { presented = true } label: {
             HStack {
-                Text("陪练难度")
+                Text("难度", tableName: "Yashi")
                 Spacer()
                 Text(difficulty.homeName).bold()
-                Image(systemName: "chevron.forward")
+                Image(systemName: "chevron.forward").imageScale(.small)
             }
+            .lineLimit(1).minimumScaleFactor(0.68)
         }
+        .buttonStyle(.borderedProminent)
+        .tint(Color(red: 0.12, green: 0.39, blue: 0.26))
         .accessibilityIdentifier(title.rawValue + "-difficulty")
         .sheet(isPresented: $presented) {
             NavigationStack {

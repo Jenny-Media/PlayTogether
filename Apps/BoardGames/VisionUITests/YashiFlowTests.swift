@@ -10,8 +10,8 @@ import XCTest
 
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
                         denySpace: Bool = false, canDismiss: Bool = false,
-                        confirm: Bool = false, savedXiangqi: Bool = false,
-                        window: Bool = false) -> XCUIApplication {
+                        confirm: Bool = false, savedGame: String? = nil,
+                        window: Bool = false, arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
@@ -19,9 +19,9 @@ import XCTest
         let run = UUID().uuidString
         app.launchEnvironment["BOARD_HOST_TEST"] = run
         if window { app.launchArguments += ["-board.display.test." + run, "window"] }
-        if savedXiangqi {
+        if let savedGame {
             app.launchArguments.append("--sample-save")
-            app.launchEnvironment["YASHI_CASE"] = "xiangqi"
+            app.launchEnvironment["YASHI_CASE"] = savedGame
         }
         if confirm {
             let key = UUID().uuidString
@@ -33,6 +33,7 @@ import XCTest
         if canDismiss { app.launchArguments.append("--test-dismiss-space") }
         if compact { app.launchArguments.append("--compact") }
         if largestText { app.launchArguments.append("--largest-text") }
+        app.launchArguments += arguments
         app.launch()
         return app
     }
@@ -113,7 +114,7 @@ import XCTest
 
     func testLargeDifficultySheetClearsTheGameRail() {
         for compact in [true, false] {
-            let app = launch("home", compact: compact, largestText: true, savedXiangqi: true)
+            let app = launch("home", compact: compact, largestText: true, savedGame: "xiangqi")
             tap("board-practice", in: app)
             tap("xiangqi-difficulty", in: app)
             let last = app.buttons["difficulty-ultimate"]
@@ -135,6 +136,47 @@ import XCTest
             XCTAssertTrue(app.buttons["setup-resume"].wait(for: \.isHittable, toEqual: true, timeout: 5))
             XCTAssertTrue(app.buttons["setup-start"].wait(for: \.isHittable, toEqual: true, timeout: 5))
             app.terminate()
+        }
+    }
+
+    func testWindowShowsLocalizedPracticeTurn() {
+        for game in ["star", "junqi"] {
+            let app = launch(game, window: true, arguments: ["--practice-view", "-game.language.fixture", "es"])
+            let turn = app.staticTexts[game + "-turn"]
+            XCTAssertTrue(turn.waitForExistence(timeout: 10), game)
+            XCTAssertEqual(turn.label, "Te toca")
+            app.terminate()
+        }
+    }
+
+    func testLargePracticeOptionsFitBeforeScrolling() {
+        let app = launch("home", compact: true, largestText: true, savedGame: "star",
+                         arguments: ["--show-setup", "-game.language.fixture", "es", "-board.nickname", "Alex"])
+        let profile = app.buttons["board-nickname"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertEqual(profile.value as? String, "Alex")
+        let start = app.buttons["setup-start"]
+        XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertEqual(start.label, "Nueva partida")
+        XCTAssertEqual(start.value as? String, "2 jugadores")
+        XCTAssertTrue(app.buttons["setup-resume"].isHittable)
+
+        // Tapping can auto-scroll a clipped choice. Check both rows first.
+        for (title, choices) in [("star", ["2 jugadores", "3 jugadores", "4 jugadores", "6 jugadores"]),
+                                 ("go", ["9×9", "13×13", "19×19"])] {
+            if title == "go" { tap("choose-go", in: app) }
+            let difficulty = app.buttons[title + "-difficulty"]
+            XCTAssertTrue(difficulty.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            XCTAssertTrue(difficulty.label.contains("Dificultad"))
+            XCTAssertLessThanOrEqual(difficulty.frame.maxY, start.frame.minY)
+            for label in choices {
+                let option = app.buttons[label]
+                XCTAssertTrue(option.isHittable, label)
+                XCTAssertLessThanOrEqual(option.frame.maxY, difficulty.frame.minY, label)
+            }
+            tap(choices.last!, in: app)
+            XCTAssertTrue(app.buttons[choices.last!].isSelected)
+            if title == "star" { XCTAssertEqual(start.value as? String, "6 jugadores") }
         }
     }
 
