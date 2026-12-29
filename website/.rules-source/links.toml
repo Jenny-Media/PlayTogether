@@ -1,0 +1,72 @@
+# One next step for the task in the preceding paragraph. See README for exceptions.
+[suits]
+profiles = ["sichuan-blood-battle", "sichuan-blood-flow", "changsha"]
+path = "guides/mahjong-tiles/#dictionary"
+en = "Tell characters, dots and bamboo apart"
+zh-Hans = "看图分清万、筒、条"
+zh-Hant = "看圖分辨萬、筒、條"
+es = "Distingue caracteres, círculos y bambú (en inglés)"
+
+[bonuses]
+profiles = ["singapore", "xiamen", "hong-kong-16", "filipino-manila"]
+path = "guides/mahjong-tiles/#dictionary"
+en = "Recognize the four flowers and four seasons"
+zh-Hans = "认一认梅兰竹菊和春夏秋冬"
+zh-Hant = "看圖認識梅蘭竹菊和春夏秋冬"
+es = "Identifica las cuatro flores y las cuatro estaciones (en inglés)"
+
+[dragons]
+profiles = ["shanghai-knocking", "hangzhou", "wuhan"]
+path = "guides/mahjong-tiles/#dictionary"
+en = "Identify the red, green and white dragons"
+zh-Hans = "看图认牌：红中、发财和白板"
+zh-Hant = "看圖認牌：紅中、青發和白板"
+es = "Identifica los dragones rojo, verde y blanco (en inglés)"
+
+[faces]
+profiles = ["nanchang", "vietnamese-classical"]
+path = "guides/mahjong-tiles/#dictionary"
+en = "Look up the numbered suits, winds and dragons"
+zh-Hans = "查图鉴，认识万、筒、条和字牌"
+zh-Hant = "查圖鑑，認識萬、筒、條和字牌"
+es = "Consulta los palos numerados, los vientos y los dragones (en inglés)"
+
+[middle]
+profiles = ["tianjin", "harbin"]
+path = "guides/mahjong-tiles/#practice"
+en = "Practice finding the missing middle tile in a sequence"
+zh-Hans = "练一练，顺子中间缺哪张牌？"
+zh-Hant = "練習找出順子中間缺的那張牌"
+es = "Practica cómo encontrar la ficha central de una secuencia (en inglés)"
+
+[groups]
+profiles = ["british-classical", "dutch-nts", "mcr", "zung-jung"]
+path = "guides/mahjong-tiles/#practice"
+en = "Practice completing a set or a pair"
+zh-Hans = "练一练，哪张牌能凑成一组或一对？"
+zh-Hant = "練習看看，哪張牌能湊成一組或一對？"
+es = "Practica cómo completar un grupo o una pareja (en inglés)"
+
+[three]
+profiles = ["riichi", "sanma"]
+path = "guides/how-to-play-mahjong-with-three-players/#choose"
+en = "Compare the tiles for Japanese Sanma and Malaysian three-player mahjong"
+zh-Hans = "对比日式三麻和马来西亚三人麻将的用牌"
+zh-Hant = "日式三麻和馬來西亞三人麻將各用哪些牌？"
+es = "Compara las fichas del sanma japonés y del mahjong malasio para tres (en inglés)"
+
+[hong_kong]
+profiles = ["hong-kong"]
+path = "tools/mahjong-game-night-planner/#hong-kong-three"
+en = "Only three of you? Set up Hong Kong Mahjong with one computer player"
+zh-Hans = "只有三个人？加一位电脑玩家，凑齐四人打港式麻将"
+zh-Hant = "得三個人？加個電腦玩家湊夠四個打香港麻雀"
+es = "¿Son tres? Preparen una mesa de Hong Kong con un jugador virtual (en inglés)"
+
+[nearby]
+profiles = ["australian-western", "ningbo", "guangdong-push-down"]
+path = "guides/play-mahjong-nearby-without-internet/#separate-devices"
+en = "Join the same table on separate iPhones or iPads"
+zh-Hans = "各用自己的 iPhone 或 iPad，怎么加入同一桌？"
+zh-Hant = "各自用 iPhone 或 iPad，怎麼加入同一桌？"
+es = "Únanse a la misma mesa desde distintos iPhone o iPad (en inglés)"

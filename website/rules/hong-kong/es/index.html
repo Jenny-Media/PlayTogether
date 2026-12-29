@@ -6,7 +6,7 @@
   <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mahjong clásico de Hong Kong | Reglas del mahjong</title>
-  <meta name="description" content="En esta modalidad cantonesa de 13 fichas, para ganar también hay que alcanzar un mínimo de faan.">
+  <meta name="description" content="¿Cómo se llega a tres faan en el mahjong de Hong Kong? Prueba una mano de 13 fichas y compara cuánto paga cada persona si ganas con un descarte o al robar.">
   <meta name="theme-color" content="#101d17">
   <link rel="canonical" href="https://mj.jenny.media/rules/hong-kong/es/">
   <link rel="alternate" hreflang="zh-Hans" href="https://mj.jenny.media/rules/hong-kong/">
@@ -16,6 +16,8 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/hong-kong/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/hong-kong.css">
+  <script defer src="/hong-kong.js"></script>
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -52,14 +54,14 @@
     <div class="article-header">
       <a class="rules-back" href="/rules/es/"><span aria-hidden="true">←</span> Reglas del mahjong</a>
       <h1>Mahjong clásico de Hong Kong</h1>
-      <p>En esta modalidad cantonesa de 13 fichas, para ganar también hay que alcanzar un mínimo de faan.</p>
+      <p>¿Cómo se llega a tres faan en el mahjong de Hong Kong? Prueba una mano de 13 fichas y compara cuánto paga cada persona si ganas con un descarte o al robar.</p>
       <p>Puedes jugar a esta modalidad en Mahjong en compañía 1.6. La guía recoge la edición indicada abajo. Consulta los detalles para ver las reglas de la app. <a class="rule-reference" href="#sources">Edición de referencia</a> · Hong Kong Mahjong Association (HKMA) · Classical Mahjong · Chinese rulebook</p>
     </div>
     <nav class="rules-outline" aria-label="En esta página">
       <a href="#basics">Cómo se juega</a>
       <a href="#scoring">Cómo ganar y puntuar</a>
       <a href="#comparison">Qué acordar antes de jugar</a>
-      <a href="#examples">Ejemplos</a>
+      <a href="#examples">¿Puedes ganar con esta mano?</a>
       <a href="#walkthrough">Juega una mano completa</a>
       <a href="#sources">Referencias</a>
     </nav>
@@ -67,20 +69,89 @@
       <section id="basics">
         <h2>Cómo se juega</h2>
         <p>Juegan cuatro personas con 13 fichas. Quien reparte recibe una más y descarta primero. La mano habitual se hace con cuatro grupos y una pareja. Solo puedes reclamar una ficha de quien juega antes que tú para formar una escalera. Para un trío o un cuarteto sirve el descarte de cualquier rival.</p>
+        <p><a class="text-link" hreflang="en" href="https://jenny.media/en/apps/tools/mahjong-game-night-planner/#hong-kong-three">¿Son tres? Preparen una mesa de Hong Kong con un jugador virtual (en inglés) <span aria-hidden="true">↗</span></a></p>
       </section>
       <section id="scoring">
         <h2>Cómo ganar y puntuar</h2>
-        <p>El reglamento de la HKMA exige al menos tres faan para ganar. Suma los faan de las jugadas válidas, como una mano de un solo palo o de puros tríos. Luego consulta la tabla para saber cuánto paga cada persona según cómo hayas ganado.</p>
+        <p>En la modalidad clásica de la HKMA necesitas al menos tres faan. ¿Puedes ganar sin flores? Sí. Con 136 fichas se juega sin flores y no se suma nada por no tenerlas. Una mano de un solo palo con honores o una de puros tríos ya vale tres faan.</p>
+        <a class="text-link" href="#payments">¿Quién paga y cuánto? ↓</a>
       </section>
       <section id="comparison">
         <h2>Qué acordar antes de jugar</h2>
         <p>Esta guía sigue el reglamento clásico en chino de la HKMA. Si juegan con 144 fichas, usen sus bonificaciones por flores. Acuerden si jugarán con flores, el mínimo y el tope de faan. En un torneo, comprueben qué edición indica la organización.</p>
       </section>
       <section id="examples">
-        <h2>Ejemplos</h2>
-        <div class="rules-example">
-          <h3>Falta un faan</h3>
-          <p>Si la mesa exige tres faan, una mano de cuatro grupos y una pareja que suma dos todavía no vale. Para llegar al mínimo, puedes formar un trío de dragones rojos y buscar otra pareja.</p>
+        <h2>¿Puedes ganar con esta mano?</h2>
+        <div id="three-faan">
+          <div class="hk-header">
+            <span>HKMA · 136 fichas · Base 100 · De 3 a 10 faan</span>
+            <button type="button" class="hk-print" hidden>Imprimir guía rápida</button>
+          </div>
+          <div class="hk-hand">
+            <h3>Empiezas con dos faan</h3>
+            <p>Eres Sur en la ronda del Este. Ya reclamaste una ficha para formar el 2–3–4 de bambú, así que tu mano está abierta. Tienes tres fichas de Este, tres de Sur, dos cincos de círculos y dos dragones rojos.</p>
+            <div class="hk-rack" aria-hidden="true">
+              <div><span class="hk-set"><span class="hk-tile"><svg viewBox="0 0 26 32"><path transform="translate(13 9)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(13 23)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/></svg></span><span class="hk-tile"><svg viewBox="0 0 26 32"><path transform="translate(13 9)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(7 23)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(19 23)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/></svg></span><span class="hk-tile"><svg viewBox="0 0 26 32"><path transform="translate(7 9)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(19 9)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(7 23)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/><path transform="translate(19 23)" stroke="#075341" stroke-width="2.5" d="M0-6V6M-3-5H3M-3 0H3M-3 5H3"/></svg></span></span><span class="hk-set"><span class="hk-tile">東</span><span class="hk-tile">東</span><span class="hk-tile">東</span></span><span class="hk-set"><span class="hk-tile">南</span><span class="hk-tile">南</span><span class="hk-tile">南</span></span></div>
+              <div><span class="hk-set"><span class="hk-tile"><svg viewBox="0 0 26 32"><circle cx="6" cy="7" r="3.3" stroke="#075341" stroke-width="2" fill="none"/><circle cx="20" cy="7" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="13" cy="16" r="3.3" stroke="#b22e27" stroke-width="2" fill="none"/><circle cx="6" cy="25" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="20" cy="25" r="3.3" stroke="#075341" stroke-width="2" fill="none"/></svg></span><span class="hk-tile"><svg viewBox="0 0 26 32"><circle cx="6" cy="7" r="3.3" stroke="#075341" stroke-width="2" fill="none"/><circle cx="20" cy="7" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="13" cy="16" r="3.3" stroke="#b22e27" stroke-width="2" fill="none"/><circle cx="6" cy="25" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="20" cy="25" r="3.3" stroke="#075341" stroke-width="2" fill="none"/></svg></span><span class="hk-final" data-face="dots"><span class="hk-tile"><svg viewBox="0 0 26 32"><circle cx="6" cy="7" r="3.3" stroke="#075341" stroke-width="2" fill="none"/><circle cx="20" cy="7" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="13" cy="16" r="3.3" stroke="#b22e27" stroke-width="2" fill="none"/><circle cx="6" cy="25" r="3.3" stroke="#19446d" stroke-width="2" fill="none"/><circle cx="20" cy="25" r="3.3" stroke="#075341" stroke-width="2" fill="none"/></svg></span></span></span><span class="hk-set"><span class="hk-tile">中</span><span class="hk-tile">中</span><span class="hk-final" data-face="red"><span class="hk-tile">中</span></span></span></div>
+            </div>
+            <p>El trío de Este vale 1 por la ronda y el de Sur vale 1 por tu asiento. Te falta un faan.</p>
+            <div class="hk-controls" hidden>
+              <fieldset>
+              <legend>Elige la última ficha</legend>
+              <div>
+                <label><input type="radio" name="tile" value="dots" checked><span>5 de círculos</span></label>
+                <label><input type="radio" name="tile" value="red"><span>Dragón rojo</span></label>
+              </div>
+            </fieldset>
+              <fieldset>
+              <legend>¿Cómo la consigues?</legend>
+              <div>
+                <label><input type="radio" name="method" value="discard" checked><span>Norte descarta</span></label>
+                <label><input type="radio" name="method" value="draw"><span>La robas tú</span></label>
+              </div>
+            </fieldset>
+            </div>
+            <div class="hk-results" role="status" aria-atomic="true">
+            <div class="hk-case" data-case="dots-discard">
+              <div class="hk-scenario">5 de círculos · Norte descarta</div>
+              <strong>2 faan · Falta un faan</strong>
+              <p>El 5 completa los cuatro grupos y la pareja, pero la pareja de dragones no suma. No puedes declarar la victoria. Nadie paga.</p>
+            </div>
+            <div class="hk-case" data-case="dots-draw">
+              <div class="hk-scenario">5 de círculos · La robas tú</div>
+              <strong>3 faan · Recibes 48</strong>
+              <p>Robar la ficha del muro suma 1. Los otros tres jugadores pagan 16 cada uno.</p>
+            </div>
+            <div class="hk-case" data-case="red-discard">
+              <div class="hk-scenario">Dragón rojo · Norte descarta</div>
+              <strong>3 faan · Recibes 32</strong>
+              <p>El tercer dragón rojo forma un trío que suma 1. Solo paga Norte.</p>
+            </div>
+            <div class="hk-case" data-case="red-draw">
+              <div class="hk-scenario">Dragón rojo · La robas tú</div>
+              <strong>4 faan · Recibes 96</strong>
+              <p>Suma 1 por el trío de dragones y 1 por robar del muro. Los otros tres jugadores pagan 32 cada uno.</p>
+            </div>
+            </div>
+          </div>
+          <div id="payments">
+            <h3 id="hk-payment-title">¿Quién paga y cuánto?</h3>
+            <p>Suma 1 faan por cada trío o cuarteto de dragones, del viento de tu asiento o del viento de la ronda. Una mano de puros tríos vale 3. Un solo palo vale 3 con honores y 7 sin ellos. Si ganas al robar del muro, suma 1 antes de consultar la tabla.</p>
+            <table aria-labelledby="hk-payment-title">
+              <thead><tr><th scope="col">Faan finales</th><th scope="col">Paga quien descartó</th><th scope="col">Del muro, paga cada rival</th><th scope="col">Del muro, recibes en total</th></tr></thead>
+              <tbody>
+              <tr><th scope="row">3</th><td>32</td><td>16</td><td>48</td></tr>
+              <tr><th scope="row">4</th><td>64</td><td>32</td><td>96</td></tr>
+              <tr><th scope="row">5</th><td>96</td><td>48</td><td>144</td></tr>
+              <tr><th scope="row">6</th><td>128</td><td>64</td><td>192</td></tr>
+              <tr><th scope="row">7</th><td>192</td><td>96</td><td>288</td></tr>
+              <tr><th scope="row">8</th><td>256</td><td>128</td><td>384</td></tr>
+              <tr><th scope="row">9</th><td>384</td><td>192</td><td>576</td></tr>
+              <tr><th scope="row">10</th><td>512</td><td>256</td><td>768</td></tr>
+              </tbody>
+            </table>
+            <p>La tabla cubre victorias normales. Si robas un kong o se aplica una regla de responsabilidad, puede cambiar quién paga. Acuerden las reglas antes de jugar.</p>
+          </div>
         </div>
       </section>
       <section id="walkthrough">
