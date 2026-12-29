@@ -23,8 +23,8 @@ two-player Chinese Checkers clears 75%, and it exceeds 85%.
 | Chinese Checkers · 3 | 75.8 → 76.0 | 69.8 → 71.0 | 70.6 → 72.1 | 90.4 → **68.3** |
 | Chinese Checkers · 4 | 67.1 → **68.3** | 59.8 → 68.3 | 67.9 → 70.2 | 80.8 → **58.5** |
 | Chinese Checkers · 6 | 60.0 → **60.6** | 58.8 → 68.3 | 67.9 → **62.1** | 77.7 → **63.5** |
-| Junqi Hidden | 64.0 → 74.6 | 60.1 → **64.3** | 65.1 → 68.9 | 88.2 → **65.4** |
-| Junqi Open | 60.5 → 70.4 | 63.0 → **63.3** | 60.9 → 73.4 | 86.4 → 74.5 |
+| Junqi Hidden | 64.0 → 74.6 | 60.1 → **64.1** | 65.1 → 68.9 | 88.2 → **65.4** |
+| Junqi Open | 60.5 → 70.3 | 63.0 → **61.8** | 60.9 → 73.4 | 86.4 → 74.5 |
 | Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.6 | 73.0 → **58.2** | 85.5 → **68.9** |
 | Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.6 | 71.7 → **58.2** | 84.8 → 70.3 |
 | Junqi Flip | 61.9 → **65.8** | 61.5 → 67.2 | 63.9 → **57.2** | 64.6 → **64.6** |
@@ -50,7 +50,7 @@ player from changes in the opponents on either side of it.
 | Chinese Checkers · 4 | 60.0 [55.0, 64.8] | 68.1 [63.5, 72.9] | 68.5 [62.5, 74.4] |
 | Chinese Checkers · 6 | 50.2 [46.7, 53.8] | 65.2 [60.2, 70.2] | 56.2 [51.0, 61.7] |
 | Junqi Hidden | 66.2 [63.0, 69.4] | 61.1 [57.0, 65.4] | 71.4 [67.9, 74.8] |
-| Junqi Open | 57.8 [54.3, 61.3] | 69.6 [66.0, 73.2] | 80.9 [77.5, 84.0] |
+| Junqi Open | 59.8 [56.4, 63.1] | 69.6 [66.0, 73.2] | 80.9 [77.5, 84.0] |
 | Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 62.7 [59.8, 65.6] |
 | Junqi Team Open | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 63.3 [60.5, 66.0] |
 | Junqi Flip | 53.3 [51.4, 55.5] | 56.4 [53.7, 59.4] | 50.0 [50.0, 50.0] |
@@ -121,8 +121,12 @@ Two Hidden endgames exposed another problem. Defending the flag could
 leave the last mobile piece open to capture. Medium and Hard now share
 a check for immediate defeat across all publicly possible battle results.
 It accounts for remaining rank counts, the board after the move and
-the turn limit. The [tactical suite](Junqi/README.md#hidden-positions)
-checks the two cases from both sides across 424 related layouts and levels.
+the turn limit. A third position required checking the whole army at
+once. Two attackers could each be the last engineer. At least one of
+them must be strong enough to take the last platoon. The check now
+asks whether any legal allocation avoids all winning replies together.
+The [tactical suite](Junqi/README.md#hidden-positions) covers these three
+deals from both sides in 1,096 checks including correlated layouts.
 
 Each row below compares 256 pairs before and after adding the shared
 check, using the same deals within a row. These are repeats. The main
@@ -131,7 +135,7 @@ tables above compare the frozen build with the final policies.
 | Offset | Medium vs Easy | Hard vs Medium | Expert vs Hard | Expert vs Hard draws |
 | --- | ---: | ---: | ---: | ---: |
 | 22,140 | 72.9 → 77.1 | 62.9 → 62.5 | 70.0 → 70.0 | 1 → 1 |
-| 33,280 (main) | 67.4 → 74.6 | 64.5 → 64.3 | 69.2 → 68.9 | 3 → 4 |
+| 33,280 (main) | 67.4 → 74.6 | 64.5 → 64.1 | 69.2 → 68.9 | 3 → 4 |
 | 35,840 | 69.4 → 76.7 | 64.3 → 63.9 | 69.6 → 69.6 | 1 → 1 |
 
 Hard vs Medium had no draws on any panel and remains just under 65%.
@@ -149,7 +153,7 @@ acting player's visible position and move at a fixed even period of
 2–62 plies. These tests measure specific failure modes. How often they
 arise in games against humans is unknown.
 
-Open Hard and Expert now discount quiet moves that retrace a route
+Open Medium, Hard and Expert now discount quiet moves that retrace a route
 since the last exchange. A repeated move stays available for defense.
 We checked for long cycles by comparing the full board and move with
 those an even number of turns earlier (2 through 32), requiring more
@@ -162,12 +166,33 @@ than 40 consecutive matches for the same period.
 * At offset 34,400, the previous candidate drew 30 games against Hard.
   The revised Expert won 376 and lost 136. Its score was 73.4% in each
   seat. Ultimate vs Expert draws dropped from 29 to 3. Neither matchup
-  had a long cycle after the change. One Medium vs Easy game still
-  cycled in both candidates. Hard vs Medium remains below the 65% goal.
+  had a long cycle after the change. The remaining Medium vs Easy
+  cycle disappeared. None of the 4,096 games at the two offsets met
+  the long-cycle definition.
 * The tables use the second set of deals for Open. On this set frozen
   Ultimate scored 86.4% against frozen Expert, above the band. It scored
   just inside the band on the original set, accounting for the change
   from 16 to 15 baseline steps in range.
+
+The [Open regressions](Tests/BoardBenchmarkTests/OpenDuelTests.swift)
+cover protected camp entry and two ways to immobilize the opponent.
+Medium now checks threats after moving. On seed 1, repeating 35↔36
+previously drew at ply 240. Medium now wins when the scripted player
+continues with rear moves if the shuttle is blocked. In a separate
+128-game rear-move test, draws fell from 28 to 10. One of the ten still
+ended after more than 100 quiet plies.
+
+Hard checks for terminal replies before discarding quiet moves and
+trades. The safety check agreed with the host rules for 1,400 legal
+moves and 45,040 replies on 60 Open positions. In a diagnostic scan
+of seeds 1–520 with Expert first, five avoidable immediate losses after
+ply six fell to zero. Two of those five were regressions against the
+frozen move at the same position. These samples do not measure frequency
+in human games.
+
+Open Medium improved against frozen Medium from 57.8% to 59.8%. Hard
+held at 69.6% against frozen Hard. Against each other, Hard scored
+61.8% at 34,400 and 57.0% at 22,140, both below the 65% goal.
 
 ### Scripted players from a normal start
 
@@ -184,7 +209,7 @@ The mixed player's share against Medium went from 40.6% to 17.2% in
 Gomoku, 9.4% to 0% in two-player Chinese Checkers and 44.5% to 26.6%
 in Hidden. Neither build conceded a point to the mixed player in races
 with three or more seats. Flip went from 40.6% to 37.5% and Open from
-32.8% to 29.7%. Both team variants went from 40.6% to 42.2%. A learner
+32.8% to 28.1%. Both team variants went from 40.6% to 42.2%. A learner
 on a team also gets a Medium partner. These small samples describe one
 scripted style. Human playtesting is needed to judge whether the new
 default experience feels too demanding.
@@ -270,7 +295,11 @@ build also reproduced all 960 Gomoku replays against Rapfi and supplied
 the additional 512 Medium vs Easy games at 35,840 for the safety comparison.
 The shared check in `db853bf` was tested on all four Hidden matchups
 at all three offsets (6,144 games), plus the Hidden learner and peer
-comparisons. Unaffected rows retain their earlier results.
+comparisons. The final safety checks in `e9e804c` ran on all 6,144
+Hidden and 4,096 Open games. The rerun used the same deals and seats,
+and all 2,560 Ultimate vs Expert replays matched. We reran 1,024
+learner games for these modes and all 43 cross-build rows.
+Unaffected rows retain their earlier results.
 We repeated all 3,968 learner games at 22,140, 96 native Gomoku games
 at 22,140 and 120 Rapfi games at 22,000 on the Open rerun build.
 The learner records and game replays matched the earlier runs.
@@ -309,6 +338,7 @@ python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --p
 | Open rerun | `00e193f4c30d201f0ae6440d07e025e34e59cf83c343b2371b72fed7b2435b3c` |
 | Hidden Hard rerun | `836ec60e8ec741e6edacc9e2833ba070659ed180b14cf9a53791498134eb7bfd` |
 | Hidden shared safety check | `018659aa1291da696b0e409d376681be7a8a864b6932dea9c459786df1b45690` |
+| Hidden and Open reply checks | `b2a557c83e1fb2a91d58f2de12644db10ef3c8c01e3934e3e41378070c2fc8ee` |
 | Rapfi | `9bfc22c4457088687c2194c3829198981f1c2b7a0f73c43ddc4e1d28f20fc912` |
 
 ### Cross-build comparisons
@@ -323,9 +353,12 @@ same-level rows (18,864 games), including the first candidate's rows.
 ```sh
 qa=QA/BoardGames/Benchmark
 out=$(mktemp -d) || exit 1
-bash "$qa/Peers/build.sh" "$out/current" db853bf8efd69800b05ba712e1d392cab02fc449
+bash "$qa/Peers/build.sh" "$out/current" e9e804c5cf42d39393a97749ff723d8e030bac17
 bash "$qa/Peers/build.sh" "$out/trial" acedadc603de14c770ed7b5f0055eb6d5620f029
 python3 -B "$qa/Peers/verify.py" "$out/current/peers" "$out/trial/peers" --jobs 3
 "$out/current/peers" hidden 256 33280 hard
-swift test -c release --package-path "$qa" --filter HiddenHardTests
+swift test -c release --package-path "$qa" --filter 'HiddenHardTests|OpenDuelTests'
+bash "$qa/Junqi/build.sh" "$out/tactics"
+"$out/tactics/junqi"
+"$out/tactics/junqi" --duel-prototype open
 ```
