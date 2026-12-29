@@ -238,3 +238,26 @@ extension ExternalReport {
         return (summary + " native \(build)", score.wins * 100 >= target * games)
     }
 }
+
+// The experiment compares each result with the exact frozen opening and seat.
+// Reuse the external verifier for seed generation, profile checks and replay hashes.
+extension ExternalReport {
+    static func xiangqiControls(_ paths: [String]) throws -> [(ExternalReport, [Pair])] {
+        let runs = try loadRuns(paths, allowLegacy: false)
+        guard let first = runs.first?.0 else { throw Failure("Missing Xiangqi controls") }
+        var offset = first.skip
+        for (report, _) in runs {
+            guard report.game == .xiangqi, report.engine == .fairy,
+                  report.networkSHA256 == ExternalOptions.networkHash(for: .xiangqi),
+                  report.nodes == first.nodes, [1000, 40_000].contains(report.nodes ?? 0),
+                  report.skill == 20, report.scores.map(\.level) == [.ultimate],
+                  report.nativeSHA256 == first.nativeSHA256, report.binarySHA256 == first.binarySHA256,
+                  report.name == first.name, report.skip == offset
+            else { throw Failure("Expected consecutive matching Xiangqi Ultimate controls") }
+            offset += report.pairs
+        }
+        var batches: [[Pair]] = []
+        _ = try verify(runs) { batches.append($0) }
+        return Array(zip(runs.map(\.0), batches))
+    }
+}
