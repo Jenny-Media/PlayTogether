@@ -150,8 +150,16 @@ final class XiangqiGameTests: XCTestCase {
         for (history, trap, defense) in positions {
             XCTAssertEqual(try restoredPosition(history + " " + trap).finish, .checkmate)
             let game = try restoredPosition(history)
-            for level in [BoardDifficulty.hard, .expert, .ultimate] {
+            for level in [BoardDifficulty.medium, .hard, .expert, .ultimate] {
                 XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
+            }
+            // Exercise Low Power, serious and critical budgets for all three new tiers.
+            let network = try XCTUnwrap(XiangqiNetwork.shared)
+            for nodes in [1_900, 4_500, 11_000] {
+                for divisor in [2, 4, 8] {
+                    let move = game.tacticalMove(nodes: nodes / divisor, budget: nominal, network: network)
+                    XCTAssertEqual(move, defense, "\(trap), \(nodes / divisor) nodes")
+                }
             }
             for nodes in [137, 275, 550, 687, 1_100] {
                 XCTAssertEqual(game.tacticalMove(nodes: nodes, budget: nominal), defense, "\(trap), \(nodes) nodes")
@@ -257,7 +265,8 @@ final class XiangqiGameTests: XCTestCase {
                              point(6, 3): black(.soldier)])
         let fork = move(4, 2, 2, 3)
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .medium), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium, network: nil), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), fork)
         XCTAssertEqual(game.computerMove(difficulty: .hard), fork)
         XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
         XCTAssertEqual(game, start)

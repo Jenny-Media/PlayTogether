@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Immutable, shared weights for Ultimate. Only scratch space belongs to a decision.
+/// Immutable, shared weights for Medium through Ultimate. Only scratch space belongs to a decision.
 /// The file format and provenance are documented in Weights.md.
 final class XiangqiNetwork: Sendable {
     static let digest = "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"

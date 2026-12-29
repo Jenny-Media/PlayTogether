@@ -102,14 +102,17 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
-    func testXiangqiUltimateWeightsAreAvailableInTheHostApp() {
-        XCTAssertTrue(XiangqiGame.hasUltimateEvaluator)
+    func testXiangqiWeightsAreAvailableInTheHostApp() {
+        XCTAssertTrue(XiangqiGame.hasNeuralEvaluator)
     }
 
     func testHeatNoticeCoversTheLevelsWithReducedSearchBudgets() {
         for title in BoardTitle.allCases {
-            let expected: [BoardDifficulty] = title == .chess || title == .xiangqi
-                ? [.hard, .expert, .ultimate] : [.ultimate]
+            let expected: [BoardDifficulty] = switch title {
+            case .chess: [.hard, .expert, .ultimate]
+            case .xiangqi: [.medium, .hard, .expert, .ultimate]
+            default: [.ultimate]
+            }
             let position = title.newRound().view(for: 0)
             XCTAssertEqual(BoardDifficulty.allCases.filter { position.reducesSearchWhenHot(at: $0) }, expected)
         }

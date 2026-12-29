@@ -4,6 +4,8 @@ The app uses the [bundled CC0 network](../../../Games/Board/Xiangqi/Weights.md) 
 
 ## Adoption checks
 
+These results describe the initial adoption at `b800e13`. See the [subsequent recalibration](XiangqiLadder.md) for the current Medium, Hard and Expert.
+
 Only **Ultimate** changes. The integrated Release player reproduced all 64 experimental games against Fairy at 1,000 nodes, move for move. The final Mac timing run on the 64 control positions measured 138.61/181.89 ms median/p95 with the previous evaluator and 211.46/243.57 ms with the bundled weights.
 
 We also tried moving the old Ultimate into Expert. Each row uses the same 32 openings from offsets 8,768–8,799 in batches of four, swapping colors. The comparison uses native players throughout.

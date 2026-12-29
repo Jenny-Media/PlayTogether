@@ -1,6 +1,6 @@
 # Practice strength ladder
 
-See the [first five-level results](StrengthResults.md) for the baseline,
+The [Xiangqi recalibration](XiangqiLadder.md) covers the neural levels and a separate Fairy-Stockfish NNUE reference. See the [first five-level results](StrengthResults.md) for the baseline,
 the three-game rebalance and the follow-up on 19×19 Go. The
 [Go endgame rerun](GoEndgame.md) covers all three sizes after the
 placement filter changed. The [remaining ten modes](PracticeLadder.md)

@@ -9,7 +9,7 @@ final class XiangqiNetworkTests: XCTestCase {
 
     private func position(_ history: String) throws -> XiangqiGame {
         var game = XiangqiGame()
-        for move in history.split(separator: " ") {
+        for move in history.split(whereSeparator: \.isWhitespace) {
             let d = move.compactMap(\.wholeNumberValue)
             let action = XiangqiMove(from: .init(row: d[0], column: d[1]), to: .init(row: d[2], column: d[3]))
             let side = try XCTUnwrap(game.turn)
@@ -26,7 +26,29 @@ final class XiangqiNetworkTests: XCTestCase {
         let neural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 6))
         XCTAssertEqual(game.tacticalMove(nodes: 40_000, network: nil), classical)
         XCTAssertEqual(game.computerMove(difficulty: .ultimate), neural)
-        XCTAssertEqual(game.computerMove(difficulty: .expert), game.tacticalMove(nodes: 5_500))
+        XCTAssertEqual(game.computerMove(difficulty: .ultimate, network: nil), classical)
+    }
+
+    func testNeuralMiddleLevelsMakeDistinctDecisionsAndKeepTheirFallbacks() throws {
+        // Full-budget decisions from the same middlegame. All three neural
+        // choices differ from one another and from the previous policies.
+        let game = try position("""
+            7776 2724 6656 2123 7174 2464 9584 0728 9172 6444 9778 0122
+            9091 2324 9131 3242 3132 0020 9897 3848 7464 2414 9727 0224
+            """)
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
+        let medium = XiangqiMove(from: .init(row: 2, column: 7), to: .init(row: 2, column: 5))
+        let hard = XiangqiMove(from: .init(row: 5, column: 6), to: .init(row: 4, column: 6))
+        let expert = XiangqiMove(from: .init(row: 2, column: 7), to: .init(row: 1, column: 7))
+        let easy = XiangqiMove(from: .init(row: 7, column: 6), to: .init(row: 3, column: 6))
+        XCTAssertEqual(game.computerMove(difficulty: .easy), easy)
+        XCTAssertEqual(game.computerMove(difficulty: .easy, network: network), easy)
+        XCTAssertEqual(game.computerMove(difficulty: .medium), medium)
+        XCTAssertEqual(game.computerMove(difficulty: .hard), hard)
+        XCTAssertEqual(game.computerMove(difficulty: .expert), expert)
+        XCTAssertEqual(game.computerMove(difficulty: .medium, network: nil), easy)
+        XCTAssertEqual(game.computerMove(difficulty: .hard, network: nil), game.tacticalMove(nodes: 1_100))
+        XCTAssertEqual(game.computerMove(difficulty: .expert, network: nil), game.tacticalMove(nodes: 5_500))
     }
     #endif
 

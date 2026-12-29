@@ -235,7 +235,8 @@ extension BoardPosition {
         switch self {
         case .gomoku(let view): view.board.usesSearchBudget(at: level)
         case .junqi(let view): view.canUseSearchBudget(at: level)
-        case .chess, .xiangqi: level == .hard || level == .expert || level == .ultimate
+        case .chess: level == .hard || level == .expert || level == .ultimate
+        case .xiangqi: level != .easy
         case .star, .go: level == .ultimate
         }
     }

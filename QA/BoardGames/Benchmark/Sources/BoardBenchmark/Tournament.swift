@@ -22,7 +22,7 @@ enum NativeGoModel {
 
 enum NativeXiangqiModel {
     static func require() throws {
-        guard XiangqiGame.hasUltimateEvaluator else {
+        guard XiangqiGame.hasNeuralEvaluator else {
             throw Failure("Missing or invalid XiangqiCore_XiangqiCore.bundle. Rebuild BoardBenchmark with its resource bundle.")
         }
     }

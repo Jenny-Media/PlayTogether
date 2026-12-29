@@ -1,17 +1,23 @@
 import BoardKit
 
 extension XiangqiGame {
-    /// Score legal replies in stable rank/file order. A forced win outranks material.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> XiangqiMove? {
-        guard let side = turn else { return nil }
+        guard turn != nil, !Task.isCancelled else { return nil }
+        return computerMove(difficulty: difficulty, network: difficulty == .easy ? nil : XiangqiNetwork.shared)
+    }
+
+    // Keep the original non-neural ladder available if the resource is missing.
+    func computerMove(difficulty: BoardDifficulty, network: XiangqiNetwork?) -> XiangqiMove? {
         switch difficulty {
-        case .easy, .medium: break
-        case .hard: return tacticalMove(nodes: 1_100)
-        case .expert: return tacticalMove(nodes: 5_500)
-        case .ultimate:
-            guard !Task.isCancelled else { return nil }
-            return tacticalMove(nodes: Self.ultimateNodes, network: XiangqiNetwork.shared)
+        case .easy: break
+        case .medium:
+            if let network { return tacticalMove(nodes: 1_900, network: network) }
+        case .hard: return tacticalMove(nodes: network == nil ? 1_100 : 4_500, network: network)
+        case .expert: return tacticalMove(nodes: network == nil ? 5_500 : 11_000, network: network)
+        case .ultimate: return tacticalMove(nodes: Self.ultimateNodes, network: network)
         }
+
+        guard let side = turn else { return nil }
         var best: XiangqiMove?
         var bestScore = Int.min
         for move in legalMoves {
@@ -47,7 +53,7 @@ extension XiangqiGame {
         return best
     }
 
-    // Medium looks for mate and subtracts only the material that a legal
+    // The Medium fallback looks for mate and subtracts only the material that a legal
     // recapture cannot recover. Use the played history for adjudication.
     private func exchangeRisk() -> Int {
         var risk = 0
@@ -83,7 +89,7 @@ extension XiangqiGame {
 
     /// Benchmarks require the verified model. The app can keep playing with
     /// the previous Ultimate evaluator if its resources are damaged.
-    public static var hasUltimateEvaluator: Bool { XiangqiNetwork.shared != nil }
+    public static var hasNeuralEvaluator: Bool { XiangqiNetwork.shared != nil }
 
     #if os(macOS)
     @_spi(Benchmark)
