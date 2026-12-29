@@ -10,7 +10,12 @@ also builds `51720c29bf2413473c4fa8c5e61feb5a9435824c`, which includes the
 [camp defense fix](../Flip.md#active-flip-ultimate-at-51720c2). It passes
 the same frozen player projection to both policies, reports every change
 from `229a151` and requires the current move to match the corrected policy.
-All other decisions and every rule check still use `229a151`.
+Every rule check still uses `229a151`. All five levels must return a move
+on the frozen host's legal list. Easy, Ultimate and Flip Expert also
+have to match their frozen decisions. This allows intentional changes
+to Medium, Hard and the other Expert policies without losing coverage
+of rules, projections and saves. The [practice ladder](../../PracticeLadder.md)
+and [tactical checks](../README.md) measure those policies separately.
 
 Run from the repository root with Swift 6 on macOS and both reference commits
 available locally. The output directories must be empty.
@@ -49,7 +54,14 @@ ends before a scheduled probe. Only the projected view goes to the policy.
 Seeds reproduce the sequence with the same Swift toolchain. A reported
 mismatch includes the mode, seed, starting seat and ply.
 
-## December 28, 2026 comparison
+## Practice rebalance
+
+All five modes passed 500,618 plays in 2,982 games. All 500 decisions
+were legal. The 220 exact comparisons passed too, with 60 in Flip and
+40 in each other mode. The separate `--information` run checked 18,120
+sampled deployments across 4,530 views in Hidden, Team Hidden and Team Open.
+
+## December 28, 2026 comparison before the practice rebalance
 
 Across the same 500,618 actions and 500 decisions, the rules, projections
 and all 400 Easy through Expert decisions matched `229a151`. Only one

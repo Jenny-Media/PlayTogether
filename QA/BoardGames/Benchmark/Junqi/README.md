@@ -64,6 +64,14 @@ move that the public rank solver would permit as a replacement.
 
 ## Hidden positions
 
+The ordinary tactical command also tests Medium and Hard on two Hidden
+endgames. For each level, both seat orientations of `two-defenders`
+must avoid every immediately winning reply in all 49 matching layouts.
+In `last-regiment` both orientations must keep the only winning attempt
+in all 57 matching layouts, including the unseen flag swap where it fails.
+That is 424 checks over two positions, with the same position and public
+history within each set of swaps.
+
 The tactical run exits unsuccessfully for any miss. The 30 Hidden positions include restored endgames, direct flag attacks, exchanges opening railway lines, ranks inferred from movement, immobilization and the move limit. Each fixture contains legal deployments and coordinate pairs in play order. The test swaps every pair of unequal opposing ranks, retains only valid games with an identical masked history and checks that the decision stays identical. Variants test robustness and are correlated. They are not independent games.
 
 - **safe** checks every legal reply through the host rules. No reply may win immediately.

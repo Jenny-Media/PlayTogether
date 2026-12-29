@@ -3,7 +3,7 @@
 December 28, 2026 · Swift 6.4.4 · arm64 macOS · Release
 
 All 40 steps favored the higher level on the held-out openings, with
-each paired 95% interval above 50%. **22 steps met the progression bands,
+each paired 95% interval above 50%. **23 steps met the progression bands,
 up from 15.** Medium and Hard account for the improvement. Expert and
 Ultimate still need playtesting, especially in multiplayer games.
 The initial setting remains Medium. These policies run offline in Swift.
@@ -23,13 +23,13 @@ two-player Chinese Checkers clears 75%, and it exceeds 85%.
 | Chinese Checkers · 3 | 75.8 → 76.0 | 69.8 → 71.0 | 70.6 → 72.1 | 90.4 → **68.3** |
 | Chinese Checkers · 4 | 67.1 → **68.3** | 59.8 → 68.3 | 67.9 → 70.2 | 80.8 → **58.5** |
 | Chinese Checkers · 6 | 60.0 → **60.6** | 58.8 → 68.3 | 67.9 → **62.1** | 77.7 → **63.5** |
-| Junqi Hidden | 64.0 → **67.4** | 60.1 → **64.5** | 65.1 → 69.2 | 88.2 → **65.4** |
+| Junqi Hidden | 64.0 → 74.6 | 60.1 → **64.3** | 65.1 → 68.9 | 88.2 → **65.4** |
 | Junqi Open | 60.5 → 70.4 | 63.0 → **63.3** | 60.9 → 73.4 | 86.4 → 74.5 |
 | Junqi Team Hidden | 64.5 → 77.9 | 64.8 → 66.6 | 73.0 → **58.2** | 85.5 → **68.9** |
 | Junqi Team Open | 64.5 → 77.9 | 64.8 → 66.6 | 71.7 → **58.2** | 84.8 → 70.3 |
 | Junqi Flip | 61.9 → **65.8** | 61.5 → 67.2 | 63.9 → **57.2** | 64.6 → **64.6** |
 
-Medium reached its band in six modes, up from two. Hard reached eight,
+Medium reached its band in seven modes, up from two. Hard reached eight,
 up from three. Expert reached five, down from seven. Ultimate reached
 three in both builds. The largest remaining jumps are both in two-player
 Chinese Checkers. The narrowest is Flip Expert over Hard. We kept Flip
@@ -49,7 +49,7 @@ player from changes in the opponents on either side of it.
 | Chinese Checkers · 3 | 62.7 [58.1, 67.1] | 70.0 [64.2, 75.6] | 74.8 [69.6, 80.0] |
 | Chinese Checkers · 4 | 60.0 [55.0, 64.8] | 68.1 [63.5, 72.9] | 68.5 [62.5, 74.4] |
 | Chinese Checkers · 6 | 50.2 [46.7, 53.8] | 65.2 [60.2, 70.2] | 56.2 [51.0, 61.7] |
-| Junqi Hidden | 60.4 [56.9, 63.8] | 60.2 [56.1, 64.5] | 71.4 [67.9, 74.8] |
+| Junqi Hidden | 66.2 [63.0, 69.4] | 61.1 [57.0, 65.4] | 71.4 [67.9, 74.8] |
 | Junqi Open | 57.8 [54.3, 61.3] | 69.6 [66.0, 73.2] | 80.9 [77.5, 84.0] |
 | Junqi Team Hidden | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 62.7 [59.8, 65.6] |
 | Junqi Team Open | 64.1 [60.5, 67.8] | 71.1 [67.4, 74.8] | 63.3 [60.5, 66.0] |
@@ -117,22 +117,32 @@ whole game maneuvering against a passive opponent. It now discounts
 routes repeated since the last exchange and gradually removes its bonus
 for quiet moves. A necessary defensive move stays available.
 
-* At offset 22,140, Expert vs Hard now drew once in 512 games. The
-  frozen matchup drew none. Hard scored 62.9% against Medium.
-* The tables use offset 33,280. Expert vs Hard draws fell from 45 to
-  three, matching the frozen draw count. Expert won 353 and lost 156.
-  Hard vs Medium went from 65.7% to 64.5%, just below the 65% goal,
-  with draws falling from seven to zero. Ultimate vs Expert still drew
-  80 games, up from 21 in the frozen build.
-* On 256 additional pairs at 35,840, Hard vs Medium went from 63.2%
-  to 64.3% and Expert vs Hard from 70.0% to 69.6%. Draws fell from
-  three to zero and from 39 to one, respectively.
+Two Hidden endgames exposed another problem. Defending the flag could
+leave the last mobile piece open to capture. Medium and Hard now share
+a check for immediate defeat across all publicly possible battle results.
+It accounts for remaining rank counts, the board after the move and
+the turn limit. The [tactical suite](Junqi/README.md#hidden-positions)
+checks the two cases from both sides across 424 related layouts and levels.
+
+Each row below compares 256 pairs before and after adding the shared
+check, using the same deals within a row. These are repeats. The main
+tables above compare the frozen build with the final policies.
+
+| Offset | Medium vs Easy | Hard vs Medium | Expert vs Hard | Expert vs Hard draws |
+| --- | ---: | ---: | ---: | ---: |
+| 22,140 | 72.9 → 77.1 | 62.9 → 62.5 | 70.0 → 70.0 | 1 → 1 |
+| 33,280 (main) | 67.4 → 74.6 | 64.5 → 64.3 | 69.2 → 68.9 | 3 → 4 |
+| 35,840 | 69.4 → 76.7 | 64.3 → 63.9 | 69.6 → 69.6 | 1 → 1 |
+
+Hard vs Medium had no draws on any panel and remains just under 65%.
+On the main panel Expert won 351, drew four and lost 157 against Hard.
+Ultimate vs Expert still drew 80 games, up from 21 in the frozen build.
 
 In the [Hidden Hard tests](Tests/BoardBenchmarkTests/HiddenHardTests.swift),
 the player shuttling between 35 and 36 on seed 22 lost on ply 34 after
 previously drawing on ply 240. Across seeds 1–128 the scripted player
 prefers quiet moves in the rear. Draws without a Hard attack fell from
-58 to zero. Hard won 101, drew 24 and lost three. On the same seeds in
+58 to zero. Hard won 101, drew 25 and lost two. On the same seeds in
 Hard self-play, draws fell from 71 to zero and long cycles from 57 to
 zero. A long cycle requires more than 40 consecutive matches of the
 acting player's visible position and move at a fixed even period of
@@ -171,7 +181,7 @@ Each build played 3,968 games at this offset, including 1,984 against
 Easy. All Easy records matched across builds.
 
 The mixed player's share against Medium went from 40.6% to 17.2% in
-Gomoku, 9.4% to 0% in two-player Chinese Checkers and 44.5% to 28.1%
+Gomoku, 9.4% to 0% in two-player Chinese Checkers and 44.5% to 26.6%
 in Hidden. Neither build conceded a point to the mixed player in races
 with three or more seats. Flip went from 40.6% to 37.5% and Open from
 32.8% to 29.7%. Both team variants went from 40.6% to 42.2%. A learner
@@ -181,8 +191,10 @@ default experience feels too demanding.
 
 We also ran the first 32 deals of the main Hidden panel separately
 (offset 33,280). In 64 games against Medium the mixed player scored
-49.2% before and 36.7% after, compared with 44.5% and 28.1% at 22,140.
-The two samples are reported separately.
+49.2% before and 27.3% after, compared with 44.5% and 26.6% at 22,140.
+Immediately before the shared safety check, the corresponding scores
+were 36.7% and 28.1%. The mixed player scored 28.9% on the additional
+sample at 35,840 after the change.
 
 ## How to read the results
 
@@ -218,11 +230,15 @@ earns the team a full point.
   record the baseline, first candidate and final policies. `trialPeer`
   and `repeatPeer` compare the first and final candidates with the
   baseline at the same level. `reviewed` records the previous Open
-  policy at 34,400 and the previous Hidden Hard matchups at 33,280.
+  policy at 34,400 and the Hidden Hard matchups before the quiet-move
+  fix at 33,280.
   `repeatReviewed` records those Hidden Hard matchups at 22,140.
-  `extraReviewed` and `extra` compare the previous and final Hidden
-  Hard matchups at 35,840. `extraPeer` records the separate six-player
-  Medium check. Altogether the CSV covers 72,496 games.
+  `extraReviewed` records them at 35,840, where `extra` contains all
+  four final steps. `beforeSafety`, `repeatBeforeSafety` and
+  `extraBeforeSafety` record the affected Hidden results at 33,280,
+  22,140 and 35,840 after the quiet-move fix and before the shared check.
+  `extraPeer` records the separate six-player Medium check.
+  Altogether the CSV covers 78,128 games.
 * The 95% intervals use 5,000 resamples of complete opening pairs after
   pooling the batches in seed order. They describe the score in each row.
   They do not measure the uncertainty of a change between rows. Small
@@ -250,8 +266,11 @@ revision. The first candidate is `acedadc`. The first Hidden rerun uses
 The Open rerun uses `7c09ec4`. We replayed all four Hidden matchups at
 22,140 and 33,280 on `ccfb63c` (4,096 games), then ran both Hidden Hard
 matchups at 35,840 on `7c09ec4` and `ccfb63c` (2,048 games). The latter
-build also reproduced all 960 Gomoku replays against Rapfi.
-Unaffected rows retain their earlier results.
+build also reproduced all 960 Gomoku replays against Rapfi and supplied
+the additional 512 Medium vs Easy games at 35,840 for the safety comparison.
+The shared check in `db853bf` was tested on all four Hidden matchups
+at all three offsets (6,144 games), plus the Hidden learner and peer
+comparisons. Unaffected rows retain their earlier results.
 We repeated all 3,968 learner games at 22,140, 96 native Gomoku games
 at 22,140 and 120 Rapfi games at 22,000 on the Open rerun build.
 The learner records and game replays matched the earlier runs.
@@ -273,10 +292,10 @@ out=$(mktemp -d) || exit 1
 "$bench" --games hidden --skip 33280 --pairs 256 --output "$out/hidden"
 "$bench" --games open --skip 34400 --pairs 256 --output "$out/open"
 "$bench" --games hidden,open --skip 22140 --pairs 256 --output "$out/repeat"
-"$bench" --games hidden --match hard --skip 35840 --pairs 256 --output "$out/extra-hard"
-"$bench" --games hidden --match expert --skip 35840 --pairs 256 --output "$out/extra-expert"
+"$bench" --games hidden --skip 35840 --pairs 256 --output "$out/extra"
 "$bench" beginner --games gomoku,star2,star3,star4,star6,hidden,open,teamHidden,teamOpen,flip --from-start --skip 22140 --pairs 32 --output "$out/learner"
 "$bench" beginner --games hidden --from-start --skip 33280 --pairs 32 --output "$out/learner-hidden"
+"$bench" beginner --games hidden --from-start --skip 35840 --pairs 32 --output "$out/learner-extra"
 export RAPFI="$rapfi"
 python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --pairs 32 --batch-pairs 4 --jobs 2
 python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --pairs 32 --batch-pairs 4 --verify --summary "$out/rapfi.csv"
@@ -289,6 +308,7 @@ python3 -B "$qa/ladder.py" "$bench" "$out/rapfi" --games gomoku --skip 22000 --p
 | First Hidden rerun | `9a0dd0842c09d8769723fd3c67b64479439758d7fb83b99f56d8c486fb16f832` |
 | Open rerun | `00e193f4c30d201f0ae6440d07e025e34e59cf83c343b2371b72fed7b2435b3c` |
 | Hidden Hard rerun | `836ec60e8ec741e6edacc9e2833ba070659ed180b14cf9a53791498134eb7bfd` |
+| Hidden shared safety check | `018659aa1291da696b0e409d376681be7a8a864b6932dea9c459786df1b45690` |
 | Rapfi | `9bfc22c4457088687c2194c3829198981f1c2b7a0f73c43ddc4e1d28f20fc912` |
 
 ### Cross-build comparisons
@@ -303,7 +323,7 @@ same-level rows (18,864 games), including the first candidate's rows.
 ```sh
 qa=QA/BoardGames/Benchmark
 out=$(mktemp -d) || exit 1
-bash "$qa/Peers/build.sh" "$out/current" ccfb63c0ab00cb1ba571c17f16e53aba51465c46
+bash "$qa/Peers/build.sh" "$out/current" db853bf8efd69800b05ba712e1d392cab02fc449
 bash "$qa/Peers/build.sh" "$out/trial" acedadc603de14c770ed7b5f0055eb6d5620f029
 python3 -B "$qa/Peers/verify.py" "$out/current/peers" "$out/trial/peers" --jobs 3
 "$out/current/peers" hidden 256 33280 hard
