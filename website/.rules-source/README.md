@@ -23,6 +23,8 @@ Do not refresh dates on rebuilds or routine copy reviews.
 
 The KL set checklist uses ordinary checkboxes. Only the running total needs
 `fei.js`. The fan table uses a one-point stake and the West/Red exercise
-assumes South in an East round with one exposed pung and no bonuses.
+assumes South in an East round with one exposed pung and only flower #1
+exposed on a previous turn. It scores zero for South while preventing a
+10-fan No Flower Win. Use an ordinary draw or discard for both hands.
 The Taiwanese profile links to Jenny TV's scoring calculator and tile guide.
 Keep the three translated routes and label the English fallback in Spanish.

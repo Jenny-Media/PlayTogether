@@ -84,7 +84,7 @@
           <label><input type="checkbox" value="8"><span>4 animals and 4 faces</span><b>× 8</b></label>
           <label><input type="checkbox" value="4"><span>4 Fei, distinct from white dragons</span><b>× 4</b></label>
           <output hidden data-ready="All 84 accounted for. Build three walls of 14 stacks, two tiles high.">Tiles checked <b></b><span></span></output>
-          <noscript><p>All 84 accounted for. Build three walls of 14 stacks, two tiles high.</p></noscript>
+          <noscript><p>Once you’ve checked all five groups and counted 84 tiles, build three walls of 14 stacks, two tiles high.</p></noscript>
         </fieldset>
         <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/how-to-play-mahjong-with-three-players/">Compare Malaysian and Japanese three-player rules <span aria-hidden="true">↗</span></a>
       </section>
@@ -101,10 +101,17 @@
             <div><dt>Seven pairs entirely in dots. Use five instead of four.</dt><dd>5</dd></div>
           </dl>
           <p>Fan can stack where allowed. A self-draw changes who pays, without adding fan on its own.</p>
-          <table>
+          <table class="kl-payments">
             <caption>Ordinary payments at one point per stake</caption>
-            <thead><tr><th scope="col">Fan</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">10</th></tr></thead>
-            <tbody><tr><th scope="row">Paid by each payer</th><td>10</td><td>12</td><td>14</td><td>16</td><td>18</td><td>20</td></tr></tbody>
+            <thead><tr><th scope="col">Fan</th><th scope="col">Each payer owes</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">5</th><td>10</td></tr>
+              <tr><th scope="row">6</th><td>12</td></tr>
+              <tr><th scope="row">7</th><td>14</td></tr>
+              <tr><th scope="row">8</th><td>16</td></tr>
+              <tr><th scope="row">9</th><td>18</td></tr>
+              <tr><th scope="row">10</th><td>20</td></tr>
+            </tbody>
           </table>
         </details>
       </section>
@@ -135,7 +142,7 @@
         </fieldset>
         <div class="kl-score" id="five-fan">
           <h3>Is this hand worth five fan?</h3>
-          <p>You’re South in an East round. You exposed a pung of 2 dots and have triplets of 5 dots, 8 dots and West, plus a pair of 4 dots. No bonus tiles or special wins.</p>
+          <p>You’re South in an East round. You exposed a pung of 2 dots and have triplets of 5 dots, 8 dots and West, plus a pair of 4 dots. Your only bonus tile is flower #1, exposed on an earlier turn. It scores nothing for South but rules out a No Flower Win. Assume an ordinary draw or discard.</p>
           <label><input type="checkbox"> Replace the West pung with red dragons</label>
           <div role="status">
             <div class="kl-before"><span aria-hidden="true" class="tile">西</span><p>4 fan · One short. All pungs (3) and one suit with honors (1). West is neither your seat nor the round wind.</p></div>

@@ -29,7 +29,7 @@ SECTIONS = ('basics', 'scoring', 'comparison', 'examples', 'sources')
 FIELDS = {'name', 'summary', 'play', 'score', 'table', 'example_title', 'example'}
 FEI_FIELDS = {'question', 'rack', 'dots', 'honors', 'bonus', 'fei', 'keep', 'offer', 'pair', 'draw', 'exposed',
               'nearby', 'planner', 'offline', 'check', 'inventory', 'suits', 'honors_check', 'flowers', 'extras',
-              'wild', 'counted', 'ready', 'alternate', 'five', 'hand', 'change', 'short', 'enough', 'payout',
+              'wild', 'counted', 'ready', 'manual', 'alternate', 'five', 'hand', 'change', 'short', 'enough', 'payout',
               'fan_chart', 'mixed', 'runs', 'triples', 'pairs', 'pure', 'payments', 'fan', 'each', 'combine'}
 COPY = {
     'zh-Hans': {
@@ -230,15 +230,17 @@ def fei_lesson(local, locale):
           <p>{local['inventory']}</p>
 {checks}
           <output hidden data-ready="{local['ready']}">{local['counted']} <b></b><span></span></output>
-          <noscript><p>{local['ready']}</p></noscript>
+          <noscript><p>{local['manual']}</p></noscript>
         </fieldset>
         <a class="text-link" hreflang="{lang}" href="{base}/guides/how-to-play-mahjong-with-three-players/">{local['alternate']} <span aria-hidden="true">↗</span></a>"""
     patterns = '\n'.join(
         f'            <div><dt>{local[key]}</dt><dd>{fan}</dd></div>'
         for fan, key in enumerate(('mixed', 'runs', 'triples', 'pairs', 'pure'), start=1)
     )
-    fans = ''.join(f'<th scope="col">{fan}</th>' for fan in range(5, 11))
-    payments = ''.join(f'<td>{2 * fan}</td>' for fan in range(5, 11))
+    payments = '\n'.join(
+        f'              <tr><th scope="row">{fan}</th><td>{2 * fan}</td></tr>'
+        for fan in range(5, 11)
+    )
     score_chart = f"""
         <details id="fan-chart" class="kl-chart">
           <summary>{local['fan_chart']}</summary>
@@ -246,10 +248,12 @@ def fei_lesson(local, locale):
 {patterns}
           </dl>
           <p>{local['combine']}</p>
-          <table>
+          <table class="kl-payments">
             <caption>{local['payments']}</caption>
-            <thead><tr><th scope="col">{local['fan']}</th>{fans}</tr></thead>
-            <tbody><tr><th scope="row">{local['each']}</th>{payments}</tr></tbody>
+            <thead><tr><th scope="col">{local['fan']}</th><th scope="col">{local['each']}</th></tr></thead>
+            <tbody>
+{payments}
+            </tbody>
           </table>
         </details>"""
     example = f"""        <fieldset class="fei-choice">

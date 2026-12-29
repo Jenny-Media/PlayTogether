@@ -145,12 +145,13 @@
 .kl-chart dl { margin: 0 0 1rem; }
 .kl-chart dl div { display: flex; gap: 1rem; border-top: 1px solid var(--line); padding: .65rem 0; }
 .kl-chart dd { margin-left: auto; color: var(--brass); font-weight: 700; }
-.kl-chart table { width: 100%; margin: 1rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.kl-payments { width: 100%; margin: 1rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .kl-chart caption { text-align: start; margin-bottom: .6rem; }
-.kl-chart th, .kl-chart td { text-align: center; padding: .55rem .15rem; border-top: 1px solid var(--line); }
-.kl-chart th:first-child { text-align: start; width: 28%; overflow-wrap: anywhere; }
+.kl-chart th, .kl-chart td { text-align: end; padding: .25rem 0; border-top: 1px solid var(--line); }
+.kl-chart th:first-child { text-align: start; padding-right: .5em; }
+.kl-chart tbody { white-space: nowrap; }
 .kl-chart thead { color: var(--brass); }
 @media (max-width: 30rem) {
   .kl-chart { padding-inline: .6rem; }
-  .kl-chart table { table-layout: fixed; font-size: .875rem; overflow-wrap: anywhere; }
+  .kl-payments { font-size: .875rem; }
 }
