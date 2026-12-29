@@ -114,9 +114,7 @@ struct BoardTable: View {
     #if os(visionOS)
     @Environment(\.yashiCovered) private var covered
     @State private var focus = YashiFocus.board
-    // The board and its adjoining panel must use the same per-match display.
-    // Switching it never writes the starting preference or game state.
-    @State private var display = BoardDisplay.initial()
+    @BoardDisplayChoice private var display
     #endif
 
     @Environment(\.scenePhase) private var scenePhase
@@ -431,6 +429,16 @@ struct BoardTable: View {
                           goSize: $changeSize, mode: .constant(mode), access: access, changingFrom: local,
                           cancel: { chooseNext = false }, purchase: { changePurchase = true }) { choice, round in
                 chooseNext = false
+                #if os(visionOS)
+                // Changing only the difficulty is still a rematch. Setup
+                // already started this round, so reuse the current table.
+                if choice == .computer, mode == .computer, HomeRules(round) == HomeRules(local) {
+                    lastLocalStar = nil
+                    local = round
+                    moveFailed = false
+                    return
+                }
+                #endif
                 launch(choice, round)
             }
             .sheet(isPresented: $changePurchase) { BoardPurchaseView(access: access) }
@@ -983,7 +991,7 @@ private extension BoardTable {
         // Only the active player has a formation to edit. Keep recovery and
         // error panels available even while another player is setting up.
         (deploying && (!online || activeSeat == viewer)) || finished ||
-        (proposal != nil && display == .free) || saveFailed || moveFailed ||
+        (proposal != nil && display != .window) || saveFailed || moveFailed ||
         !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
     }
 
@@ -1121,7 +1129,7 @@ private extension BoardTable {
                 }
                 .accessibilityIdentifier("match-leave")
                 .buttonStyle(YashiRoundButton())
-                HStack(spacing: 20) {
+                HStack(spacing: 12) {
                     if spatialNeedsPanel {
                         Text(title.name).font(.headline)
                     } else if deploying {
@@ -1154,13 +1162,14 @@ private extension BoardTable {
                                 XiangqiStatus(board: match.board)
                             }
                         }
-                        .font(.headline).padding(.horizontal, 20).frame(minHeight: 52)
+                        .font(.headline).padding(.horizontal, 12).frame(minHeight: 52)
                         .background(Color.jade.opacity(0.83), in: Capsule())
+                        .layoutPriority(1)
                         participant(first: false)
                     }
                 }
                 .padding(.horizontal, 16).frame(minHeight: 52)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.75)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .yashiPill()
                 spatialReview.buttonStyle(YashiRoundButton())

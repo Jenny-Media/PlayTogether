@@ -30,6 +30,44 @@ struct FreeBoardGeometry: Hashable {
     var playHeight: Float { gridHeight + 0.0001 }
 }
 
+/// Remember the adjustment from the starting pose, never a world anchor.
+/// Reopening at another seat or with a moved window uses the new reference.
+struct FreeBoardPose {
+    let geometry: FreeBoardGeometry
+    let adjustment: Transform
+
+    init(geometry: FreeBoardGeometry, origin: Transform, current: Transform) {
+        self.geometry = geometry
+        let inverse = origin.rotation.inverse
+        adjustment = Transform(scale: current.scale, rotation: inverse * current.rotation,
+                               translation: inverse.act(current.translation - origin.translation))
+    }
+
+    func restored(for board: FreeBoardGeometry, origin: Transform, eye: SIMD3<Float>) -> Transform? {
+        let scale = adjustment.scale
+        guard geometry == board, (0.5...2).contains(scale.x), (0.5...2).contains(scale.y),
+              (0.5...2).contains(scale.z), (0.99...1.01).contains(adjustment.rotation.length) else { return nil }
+        let center = origin.translation + origin.rotation.act(adjustment.translation)
+        let delta = center - eye
+        // Keep the centre in front of the wearer and within easy reach.
+        // Check the nearest point as well, particularly for enlarged boards.
+        let forward = origin.rotation.act([0, 1, 0])
+        let distance = length(delta)
+        guard (0.35...1.25).contains(distance), dot(delta, forward) > 0.6 * distance else { return nil }
+        let rotation = origin.rotation * adjustment.rotation.normalized
+        let localEye = rotation.inverse.act(-delta)
+        // Include the felt feet and the tallest lifted piece. The chess
+        // king reaches (1.60 × 0.72 + 0.01 + 0.11) / 8.64 of the width.
+        let x = board.width / 2 + board.rim, y = board.fullHeight / 2
+        let lower = SIMD3(-x, -y, -board.back - 0.005) * scale
+        let front = board.width * (board.title == .chess ? 0.15 : 0.10)
+        let upper = SIMD3(x, y, front) * scale
+        let closest = simd_clamp(localEye, lower, upper)
+        guard length(localEye - closest) >= 0.22 else { return nil }
+        return Transform(scale: scale, rotation: rotation, translation: center)
+    }
+}
+
 /// The mesh, visible grid and touch targets share this single transform.
 /// Coordinates are local to this device, even for a networked game.
 @MainActor final class FreeBoardRig: ObservableObject {
@@ -42,6 +80,13 @@ struct FreeBoardGeometry: Hashable {
     var subscriptions = [EventSubscription]()
     let world = Entity()
     let placement: BoardPlacement
+    private var origin: Transform?
+    private var clearedPose: simd_float4x4?
+
+    var savedPose: FreeBoardPose? {
+        guard let origin, root.isEnabled, !placement.holding, root.transform.matrix != clearedPose else { return nil }
+        return FreeBoardPose(geometry: geometry, origin: origin, current: root.transform)
+    }
 
     init(geometry: FreeBoardGeometry) {
         self.geometry = geometry
@@ -143,12 +188,17 @@ struct FreeBoardGeometry: Hashable {
                          translation: eye + facing.act([0, -drop, -reach]))
     }
 
-    func place(head: simd_float4x4, controls: SIMD3<Float>? = nil) {
-        root.transform = startingPose(head: head, controls: controls)
+    func place(head: simd_float4x4, controls: SIMD3<Float>? = nil, returning: FreeBoardPose? = nil) {
+        let start = startingPose(head: head, controls: controls)
+        origin = start
+        clearedPose = nil
+        let p = head.columns.3
+        let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
+        root.transform = restored ?? start
         #if DEBUG && targetEnvironment(simulator)
         // Reproducible oblique view of the real board for the capture harness.
         // Rotate about the eye only in this isolated fixture, never a live game.
-        if BoardAccess.isolatedHostFixture, let scene = ProcessInfo.processInfo.environment["YASHI_SCENE"],
+        if restored == nil, BoardAccess.isolatedHostFixture, let scene = ProcessInfo.processInfo.environment["YASHI_SCENE"],
            (scene.hasSuffix("Tilt") || ["xiangqiHeld", "xiangqiBack"].contains(scene)) {
             let center = head.columns.3
             let eye = SIMD3(center.x, center.y, center.z)
@@ -166,26 +216,26 @@ struct FreeBoardGeometry: Hashable {
 
     // Never parent the board to a head anchor. Its local coordinates
     // would rotate both the board and the reach offset with head pitch.
-    func placeWhenReady(controls: (() -> SIMD3<Float>?)? = nil,
+    func placeWhenReady(controls: (() -> SIMD3<Float>?)? = nil, returning: FreeBoardPose? = nil,
                         sample: () async -> simd_float4x4?) async {
         let initial = root.transform.matrix
+        // On a failed reset, ignore the old pose while still allowing
+        // subsequent manual adjustments against the last tracked origin.
+        clearedPose = initial
+        // Wait for the window before sampling the wearer. Check both poses
+        // together at placement time, without sleeping after the head sample.
+        if let controls {
+            for _ in 0..<15 {
+                if controls() != nil { break }
+                do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+            }
+        }
         for _ in 0..<3 {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
             let head = await sample()
             guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
             if let head, Self.usable(head) {
-                // The window and immersive scene can become ready in
-                // either order. Never move a board the player already took.
-                var center = controls?()
-                if let controls, center == nil {
-                    for _ in 0..<15 {
-                        do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
-                        center = controls()
-                        if center != nil { break }
-                    }
-                }
-                guard !Task.isCancelled, root.transform.matrix == initial, !placement.holding else { return }
-                place(head: head, controls: center)
+                place(head: head, controls: controls?(), returning: returning)
                 return
             }
         }
@@ -350,13 +400,15 @@ private struct FreeBoardView: View {
                 moving = true
             }
             #endif
-            await rig.placeWhenReady(controls: { space.controlsPosition }) { await FreeBoardRig.trackedHead() }
+            await rig.placeWhenReady(controls: { space.controlsPosition }, returning: space.returningPose) {
+                await FreeBoardRig.trackedHead()
+            }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
-                space.didPosition(owner, request: request)
+                space.didPosition(owner, request: request, rig: rig)
             } else {
                 // Without a reliable origin, offer a retry in the match window.
-                space.leave(owner) { await dismiss() }
+                space.leave(owner, interrupted: true) { await dismiss() }
             }
         }
         .onChange(of: space.alignment) { _, request in

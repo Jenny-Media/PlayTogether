@@ -431,17 +431,31 @@ private extension JunqiRank {
         }
     }
 
-    var short: String {
+    func abbreviated(_ text: String) -> String {
         switch self {
-        case .flag, .mine: String(inscription.suffix(1))
-        default: String(inscription.prefix(1))
+        case .flag, .mine: String(text.suffix(1))
+        default: String(text.prefix(1))
         }
     }
 }
 
+#if os(visionOS)
+extension JunqiRank {
+    func tileInscription(compact: Bool, locale: Locale) -> String {
+        // Use only Chinese glyphs on the piece. VoiceOver gets the full
+        // localized name separately, including in English and Spanish.
+        let text = locale.language.isEquivalent(to: GameLanguage.traditional.locale.language)
+            ? Bundle.main.localizedString(forKey: inscription, value: nil, table: nil, localizations: [locale.language])
+            : inscription
+        return compact ? abbreviated(text) : text
+    }
+}
+#endif
+
 private struct JunqiTile: View {
     #if os(visionOS)
     @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
+    @Environment(\.locale) private var locale
     #endif
     let piece: JunqiPiece
     let grid: JunqiGrid
@@ -460,7 +474,12 @@ private struct JunqiTile: View {
             .overlay { rim.inset(by: unit * 0.06).stroke(gold.opacity(0.64), lineWidth: unit * 0.022) }
             .overlay {
                 if let rank = piece.rank {
-                    Text(verbatim: compact ? rank.short : rank.inscription)
+                    #if os(visionOS)
+                    let text = rank.tileInscription(compact: compact, locale: locale)
+                    #else
+                    let text = compact ? rank.abbreviated(rank.inscription) : rank.inscription
+                    #endif
+                    Text(verbatim: text)
                         .font(.system(size: unit * (compact ? 0.54 : 0.55), weight: .bold, design: .serif))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.42), radius: unit * 0.025, y: unit * 0.018)

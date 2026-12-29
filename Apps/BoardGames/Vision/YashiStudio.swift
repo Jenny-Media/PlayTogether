@@ -152,6 +152,7 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.yashiCovered) private var covered
     @State private var editingOptions = false
+    @Namespace private var displayHelp
 
     private var blocked: Bool { covered || editingOptions }
 
@@ -183,9 +184,43 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
                 }
                 .frame(width: min(width * 0.745, 966))
                 .offset(y: railTop - h * 0.023).offset(z: footerDepth)
+                let pickerHeight = max(56, min(66, h * 0.066))
+                let pickerTop = railTop + h * 0.105 + max(10, h * 0.016)
+                YashiBoardChoice(helpGroup: displayHelp)
+                    .allowsHitTesting(!blocked)
+                    .accessibilityHidden(blocked)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .frame(width: min(width * 0.6, 536), height: pickerHeight)
+                    .offset(y: pickerTop)
+                    .offset(z: footerDepth)
                 actions()
                     .frame(width: setup ? h * 0.685 : min(width * 0.745, 966), height: min(78, h * 0.082))
-                    .offset(y: h * 0.752)
+                    .overlay(alignment: .bottom) {
+                        // Keep help outside the buttons. A system tooltip can
+                        // intercept taps in a compact, depth-offset selector.
+                        if !blocked {
+                            ZStack {
+                                ForEach(BoardDisplay.allCases, id: \.self) { mode in
+                                    mode.explanation
+                                        .font(.callout).dynamicTypeSize(...DynamicTypeSize.large)
+                                        .lineLimit(1).minimumScaleFactor(0.72)
+                                        .padding(.horizontal, 16).padding(.vertical, 6)
+                                        .background(.black.opacity(0.72), in: Capsule())
+                                        .hoverEffect(in: HoverEffectGroup(id: mode.rawValue, in: displayHelp,
+                                                                         behavior: .followsGroup)) { effect, active, _ in
+                                            effect.animation(.easeOut(duration: 0.12).delay(active ? 0.7 : 0)) {
+                                                $0.opacity(active ? 1 : 0)
+                                            }
+                                        }
+                                }
+                            }
+                            .frame(width: width)
+                            .alignmentGuide(.bottom) { _ in -8 }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .offset(y: pickerTop + pickerHeight + max(10, h * 0.016))
                     .offset(z: footerDepth)
                 if hasResume && !setup {
                     ScrollView {
@@ -318,6 +353,43 @@ struct YashiTokenIcon: View {
         } else {
             Image(systemName: "square.grid.3x3")
         }
+    }
+}
+
+private struct YashiBoardChoice: View {
+    let helpGroup: Namespace.ID
+    @AppStorage(BoardDisplay.key) private var display = BoardDisplay.fallback
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(BoardDisplay.allCases, id: \.self) { mode in
+                let selected = display == mode
+                Button { display = mode } label: {
+                    Label { mode.label } icon: { Image(systemName: mode.symbol) }
+                        .font(.headline)
+                        .lineLimit(1).minimumScaleFactor(0.74)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(selected ? Color.white.opacity(0.22) : .clear, in: Capsule())
+                        .overlay { if selected { Capsule().strokeBorder(.white.opacity(0.55), lineWidth: 1.5) } }
+                        .contentShape(.interaction, Capsule())
+                        .contentShape(.hoverEffect, Capsule())
+                        .hoverEffect()
+                        .hoverEffectGroup(id: mode.rawValue, in: helpGroup)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mode.label)
+                .accessibilityHint(mode.explanation)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("start-display-" + mode.rawValue)
+            }
+        }
+        .padding(4)
+        .background(.black.opacity(0.32), in: Capsule())
+        .glassBackgroundEffect(in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("默认棋盘", tableName: "Yashi"))
     }
 }
 

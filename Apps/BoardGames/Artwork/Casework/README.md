@@ -137,6 +137,9 @@ Simplified Chinese. Keep the isolated host fixture and a fresh test UUID.
 Save the six `YASHI_SCENE=home` views using `YASHI_CASE` set to each lower-case
 game key, as `home-<key>.png`. Capture `YASHI_SCENE=<key>Tilt` as
 `vision-<key>.png`, plus `junqiTeamsTilt` as `vision-junqiTeams.png`.
+For each tilt capture, pass `-board.display.test.<UUID> free` as launch
+arguments using the same UUID as `BOARD_HOST_TEST`. With no saved choice
+the app opens in Window Board, which does not apply the spatial tilt.
 Wait for all models and the case hinge to settle. Use synthetic positions
 only. Do not include real passthrough imagery or personal data.
 

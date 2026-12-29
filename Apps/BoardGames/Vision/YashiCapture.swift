@@ -9,6 +9,7 @@ struct YashiCapture: View {
     let frame: String
     let access: BoardAccess
     @Environment(\.dynamicTypeSize) private var systemSize
+    @Environment(FreeBoardSpace.self) private var space
     @State private var host = GroupSession.forGroups()
     @State private var other = GroupSession.forGroups()
     @State private var guest = GroupSession.forGroups()
@@ -76,12 +77,8 @@ struct YashiCapture: View {
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
             } else if frame == "lineup" || frame == "goRequest" {
                 if show {
-                    if host.snapshot?.viewerIsPlaying == true {
-                        BoardTable(title: .go, mode: .nearby, players: 2, goSize: size, nearby: host, access: access,
-                                   history: $history, purchase: {}, exit: { closed = true })
-                    } else {
-                        UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
-                    }
+                    // Use the app's real per-room and per-round view identities.
+                    BoardGamesRoot(access: access, room: host)
                 } else { ProgressView() }
             } else if deploymentRoom {
                 if show {
@@ -101,7 +98,8 @@ struct YashiCapture: View {
                 .sheet(item: $history) { $0.replay }
             }
         }
-        .frame(width: compactBoard ? 720 : nil, height: compactBoard ? 660 : nil)
+        .frame(width: compactBoard ? BoardWindowSizing.minimumWidth(compact: space.owner == nil) : nil,
+               height: compactBoard ? 660 : nil)
         .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
             if watching || frame == "lineup" || frame == "goRequest" || deploymentRoom {

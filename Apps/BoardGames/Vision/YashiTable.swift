@@ -107,7 +107,7 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
     let back: () -> Void
     let session: GroupSession?
     let freeBoard: FreeBoardInputs
-    @Binding var display: BoardDisplay
+    @Binding var display: BoardPresentation
     var compact = true
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
@@ -120,7 +120,9 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
         FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board())), display: $display) { showWindow in
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    header()
+                    // Let the mode switch fall back to its short label or icon
+                    // before compressing the players and the current turn.
+                    header().layoutPriority(1)
                     discovery
                     BoardDisplayButton(destination: .window, action: showWindow)
                         .disabled(space.busy || !space.opened)
