@@ -47,6 +47,10 @@ final class XiangqiGameTests: XCTestCase {
         8184 2002 9785 3444 5678 2414 6656 6160 8577 0224 7383 3022 3738 2243 8373 4454
         9091 6066 3808 7262 9181 1727 8161 4355 6131 6263 \(continuation)
         """
+        return try restoredPosition(history)
+    }
+
+    private func restoredPosition(_ history: String) throws -> XiangqiGame {
         var game = XiangqiGame()
         for token in history.split(whereSeparator: \.isWhitespace) {
             let p = token.compactMap(\.wholeNumberValue)
@@ -54,6 +58,32 @@ final class XiangqiGameTests: XCTestCase {
             XCTAssertTrue(game.play(move(p[0], p[1], p[2], p[3]), by: side))
         }
         return try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
+    }
+
+    func testOnlyDefenseSurvivesLimitedSearch() throws {
+        // Each line has one legal defense. Play out the previously selected
+        // move and the mating reply to keep the threat explicit.
+        let positions = [
+            ("9080 2124 6656 2464 5646 2757", "4636 5754", move(9, 4, 8, 4)),
+            ("9170 2797 7174 0224 7434 2442 7757", "0010 5754", move(0, 4, 1, 4)),
+            ("9674 2161 7776 3646 7456 2787 9274 3242 9080 8767 8090 6764 7496 6151 9484 5155 8494 0010",
+             "5678 5554", move(9, 4, 8, 4)),
+            ("""
+            9674 0224 9172 2726 7101 0001 9776 0314 7717 3646 1715 0818 1535 0103 9384 1815 3532 2171
+            3238 0383 3830 7174 8493 7473 3033 7375 3332 7585 3212 1403 1232 1575 3212 7576 7291 7674
+            9384 4656 6656 0314 5646 2628 9896 1425 9656 2514 5654 0726 4636 3444 5444 8586
+            """, "1202 8696", move(4, 4, 4, 6))
+        ]
+        for (history, trap, defense) in positions {
+            XCTAssertEqual(try restoredPosition(history + " " + trap).finish, .checkmate)
+            let game = try restoredPosition(history)
+            for level in [BoardDifficulty.hard, .expert, .ultimate] {
+                XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
+            }
+            for nodes in [137, 275, 550, 687, 1_100] {
+                XCTAssertEqual(game.tacticalMove(nodes: nodes), defense, "\(trap), \(nodes) nodes")
+            }
+        }
     }
 
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {

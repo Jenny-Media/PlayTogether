@@ -1,5 +1,5 @@
-/// A reversible, perfect-information game. The game adjudicates real history,
-/// including repetition, even at the search horizon.
+/// A reversible, perfect-information game with value semantics. Copies must
+/// preserve independent histories for adjudication, including repetition.
 public protocol TacticalBoard {
     associatedtype Move: Hashable
     associatedtype Position: Hashable
@@ -40,58 +40,83 @@ public struct TacticalSearch<Board: TacticalBoard> {
         // A single capture extension can use the whole first iteration on a
         // hot device. Check terminal moves before extending any line.
         let legal = board.moves(capturesOnly: false)
-        var choice: Board.Move?
-        var candidates = [(move: Board.Move, score: Int)]()
+        var draw: Board.Move?
+        var candidates = [(move: Board.Move, score: Int, child: Board)]()
         for move in legal {
-            guard remaining > 0, !budget.shouldStop else { break }
+            guard remaining > 0, !budget.shouldStop else {
+                return Task.isCancelled ? nil : (draw ?? candidates.first?.move ?? move)
+            }
             remaining -= 1
-            board.make(move)
-            let result = board.result
-            if result == nil || result == 0 {
-                candidates.append((move, result == 0 ? 0 : -board.evaluation))
-            }
-            board.unmake()
+            // Reuse these positions for reply checks. At the smallest budgets
+            // visiting each root move twice can exhaust the search on its own.
+            var child = board
+            child.make(move)
+            let result = child.result
             if result == -1 { return Task.isCancelled ? nil : move }
-            if choice == nil && result != 1 { choice = move }
+            if result == 1 { continue }
+            if result == 0 && draw == nil { draw = move }
+            candidates.append((move, result == 0 ? 0 : -child.evaluation, child))
         }
-        // Verify a fallback before an expensive extension can consume the
-        // budget. Try the most promising static positions first.
-        for candidate in candidates.sorted(by: { $0.score > $1.score }) {
-            guard remaining > 0, !budget.shouldStop else { break }
-            if survivesReply(candidate.move) {
+        // A mating reply often refutes many moves. Try it first on each new
+        // board, but only if still legal. Never keep a refuted fallback while
+        // an alternative remains unchecked.
+        var threats = Set<Board.Move>()
+        var choice: Board.Move?
+        screening: for candidate in candidates.sorted(by: { $0.score > $1.score }) {
+            switch checkReplies(on: candidate.child, threats: threats) {
+            case .safe:
                 choice = candidate.move
-                break
+                break screening
+            case .refuted(let reply):
+                threats.insert(reply)
+            case .incomplete:
+                return Task.isCancelled ? nil : (draw ?? candidate.move)
             }
+        }
+        // If every move loses, prefer one that does not lose on this ply.
+        guard var best = choice else {
+            return Task.isCancelled ? nil : (candidates.first?.move ?? legal.first)
         }
         for depth in 1...10 {
             guard !budget.shouldStop else { break }
             guard let value = search(depth: depth, ply: 0, alpha: -mate, beta: mate) else { break }
             // At depth one a quiet mating reply can be outside the capture
             // search. Deeper completed iterations already cover every reply.
-            if let move = preferred[position], depth > 1 || move == choice || survivesReply(move) {
-                choice = move
+            if let move = preferred[position], move != best {
+                if depth > 1 {
+                    best = move
+                } else if let candidate = candidates.first(where: { $0.move == move }),
+                          case .safe = checkReplies(on: candidate.child, threats: threats) {
+                    best = move
+                }
             }
             if abs(value) >= mate - 32 { break }
         }
         if Task.isCancelled { return nil }
-        return choice ?? legal.first
+        return best
     }
 
-    private mutating func survivesReply(_ move: Board.Move) -> Bool {
-        guard remaining > 0, !budget.shouldStop else { return false }
-        remaining -= 1
-        board.make(move)
-        defer { board.unmake() }
-        if let result = board.result { return result != 1 }
-        for reply in board.moves(capturesOnly: false) {
-            guard remaining > 0, !budget.shouldStop else { return false }
+    private enum ReplyStatus {
+        case safe, refuted(Board.Move), incomplete
+    }
+
+    private mutating func checkReplies(on child: Board, threats: Set<Board.Move>) -> ReplyStatus {
+        if child.result != nil { return .safe } // Only draws are retained.
+        guard remaining > 0, !budget.shouldStop else { return .incomplete }
+        var board = child
+        var replies = board.moves(capturesOnly: false)
+        if !threats.isEmpty {
+            replies.sort { threats.contains($0) && !threats.contains($1) }
+        }
+        for reply in replies {
+            guard remaining > 0, !budget.shouldStop else { return .incomplete }
             remaining -= 1
             board.make(reply)
             let lost = board.result == -1
             board.unmake()
-            if lost { return false }
+            if lost { return .refuted(reply) }
         }
-        return true
+        return .safe
     }
 
     private mutating func search(depth: Int, ply: Int, alpha: Int, beta: Int) -> Int? {

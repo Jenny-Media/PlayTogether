@@ -2,6 +2,25 @@ import XCTest
 @testable import ChessCore
 
 final class ChessResultsTests: XCTestCase {
+    func testOnlyDefenseSurvivesLimitedSearch() throws {
+        var game = ChessGame()
+        game.play("c2c3 b8a6 b2b4 d7d6 h2h3 e8d7 d1c2 d7e6 f2f3 h7h5 c2h7 d8e8 f3f4 c7c6 g2g4")
+        game.play("e6d5 d2d4 a6b4 f4f5 h8h7 h1h2 a7a5 e2e4 d5e4 f1g2 e4d3 b1a3 e7e5 e1f1 c8e6")
+        game.play("a3b1 f7f6 c1g5 c6c5 g5e3 b7b5 e3h6 e8f7 g1e2 e5d4 g2f3 a8a7 h6f4 h7h8 b1a3")
+        let restored = try game.restored()
+        game.play("f8e7 a1d1")
+        XCTAssertEqual(game.finish, .checkmate)
+        let defense = move("e6b3")
+        for level in [ChessDifficulty.hard, .expert, .ultimate] {
+            XCTAssertEqual(restored.computerMove(difficulty: level), defense)
+        }
+        // Effective Hard budgets on critical heat, serious heat and low power,
+        // plus Expert on critical heat and the nominal Hard budget.
+        for nodes in [137, 275, 550, 687, 1_100] {
+            XCTAssertEqual(restored.tacticalMove(nodes: nodes), defense, "\(nodes) nodes")
+        }
+    }
+
     func testUltimateFindsMateAndKeepsSpecialMovesInCaptureSearch() throws {
         var game = ChessGame()
         game.play("f2f3 e7e5 g2g4")
