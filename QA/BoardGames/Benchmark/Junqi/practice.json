@@ -1,0 +1,8 @@
+[
+  {"name":"shared-engineer","goal":"safe",
+    "armies":[
+      ["mine","flag","mine","bomb","battalion","regiment","mine","regiment","battalion","bomb","army","company","engineer","division","engineer","platoon","brigade","division","platoon","engineer","platoon","company","brigade","commander","company"],
+      ["engineer","company","bomb","flag","mine","mine","battalion","engineer","engineer","mine","platoon","brigade","division","commander","battalion","bomb","company","regiment","army","platoon","platoon","division","brigade","company","regiment"]
+    ],
+    "moves":[[32,27],[25,30],[35,30],[20,30],[47,48],[29,34],[30,15],[16,15],[40,10],[24,34],[39,34],[34,44],[31,30],[19,44],[48,44],[44,49],[30,40],[49,54],[40,5],[7,13],[45,5],[22,21],[50,5],[13,19],[53,48],[19,52],[41,36],[18,23],[48,44],[14,44],[44,9],[23,22],[43,48],[6,11],[48,44],[21,15],[44,9],[15,40],[36,40],[8,13],[33,31],[28,27],[31,30],[40,30],[30,5],[27,21],[59,54],[13,7],[54,9],[26,29],[37,32],[11,15],[52,54],[29,54],[54,9],[15,32],[32,36],[12,17],[36,32],[17,12],[32,38],[12,17],[38,32],[17,12],[32,31],[12,17],[31,32],[17,12]]}
+]

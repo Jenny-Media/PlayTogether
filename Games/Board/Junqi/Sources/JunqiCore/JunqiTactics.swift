@@ -48,7 +48,9 @@ struct JunqiTactics {
             if abs(score) >= 90_000 { break }
         }
         if Task.isCancelled { return nil }
-        return choice ?? view.positionalMove(difficulty: .expert)
+        // A deadline can expire before the root is generated. Open Hard's
+        // static fallback must still check every kind of winning reply.
+        return choice ?? view.positionalMove(difficulty: horizon == 1 ? .medium : .expert)
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,
@@ -173,6 +175,17 @@ struct JunqiTactics {
         // With at least two pieces still covered a final move always leaves
         // another possible flip. Only a flag capture (handled above) can win.
         if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
+        if ply == 0, horizon == 1, turnsLeft > 1 {
+            // Hard stops at the capture-only horizon on the opponent's turn.
+            // Keep a safe fallback even if we cannot finish scoring the root.
+            let safe = moves.filter {
+                !view.losesInOpen(from: $0.from, to: $0.to, battle: $0.battle, for: seat)
+            }
+            if !safe.isEmpty {
+                moves = safe
+                choice = safe.first?.move
+            }
+        }
         var best = quietSearch ? max(0, alpha) : alpha
         if best >= beta { return best }
         var decision: JunqiMove?

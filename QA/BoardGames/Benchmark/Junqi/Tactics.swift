@@ -132,8 +132,22 @@ func tactics(hidden: HiddenChecks? = nil) throws {
     if hidden == nil {
         // Both practice policies must keep a possible escape, including
         // when another move defends the flag but loses the last mobile unit.
+        let practice = try JSONDecoder().decode([Fixture].self, from: Data(contentsOf: path.appendingPathComponent("practice.json")))
+        guard practice.count == 1, let joint = practice.first, joint.name == "shared-engineer",
+              joint.goal == .safe, joint.moves.count == 68 else { throw Problem("Missing shared-engineer") }
+        var checks = [(Fixture, Int)]()
         for (name, expected) in [("two-defenders", 49), ("last-regiment", 57)] {
             guard let test = cases.first(where: { $0.name == name }) else { throw Problem("Missing \(name)") }
+            checks.append((test, expected))
+        }
+        // The same last platoon with different recent routes. Two enemy
+        // points can each be an engineer, but only one engineer remains.
+        for ply in [56, 64, 68] {
+            let test = Fixture(name: "\(joint.name)-\(ply)", goal: .safe, target: nil,
+                               armies: joint.armies, moves: Array(joint.moves.prefix(ply)))
+            checks.append((test, 56))
+        }
+        for (test, expected) in checks {
             for level in [BoardDifficulty.medium, .hard] {
                 for start in 0...1 {
                     let fixture = start == 0 ? test : test.rotated()

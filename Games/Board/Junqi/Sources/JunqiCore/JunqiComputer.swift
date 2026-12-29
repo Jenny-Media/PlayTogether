@@ -229,9 +229,14 @@ extension JunqiView {
                             if canRecapture(from: start, to: target, rank: rank, seat: seat) {
                                 value -= 15 * rank.strength
                             }
-                        } else if opponent == nil, threats[target]?.contains(where: {
-                            JunqiBattle.resolve($0, against: rank) == .attackerWins
-                        }) == true { value -= 45 + 10 * rank.strength }
+                        } else if opponent == nil {
+                            // Entry protects a camp and can open a railway behind us.
+                            if canRecapture(from: start, to: target, rank: rank, seat: seat) {
+                                value -= 45 + 10 * rank.strength
+                            }
+                            let repeats = repeatedRoute(from: start, to: target, lookback: moveCount)
+                            value -= 20 * min(4, repeats)
+                        }
                     case .hidden, .teamHidden, .teamOpen:
                         if opponent != nil && geometry.home(for: seat).prefix(10).contains(target) {
                             value += 90
@@ -351,7 +356,9 @@ extension JunqiView {
                 // when every legal move loses. Never prune the last move.
                 let preferred = defendsFlag != bestDefendsFlag ? defendsFlag : value > score
                 if !preferred && !bestLoses { continue }
-                let loses = safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
+                let loses = variant == .open && difficulty == .medium
+                    ? losesInOpen(from: start, to: target, battle: battle, for: seat)
+                    : safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
                 if best == nil || (loses != bestLoses ? !loses : preferred) {
                     best = .move(from: start, to: target)
                     bestDefendsFlag = defendsFlag

@@ -56,7 +56,7 @@ struct HiddenDuel {
             var position = view.pieces
             JunqiBattle.apply(battle, from: from, to: to, on: &position)
             let possible = army.after(battle, attacking: to, with: rank)
-            if !bestReply(on: position, destination: to, army: possible).forcedWin { return false }
+            if !view.losesOnReply(on: position, for: seat, army: possible) { return false }
         }
         return true
     }
@@ -165,28 +165,8 @@ struct HiddenDuel {
         var recapture = 0
     }
 
-    /// Two independently mobile units cannot both be captured in one reply.
-    /// Moving into an empty camp can block its entrance, so require at least
-    /// one other destination before skipping the full immobilization check.
-    private func secureMobility(_ position: [JunqiPiece?]) -> Bool {
-        var units = 0
-        var firstTarget: Int?
-        var independent = false
-        for p in board.points where position[p]?.owner == seat {
-            let targets = board.targets(from: p, for: seat, pieces: position)
-            guard let first = targets.first else { continue }
-            units += 1
-            if firstTarget == nil { firstTarget = first }
-            if targets.count > 1 || firstTarget != first || !board.camps.contains(first) {
-                independent = true
-            }
-            if units >= 2 && independent { return true }
-        }
-        return false
-    }
-
     private func bestReply(on position: [JunqiPiece?], destination: Int, army: HiddenArmy) -> Reply {
-        let checkMobility = turns > 1 && !secureMobility(position)
+        let checkMobility = turns > 1 && !board.secureMobility(position, for: seat)
         var reply = Reply()
         for p in rivals where position[p]?.owner == 1 - seat && !board.headquarters.contains(p) {
             let options = army.options[p]
