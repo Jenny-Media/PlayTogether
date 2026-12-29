@@ -95,3 +95,62 @@
   .tile { forced-color-adjust: none; }
   .fei-options label:has(:checked) { outline: 2px solid Highlight; }
 }
+
+.kl-kit, .kl-score {
+  min-inline-size: 0;
+  margin: 1.7rem 0 .8rem;
+  padding: 0;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.kl-kit legend, .kl-score h3 { font-size: 1.18rem; font-weight: 650; line-height: 1.4; margin: 0 0 .5rem; padding: 0; }
+.kl-kit label, .kl-score label {
+  display: flex;
+  align-items: center;
+  min-height: 3.1rem;
+  padding-block: .6rem;
+  gap: .8rem;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.kl-kit input, .kl-score input { margin: 0; accent-color: var(--brass); flex: none; width: 1.2rem; height: 1.2rem; }
+.kl-kit label b { margin-left: auto; white-space: nowrap; }
+.kl-kit b, .kl-score label { color: var(--brass); font-variant-numeric: tabular-nums; }
+.kl-kit output:not([hidden]) { display: flex; gap: .6rem; flex-wrap: wrap; background: var(--panel); padding: .8rem 1rem; border-radius: 0 0 .6rem .6rem; }
+.kl-kit b { margin-left: auto; }
+.kl-kit output span:not(:empty) { flex-basis: 100%; }
+.kl-score label { border: none; margin-top: .5rem; }
+.kl-score [role=status] > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  margin: .5rem 0 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+}
+.kl-score [role=status] p { flex: 1 1 12rem; color: inherit; line-height: 1.55; }
+@supports selector(:has(*)) {
+  @media screen {
+    .kl-score:has(input:checked) .kl-before, .kl-score:has(input:not(:checked)) .kl-after { display: none; }
+  }
+}
+@supports not selector(:has(*)) { .kl-score label { display: none; } }
+@media print { .kl-score label, .kl-kit output:not([hidden]) { display: none; } }
+
+.kl-chart { margin-top: 1rem; border: 1px solid var(--line); border-radius: .7rem; padding: .3rem 1rem; }
+.kl-chart summary { cursor: pointer; color: var(--brass); font-weight: 650; padding: .7rem 0; }
+.kl-chart dl { margin: 0 0 1rem; }
+.kl-chart dl div { display: flex; gap: 1rem; border-top: 1px solid var(--line); padding: .65rem 0; }
+.kl-chart dd { margin-left: auto; color: var(--brass); font-weight: 700; }
+.kl-chart table { width: 100%; margin: 1rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.kl-chart caption { text-align: start; margin-bottom: .6rem; }
+.kl-chart th, .kl-chart td { text-align: center; padding: .55rem .15rem; border-top: 1px solid var(--line); }
+.kl-chart th:first-child { text-align: start; width: 28%; overflow-wrap: anywhere; }
+.kl-chart thead { color: var(--brass); }
+@media (max-width: 30rem) {
+  .kl-chart { padding-inline: .6rem; }
+  .kl-chart table { table-layout: fixed; font-size: .875rem; overflow-wrap: anywhere; }
+}

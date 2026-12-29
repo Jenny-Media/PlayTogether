@@ -14,6 +14,30 @@ after(async () => { await browser?.close(); });
 for (const [prefix, directory, lang] of [
   ['en/', 'en', 'en'], ['', 'zh', 'zh-CN'], ['zh-hant/', 'tw', 'zh-TW'], ['es/', 'en', 'en']
 ]) {
+  test('KL inventory, exact count and Taiwan guide destinations for ' + directory + prefix, async t => {
+    const page = await browser.newPage({ baseURL, viewport: {width: 390, height: 850} });
+    t.after(() => page.close());
+    await page.goto(root + prefix);
+    const kit = page.locator('#tile-check');
+    const boxes = kit.locator('input');
+    const progress = kit.locator('output b');
+    assert.equal(await progress.textContent(), '0 / 84');
+    for (const [i, count] of [36, 64, 72, 80, 84].entries()) {
+      await boxes.nth(i).check();
+      assert.equal(await progress.textContent(), count + ' / 84');
+      assert.equal(Boolean(await kit.locator('output span').textContent()), count === 84);
+    }
+    await boxes.nth(3).uncheck();
+    assert.equal(await progress.textContent(), '76 / 84');
+    assert.equal(await kit.locator('output span').textContent(), '');
+    const guides = 'https://jenny.media/' + directory + '/apps/guides/';
+    assert.equal(await page.locator('#basics a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
+    await page.goto('/rules/taiwanese/' + prefix);
+    assert.deepEqual(await page.locator('#examples a.text-link').evaluateAll(links => links.map(a => [a.href, a.hreflang])), [
+      [guides + 'taiwanese-mahjong-scoring/#calculator', lang], [guides + 'mahjong-tiles/', lang]
+    ]);
+  });
+
   test('Fei choices, printed explanations and localized setup links for ' + (prefix || 'zh-Hans'), async t => {
     const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: {width: 320, height: 800} });
     t.after(() => page.close());
@@ -33,6 +57,10 @@ for (const [prefix, directory, lang] of [
       assert.deepEqual(radios.map(node => node.description?.value), explanations);
     }
     assert.deepEqual(await page.locator('.tile-set dd').allTextContents(), ['× 36', '× 28', '× 16', '× 4']);
+    await page.locator('.kl-chart summary').click();
+    assert.deepEqual(await page.locator('.kl-chart dd').allTextContents(), ['1','2','3','4','5']);
+    assert.deepEqual(await page.locator('.kl-chart thead th:not(:first-child)').allTextContents(), ['5','6','7','8','9','10']);
+    assert.deepEqual(await page.locator('.kl-chart td').allTextContents(), ['10','12','14','16','18','20']);
     assert.equal(await page.locator('a[href="#examples"]').innerText(), await sample.locator('h2').innerText());
     assert.equal(await keep.isVisible(), true);
     assert.equal(await offer.isVisible(), false);
@@ -49,10 +77,17 @@ for (const [prefix, directory, lang] of [
     assert.ok(await keep.isVisible());
     assert.ok(await keep.locator('.tile-dots').isVisible());
     assert.equal(await offer.isVisible(), false);
+    const toggle = sample.locator('.kl-score input');
+    await toggle.check();
+    assert.ok(await sample.locator('.kl-after').isVisible());
+    assert.ok(!await sample.locator('.kl-before').isVisible());
+    await toggle.press('Space');
+    assert.ok(await sample.locator('.kl-before').isVisible());
+    assert.ok(!await sample.locator('.kl-after').isVisible());
     const links = sample.locator('.fei-setup a');
     const base = 'https://jenny.media/' + directory + '/apps/';
     assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => [a.href, a.hreflang])), [
-      [base + 'tools/mahjong-game-night-planner/', lang],
+      [base + 'tools/mahjong-game-night-planner/#three-players', lang],
       [base + 'guides/play-mahjong-nearby-without-internet/', lang],
     ]);
     if (prefix === 'es/') assert.ok((await links.allTextContents()).every(text => text.includes('(en inglés)')));
@@ -68,6 +103,7 @@ for (const [prefix, directory, lang] of [
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.emulateMedia({media: 'print', forcedColors: 'none'});
     assert.ok(await keep.isVisible() && await offer.isVisible());
+    assert.ok(await sample.locator('.kl-before').isVisible() && await sample.locator('.kl-after').isVisible());
     assert.equal(await sample.locator('.fei-options').isVisible(), false);
     for (const selector of ['.tile-set .tile-dots', '#keep-result .tile-dots', '#offer-result .tile-back']) {
       const tile = page.locator(selector);

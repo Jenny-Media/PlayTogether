@@ -83,6 +83,9 @@ references = [
 ]
 
 [taiwanese.zh-Hans]
+modified = 2026-12-29
+calculator = "查牌型和台数，算算每家付多少"
+tiles = "认识麻将牌，练习听牌"
 name = "台湾十六张麻将"
 summary = "五组一对，按底分加台数结算。"
 play = "四人打牌，闲家起手 16 张，庄家 17 张先打。花牌亮出后补牌。基本胡牌由五组加一对组成，杠仍只算一组。"
@@ -92,6 +95,9 @@ example_title = "底加三台"
 example = "如果按台表算出这笔结算共三台，且无需再加庄家台数，那么是 1,000 + 3 × 200，共 1,600 分。"
 
 [taiwanese.zh-Hant]
+modified = 2026-12-29
+calculator = "查台數，算算每家要付多少"
+tiles = "認識麻將牌，練習聽牌"
 name = "台灣十六張麻將"
 summary = "五組一對，結算看底和台。"
 play = "四人開打，閒家起手 16 張，莊家 17 張先打。摸到花牌先亮出再補牌。一般胡牌要五組加一對，槓也算一組。"
@@ -101,6 +107,9 @@ example_title = "一底三台怎麼算？"
 example = "若這筆結算合計三台，沒有其他莊家加台，按賽制算 1,000 + 3 × 200，就是 1,600 分。"
 
 [taiwanese.en]
+modified = 2026-12-29
+calculator = "Look up tai and calculate payments"
+tiles = "Learn the tiles and practice winning draws"
 name = "Taiwanese 16-Tile Mahjong"
 summary = "Build five sets and a pair, then add the value of your tai to the base score."
 play = "Four players start with 16 tiles each, except the dealer, who starts with 17 and discards first. Reveal flowers and draw replacements. A standard hand needs five sets and a pair, and a kong counts as one set."
@@ -110,6 +119,9 @@ example_title = "The base plus three tai"
 example = "If a payment comes to three tai after applying the table’s bonuses, it is 1,000 + 3 × 200, or 1,600 points under this edition."
 
 [taiwanese.es]
+modified = 2026-12-29
+calculator = "Consulta los tai y calcula los pagos (en inglés)"
+tiles = "Reconoce las fichas y practica las esperas (en inglés)"
 name = "Mahjong taiwanés de 16 fichas"
 summary = "Forma cinco grupos y una pareja. La cuenta empieza con una base y suma los tai."
 play = "Cada persona empieza con 16 fichas, salvo quien reparte, que recibe 17 y descarta primero. Las flores se muestran y se reponen. Para una mano normal hacen falta cinco grupos y una pareja. El cuarteto cuenta como un grupo."

@@ -17,6 +17,7 @@
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/fei.css">
+  <script defer src="/fei.js"></script>
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -74,10 +75,38 @@
             <div><dt><span class="tile tile-bonus" aria-hidden="true">花</span>Fichas extra</dt><dd>× 16</dd></div>
             <div><dt><span class="tile tile-fei" aria-hidden="true">飛</span>Fei</dt><dd>× 4</dd></div>
         </dl>
+        <fieldset class="kl-kit" id="tile-check">
+          <legend>¿Sirve un juego normal de 144 fichas?</legend>
+          <p>Retira las 72 fichas de bambúes y caracteres. Revisa las 72 restantes y añade los dos últimos grupos. Marca cada grupo completo.</p>
+          <label><input type="checkbox" value="36"><span>9 valores de círculos, 4 de cada uno</span><b>× 36</b></label>
+          <label><input type="checkbox" value="28"><span>4 vientos y 3 dragones, 4 de cada uno</span><b>× 28</b></label>
+          <label><input type="checkbox" value="8"><span>4 flores y 4 estaciones</span><b>× 8</b></label>
+          <label><input type="checkbox" value="8"><span>4 animales y 4 caras</span><b>× 8</b></label>
+          <label><input type="checkbox" value="4"><span>4 Fei, diferentes de los dragones blancos</span><b>× 4</b></label>
+          <output hidden data-ready="Ya tienes las 84. Forma tres muros de 14 pilas de dos fichas.">Fichas revisadas <b></b><span></span></output>
+          <noscript><p>Ya tienes las 84. Forma tres muros de 14 pilas de dos fichas.</p></noscript>
+        </fieldset>
+        <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/how-to-play-mahjong-with-three-players/">Compara las reglas de Malasia y Japón para tres (en inglés) <span aria-hidden="true">↗</span></a>
       </section>
       <section id="scoring">
         <h2>Cómo ganar y puntuar</h2>
         <p>La mano habitual tiene cuatro grupos y una pareja. En la edición de Kuala Lumpur, normalmente hacen falta cinco fan para ganar. El pago se calcula con un máximo de diez fan. El fei sirve para una pareja, pero no para un cuarteto.</p>
+        <details id="fan-chart" class="kl-chart">
+          <summary>Tabla rápida de fan</summary>
+          <dl>
+            <div><dt>Círculos con honores, o un trío de dragones (uno por tipo)</dt><dd>1</dd></div>
+            <div><dt>Cuatro secuencias y una pareja de círculos</dt><dd>2</dd></div>
+            <div><dt>Cuatro tríos o kongs y una pareja</dt><dd>3</dd></div>
+            <div><dt>Siete parejas sin grupos declarados</dt><dd>4</dd></div>
+            <div><dt>Siete parejas de círculos. Cuenta cinco en lugar de cuatro.</dt><dd>5</dd></div>
+          </dl>
+          <p>Suma los conceptos compatibles. Robar la ficha ganadora cambia quién paga, sin añadir fan por sí solo.</p>
+          <table>
+            <caption>Pagos normales con una unidad de apuesta</caption>
+            <thead><tr><th scope="col">Fan</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">10</th></tr></thead>
+            <tbody><tr><th scope="row">Pago individual</th><td>10</td><td>12</td><td>14</td><td>16</td><td>18</td><td>20</td></tr></tbody>
+          </table>
+        </details>
       </section>
       <section id="comparison">
         <h2>Qué acordar antes de jugar</h2>
@@ -104,9 +133,19 @@
             <div id="offer-description"><h3>Suma un fan y roba otra ficha</h3><p>Deja el fei boca arriba junto a tu mano y roba una ficha del final del muro. El fei expuesto vale un fan y ya no puede formar pareja con tu 4 de círculos.</p></div>
           </div>
         </fieldset>
+        <div class="kl-score" id="five-fan">
+          <h3>¿Suma cinco fan esta mano?</h3>
+          <p>Eres Sur en la ronda del Este. Has expuesto un pung de dos de círculos. Tienes tríos de cinco y ocho de círculos y de Oeste, y una pareja de cuatro de círculos. No hay bonificaciones ni victorias especiales.</p>
+          <label><input type="checkbox"> Cambia el trío de Oeste por tres dragones rojos</label>
+          <div role="status">
+            <div class="kl-before"><span aria-hidden="true" class="tile">西</span><p>4 fan. Falta uno. Todos los grupos son tríos (3) y hay un palo con honores (1). Oeste no es tu viento ni el de la ronda.</p></div>
+            <div class="kl-after"><span aria-hidden="true" class="tile tile-fei">中</span><p>5 fan. Puedes ganar. El trío de dragones rojos añade un fan a los cuatro anteriores.</p></div>
+          </div>
+          <p>Con una unidad por apuesta y cinco fan, quien descarte la ficha ganadora paga 10. Si la robas tú, cada rival paga 10. En las victorias normales cada pago equivale al doble de los fan, con un máximo de 20. Los pagos especiales van aparte.</p>
+        </div>
         <div class="fei-setup">
           <h3>¿Van a jugar tres personas?</h3>
-          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/tools/mahjong-game-night-planner/">Prepara una partida para tres (en inglés) <span aria-hidden="true">↗</span></a>
+          <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/tools/mahjong-game-night-planner/#three-players">Prepara una partida para tres (en inglés) <span aria-hidden="true">↗</span></a>
           <a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/play-mahjong-nearby-without-internet/">Juega sin internet (en inglés) <span aria-hidden="true">↗</span></a>
         </div>
       </section>
