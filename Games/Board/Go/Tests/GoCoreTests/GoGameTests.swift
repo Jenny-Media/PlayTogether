@@ -4,6 +4,128 @@ import Foundation
 import XCTest
 
 final class GoGameTests: XCTestCase {
+    func testPolicyCannotRestartAnUnsupportedEndgameInvasion() throws {
+        // White to play after 83 plays. The network favors a legal invasion
+        // at 79, but it takes nothing and has no friendly neighbor.
+        let game = try restored(position([
+            13, 20, 31, 47, 56, 48, 57, 21, 22, 19, 30, 29, 39, 49, 38, 37, 58, 10, 40, 50,
+            59, 12, 41, 51, 60, 1, 42, 52, 61, 18, 24, 3, 43, 4, 23, 5, 14, 6, 15, 7,
+            16, 27, 33, 8, 17, 64, 55, 46, 65, 53, 62, 44, 69, 35, 34, 26, 66, 25, 68, 54,
+            70, 32, 24, 63, 23, 73, 33, 74, 34, 75, 43, 42, 22, 15, 31, 41, 30, 14, 39, 38,
+            67, 76, 77
+        ]))
+        XCTAssertEqual(game.playCount, 83)
+        XCTAssertEqual(game.policyMove(minimumPrior: 0.69), .place(79))
+        XCTAssertEqual(game.score.territory[79], .black)
+        XCTAssertFalse(game.neighbors(79).contains { game.stones[$0] == .white })
+        XCTAssertTrue(try XCTUnwrap(game.placement(79, by: .white)).captured.isEmpty)
+        for level in [BoardDifficulty.medium, .hard, .expert] {
+            XCTAssertEqual(game.computerMove(difficulty: level), .place(40), "\(level)")
+        }
+    }
+
+    func testMediumRejectsSupportedEndgameMoveInOwnTerritory() throws {
+        // 9×9 seed 9978. Black has support and enough liberties at 35,
+        // but filling its own territory takes no stones.
+        let game = try position([
+            34, 70, 20, 47, 56, 24, 23, 60, 61, 33, 69, 51, 71, 59, 79, 30, 42, 21, 50, 29,
+            38, 22, 48, 32, 46, 14, 15, 58, 13, 57, 5, 31, 23, 39, 40, 14, 28, 49, 23, 41,
+            43, 47, 37, 14, 48, 25, 23, 47, 66, 14, 48, 10, 23, 47, 19, 14, 48, 11, 23, 47,
+            12, 14, 48, 16, 23, 47, 52, 14, 48, 6, 68, 4, 67, 3, 26, 47, 1, 64, 48, 55,
+            65, 47, 17, 2, 48, 0, 18, 47, 9, 7, 48, 73, 47, 54, 1, 74, 45, 0, 75, 8
+        ])
+        XCTAssertEqual(game.playCount, 100)
+        XCTAssertEqual(game.turn, .black)
+        XCTAssertEqual(game.policyMove(minimumPrior: 0.82), .place(35))
+        XCTAssertEqual(game.score.territory[35], .black)
+        XCTAssertTrue(game.neighbors(35).contains { game.stones[$0] == .black })
+        let move = try XCTUnwrap(game.placement(35, by: .black))
+        XCTAssertTrue(move.captured.isEmpty)
+        let liberties = game.chain(35, on: move.board).boundary.filter { move.board[$0] == nil }
+        XCTAssertEqual(liberties.count, 4)
+        XCTAssertEqual(game.computerMove(difficulty: .medium), .place(1))
+    }
+
+    func testHardRejectsSupportedEndgameMoveWithOneLiberty() throws {
+        // 9×9 seed 9993. White can extend into neutral space at 0,
+        // but the joined chain would have just one liberty.
+        let game = try position([
+            11, 57, 59, 24, 56, 47, 48, 39, 49, 55, 65, 40, 38, 46, 58, 29, 66, 37, 30, 31,
+            21, 22, 23, 20, 12, 32, 14, 13, 33, 42, 34, 15, 5, 6, 28, 4, 19, 25, 38, 29,
+            20, 43, 35, 26, 38, 44, 29, 51, 14, 23, 16, 5, 34, 33, 52, 35, 60, 7, 50, 17,
+            41, 53, 61, 62, 64, 3, 2, 71, 70, 80, 79, 68, 67, 54, 69, 77, 76, 63, 78, 9,
+            10, 36, 18
+        ])
+        XCTAssertEqual(game.playCount, 83)
+        XCTAssertEqual(game.turn, .white)
+        XCTAssertEqual(game.policyMove(minimumPrior: 0.69), .place(0))
+        XCTAssertNil(game.score.territory[0])
+        XCTAssertTrue(game.neighbors(0).contains { game.stones[$0] == .white })
+        let move = try XCTUnwrap(game.placement(0, by: .white))
+        XCTAssertTrue(move.captured.isEmpty)
+        let liberties = game.chain(0, on: move.board).boundary.filter { move.board[$0] == nil }
+        XCTAssertEqual(liberties.count, 1)
+        XCTAssertEqual(game.computerMove(difficulty: .hard), .place(27))
+    }
+
+    // Pass and resume to vary the number of plays without changing stones.
+    // Scoring actions themselves must not advance either endgame threshold.
+    private func position(size: GoSize, plays: Int, stones: [Int]) throws -> GoGame {
+        var game = GoGame(size: size)
+        for _ in 0..<((plays - stones.count) / 2) {
+            for action in [GoMove.pass, .pass, .resume] {
+                XCTAssertTrue(game.play(action, by: try XCTUnwrap(game.turn)))
+            }
+        }
+        for p in stones {
+            XCTAssertTrue(game.play(.place(p), by: try XCTUnwrap(game.turn)))
+        }
+        XCTAssertEqual(game.playCount, plays)
+        return game
+    }
+
+    func testEndgameFilterStartsAtOnePlayPerIntersection() throws {
+        for (size, stones, invasion) in [(GoSize.nine, [30, 48, 50], 40),
+                                        (.thirteen, [42, 68, 126], 120),
+                                        (.nineteen, [60, 79, 300], 59)] {
+            let area = size.rawValue * size.rawValue
+            let early = try position(size: size, plays: area - 2, stones: stones)
+            let late = try position(size: size, plays: area, stones: stones)
+            XCTAssertEqual(early.stones, late.stones)
+            XCTAssertEqual(early.computerMove(difficulty: .expert), .place(invasion))
+            XCTAssertEqual(late.policyMove(minimumPrior: 0), .place(invasion))
+            XCTAssertNil(late.score.territory[invasion])
+            XCTAssertFalse(late.neighbors(invasion).contains { late.stones[$0] == .white })
+            for level in [BoardDifficulty.medium, .hard, .expert] {
+                guard case .place(let p) = late.computerMove(difficulty: level) else {
+                    XCTFail("Expected a supported extension on \(size) at \(level)")
+                    continue
+                }
+                XCTAssertNil(late.score.territory[p])
+                XCTAssertTrue(late.neighbors(p).contains { late.stones[$0] == .white })
+                let board = try XCTUnwrap(late.placement(p, by: .white)).board
+                let liberties = late.chain(p, on: board).boundary.filter { board[$0] == nil }
+                XCTAssertGreaterThanOrEqual(liberties.count, 2)
+            }
+        }
+    }
+
+    func testEndgameStillAllowsSupportedPolicyMovesAndCaptures() throws {
+        let supported = try position(size: .nine, plays: 81, stones: [30, 41, 50])
+        XCTAssertEqual(supported.policyMove(minimumPrior: 0.60), .place(40))
+        XCTAssertEqual(supported.computerMove(difficulty: .expert), .place(40))
+        for size in GoSize.allCases {
+            let n = size.rawValue, area = n * n
+            let quiet = try position(size: size, plays: 2 * area, stones: [0, area - 1])
+            let ko = try position(size: size, plays: 2 * area,
+                                  stones: [1, 2, n, n + 3, 2 * n + 1, 2 * n + 2, area - 1, n + 1])
+            for level in [BoardDifficulty.easy, .medium, .hard, .expert] {
+                XCTAssertEqual(quiet.computerMove(difficulty: level), .pass)
+                XCTAssertEqual(ko.computerMove(difficulty: level), .place(n + 2))
+            }
+        }
+    }
+
     func testPolicyPriorOnlyOverridesLocalPlayWithEnoughSupport() throws {
         let game = GoGame()
         XCTAssertNil(game.policyMove(minimumPrior: 1))

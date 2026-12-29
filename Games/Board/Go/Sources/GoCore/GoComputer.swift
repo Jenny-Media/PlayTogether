@@ -8,10 +8,10 @@ extension GoGame {
         if scoring { return .accept }
         if passed { return difficulty == .ultimate ? replyToPass(side) : .pass }
         if difficulty == .ultimate { return searchMove() }
-        if difficulty == .easy { return localMove(difficulty, side: side) }
+        if difficulty == .easy { return localMove(difficulty, side: side).move }
         guard !Task.isCancelled else { return nil }
-        let fallback = localMove(difficulty, side: side)
-        if fallback == .pass { return .pass }
+        let local = localMove(difficulty, side: side)
+        if local.move == .pass { return .pass }
         // Use the network when one legal move stands out. Keep the local
         // policy's stopping rule and its choice when the alternatives are close.
         let thresholds: (medium: Float, hard: Float, expert: Float)
@@ -23,10 +23,16 @@ extension GoGame {
         let minimum = difficulty == .medium ? thresholds.medium :
             (difficulty == .hard ? thresholds.hard : thresholds.expert)
         let suggestion = policyMove(minimumPrior: minimum)
-        return Task.isCancelled ? nil : (suggestion ?? fallback)
+        guard !Task.isCancelled else { return nil }
+        // The network checks legality, but a legal play can still restart
+        // a lost fight. Keep the local choice if the top placement was excluded.
+        if case .place(let p) = suggestion, let points = local.endgamePoints, !points.contains(p) {
+            return local.move
+        }
+        return suggestion ?? local.move
     }
 
-    private func localMove(_ difficulty: BoardDifficulty, side: GoSide) -> GoMove {
+    private func localMove(_ difficulty: BoardDifficulty, side: GoSide) -> (move: GoMove, endgamePoints: Set<Int>?) {
         let advanced = difficulty == .hard || difficulty == .expert
         let n = size.rawValue
         let regions = score.territory
@@ -86,6 +92,8 @@ extension GoGame {
         }
         var best: Int?
         var value = Int.min
+        // Before the endgame the network may choose any legal placement.
+        var endgamePoints: Set<Int>? = playCount >= stones.count ? [] : nil
         for p in stones.indices where stones[p] == nil {
             let adjacent = neighbors(p)
             let friends = adjacent.filter { stones[$0] == side }
@@ -119,9 +127,12 @@ extension GoGame {
             // Avoid restarting lost fights in long endgames. Extend living
             // groups into neutral space, then focus on captures once the
             // number of plays reaches twice the board area.
-            if playCount >= stones.count && captures == 0 {
-                if regions[p] != nil || friends.isEmpty || liberties.count == 1 { continue }
-                if playCount >= 2 * stones.count { continue }
+            if endgamePoints != nil {
+                if captures == 0 {
+                    guard playCount < 2 * stones.count, regions[p] == nil,
+                          !friends.isEmpty, liberties.count >= 2 else { continue }
+                }
+                endgamePoints?.insert(p)
             }
             let edge = min(p / n, n - 1 - p / n, p % n, n - 1 - p % n)
             let line = n == 9 ? 2 : 3
@@ -194,6 +205,6 @@ extension GoGame {
             // Validate improving candidates against superko before selecting them.
             if weight > value, canPlace(p) { value = weight; best = p }
         }
-        return best.map(GoMove.place) ?? .pass
+        return (best.map(GoMove.place) ?? .pass, endgamePoints)
     }
 }
