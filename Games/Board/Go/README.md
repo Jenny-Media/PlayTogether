@@ -30,10 +30,17 @@ On larger boards Black adjusts the priority of connections and contact.
 On 19×19, Medium restores its usual connection priority after 241 actions.
 Legal moves and scoring rules are identical at every level.
 
-For Easy through Expert, to avoid long cycles of failed invasions, after one action per intersection
-the opponent only captures or extends into neutral space with support and
-at least two liberties. After twice as many actions it only captures or
-passes. These levels always reply to a pass with a pass.
+To avoid repeated invasions, Easy through Expert restrict placements after
+81 plays on 9×9, 169 on 13×13 and 361 on 19×19. A move must capture or
+extend a friendly chain into neutral space with at least two liberties
+after the move. After twice that many plays, only captures and passes
+remain. Placements and passes count toward these limits. Scoring edits
+and resuming play do not. These levels always reply to a pass with a pass.
+
+Medium, Hard and Expert can use a confident recommendation from the
+bundled network. If the top placement fails the same endgame checks,
+the computer keeps its local choice. It still passes when the local
+policy finds no eligible play. Human moves follow the usual Go rules.
 
 Ultimate uses the [ten-block network](Weights.md) and a bounded tree search.
 It reads ladders, considers the expected lead and ranks captures by ownership.
