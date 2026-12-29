@@ -80,6 +80,21 @@ final class GomokuGameTests: XCTestCase {
         XCTAssertEqual(try restored(game).computerMove(difficulty: .ultimate), point(9, 8))
     }
 
+    func testMediumClosesTheIntersectionOfTwoOpenThrees() {
+        let game = replay([
+            point(7, 5), point(0, 0), point(7, 6), point(1, 12),
+            point(5, 7), point(13, 3), point(6, 7),
+        ])
+        XCTAssertEqual(game.computerMove(), point(7, 7))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), point(7, 7))
+    }
+
+    func testShortSearchesKeepTheOnlyDefenseAgainstABrokenFour() throws {
+        let game = try restored(tacticalPosition(thirteenth: 98))
+        XCTAssertEqual(game.computerMove(difficulty: .hard), point(6, 10))
+        XCTAssertEqual(game.computerMove(difficulty: .expert), point(6, 10))
+    }
+
     func testExpertDevelopsADiagonalInAQuietOpening() {
         let game = replay([point(7, 7), point(5, 8), point(5, 6), point(9, 7)])
         XCTAssertEqual(game.computerMove(difficulty: .hard), point(7, 8))
