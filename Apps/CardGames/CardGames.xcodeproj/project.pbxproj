@@ -20,6 +20,7 @@
 		282385D37DF3AF74B39DF0C8 /* PlayTogetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = 91A5F629E425DC52CF94683F /* PlayTogetherKit */; };
 		2AF2AB85B2348B949F0E14D1 /* CardCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31933097CE5C9AB315F19742 /* CardCatalog.swift */; };
 		2BD9FA1E92969993E68973EC /* FamilyTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F79F8CABCEE3F282A33098 /* FamilyTable.swift */; };
+		2C7AD0F7B31F56982773A5EC /* CardFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8309B07150BDBF904293208 /* CardFeedback.swift */; };
 		2D794F36D2E3F638B1F67E35 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1C651E13A25A78A1BD4BAD73 /* InfoPlist.xcstrings */; };
 		31D2D26DC752A6EFBCEAE6D4 /* CardReservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD175A286C90D2735838C407 /* CardReservation.swift */; };
 		32C6F897C80129D5AC1D2223 /* CardPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497C0FF50151D05614430841 /* CardPersistenceTests.swift */; };
@@ -35,6 +36,7 @@
 		71B97AEE854681CC42AD1B29 /* LobbyLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8718ACFF066000B630CE21E4 /* LobbyLabels.swift */; };
 		7A9FE868CC8653839E94926E /* BigTwoCore in Frameworks */ = {isa = PBXBuildFile; productRef = F0304A6F57CC342C5F20521F /* BigTwoCore */; };
 		7F9639E22164258A3026D5CE /* CardInvitePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0126E24C6F48607550F6F6B0 /* CardInvitePreview.swift */; };
+		8F5D009E7771E800B1F9D874 /* CardAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD32D969BCBD3DFB6594B8F6 /* CardAudio.swift */; };
 		95DA349217176858226B21DC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DC19CE6981FAF1523D377677 /* PrivacyInfo.xcprivacy */; };
 		A7FC5B99C1DDCE563BE0F505 /* CardGamePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F1977BFCF0387D06B0DAB4 /* CardGamePicker.swift */; };
 		AED18A2035AB828FFAD03DF2 /* HandRack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8FAB81EC36313165F14F226 /* HandRack.swift */; };
@@ -46,6 +48,7 @@
 		C14E8CA8D4A5E67DBC99E58B /* CardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831020E932DDB0D62469ACB6 /* CardPolicy.swift */; };
 		C64A8083FB78918B8252392A /* NearbyCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7C8E3F58F854195266C9F88 /* NearbyCardTests.swift */; };
 		D4BF4EEE9477DE9AE16A5AB5 /* CardGames.storekit in Resources */ = {isa = PBXBuildFile; fileRef = BBEF0B7F849947DA0B6FCA0B /* CardGames.storekit */; };
+		D5014D0F96C5FA42C7AD024D /* CardFeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF3C21A8715F5D2B12DDDE5 /* CardFeedbackTests.swift */; };
 		D6DA5E711DA5F0C18DB992F8 /* BigTwoTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5D86E3602C19126CA236AC /* BigTwoTable.swift */; };
 		D72B8E8366BE9A481CC2FE6E /* CardRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE7AA359AE7D89FB70A4B041 /* CardRoom.swift */; };
 		DD436DE26A9BDF229F907CEF /* PlayTogetherAccess in Frameworks */ = {isa = PBXBuildFile; productRef = 6ABB5997702E56544E37A430 /* PlayTogetherAccess */; };
@@ -110,11 +113,13 @@
 		A30D9606F603D29A2CCC46D8 /* CardRoomLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardRoomLabelTests.swift; sourceTree = "<group>"; };
 		A4EAADD0F194C2DB9F37C02D /* HandFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandFace.swift; sourceTree = "<group>"; };
 		A8FAB81EC36313165F14F226 /* HandRack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandRack.swift; sourceTree = "<group>"; };
+		AAF3C21A8715F5D2B12DDDE5 /* CardFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFeedbackTests.swift; sourceTree = "<group>"; };
 		ADCE9E87F415197D4CF69B5F /* CardHostRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardHostRestore.swift; sourceTree = "<group>"; };
 		B33149D78ED0D7B00AFFA416 /* HandRackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandRackTests.swift; sourceTree = "<group>"; };
 		B510627598CD1F412D4044E7 /* HandLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandLayout.swift; sourceTree = "<group>"; };
 		B637E3C1A145A1612BE4ABBE /* PlayedCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayedCards.swift; sourceTree = "<group>"; };
 		BBEF0B7F849947DA0B6FCA0B /* CardGames.storekit */ = {isa = PBXFileReference; path = CardGames.storekit; sourceTree = "<group>"; };
+		BD32D969BCBD3DFB6594B8F6 /* CardAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardAudio.swift; sourceTree = "<group>"; };
 		BE7AA359AE7D89FB70A4B041 /* CardRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardRoom.swift; sourceTree = "<group>"; };
 		CBDAF29FE2519497660DB487 /* PlayTogetherUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PlayTogetherUI; path = ../../Packages/PlayTogetherUI; sourceTree = SOURCE_ROOT; };
 		D497242A57DC603A66B42FA6 /* BigTwo */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BigTwo; path = ../../Games/Card/BigTwo; sourceTree = SOURCE_ROOT; };
@@ -126,6 +131,7 @@
 		E0A97BA9B882403250E488FD /* CardKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CardKit; path = ../../Packages/CardKit; sourceTree = SOURCE_ROOT; };
 		E4AE0B3E8FCEA8449F698252 /* BigTwoHand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BigTwoHand.swift; sourceTree = "<group>"; };
 		E71817E24234D491900E94B3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F8309B07150BDBF904293208 /* CardFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardFeedback.swift; sourceTree = "<group>"; };
 		FC5D86E3602C19126CA236AC /* BigTwoTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BigTwoTable.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -208,6 +214,7 @@
 		29C276F57DD084B900F5C526 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				AAF3C21A8715F5D2B12DDDE5 /* CardFeedbackTests.swift */,
 				497C0FF50151D05614430841 /* CardPersistenceTests.swift */,
 				A30D9606F603D29A2CCC46D8 /* CardRoomLabelTests.swift */,
 				B33149D78ED0D7B00AFFA416 /* HandRackTests.swift */,
@@ -252,7 +259,9 @@
 			children = (
 				E4AE0B3E8FCEA8449F698252 /* BigTwoHand.swift */,
 				FC5D86E3602C19126CA236AC /* BigTwoTable.swift */,
+				BD32D969BCBD3DFB6594B8F6 /* CardAudio.swift */,
 				31933097CE5C9AB315F19742 /* CardCatalog.swift */,
+				F8309B07150BDBF904293208 /* CardFeedback.swift */,
 				54F1977BFCF0387D06B0DAB4 /* CardGamePicker.swift */,
 				4922CD91311ABED7B532BA02 /* CardGamesApp.swift */,
 				65BDEB33781B6D3A58B8B32A /* CardHome.swift */,
@@ -463,6 +472,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D5014D0F96C5FA42C7AD024D /* CardFeedbackTests.swift in Sources */,
 				32C6F897C80129D5AC1D2223 /* CardPersistenceTests.swift in Sources */,
 				09076FBB785FCF40E6DAECB7 /* CardRoomLabelTests.swift in Sources */,
 				1EC1631581A4BEBA83D0D805 /* HandRackTests.swift in Sources */,
@@ -476,7 +486,9 @@
 			files = (
 				57921FFB05CC12FAAA5A8028 /* BigTwoHand.swift in Sources */,
 				D6DA5E711DA5F0C18DB992F8 /* BigTwoTable.swift in Sources */,
+				8F5D009E7771E800B1F9D874 /* CardAudio.swift in Sources */,
 				2AF2AB85B2348B949F0E14D1 /* CardCatalog.swift in Sources */,
+				2C7AD0F7B31F56982773A5EC /* CardFeedback.swift in Sources */,
 				A7FC5B99C1DDCE563BE0F505 /* CardGamePicker.swift in Sources */,
 				47B250E9EFF7391DC76E7EC2 /* CardGamesApp.swift in Sources */,
 				0851788C9127AA420E3A7E66 /* CardHome.swift in Sources */,

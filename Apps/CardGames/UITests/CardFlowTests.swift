@@ -143,6 +143,53 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(nickname.value as? String, choice)
     }
 
+    func testFeedbackSettingsAreIndependentAndPersist() {
+        let run = UUID()
+        func preferences() -> XCUIApplication {
+            let app = launch("en", hostRun: run)
+            app.buttons["card-settings"].tap()
+            XCTAssertTrue(app.switches["card-sounds"].waitForExistence(timeout: 5))
+            return app
+        }
+        let app = preferences()
+        let sound = app.switches["card-sounds"]
+        let haptics = app.switches["card-haptics"]
+        XCTAssertEqual(sound.value as? String, "1")
+        XCTAssertEqual(haptics.value as? String, "1")
+        let toggle = CGVector(dx: 0.93, dy: 0.5)
+        sound.coordinate(withNormalizedOffset: toggle).tap()
+        XCTAssertEqual(sound.value as? String, "0")
+        XCTAssertEqual(haptics.value as? String, "1")
+        app.terminate()
+        let relaunched = preferences()
+        XCTAssertEqual(relaunched.switches["card-sounds"].value as? String, "0")
+        relaunched.switches["card-haptics"].coordinate(withNormalizedOffset: toggle).tap()
+        relaunched.switches["card-sounds"].coordinate(withNormalizedOffset: toggle).tap()
+        XCTAssertEqual(relaunched.switches["card-sounds"].value as? String, "1")
+        XCTAssertEqual(relaunched.switches["card-haptics"].value as? String, "0")
+    }
+
+    func testRunFastFinalPlaySettlesAndRematches() {
+        let app = launch("en", arguments: ["--run-fast-finish"])
+        app.buttons["card-choose"].tap()
+        app.buttons["game-runFast"].tap()
+        app.buttons["card-practice"].tap()
+        let hint = app.buttons["family-hint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 6))
+        hint.tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.isEnabled)
+        play.tap()
+        let rematch = app.buttons["card-rematch"]
+        XCTAssertTrue(rematch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["family-turn"].waitForExistence(timeout: 4))
+        XCTAssertFalse(play.exists)
+        capture("run-fast-final")
+        rematch.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        XCTAssertFalse(rematch.exists)
+    }
+
     func testHomeAccessAndRestoreInSettings() throws {
         #if DEBUG && targetEnvironment(simulator)
         for (tier, arguments, label) in [

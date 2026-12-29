@@ -33,10 +33,8 @@ private struct BigTwoSurface: View {
     @State private var dropFrame = CGRect.zero
     @State private var handScroll = HandScroll()
     @State private var passHint = false
-    @State private var cue = TableCue(.card)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    @AppStorage("bigTwo.sounds", store: CardTestRun.defaults) private var sounds = true
 
     /// Filter immediately, including the first render of an arriving snapshot.
     private var hand: CardHand<PlayingCard> {
@@ -83,14 +81,7 @@ private struct BigTwoSurface: View {
             drag = nil
             passHint = false
             if new < old { order = CardHand(view.hand) }
-            if new == old + 1, sounds, phase == .active { cue.tap() }
         }
-        .sensoryFeedback(.selection, trigger: order.selected) { _, next in !next.isEmpty }
-        .sensoryFeedback(.success, trigger: view.winner) { _, winner in
-            guard let winner else { return false }
-            return winner == view.viewer && phase == .active
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: view.canAct) { _, active in active && phase == .active }
     }
 
     @ViewBuilder private func dragPreview(faceDown: Bool = false) -> some View {
@@ -168,7 +159,7 @@ private struct BigTwoSurface: View {
                 BigTwoHand(view: view, names: names, width: width, canPlay: canPlay && view.canAct,
                            scrolls: handScroll.overflows,
                            hand: Binding(get: { hand }, set: { order = $0 }),
-                           passHint: $passHint, sounds: $sounds, drag: $drag, dropFrame: dropFrame, play: play)
+                           passHint: $passHint, drag: $drag, dropFrame: dropFrame, play: play)
             }
             .privacySensitive()
         } else {

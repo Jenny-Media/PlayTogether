@@ -127,6 +127,10 @@ struct CardGamesRoot: View {
     let access: CardAccess
     var initialURL: URL? = nil
     @State private var mode = Mode.home
+    @State private var feedback = CardFeedback()
+    @State private var lastLive = FeedbackState.silent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var selected = CardTitle()
     @State private var seats = 4
     @State private var rulesGame: TableSetup?
@@ -164,6 +168,18 @@ struct CardGamesRoot: View {
         return mode == .practice ? local?.view(for: 0) : nil
     }
 
+    private func feedbackState(for position: CardPosition?) -> FeedbackState {
+        guard phase == .active, !showRules, !confirmLeave, preview == nil else { return .silent }
+        if online {
+            guard session.isHost || session.status == .joined, let snapshot = session.snapshot else { return .silent }
+            if snapshot.phase == .lobby { return .lobby(snapshot.roomID) }
+            guard snapshot.phase != .paused, let game = snapshot.game else { return .silent }
+            return .playing(snapshot.roomID, FeedbackFrame(game))
+        }
+        guard let position else { return .silent }
+        return .playing(nil, FeedbackFrame(position))
+    }
+
     private var ready: Bool {
         guard phase == .active, pending == nil, !confirmLeave, preview == nil, !showRules else { return false }
         return !online || (session.snapshot?.phase == .playing &&
@@ -179,10 +195,12 @@ struct CardGamesRoot: View {
     }
 
     private var content: some View {
-        ZStack {
+        let position = self.position
+        let state = feedbackState(for: position)
+        return ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if let position {
-                table(position)
+                table(position, state: state)
                     .modifier(LiveTableDisplay(playing: position.isLive(in: online ? session : nil)))
             } else if mode == .recovery {
                 NavigationStack {
@@ -217,6 +235,13 @@ struct CardGamesRoot: View {
                          })
             }
         }
+        .onChange(of: state, initial: true) { old, new in
+            if !new.landsFinalPlay(after: old, reduced: reduceMotion) { lastLive = new }
+            if new == .silent { feedback.stop() }
+            else if new != old { feedback.transition(new.cues(after: old)) }
+        }
+        .onChange(of: reduceMotion) { lastLive = state }
+        .onDisappear { feedback.stop() }
     }
 
     private var presentedContent: some View {
@@ -314,7 +339,8 @@ struct CardGamesRoot: View {
         }
     }
 
-    private func table(_ position: CardPosition) -> some View {
+    private func table(_ position: CardPosition, state: FeedbackState) -> some View {
+        let landing = state.landsFinalPlay(after: lastLive, reduced: reduceMotion)
         return VStack(spacing: 6) {
             let bar = HStack {
                 Button {
@@ -361,7 +387,7 @@ struct CardGamesRoot: View {
                 .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
                 #endif
             } else if let player = position.player {
-                FamilyTable(player: player, names: names, ready: ready) { move in
+                FamilyTable(player: player, names: names, ready: ready, landing: landing) { move in
                     guard ready, self.position == position, player.accepts(move) else { return }
                     submit(.action(move))
                 }
@@ -369,7 +395,7 @@ struct CardGamesRoot: View {
                 .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
                 #endif
             }
-            if position.seat == nil {
+            if position.seat == nil && !landing {
                 if !online || session.isHost {
                     Button("下一局", action: rematch)
                         .buttonStyle(.borderedProminent).controlSize(.large)
@@ -379,8 +405,15 @@ struct CardGamesRoot: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { TableFelt() }
+        .environment(\.cardFeedback, feedback)
         .environment(\.cardRoomRevision, online ? session.snapshot?.revision : nil)
         .preferredColorScheme(.dark)
+        .task(id: landing) {
+            // Only defer the score layout. The committed game is already saved.
+            guard landing else { return }
+            do { try await Task.sleep(for: .seconds(PlayedCards.arrivalDuration + 0.09)) } catch { return }
+            lastLive = state
+        }
         .task(id: botJob) { await playComputer() }
         .task(id: pending?.id) {
             guard let saved = pending else { return }
@@ -470,6 +503,18 @@ struct CardGamesRoot: View {
         case .fresh:
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
+            if selected.variant == .runFast, CardTestRun.id != nil, args.contains("--run-fast-finish") {
+                do {
+                    var deal = try Deal(.runFast, seats: 3, seed: 0)
+                    for _ in 0..<28 {
+                        let actor = deal.table.turn
+                        guard let move = deal.view(for: actor).suggestion() else { return }
+                        try deal.apply(move, by: actor)
+                    }
+                    begin(CardMatch(practice: deal))
+                } catch { failure = "出牌未生效，请重试。" }
+                return
+            }
             if selected.variant == nil, args.contains("--isolated-practice"), args.contains("--opening-pair") {
                 begin(CardMatch(practiceSeed: 6))
                 return
@@ -569,6 +614,8 @@ struct CardGamesRoot: View {
             else { failure = "存档不可用。请解锁设备并重试。" }
             return
         }
+        // Resuming a saved game bypasses begin. Rematches use feedbackState.
+        if mode != .practice && phase == .active { feedback.send(.deal) }
         local = match
         mode = .practice
     }

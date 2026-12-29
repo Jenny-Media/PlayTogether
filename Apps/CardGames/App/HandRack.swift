@@ -44,9 +44,11 @@ struct HandRack<Position: Equatable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @Environment(\.cardRoomRevision) private var roomRevision
+    @Environment(\.cardFeedback) private var feedback
     @State private var previous: HandRows?
     @State private var stroke: HandStroke?
     @State private var inputGeneration = 0
+    @State private var signaledReady = false
     @State private var warning = 0
     @State private var departure: Departure?
 
@@ -105,8 +107,6 @@ struct HandRack<Position: Equatable>: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .sensoryFeedback(.impact(weight: .light), trigger: interaction.ready) { _, new in new }
-        .sensoryFeedback(.warning, trigger: warning)
         .task(id: warning) {
             guard warning != 0 else { return }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
@@ -129,6 +129,7 @@ struct HandRack<Position: Equatable>: View {
 
     private func toggle(_ id: Int) {
         guard canSelect, stroke == nil, phase == .active else { return }
+        feedback?.send(.select)
         if selection.contains(id) { selection = selection.filter { $0 != id } }
         else { selection = selection + [id] }
     }
@@ -194,6 +195,12 @@ struct HandRack<Position: Equatable>: View {
         stroke = current
         let targeting = canSwipe && dropFrame.contains(location)
         let draft = HandInteraction(stroke: current, targetingTable: targeting, accepts: accepts)
+        if current.mode == .select && !targeting && draft.draft != (interaction.draft ?? selection) {
+            feedback?.send(.sweep)
+        } else if draft.ready && !signaledReady && !ended {
+            signaledReady = true
+            feedback?.send(.ready)
+        }
         if ended {
             defer { finish(rejected: draft.rejected) }
             guard draft.rejected == nil else { return }
@@ -229,10 +236,14 @@ struct HandRack<Position: Equatable>: View {
 
     private func finish(rejected: [Int]? = nil) {
         stroke = nil
+        signaledReady = false
         var idle = HandInteraction()
         idle.rejected = rejected
         interaction = idle
-        if rejected != nil { warning &+= 1 }
+        if rejected != nil {
+            warning &+= 1
+            feedback?.send(.rejected)
+        }
         preview?(nil, .zero, false)
     }
 }

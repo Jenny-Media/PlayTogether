@@ -1201,11 +1201,18 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "出牌未生效，請再試一次。" } }
       }
     },
-    "出牌音效": {
+    "游戏音效": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Card sounds" } },
-        "es": { "stringUnit": { "state": "translated", "value": "Sonido de las cartas" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "出牌音效" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Sound Effects" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Efectos de sonido" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "遊戲音效" } }
+      }
+    },
+    "触感反馈": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Haptic Feedback" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Respuesta háptica" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "觸覺回饋" } }
       }
     },
     "分享邀请": {
