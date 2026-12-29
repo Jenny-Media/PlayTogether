@@ -508,6 +508,10 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(passed.label.contains("17 cards") && passed.label.contains("Pass"), passed.label)
         XCTAssertTrue(badges["family-seat-1"].label.contains("19 cards"))
         XCTAssertGreaterThan(badges["family-seat-0"].frame.midY, passed.frame.midY)
+        if app.frame.width >= 700 && app.frame.height > 900 {
+            let gap = hand(in: app).firstMatch.frame.minY - badges["family-seat-0"].frame.maxY
+            XCTAssertLessThan(gap, app.frame.height / 3, "Keep the lead close to the hand on portrait iPad")
+        }
         let low = try XCTUnwrap(hand(in: app).allElementsBoundByIndex.last)
         low.tap()
         XCTAssertTrue(low.isSelected)

@@ -130,9 +130,9 @@ struct FamilyTable: View {
                proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
                 .contains(where: { $0.isActive && !$0.frame.intersection(CGRect(origin: .zero, size: proxy.size)).isEmpty }) {
                 ArrangementView {
-                    shared.clipped()
+                    shared().clipped()
                 } secondary: {
-                    if !t.finished { personal.clipped() }
+                    if !t.finished { personal().clipped() }
                 }.arrangementViewStyle(.split)
             } else { layout(proxy.size) }
             #else
@@ -148,27 +148,34 @@ struct FamilyTable: View {
 
     private func layout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
+        // On a tall iPad, keep the play and the hand together instead of pinning
+        // them to opposite edges. Leave split panes and larger type unconstrained.
+        let grouped = !wide && size.width >= 700 && size.height > 900 && !t.finished && textSize <= .xLarge
         // Keep space for three rows in the double-deck games, including after a play.
+        let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
+        let height: CGFloat = grouped ? (longHand ? 850 : 720) : size.height
         let tableHeight: CGFloat
-        if [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging {
-            tableHeight = size.height * 0.40
+        if longHand {
+            tableHeight = height * 0.40
         } else if t.variant == .goldenFlower {
-            tableHeight = size.height * 0.48
+            tableHeight = height * 0.48
         } else {
             // Reserve two rows plus the play controls on a compact phone.
-            tableHeight = max(size.height * 0.40, min(size.height * 0.48, size.height - 346))
+            tableHeight = max(height * 0.40, min(height * 0.48, height - 346))
         }
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
-            shared
+            shared(tableWidth: grouped ? 800 : 660)
                 .frame(maxHeight: wide || t.finished ? .infinity : max(148, tableHeight))
-            if !t.finished { personal }
+            if !t.finished { personal(grouped: grouped) }
         }
+        .frame(maxWidth: grouped ? 920 : .infinity, maxHeight: height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func name(_ seat: Int) -> String { names.indices.contains(seat) ? names[seat] : "—" }
 
-    private var shared: some View {
+    private func shared(tableWidth: CGFloat = 660) -> some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 8) {
@@ -189,7 +196,7 @@ struct FamilyTable: View {
                         }
                     } else {
                         CardTable(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0,
-                                  width: max(1, min(660, proxy.size.width - 20))) { seat, side in
+                                  width: max(1, min(tableWidth, proxy.size.width - 20))) { seat, side in
                             SeatBadge(count: t.counts[seat], active: seat == t.turn, side: side) {
                                 seatName(seat)
                             } status: {
@@ -216,7 +223,7 @@ struct FamilyTable: View {
                     if t.finished { latestPlay(width: min(600, proxy.size.width)) }
                 }
                 .padding(.vertical, 6).padding(.horizontal, 10)
-                .frame(maxWidth: 680).frame(maxWidth: .infinity)
+                .frame(maxWidth: tableWidth + 20).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }
     }
@@ -339,10 +346,11 @@ struct FamilyTable: View {
             .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
     }
 
-    private var personal: some View {
+    private func personal(grouped: Bool = false) -> some View {
         GeometryReader { proxy in
             privateArea(size: proxy.size)
         }
+        .background(.black.opacity(grouped ? 0 : 0.12))
     }
 
     private func privateArea(size: CGSize) -> some View {
@@ -371,7 +379,6 @@ struct FamilyTable: View {
                 turnFooter(width: size.width).hidden()
             }
         }
-        .background(.black.opacity(0.12))
     }
 
     private func turnFooter(width: CGFloat) -> some View {
