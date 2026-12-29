@@ -164,6 +164,38 @@ private struct BoardInputs: Equatable {
     let mode: BoardMoveMode
 }
 
+// Keep the timer local to the hint. Expiring it must not rebuild the
+// controls while a spectator is pressing a command in the More menu.
+private struct FreeBoardMovementHint: View {
+    @Environment(FreeBoardSpace.self) private var space
+    @AppStorage(BoardDisplay.key + ".movementHintSeen") private var seen = false
+    @State private var visible = false
+
+    var body: some View {
+        if visible || !seen {
+            Label {
+                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
+            } icon: { Image(systemName: "chevron.down") }
+            .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .glassBackgroundEffect(in: Capsule())
+            .offset(y: 142)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("free-movement-hint")
+            .onAppear {
+                visible = true
+                seen = true
+            }
+            .onDisappear { visible = false }
+            .onChange(of: space.alignment) { visible = false }
+            .task {
+                do { try await Task.sleep(for: .seconds(9)) } catch { return }
+                visible = false
+            }
+        }
+    }
+}
+
 struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
     @Binding var display: BoardPresentation
@@ -179,8 +211,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
     @State private var id = UUID()
     @State private var pose: FreeBoardPose?
-    @AppStorage(BoardDisplay.key + ".movementHintSeen") private var hintSeen = false
-    @State private var hint = false
     #if DEBUG && targetEnvironment(simulator)
     @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
         ProcessInfo.processInfo.arguments.contains("--deny-first-space")
@@ -225,26 +255,9 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     .overlay {
-                        if hint || !hintSeen, space.owner == id, space.opened, space.positioned,
+                        if space.owner == id, space.opened, space.positioned,
                            !space.locked, !inputs.covered, !board.inputs.hasSelection {
-                            Label {
-                                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
-                            } icon: { Image(systemName: "chevron.down") }
-                            .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                            .padding(.horizontal, 20).padding(.vertical, 12)
-                            .glassBackgroundEffect(in: Capsule())
-                            .offset(y: 142)
-                            .allowsHitTesting(false)
-                            .accessibilityIdentifier("free-movement-hint")
-                            .onAppear {
-                                hint = true
-                                hintSeen = true
-                            }
-                            .onDisappear { hint = false }
-                            .task {
-                                do { try await Task.sleep(for: .seconds(9)) } catch { return }
-                                hint = false
-                            }
+                            FreeBoardMovementHint()
                         }
                     }
                     #if DEBUG && targetEnvironment(simulator)
@@ -277,9 +290,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                 return false
             } dismiss: { await dismiss() }
         }
-        .onChange(of: space.alignment) { hint = false }
         .onChange(of: inputs) {
-            if board.inputs.hasSelection { hint = false }
             space.update(id, board: board, locale: locale, covered: inputs.covered)
         }
         .onDisappear { space.leave(id) { await dismiss() } }
