@@ -20,6 +20,14 @@ enum NativeGoModel {
     }
 }
 
+enum NativeXiangqiModel {
+    static func require() throws {
+        guard XiangqiGame.hasUltimateEvaluator else {
+            throw Failure("Missing or invalid XiangqiCore_XiangqiCore.bundle. Rebuild BoardBenchmark with its resource bundle.")
+        }
+    }
+}
+
 enum Mode: String, CaseIterable, Codable {
     case chess, xiangqi, gomoku, go9, go13, go19, star2, star3, star4, star6
     case flip, hidden, open, teamHidden, teamOpen

@@ -312,6 +312,8 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 The [strength ladder](../../QA/BoardGames/Benchmark/StrengthLadder.md) compares all five levels with local reference engines on a Mac. The app never runs those engines. Go uses the same [bundled g170 weights](../../Games/Board/Go/Weights.md) for a single policy evaluation on Medium through Expert and a tree search on Ultimate.
 
+Xiangqi Ultimate uses the [Pikafish team’s CC0 Xiangqi network for Fairy-Stockfish](../../Games/Board/Xiangqi/Weights.md) with our Swift search. Easy through Expert keep their existing evaluators.
+
 When iOS reports serious or critical heat, the device running the computer opponent shows a thermometer during active play at levels that can use a reduced search budget.
 
 - Ultimate in every game.
@@ -329,7 +331,7 @@ A change applies to the next computer decision and keeps the saved game.
 | Game | Easy | Medium | Hard | Expert | Ultimate |
 | --- | --- | --- | --- | --- | --- |
 | Gomoku | Spread out as Black and block straight fours | Defend more actively and block broken lines and forks | Search forcing fours and compare replies | Search deeper and screen for forcing counterattacks | Search forcing lines and extend White’s defense against forks |
-| Xiangqi | Check whether the mover is exposed | Check for mate and weigh legal recaptures | Search forcing lines with 1,100 nodes | Deepen tactical search to 5,500 nodes | Search up to 40,000 nodes |
+| Xiangqi | Check whether the mover is exposed | Check for mate and weigh legal recaptures | Search forcing lines with 1,100 nodes | Deepen tactical search to 5,500 nodes | Search up to 40,000 nodes with neural evaluation |
 | Chinese Checkers | Limit opening jumps and allow longer routes later | Plan multi-jump routes | Advance trailing pieces and fill deep camp holes | Set up the next jump and anticipate other moves in six-player races | Plan several turns and anticipate rivals’ routes |
 | Junqi | Prefer nearby captures | Evaluate visible battles and safer flips | Defend flags and assess recaptures and possible mines | Project follow-up attacks and evaluate covered battles from visible information | Read visible exchanges and weigh possible reveals using public history |
 | Chess | Check threats one ply ahead and take more risks with a material lead | Three plies with a queen safety check | Extend captures and checks with 1,100 nodes | Deepen tactical search to 5,500 nodes | Search up to 48,000 nodes |

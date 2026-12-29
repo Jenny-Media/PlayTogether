@@ -1,9 +1,27 @@
+import CryptoKit
 import Foundation
-@_spi(Benchmark) import XiangqiCore
 
-/// QA-only Swift inference for xiangqi-c07e94a5c7cb.nnue. The supplied file is
-/// pinned before decoding. No bundled weights, engine process or runtime lookup.
-struct XiangqiNetwork {
+/// Immutable, shared weights for Ultimate. Only scratch space belongs to a decision.
+/// The file format and provenance are documented in Weights.md.
+final class XiangqiNetwork: Sendable {
+    static let digest = "c07e94a5c7cbeae443ed79a8fa412875d833a7f8e04333815e39729c59d52e11"
+    static let shared: XiangqiNetwork? = {
+        // Bundle.module traps when the entire resource bundle is missing.
+        // Check the app, test host and standalone SwiftPM tool locations safely.
+        let locations = [Bundle.main.resourceURL, Bundle(for: XiangqiNetwork.self).resourceURL,
+                         Bundle.main.bundleURL]
+        for case let root? in locations {
+            let url = root.appendingPathComponent("XiangqiCore_XiangqiCore.bundle")
+            guard let bundle = Bundle(url: url),
+                  let file = bundle.url(forResource: "xiangqi-c07e94a5c7cb", withExtension: "nnue"),
+                  let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
+            return try? XiangqiNetwork(data: data)
+        }
+        return nil
+    }()
+
+    enum LoadError: Error { case invalidWeights }
+
     private typealias Block = SIMD32<Int16>
     private typealias Material = SIMD8<Int32>
     private typealias Hidden = SIMD16<Int32>
@@ -12,7 +30,7 @@ struct XiangqiNetwork {
     private let material: [Material]
     private let heads: [Head]
 
-    private struct Head {
+    private struct Head: Sendable {
         let bias: Hidden
         let columns: [Hidden]
         let secondBias: Output
@@ -23,8 +41,8 @@ struct XiangqiNetwork {
 
     init(data: Data) throws {
         guard data.count == 11_261_932,
-              ExternalOptions.checksum(data) == ExternalOptions.networkHash(for: .xiangqi)
-        else { throw Failure("Expected the CC0 Xiangqi network c07e94a5c7cb") }
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == Self.digest
+        else { throw LoadError.invalidWeights }
 
         // LE file, 108-byte header including transformer tag. The first 512
         // values are the bias, followed by one 512-vector per feature.
@@ -60,10 +78,6 @@ struct XiangqiNetwork {
                     output: column(last + 4, stride: 1))
             }
         }
-    }
-
-    func move(_ game: XiangqiGame) -> XiangqiMove? {
-        game.benchmarkUltimateMove(evaluate: evaluate)
     }
 
     // Both perspectives use files a...i. Black reverses only the ranks.

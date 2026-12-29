@@ -81,7 +81,9 @@ history, checks for immediate losses and credits legal recaptures on the
 same square. Ties at these levels follow source and destination in row order.
 
 Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
-with 1,100, 5,500 and 40,000 nodes respectively. It checks for an immediate
+with 1,100, 5,500 and 40,000 nodes respectively. Ultimate evaluates positions
+using the [offline CC0 network](Weights.md). Hard and Expert retain their
+material and positional scoring. The search checks for an immediate
 win, then looks for a defense that survives every legal reply. It checks
 known winning replies first on each new board, including wins by stalemate
 or repetition. If interrupted, it keeps a verified defense when available

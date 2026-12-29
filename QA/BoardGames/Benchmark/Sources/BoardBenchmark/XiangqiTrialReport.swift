@@ -1,5 +1,5 @@
 import Foundation
-import XiangqiCore
+@_spi(Benchmark) import XiangqiCore
 
 extension XiangqiTrial {
     static func report(_ paths: [String]) throws -> String {
@@ -58,12 +58,12 @@ extension XiangqiTrial {
         }
         return [
             "\(direct.count) openings per match, Fairy at \(controls.first?.0.nodes ?? 0) nodes, W/D/L and score [paired 95% interval]",
-            summary("CC0 vs current", direct),
-            summary("Current vs Fairy", baseline),
+            summary("CC0 vs previous", direct),
+            summary("Previous vs Fairy", baseline),
             summary("CC0 vs Fairy", external),
             String(format: "Change vs Fairy %+.2f pp [%+.2f, %+.2f]", delta * 100,
                    bounds.0 * 100, bounds.1 * 100),
-            String(format: "Direct match p95 CC0/current %.2f/%.2f ms",
+            String(format: "Direct match p95 CC0/previous %.2f/%.2f ms",
                    Stats.p95(candidateTimes), Stats.p95(currentTimes))
         ].joined(separator: "\n")
     }
@@ -88,7 +88,7 @@ extension XiangqiTrial {
     /// see the very same position, alternating which one runs first.
     static func timing(_ arguments: [String]) throws -> String {
         guard let path = arguments.first else { throw Failure(help) }
-        let model = try XiangqiNetwork(data: Data(contentsOf: URL(fileURLWithPath: path)))
+        try requireModel(ExternalOptions.checksum(URL(fileURLWithPath: path)))
         let directories = Array(arguments.dropFirst())
         let controls = try ExternalReport.xiangqiControls(directories)
         var current: [UInt64] = [], candidate: [UInt64] = []
@@ -100,17 +100,17 @@ extension XiangqiTrial {
                 let replay = try JSONDecoder().decode(ExternalReplay<XiangqiGame>.self, from: line)
                 let ply = replay.initial.moves.count + replay.nativeSeat
                 guard replay.initial.turn == .red, replay.final.moves.count > ply else {
-                    throw Failure("Missing first move for the current player")
+                    throw Failure("Missing first move for the previous player")
                 }
                 let game = replay.final.replay(through: ply)
                 for useNetwork in (current.count % 4 < 2 ? [false, true] : [true, false]) {
                     let start = DispatchTime.now().uptimeNanoseconds
-                    let move = useNetwork ? model.move(game) : game.computerMove(difficulty: .ultimate)
+                    let move = useNetwork ? game.computerMove(difficulty: .ultimate) : game.benchmarkClassicalUltimateMove()
                     let ns = DispatchTime.now().uptimeNanoseconds - start
                     guard let move, game.legalMoves.contains(move) else { throw Failure("Illegal timed move") }
                     if useNetwork { candidate.append(ns) }
                     else {
-                        guard move == replay.final.moves[ply] else { throw Failure("Current move differs from frozen control") }
+                        guard move == replay.final.moves[ply] else { throw Failure("Previous move differs from frozen control") }
                         current.append(ns)
                     }
                 }
@@ -120,7 +120,7 @@ extension XiangqiTrial {
             let median = Double(ns.sorted()[(ns.count - 1) / 2]) / 1e6
             return String(format: "%@ median/p95 %.2f/%.2f ms", label, median, Stats.p95(ns))
         }
-        return ["Matched \(current.count) frozen decisions", line("Current", current), line("CC0", candidate)]
+        return ["Matched \(current.count) frozen decisions", line("Previous", current), line("CC0", candidate)]
             .joined(separator: "\n")
     }
 }

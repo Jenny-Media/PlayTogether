@@ -102,6 +102,10 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    func testXiangqiUltimateWeightsAreAvailableInTheHostApp() {
+        XCTAssertTrue(XiangqiGame.hasUltimateEvaluator)
+    }
+
     func testHeatNoticeCoversTheLevelsWithReducedSearchBudgets() {
         for title in BoardTitle.allCases {
             let expected: [BoardDifficulty] = title == .chess || title == .xiangqi

@@ -8,7 +8,9 @@ extension XiangqiGame {
         case .easy, .medium: break
         case .hard: return tacticalMove(nodes: 1_100)
         case .expert: return tacticalMove(nodes: 5_500)
-        case .ultimate: return tacticalMove(nodes: Self.ultimateNodes)
+        case .ultimate:
+            guard !Task.isCancelled else { return nil }
+            return tacticalMove(nodes: Self.ultimateNodes, network: XiangqiNetwork.shared)
         }
         var best: XiangqiMove?
         var bestScore = Int.min
@@ -79,30 +81,29 @@ private extension XiangqiKind {
 extension XiangqiGame {
     private static let ultimateNodes = 40_000
 
+    /// Benchmarks require the verified model. The app can keep playing with
+    /// the previous Ultimate evaluator if its resources are damaged.
+    public static var hasUltimateEvaluator: Bool { XiangqiNetwork.shared != nil }
+
     #if os(macOS)
-    /// The benchmark can replace only the nonterminal evaluator. Adjudication,
-    /// move ordering, search depth and budget remain those of production Ultimate.
     @_spi(Benchmark)
-    public func benchmarkUltimateMove(
-        evaluate: @escaping ([XiangqiPiece?], XiangqiSide) -> Int
-    ) -> XiangqiMove? {
-        let board = XiangqiAnalysis(game: self, evaluator: evaluate)
-        var search = TacticalSearch(board, nodes: Self.ultimateNodes)
-        return search.choose()
+    public func benchmarkClassicalUltimateMove() -> XiangqiMove? {
+        tacticalMove(nodes: Self.ultimateNodes)
     }
     #endif
 
-    func tacticalMove(nodes: Int, budget: PracticeBudget = PracticeBudget()) -> XiangqiMove? {
-        var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: nodes, budget: budget)
+    func tacticalMove(
+        nodes: Int, budget: PracticeBudget = PracticeBudget(), network: XiangqiNetwork? = nil
+    ) -> XiangqiMove? {
+        let board = XiangqiAnalysis(game: self, network: network)
+        var search = TacticalSearch(board, nodes: nodes, budget: budget)
         return search.choose()
     }
 }
 
 private struct XiangqiAnalysis: TacticalBoard {
     var game: XiangqiGame
-    #if os(macOS)
-    var evaluator: (([XiangqiPiece?], XiangqiSide) -> Int)?
-    #endif
+    let network: XiangqiNetwork?
     var position: XiangqiPosition { game.current }
     var inCheck: Bool { game.inCheck }
     var result: Int? {
@@ -125,9 +126,7 @@ private struct XiangqiAnalysis: TacticalBoard {
 
     var evaluation: Int {
         let board = position
-        #if os(macOS)
-        if let evaluator { return evaluator(board.cells, board.side) }
-        #endif
+        if let network { return network.evaluate(board.cells, board.side) }
         var total = 0
         for i in board.cells.indices {
             guard let piece = board.cells[i] else { continue }

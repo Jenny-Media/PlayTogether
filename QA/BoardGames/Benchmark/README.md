@@ -18,7 +18,7 @@ Run from the repository root on macOS with Swift 6. This standalone package link
 
 See the [practice tuning results](BeginnerTuning.md) for the current Easy and Medium changes. Use the [original beginner evaluation](Beginner.md) to check how often simpler play can compete with Easy and Medium, including normal starts and multiplayer fields. The [Junqi Flip and Gomoku follow-up](Defense.md) records the first Ultimate adjustments for those games.
 
-The [Xiangqi CC0 trial](XiangqiCC0.md) compares an optional Swift evaluator with current Ultimate and Fairy-Stockfish NNUE. Its results stay separate from the app's progression checks.
+The [Xiangqi CC0 benchmark](XiangqiCC0.md) compares the bundled Ultimate evaluator with its predecessor and Fairy-Stockfish NNUE. Keep `XiangqiCore_XiangqiCore.bundle` beside the executable for Xiangqi Ultimate. The runner rejects a missing or invalid model before creating the output folder.
 
 The optional [external benchmark](External.md) plays all five levels against separately installed local engines. Its [reference scores](ExternalResults.md) are independent of the native progression checks. See [Go Ultimate against KataGo](GoUltimate.md) and the [six-game Ultimate report](Ultimate.md) for earlier measurements. Keep new acceptance ranges separate from the development and validation positions in these reports.
 

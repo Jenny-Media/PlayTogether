@@ -89,6 +89,7 @@ struct Options {
 }
 
 func run(_ options: Options) throws -> Bool {
+    if options.games.contains(.xiangqi), options.matchups.contains(.ultimate) { try NativeXiangqiModel.require() }
     if options.games.contains(where: { $0.isGo }) {
         try NativeGoModel.require()
     }

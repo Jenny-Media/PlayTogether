@@ -1,5 +1,5 @@
 import Foundation
-import XiangqiCore
+@_spi(Benchmark) import XiangqiCore
 
 /// Separate from the strength ladder. Candidate scores must never be pooled
 /// with scores from the app's Ultimate, even when the openings match.
@@ -9,7 +9,7 @@ struct XiangqiTrial {
                                [--pairs 32] [--skip 0] [--nodes 1000|40000]
     BoardBenchmark xiangqi-cc0 report BASE TRIAL [BASE TRIAL ...]
     BoardBenchmark xiangqi-cc0 timing XIANGQI_NNUE BASE [BASE ...]
-    CC0 Ultimate plays current Ultimate and Fairy-Stockfish NNUE (skill 20, default 1000 nodes).
+    CC0 Ultimate plays previous Ultimate and Fairy-Stockfish NNUE (skill 20, default 1000 nodes).
     """
 
     enum Opponent: String, Codable, CaseIterable { case ultimate, fairy }
@@ -38,10 +38,15 @@ struct XiangqiTrial {
         self.weights = weights
     }
 
+    static func requireModel(_ hash: String) throws {
+        guard hash == ExternalOptions.networkHash(for: .xiangqi) else { throw Failure("Expected the pinned CC0 file") }
+        try NativeXiangqiModel.require()
+    }
+
     func run() throws {
         let data = try Data(contentsOf: weights)
-        let model = try XiangqiNetwork(data: data)
         let networkHash = ExternalOptions.checksum(data)
+        try Self.requireModel(networkHash)
         guard let executable = Bundle.main.executableURL else { throw Failure("Missing benchmark executable") }
         let nativeHash = try ExternalOptions.checksum(executable)
         let fairyHash = try ExternalOptions.checksum(options.binary)
@@ -63,11 +68,11 @@ struct XiangqiTrial {
                                            play: { $0.play($1, by: $2) }) { game, side in
                         let start = DispatchTime.now().uptimeNanoseconds
                         if side == candidate {
-                            let move = model.move(game)
+                            let move = game.computerMove(difficulty: .ultimate)
                             ours.append(DispatchTime.now().uptimeNanoseconds - start)
                             return move
                         }
-                        let move = opponent == .ultimate ? game.computerMove(difficulty: .ultimate)
+                        let move = opponent == .ultimate ? game.benchmarkClassicalUltimateMove()
                             : try engine.choose(history: game.moves, legal: game.legalMoves)
                         theirs.append(DispatchTime.now().uptimeNanoseconds - start)
                         return move

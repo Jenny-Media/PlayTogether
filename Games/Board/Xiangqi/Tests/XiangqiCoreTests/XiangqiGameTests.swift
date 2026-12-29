@@ -160,12 +160,13 @@ final class XiangqiGameTests: XCTestCase {
     }
 
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
         for continuation in ["3101", "3121", "3130"] {
             let game = try tacticalPosition(continuation: continuation)
             XCTAssertEqual(game.turn, .black)
             for nodes in [5_000, 10_000, 20_000, 40_000] {
                 var defended = game
-                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
+                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal, network: network))
                 XCTAssertTrue(defended.play(choice, by: .black))
                 XCTAssertNotEqual(defended.winner, .red)
                 for reply in defended.legalMoves {
@@ -184,9 +185,10 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertTrue(trap.play(try XCTUnwrap(game.legalMoves.first), by: .black))
         XCTAssertTrue(trap.play(move(0, 1, 1, 1), by: .red))
         XCTAssertEqual(trap.winner, .red)
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
         for nodes in [5_000, 10_000, 40_000] {
             var next = game
-            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
+            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal, network: network))
             XCTAssertEqual(win, move(6, 6, 6, 3))
             XCTAssertTrue(next.play(win, by: .black))
             XCTAssertEqual(next.finish, .checkmate)
