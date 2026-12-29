@@ -118,6 +118,68 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testEnlargedUprightStripStaysBesideBoardAsWearerCrossesCenter() throws {
+        let size = SIMD3<Float>(0.4, 0.08, 0)
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            for (yaw, distance): (Float, Float) in [(30, 0.50), (-30, 0.50), (45, 0.45), (60, 0.69)] {
+                let rig = FreeBoardRig(geometry: geometry)
+                rig.place(head: matrix_identity_float4x4)
+                let board = Transform(scale: .init(repeating: 2),
+                                      rotation: simd_quatf(angle: yaw * .pi / 180, axis: [0,1,0]),
+                                      translation: [0,0,-distance])
+                var previous: SIMD3<Float>?
+                for height: Float in [-0.016, 0.016, -0.016] {
+                    let eye = SIMD3<Float>(0, height, 0)
+                    rig.updateViewpoint(eye)
+                    let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+                    let ray = normalize(strip.translation - eye)
+                    XCTAssertLessThan(ray.z, -0.4, title.rawValue)
+                    XCTAssertGreaterThan(dot(-ray, strip.rotation.act([0,0,1])), 0.999)
+                    if let previous {
+                        XCTAssertLessThan(simd_distance(previous, strip.translation), 0.05, title.rawValue)
+                    }
+                    previous = strip.translation
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testStripWaitsForAClearEdgeWhenBoardFillsTheView() throws {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        rig.place(head: matrix_identity_float4x4)
+        let size = SIMD3<Float>(0.4, 0.08, 0)
+        var board = Transform(scale: .init(repeating: 2), translation: [0,0,-0.33])
+        XCTAssertNil(rig.stripTransform(board: board, size: size))
+        board.translation.z = -0.8
+        let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+        XCTAssertLessThan(strip.translation.y, 0)
+        XCTAssertLessThan(strip.translation.z, 0)
+    }
+
+    @MainActor
+    func testLostViewpointHidesStripUntilFreshSampleWithoutRepositioning() async throws {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        rig.place(head: matrix_identity_float4x4)
+        let board = rig.root.transform
+        let size = SIMD3<Float>(0.4, 0.08, 0)
+        let original = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+        await rig.placeWhenReady { nil }
+        rig.updateViewpoint(nil)
+        XCTAssertNil(rig.eye)
+        XCTAssertNil(rig.stripTransform(board: board, size: size))
+        // Even a sample inside the normal dead band must restore the strip.
+        rig.updateViewpoint([0,0,-0.002])
+        XCTAssertNotNil(rig.stripTransform(board: board, size: size))
+        rig.updateViewpoint([0,0,-0.20])
+        let recovered = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+        XCTAssertLessThan(original.translation.y, board.translation.y)
+        XCTAssertGreaterThan(recovered.translation.y, board.translation.y)
+        XCTAssertEqual(board.matrix, rig.root.transform.matrix)
+    }
+
+    @MainActor
     func testTransferRequiresFreshClearViewOfTheBoard() {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         rig.place(head: matrix_identity_float4x4)

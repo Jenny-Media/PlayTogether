@@ -90,7 +90,8 @@ struct FreeBoardPose {
     private weak var strip: ViewAttachmentEntity?
     private var stripPose: simd_float4x4?
     private var stripSize = SIMD3<Float>.zero
-    private var stripAbove = false
+    private enum StripEdge { case below, above, left, right }
+    private var stripEdge = StripEdge.below
     private var transfer: AnimationPlaybackController?
     static let transferDuration = 0.49
     let placement: BoardPlacement
@@ -210,7 +211,7 @@ struct FreeBoardPose {
         let p = head.columns.3
         self.eye = [p.x, p.y, p.z]
         stripPose = nil
-        stripAbove = false
+        stripEdge = .below
         let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
         root.transform = restored ?? start
         #if DEBUG && targetEnvironment(simulator)
@@ -280,7 +281,7 @@ struct FreeBoardPose {
     // Keep one provider for the lifetime of this board. Only the controls
     // follow the viewer. The board and the saved seat reference stay fixed.
     func trackedHead() async -> simd_float4x4? {
-        guard WorldTrackingProvider.isSupported else { return nil }
+        guard !Task.isCancelled, WorldTrackingProvider.isSupported else { return nil }
         if let head = currentHead() { return head }
         stopTracking()
         let session = ARKitSession(), provider = WorldTrackingProvider()
@@ -293,9 +294,27 @@ struct FreeBoardPose {
                 try await Task.sleep(for: .milliseconds(30))
             }
         } catch {
+            if tracking?.session === session { stopTracking() }
             try? await Task.sleep(for: .milliseconds(250))
         }
         return nil
+    }
+
+    // This runs in the placement task, so Reset and closing the scene cancel
+    // it before starting a new session. A paused provider can resume itself.
+    // Restarting tracking must never move the board or replace its saved pose.
+    func maintainTracking() async {
+        var delay = 1
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard world.isEnabled else { continue }
+            if let provider = tracking?.provider, provider.state != .stopped {
+                delay = 1
+                continue
+            }
+            let head = await trackedHead()
+            delay = head == nil ? min(delay * 2, 8) : 1
+        }
     }
 
     // Use the window centre as the visual origin of an explicit mode switch.
@@ -339,8 +358,8 @@ struct FreeBoardPose {
     }
 
     // A small dead band keeps normal tracking noise from moving the controls.
-    func updateViewpoint(_ position: SIMD3<Float>) {
-        if let eye, length_squared(position - eye) < 0.012 * 0.012 { return }
+    func updateViewpoint(_ position: SIMD3<Float>?) {
+        if let eye, let position, length_squared(position - eye) < 0.012 * 0.012 { return }
         eye = position
         stripPose = nil
     }
@@ -356,29 +375,54 @@ struct FreeBoardPose {
         let tangent = cross(SIMD3<Float>(0, 1, 0), normal)
         let right = length_squared(tangent) > 0.001 ? normalize(tangent) : SIMD3<Float>(1, 0, 0)
         let up = normalize(cross(normal, right))
-        var below: Float = 0, above: Float = 0
+        var below: Float = 0, above: Float = 0, left: Float = 0, rightEdge: Float = 0
         for x: Float in [-1, 1] {
             for y: Float in [-1, 1] {
                 for z: Float in [-geometry.back - 0.005, geometry.width * (geometry.title == .chess ? 0.15 : 0.10)] {
                     let corner = SIMD3(x * (geometry.width / 2 + geometry.rim), y * geometry.fullHeight / 2, z)
                     let offset = board.rotation.act(board.scale * corner)
-                    let angle = atan2(dot(offset, up), distance - dot(offset, normal))
+                    let depth = distance - dot(offset, normal)
+                    let angle = atan2(dot(offset, up), depth)
+                    let side = atan2(dot(offset, right), depth)
                     below = max(below, -angle)
                     above = max(above, angle)
+                    left = max(left, -side)
+                    rightEdge = max(rightEdge, side)
                 }
             }
         }
         let reach = min(1.3, max(0.55, distance))
         let scale = min(0.49 / size.x, 0.086 / size.y) * reach
         let gap = 0.026 + atan(size.y * scale / (2 * reach))
+        // A side placement must clear the whole billboard as it turns.
+        let sideGap = 0.026 + atan(hypot(size.x, size.y) * scale / (2 * reach))
         let down = asin(simd_clamp(normal.y, -1, 1))
-        // Use different thresholds in each direction to avoid flickering
-        // between the two edges when the wearer shifts slightly.
-        let limit: Float = (stripAbove ? 64 : 72) * .pi / 180
-        stripAbove = down + below + gap > limit && above - down < below + down
-        let angle = stripAbove ? above + gap : -below - gap
-        let ray = -normal * cos(angle) + up * sin(angle)
-        let facing = simd_quatf(simd_float3x3(columns: (right, cross(-ray, right), -ray)))
+        let lower = down + below + gap, upper = above - down + gap
+        // When both edges are steep, move sideways before the nearer edge
+        // changes at eye level. Require 8° more clearance to move back.
+        let limit: Float = 72 * .pi / 180
+        let margin: Float = 8 * .pi / 180
+        let onSide = stripEdge == .left || stripEdge == .right
+        let crowded = min(lower, upper) > limit - (onSide ? 2 : 1) * margin
+        let ray: SIMD3<Float>
+        if crowded && min(left, rightEdge) + sideGap <= limit {
+            let keepLeft = stripEdge == .left && left + sideGap <= limit
+            let keepRight = stripEdge == .right && rightEdge + sideGap <= limit
+            if !keepLeft && !keepRight { stripEdge = left < rightEdge ? .left : .right }
+            let angle = stripEdge == .left ? -left - sideGap : rightEdge + sideGap
+            ray = -normal * cos(angle) + right * sin(angle)
+        } else if lower <= (stripEdge == .above ? limit - margin : limit) {
+            stripEdge = .below
+            ray = -normal * cos(below + gap) - up * sin(below + gap)
+        } else if upper <= (stripEdge == .below ? limit - margin : limit) {
+            stripEdge = .above
+            ray = -normal * cos(above + gap) + up * sin(above + gap)
+        } else {
+            // No clear edge. The full controls remain in the game window.
+            return nil
+        }
+        let across = normalize(cross(SIMD3<Float>(0, 1, 0), -ray))
+        let facing = simd_quatf(simd_float3x3(columns: (across, cross(-ray, across), -ray)))
         return Transform(scale: SIMD3(repeating: scale), rotation: facing, translation: eye + ray * reach)
     }
 
@@ -401,7 +445,11 @@ struct FreeBoardPose {
             if strip.isEnabled { strip.isEnabled = false }
             return
         }
-        if let currentEye { updateViewpoint(currentEye) }
+        updateViewpoint(currentEye)
+        guard eye != nil else {
+            if strip.isEnabled { strip.isEnabled = false }
+            return
+        }
         if stripPose != pose || stripSize != size {
             guard let transform = stripTransform(board: Transform(matrix: pose), size: size) else {
                 if strip.isEnabled { strip.isEnabled = false }
@@ -567,6 +615,7 @@ private struct FreeBoardView: View {
                 }
                 placed = true
                 space.didPosition(owner, request: request, rig: rig)
+                await rig.maintainTracking()
             } else {
                 // Without a reliable origin, offer a retry in the match window.
                 space.leave(owner, interrupted: true) { await dismiss() }
