@@ -25,6 +25,7 @@ struct JunqiTactics {
     private let horizon: Int
     private var remaining: Int
     private var choice: JunqiMove?
+    private var checkOpenReplies: Bool { view.variant == .open && horizon <= 2 }
 
     init(view: JunqiView, budget: PracticeBudget = PracticeBudget(), depthLimit: Int = 4) {
         self.view = view
@@ -48,9 +49,9 @@ struct JunqiTactics {
             if abs(score) >= 90_000 { break }
         }
         if Task.isCancelled { return nil }
-        // A deadline can expire before the root is generated. Open Hard's
-        // static fallback must still check every kind of winning reply.
-        return choice ?? view.positionalMove(difficulty: horizon == 1 ? .medium : .expert)
+        // If time expired before generating moves, the Open practice
+        // fallback still needs Medium's immediate-loss check.
+        return choice ?? view.positionalMove(difficulty: checkOpenReplies ? .medium : .expert)
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,
@@ -175,15 +176,16 @@ struct JunqiTactics {
         // With at least two pieces still covered a final move always leaves
         // another possible flip. Only a flag capture (handled above) can win.
         if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
-        if ply == 0, horizon == 1, turnsLeft > 1 {
-            // Hard stops at the capture-only horizon on the opponent's turn.
-            // Keep a safe fallback even if we cannot finish scoring the root.
+        if ply == 0, checkOpenReplies, turnsLeft > 1 {
+            // Hard drops quiet replies and Expert limits the reply list.
+            // Even a low-value trade can remove the last mobile piece.
             let safe = moves.filter {
                 !view.losesInOpen(from: $0.from, to: $0.to, battle: $0.battle, for: seat)
             }
             if !safe.isEmpty {
                 moves = safe
-                choice = safe.first?.move
+                // A later iteration may expire. Keep the completed choice.
+                if choice == nil { choice = safe.first?.move }
             }
         }
         var best = quietSearch ? max(0, alpha) : alpha

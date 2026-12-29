@@ -261,6 +261,68 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testOpenExpertKeepsAPlayableUnitAgainstABombTrade() throws {
+        // Freeze the first 97 plies of deal 671. The bomb can trade for the
+        // last platoon even though the exchange looks bad for material.
+        let armies: [[JunqiRank]] = [
+            [.engineer, .flag, .mine, .mine, .platoon, .regiment, .bomb, .mine,
+             .division, .engineer, .company, .engineer, .division, .bomb, .platoon, .brigade,
+             .battalion, .army, .brigade, .battalion, .company, .platoon, .commander, .regiment,
+             .company],
+            [.division, .battalion, .company, .flag, .mine, .platoon, .mine, .platoon,
+             .mine, .brigade, .bomb, .commander, .engineer, .company, .company, .bomb,
+             .engineer, .regiment, .regiment, .division, .brigade, .platoon, .battalion, .engineer,
+             .army]
+        ]
+        let moves = [
+            (32, 27), (29, 34), (27, 26), (25, 21), (30, 36), (34, 33), (35, 20), (24, 39),
+            (44, 38), (33, 31), (49, 39), (19, 23), (38, 34), (28, 29), (20, 30), (31, 34),
+            (39, 34), (29, 27), (34, 32), (14, 13), (43, 44), (9, 39), (26, 27), (22, 17),
+            (44, 39), (4, 9), (39, 29), (5, 11), (54, 33), (9, 24), (30, 20), (21, 20),
+            (40, 46), (16, 21), (27, 28), (21, 27), (32, 27), (24, 29), (28, 29), (13, 19),
+            (29, 25), (19, 49), (25, 15), (49, 48), (45, 30), (17, 21), (50, 35), (12, 17),
+            (47, 42), (7, 13), (33, 31), (2, 7), (37, 32), (7, 12), (55, 50), (48, 53),
+            (50, 40), (23, 27), (15, 10), (27, 26), (32, 27), (18, 23), (10, 5), (26, 25),
+            (27, 25), (11, 16), (5, 11), (23, 27), (11, 16), (27, 32), (36, 32), (12, 11),
+            (25, 5), (17, 23), (30, 10), (23, 27), (35, 15), (27, 32), (31, 36), (13, 14),
+            (40, 28), (32, 30), (51, 50), (30, 31), (50, 30), (14, 29), (28, 23), (29, 54),
+            (23, 17), (54, 48), (59, 54), (21, 15), (54, 9), (11, 10), (16, 11), (48, 47),
+            (9, 13)
+        ]
+        for start in 0...1 {
+            func point(_ i: Int) -> Int { start == 0 ? i : 59 - i }
+            var game = JunqiGame(variant: .open, startingSeat: start)
+            for army in armies { XCTAssertTrue(game.play(.deploy(army), by: try XCTUnwrap(game.turn))) }
+            for (from, to) in moves {
+                XCTAssertTrue(game.play(.move(from: point(from), to: point(to)), by: try XCTUnwrap(game.turn)))
+            }
+            let actor = 1 - start
+            let view = game.view(for: actor)
+            var trap = game
+            XCTAssertTrue(trap.play(.move(from: point(31), to: point(30)), by: actor))
+            XCTAssertTrue(trap.play(.move(from: point(46), to: point(47)), by: start))
+            XCTAssertEqual(trap.result, .win(start))
+
+            let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+            var fallback = JunqiTactics(view: view, budget: expired, depthLimit: 2)
+            var hot = JunqiTactics(view: view, budget: PracticeBudget(thermalState: .critical, lowPower: false),
+                                   depthLimit: 2)
+            for move in [view.computerMove(difficulty: .expert), hot.choose(for: actor), fallback.choose(for: actor)] {
+                var after = game
+                let choice = try XCTUnwrap(move)
+                XCTAssertTrue(after.play(choice, by: actor))
+                let opponent = after.view(for: start)
+                for p in opponent.board.points {
+                    for target in opponent.targets(from: p) {
+                        var end = after
+                        XCTAssertTrue(end.play(.move(from: p, to: target), by: start))
+                        XCTAssertNotEqual(end.result, .win(start), "\(choice) permits \(p) → \(target)")
+                    }
+                }
+            }
+        }
+    }
+
     func testOpenShortSearchBreaksALongQuietCircuit() throws {
         // Deal 22378 used to repeat a 28-ply circuit until the move limit.
         let armies: [[JunqiRank]] = [

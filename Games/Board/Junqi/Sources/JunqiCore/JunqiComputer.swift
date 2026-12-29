@@ -100,6 +100,7 @@ extension JunqiView {
         // Only exposed enemy pieces have a known range and strength. Never
         // reconstruct hidden ranks from the host's deployment or deck.
         var threats: [Int: [JunqiRank]] = [:]
+        let flipMedium = variant == .flip && difficulty == .medium
         var flagAttackers = Set<Int>()
         var intruders = Set<Int>()
         if difficulty != .easy {
@@ -117,9 +118,14 @@ extension JunqiView {
                 (pieces[$0]?.rank == .flag && pieces[$0]?.owner.map { $0 % 2 == seat % 2 } == true)
                     || partnerFlags.contains($0)
             }
-            for link in geometry.links {
-                if ownFlags.contains(link.from) { flagAttackers.insert(link.to) }
-                if ownFlags.contains(link.to) { flagAttackers.insert(link.from) }
+            // Flip Medium has the exact attacks above. A revealed neighbor
+            // locked in headquarters cannot attack, and a face-down piece
+            // must be revealed before it can move.
+            if !flipMedium {
+                for link in geometry.links {
+                    if ownFlags.contains(link.from) { flagAttackers.insert(link.to) }
+                    if ownFlags.contains(link.to) { flagAttackers.insert(link.from) }
+                }
             }
             if advanced && !ownFlags.isEmpty {
                 // Project a possible direct attack by any covered unit using
@@ -158,6 +164,7 @@ extension JunqiView {
             }
         }
         let exposedFlag = advanced && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
+        let defendFlipFlag = flipMedium && !flagAttackers.isEmpty && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
         // In a hidden duel, give Hard a few turns to reposition. Then phase
         // out the bonus over ten quiet plies, even if it finds new routes.
         let quiet = variant == .hidden && difficulty == .hard ? quietMoveCount : 0
@@ -168,6 +175,8 @@ extension JunqiView {
         var score = Int.min
         if let point = revealPoint(for: seat, difficulty: difficulty, distance: distance) {
             best = .flip(point)
+            // Revealing a card cannot block an already legal attack.
+            bestLoses = defendFlipFlag
             score = expert ? 5 : (difficulty == .medium ? 50 : 56)
         }
         for start in geometry.points where pieces[start]?.owner == seat {
@@ -223,6 +232,7 @@ extension JunqiView {
                 if difficulty == .medium {
                     switch variant {
                     case .flip:
+                        if battle == .flagCaptured { return .move(from: start, to: target) }
                         if threatened { value += 70 }
                     case .open:
                         if battle == .attackerWins {
@@ -356,9 +366,14 @@ extension JunqiView {
                 // when every legal move loses. Never prune the last move.
                 let preferred = defendsFlag != bestDefendsFlag ? defendsFlag : value > score
                 if !preferred && !bestLoses { continue }
-                let loses = variant == .open && difficulty == .medium
-                    ? losesInOpen(from: start, to: target, battle: battle, for: seat)
-                    : safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
+                let loses: Bool
+                if defendFlipFlag {
+                    loses = exposesFlag(from: start, to: target, battle: battle, seat: seat)
+                } else if variant == .open && difficulty == .medium {
+                    loses = losesInOpen(from: start, to: target, battle: battle, for: seat)
+                } else {
+                    loses = safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
+                }
                 if best == nil || (loses != bestLoses ? !loses : preferred) {
                     best = .move(from: start, to: target)
                     bestDefendsFlag = defendsFlag

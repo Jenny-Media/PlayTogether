@@ -66,11 +66,13 @@ func openPrototype() throws {
             else if safe.count < moves.count { defenses += 1 }
             let allowed = !wins.isEmpty ? wins : safe.isEmpty ? moves : safe
             let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
-            // Medium and Hard may miss a win, but should take a safe move
-            // when one exists, even if Hard never starts its search.
-            var fallback = JunqiTactics(view: projection, budget: expired, depthLimit: 1)
+            // Every practice level above Easy should avoid immediate loss
+            // when possible, including searches that expire before starting.
+            var hard = JunqiTactics(view: projection, budget: expired, depthLimit: 1)
+            var expert = JunqiTactics(view: projection, budget: expired, depthLimit: 2)
             let practice = [projection.computerMove(difficulty: .medium),
-                            projection.computerMove(difficulty: .hard), fallback.choose(for: actor)]
+                            projection.computerMove(difficulty: .hard), hard.choose(for: actor),
+                            projection.computerMove(difficulty: .expert), expert.choose(for: actor)]
             for choice in practice {
                 guard let choice, (safe.isEmpty ? moves : safe).contains(choice) else {
                     throw Problem("Unprotected practice move at \(id)")

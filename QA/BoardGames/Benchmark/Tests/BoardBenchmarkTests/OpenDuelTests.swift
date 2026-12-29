@@ -35,8 +35,10 @@ final class OpenDuelTests: XCTestCase {
     private func checkDefense(_ game: JunqiGame) throws {
         let medium = try XCTUnwrap(game.computerMove(difficulty: .medium))
         let hard = try XCTUnwrap(game.computerMove(difficulty: .hard))
+        let expert = try XCTUnwrap(game.computerMove(difficulty: .expert))
         XCTAssertEqual(winningReplies(to: medium, in: game), [])
         XCTAssertEqual(winningReplies(to: hard, in: game), [])
+        XCTAssertEqual(winningReplies(to: expert, in: game), [])
     }
 
     func testQuietCampEntryCanImmobilizeTheDefender() throws {
