@@ -44,7 +44,7 @@ async function open(t, prefix, options = {}) {
 }
 
 async function fits(page) {
-  assert.deepEqual(await page.locator('#examples, .hk-hand, .hk-rack, .hk-controls, #payments, th, td')
+  assert.deepEqual(await page.locator('#examples, .hk-hand, .hk-rack, .hk-controls, .hk-controls span, #payments, th, td')
     .evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.tagName + '.' + n.className)), []);
 }
 
@@ -181,6 +181,57 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
         assert.equal(label.includes('en inglés'), prefix === 'es/', slug);
       }
       assert.equal(html.includes('id="three-faan"'), slug === 'hong-kong', slug);
+    }
+  });
+}
+
+// A table can fit the viewport and still strand individual letters on a line.
+async function checkLabels(page, context) {
+  const split = await page.evaluate(() => {
+    const labels = document.querySelector('.hk-cell-label').offsetWidth
+      ? '#payments .hk-cell-label' : '#payments thead th';
+    const words = [];
+    for (const label of document.querySelectorAll(labels + ', .hk-controls span')) {
+      for (const match of label.textContent.matchAll(/\p{Script=Latin}+/gu)) {
+        const range = document.createRange();
+        range.setStart(label.firstChild, match.index);
+        range.setEnd(label.firstChild, match.index + match[0].length);
+        if (range.getClientRects().length > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  assert.deepEqual(split, [], context);
+  await fits(page);
+}
+
+test('Payment headings keep whole words on narrow phones and tablets with enlarged text', async t => {
+  for (const prefix of ['es/', 'en/']) {
+    const page = await open(t, prefix);
+    for (const width of [375, 345, 390, 768]) {
+      await page.setViewportSize({width, height:844});
+      if (width === 768) await page.addStyleTag({content:'html {font-size: 200%}'});
+      await checkLabels(page, prefix + ' at ' + width);
+      if (width === 390) assert.equal(await page.locator('.hk-cell-label:visible').count(), 0);
+    }
+  }
+});
+
+for (const setting of ['minimumFontSize=32', 'defaultFontSize=32']) {
+  test('Payment labels and radio choices stay readable with ' + setting, async t => {
+    const large = await chromium.launch({args:['--blink-settings=' + setting]});
+    t.after(() => large.close());
+    const page = await large.newPage({baseURL});
+    for (const [prefix] of locales) {
+      await page.goto('/rules/hong-kong/' + prefix + '#examples');
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({width, height:844});
+        await checkLabels(page, prefix + ' at ' + width);
+        assert.equal(await page.locator('.hk-cell-label:visible').count(), 32);
+      }
+      await page.locator('[value=red]').check();
+      await page.locator('[value=draw]').check();
+      assert.equal(await page.locator('.hk-case:visible').getAttribute('data-case'), 'red-draw');
     }
   });
 }

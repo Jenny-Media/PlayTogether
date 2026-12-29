@@ -72,7 +72,7 @@
 .hk-controls fieldset > div {
   padding: .22rem;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10ch), 1fr));
   gap: .22rem;
   background: var(--deep);
   border-radius: .75rem;
@@ -128,12 +128,13 @@
   #payments thead { font-size: .87rem; }
   #payments th, #payments td { padding-inline: .65vw; }
 }
-/* At large text sizes, pair each amount with its label instead of
-   squeezing four columns into a narrow screen. Keep the table for print. */
+/* A browser minimum font size can widen characters without changing rem.
+   Keep headings intact and pair each amount with its label in tight spaces. */
 @media screen {
   #payments { container-type: inline-size; }
+  #payments thead { overflow-wrap: normal; }
 }
-@container (max-width: 19rem) {
+@container (max-width: 32ch) {
   #payments thead {
     position: absolute;
     width: 1px;
