@@ -163,7 +163,7 @@ private struct BigTwoSurface: View {
                         if view.canPass { Text("即将过牌") }
                     }
                 }
-                BigTwoHand(view: view, width: width, canPlay: canPlay && view.canAct,
+                BigTwoHand(view: view, names: names, width: width, canPlay: canPlay && view.canAct,
                            scrolls: handScroll.overflows,
                            hand: Binding(get: { hand }, set: { order = $0 }),
                            passHint: $passHint, sounds: $sounds, drag: $drag, dropFrame: dropFrame, play: play)
@@ -226,33 +226,40 @@ private enum DropStatus {
     }
 }
 
+struct BigTwoSeat: View {
+    let view: BigTwoView
+    let names: [String]
+    let seat: Int
+
+    var body: some View {
+        SeatBadge(count: view.counts[seat], active: view.turn == seat, local: seat == (view.viewer ?? 0)) {
+            Text(verbatim: names.display(seat))
+        } status: {
+            if let last = view.lastPassedSeat, (last - seat + 4) % 4 < view.passes {
+                PassedLabel()
+            } else {
+                Text("\(view.scores[seat]) 分")
+            }
+        }
+        .accessibilityIdentifier("bigtwo-seat-\(seat)")
+    }
+}
+
 private struct PublicTrick: View {
     let view: BigTwoView
     let names: [String]
     let width: CGFloat
     let drop: DropStatus
     @Binding var dropFrame: CGRect
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var places: TableSeats { TableSeats(count: view.counts.count, viewer: view.viewer ?? 0) }
+
     var body: some View {
-        CardTable(count: view.counts.count, viewer: view.viewer ?? 0, width: width) { seat, side in
-            SeatBadge(count: view.counts[seat], active: view.turn == seat, side: side) {
-                Text(verbatim: names.display(seat))
-            } status: {
-                if let last = view.lastPassedSeat, (last - seat + 4) % 4 < view.passes {
-                    Text("不出").foregroundStyle(Color.tableGold)
-                } else {
-                    Text("\(view.scores[seat]) 分")
-                }
-            }
-            .accessibilityIdentifier("bigtwo-seat-\(seat)")
+        CardTable(places: places, width: width, height: width > 500 ? 344 : 286,
+                  turn: view.turn, showLocal: view.winner != nil || view.viewer == nil) { seat in
+            BigTwoSeat(view: view, names: names, seat: seat)
         } center: { available in
             dropZone(width: available)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: view.moveCount)
-    }
-
-    private func dropZone(width: CGFloat) -> some View {
-        VStack(spacing: 5) {
+        } prompt: {
             if let winner = view.winner {
                 HStack {
                     Image(systemName: "trophy.fill").accessibilityHidden(true)
@@ -270,24 +277,20 @@ private struct PublicTrick: View {
                 .foregroundStyle(view.canAct ? Color.tableGold : .white)
                 .accessibilityIdentifier("bigtwo-turn")
             }
-            let count = CGFloat(max(1, view.lastPlay?.cards.count ?? 1))
-            let cardWidth = max(18, min(64, width * 0.26, (width - 16 - 3 * (count - 1)) / count))
-            if let last = view.lastPlay {
-                HStack(spacing: 3) {
-                    ForEach(last.cards) { card in
-                        HandFace(id: card.id, width: cardWidth, exposed: cardWidth, selected: false)
-                            .frame(width: cardWidth, height: cardWidth * 1.4)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityHidden(false)
-                            .accessibilityLabel(Text(verbatim: card.spoken))
-                    }
-                }
-                .environment(\.layoutDirection, .leftToRight)
-                .opacity(view.lead == nil ? 0.6 : 1)
-                .id(view.moveCount - view.passes)
-                .transition(reduceMotion ? .identity : .opacity)
-                .accessibilityElement(children: .contain)
+        }
+    }
+
+    private func dropZone(width: CGFloat) -> some View {
+        let cardWidth = max(18, min(46, width * 0.26))
+        let play = view.lastPlay.map { TablePlay(seat: $0.seat, cards: $0.cards.map(\.id)) }
+        return VStack(spacing: 5) {
+            PlayedCards(play: play, places: places, available: max(1, width - 12), compact: width < 225)
+                .opacity(view.lead == nil ? 0.55 : 1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: view.lastPlay?.cards.map(\.spoken).joined(separator: ", ") ?? ""))
                 .accessibilityIdentifier("bigtwo-pile")
+                .accessibilityHidden(play == nil)
+            if let last = view.lastPlay {
                 VStack(spacing: 4) {
                     HStack(spacing: 5) {
                         Text(verbatim: names.display(last.seat)).lineLimit(1)
@@ -300,7 +303,7 @@ private struct PublicTrick: View {
                     }
                 }
                 .font(.subheadline.weight(.medium))
-                .frame(minHeight: 32)
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 ZStack {
                     ForEach([-1, 1], id: \.self) { side in
@@ -312,7 +315,7 @@ private struct PublicTrick: View {
                     CardFace(card, label: card.spoken).shadow(color: .black.opacity(0.32), radius: 4, y: 2)
                 }
                 .frame(width: cardWidth, height: cardWidth * 1.4)
-                Text("首手须包含方块 3").font(.subheadline.weight(.medium)).frame(minHeight: 32)
+                Text("首手须包含方块 3").font(.subheadline.weight(.medium))
             }
             if view.winner == nil {
                 HStack(spacing: 6) {
@@ -326,12 +329,12 @@ private struct PublicTrick: View {
                 .accessibilityHidden(drop == .inactive)
             }
         }
-        .padding(8)
+        .padding(6)
         .frame(maxWidth: .infinity)
         .background {
             let shape = RoundedRectangle(cornerRadius: 18)
-            shape.fill(drop.color.opacity(drop == .targeted ? 0.16 : 0.04))
-            shape.strokeBorder(drop.color.opacity(drop == .available ? 0.65 : 1),
+            shape.fill(drop.color.opacity(drop == .targeted ? 0.16 : 0))
+            shape.strokeBorder(drop.color.opacity(drop == .available ? 0.22 : 1),
                                style: StrokeStyle(lineWidth: drop == .available ? 1.5 : 2.5,
                                                   dash: drop == .available ? [7, 5] : []))
         }

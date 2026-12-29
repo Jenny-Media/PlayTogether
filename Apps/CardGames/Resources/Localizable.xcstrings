@@ -1068,6 +1068,20 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "下一局" } }
       }
     },
+    "已过牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Passed" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Pasó" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "已過牌" } }
+      }
+    },
+    "轻点选牌，上滑出牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to select. Swipe up to play." } },
+        "es": { "stringUnit": { "state": "translated", "value": "Toca para elegir. Desliza arriba para jugar." } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "輕點選牌，上滑出牌" } }
+      }
+    },
     "不出": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Pass" } },

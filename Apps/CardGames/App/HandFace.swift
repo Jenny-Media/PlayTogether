@@ -30,9 +30,9 @@ struct HandFace: View {
         let size = min(width * 0.5, column * 1.06)
         let gold = Color(red: 1, green: 0.81, blue: 0.36)
         let accent = rejected ? Color.red : gold
-        let paper = selected ? Color(red: 1, green: 0.95, blue: 0.78) : Color(red: 0.97, green: 0.97, blue: 0.95)
+        let paper = selected ? Color(red: 1, green: 0.95, blue: 0.78) : Color(red: 0.97, green: 0.96, blue: 0.93)
         ZStack(alignment: .topLeading) {
-            shape.fill(LinearGradient(colors: [.white, paper], startPoint: .top, endPoint: .bottom))
+            shape.fill(LinearGradient(colors: [Color(red: 1, green: 0.998, blue: 0.98), paper], startPoint: .top, endPoint: .bottom))
             VStack(spacing: 0) {
                 if let card {
                     Text(verbatim: card.rank.label)
@@ -60,9 +60,10 @@ struct HandFace: View {
                                lineWidth: rejected || armed ? 3 : selected ? 1.6 : 0.7)
         }
         .foregroundStyle((card?.suit.isRed ?? (face == 53))
-            ? Color(red: 0.80, green: 0.07, blue: 0.17)
-            : Color(red: 0.08, green: 0.11, blue: 0.15))
+            ? Color(red: 0.73, green: 0.08, blue: 0.16)
+            : Color(red: 0.07, green: 0.13, blue: 0.20))
         .frame(width: width, height: width * 1.4)
+        .compositingGroup()
         .shadow(color: armed || rejected ? accent : .black.opacity(0.26),
                 radius: armed || rejected ? 5 : 1.6, x: -1, y: 1.5)
         .environment(\.layoutDirection, .leftToRight)

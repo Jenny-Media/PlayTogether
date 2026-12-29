@@ -266,6 +266,62 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    func testGlideStartsOnTheActingSideForEveryViewer() {
+        for count in 2...6 {
+            for viewer in 0..<count {
+                let places = TableSeats(count: count, viewer: viewer)
+                XCTAssertEqual(places.origin(of: viewer), CGSize(width: 0, height: 1))
+                for seat in places.top { XCTAssertLessThan(places.origin(of: seat).height, 0) }
+                for seat in places.left { XCTAssertEqual(places.origin(of: seat).width, -1) }
+                for seat in places.right { XCTAssertEqual(places.origin(of: seat).width, 1) }
+                XCTAssertEqual(places.origin(of: -1), .zero)
+            }
+        }
+    }
+
+    func testPublicCardsFitBetweenSeatsIncludingLongTractorPlays() {
+        for available: CGFloat in [138, 168, 185, 347, 610] {
+            for count in 1...27 {
+                let layout = PlayedLayout(count: count, available: available, compact: available < 200)
+                XCTAssertGreaterThanOrEqual(layout.width, 30)
+                XCTAssertGreaterThanOrEqual(layout.pitch, layout.width * 0.7)
+                let span = layout.width + CGFloat(layout.columns - 1) * layout.pitch
+                XCTAssertLessThanOrEqual(span, available + 0.01)
+                XCTAssertTrue((1...count).contains(layout.columns))
+            }
+        }
+        let pairs = PlayedLayout(count: 6, available: 170, compact: true)
+        XCTAssertEqual(pairs.columns, 6)
+        XCTAssertLessThan(PlayedLayout(count: 12, available: 170, compact: true).columns, 12)
+    }
+
+    @MainActor
+    func testLongPlayExpandsThePublicPaneWithoutWideningIt() throws {
+        let places = TableSeats(count: 4, viewer: 0)
+        let play = TablePlay(seat: 1, cards: Array(0..<12) + Array(54..<66))
+        let table = CardTable(places: places, width: 330, height: 225, turn: 2, showLocal: false) { seat in
+            SeatBadge(count: seat == 1 ? 1 : 25, active: seat == 2, local: false) {
+                Text(verbatim: "Player \(seat)")
+            } status: {
+                if seat == 3 { PassedLabel() }
+            }
+        } center: { available in
+            PlayedCards(play: play, places: places, available: available, compact: true)
+        } prompt: {
+            Text(verbatim: "Player 2")
+        }
+        let renderer = ImageRenderer(content: table.background(Color.tableGreen))
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.uiImage)
+        let evidence = XCTAttachment(image: image)
+        evidence.name = "long-public-play"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        XCTAssertEqual(image.size.width, 330, accuracy: 1)
+        // Four rows of six cards need room beyond the usual 225 pt oval.
+        XCTAssertGreaterThan(image.size.height, 280)
+    }
+
     func testUpwardTrackingStartsFromSelectionAndRespectsReduceMotion() {
         let one = stroke(0, -74)
         XCTAssertEqual(one.travel(lift: 16, reduceMotion: false), 74)

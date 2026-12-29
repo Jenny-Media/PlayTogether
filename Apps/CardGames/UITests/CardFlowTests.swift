@@ -657,6 +657,39 @@ final class CardFlowTests: XCTestCase {
         XCTAssertEqual(cards.count, 26)
     }
 
+    func testSixPlayerHandSummaryTracksCommittedCards() throws {
+        let app = launch("en")
+        app.buttons["card-choose"].tap()
+        let game = app.buttons["game-shangyou"]
+        XCTAssertTrue(app.buttons["game-landlord"].waitForExistence(timeout: 5))
+        for _ in 0..<3 where !game.isHittable { app.swipeUp() }
+        game.tap()
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 3).tap()
+        app.buttons["card-practice"].tap()
+        let play = app.buttons["family-play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        let seats = (0..<6).map { app.descendants(matching: .any)["family-seat-\($0)"] }
+        for seat in seats { XCTAssertTrue(seat.label.contains("9 cards"), seat.label) }
+        if app.frame.width >= 375 && app.frame.height >= 800 {
+            XCTAssertLessThan(seats[3].frame.midY, seats[2].frame.midY)
+            XCTAssertLessThan(seats[2].frame.midY, seats[1].frame.midY)
+            XCTAssertLessThan(seats[4].frame.midY, seats[5].frame.midY)
+            XCTAssertLessThan(seats[5].frame.midY, seats[0].frame.midY)
+            XCTAssertLessThan(seats[4].frame.midX, seats[2].frame.midX)
+        }
+        let cards = hand(in: app)
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.last)
+        card.tap()
+        XCTAssertTrue(play.isEnabled)
+        XCTAssertEqual(cards.count, 9)
+        capture("six-selected")
+        play.tap()
+        XCTAssertTrue(app.staticTexts["family-last"].waitForExistence(timeout: 5))
+        XCTAssertEqual(cards.count, 8)
+        XCTAssertTrue(seats[0].label.contains("8 cards"), seats[0].label)
+        capture("six-played")
+    }
+
     func testTableSeatsShowCountsAndIllegalSwipeKeepsTheSelection() throws {
         let app = launch("en", arguments: ["--opening-pair"])
         app.buttons["card-practice"].tap()

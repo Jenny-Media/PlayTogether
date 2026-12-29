@@ -111,6 +111,7 @@ struct FamilyTable: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .subheadline) private var seatWidth: CGFloat = 92
+    @ScaledMetric(relativeTo: .subheadline) private var summaryHeight: CGFloat = 38
     private var t: ChineseCards.Table { player.table }
     private var active: Bool { ready && player.canAct }
     private var arranging: Bool { t.stage == .arrange }
@@ -146,28 +147,31 @@ struct FamilyTable: View {
         .sensoryFeedback(.selection, trigger: selection)
     }
 
+    private var playStage: Bool { t.stage == .climb || t.stage == .trick }
+    private var places: TableSeats {
+        TableSeats(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0)
+    }
+
     private func layout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
-        // On a tall iPad, keep the play and the hand together instead of pinning
-        // them to opposite edges. Leave split panes and larger type unconstrained.
         let grouped = !wide && size.width >= 700 && size.height > 900 && !t.finished && textSize <= .xLarge
-        // Keep space for three rows in the double-deck games, including after a play.
         let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
         let height: CGFloat = grouped ? (longHand ? 850 : 720) : size.height
+        let inline = !wide && playStage && t.counts.indices.contains(player.seat) && size.width >= 350 && textSize <= .xLarge
+        let shortHand = (t.variant == .shangyou && t.counts.count == 6) || (t.variant == .redTen && t.counts.count == 5)
         let tableHeight: CGFloat
         if longHand {
-            tableHeight = height * 0.40
-        } else if t.variant == .goldenFlower {
-            tableHeight = height * 0.48
+            tableHeight = height * 0.4
+        } else if t.variant == .goldenFlower || shortHand {
+            tableHeight = min(height * 0.66, height - 244)
         } else {
-            // Reserve two rows plus the play controls on a compact phone.
-            tableHeight = max(height * 0.40, min(height * 0.48, height - 346))
+            tableHeight = max(height * 0.4, min(height * 0.5, height - 348))
         }
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
-            shared(tableWidth: grouped ? 800 : 660)
-                .frame(maxHeight: wide || t.finished ? .infinity : max(148, tableHeight))
-            if !t.finished { personal(grouped: grouped) }
+            shared(tableWidth: grouped ? 800 : 660, inline: inline)
+                .frame(height: wide || t.finished ? nil : max(148, tableHeight))
+            if !t.finished { personal(inline: inline) }
         }
         .frame(maxWidth: grouped ? 920 : .infinity, maxHeight: height)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -175,10 +179,10 @@ struct FamilyTable: View {
 
     private func name(_ seat: Int) -> String { names.indices.contains(seat) ? names[seat] : "—" }
 
-    private func shared(tableWidth: CGFloat = 660) -> some View {
+    private func shared(tableWidth: CGFloat = 660, inline: Bool = false) -> some View {
         GeometryReader { proxy in
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(spacing: 7) {
                     if t.finished {
                         Text("本局结束").font(.headline).foregroundStyle(gold)
                             .accessibilityIdentifier("family-turn")
@@ -194,38 +198,44 @@ struct FamilyTable: View {
                                 .accessibilityIdentifier("family-seat-\(seat)")
                             }
                         }
-                    } else {
-                        CardTable(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0,
-                                  width: max(1, min(tableWidth, proxy.size.width - 20))) { seat, side in
-                            SeatBadge(count: t.counts[seat], active: seat == t.turn, side: side) {
-                                seatName(seat)
-                            } status: {
-                                seatStatus(seat)
-                            }
-                            .accessibilityIdentifier("family-seat-\(seat)")
-                        } center: { width in
-                            VStack(spacing: 4) {
-                                Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
-                                    : GameLanguage.text("轮到 \(name(t.turn))"))
-                                    .font(.headline).foregroundStyle(gold)
-                                    .accessibilityIdentifier("family-turn")
-                                latestPlay(width: width)
-                            }.frame(minHeight: 42)
+                    }
+                    tableInfo.font(.subheadline)
+                    if !t.finished {
+                        let infoHeight: CGFloat = switch t.variant {
+                        case .landlord, .guandan, .fiftyK, .goldenFlower: 25
+                        case .tractor: 50
+                        default: 0
                         }
+                        let height = max(140, min(510, proxy.size.height - infoHeight - (inline ? 18 : 52)))
+                        CardTable(places: places, width: max(1, min(tableWidth, proxy.size.width - 20)),
+                                  height: height, turn: t.turn, showLocal: !inline) { seat in
+                            badge(seat)
+                        } center: { width in
+                            latestPlay(width: width, compact: height < 296)
+                        } prompt: {
+                            Text(verbatim: t.turn == player.seat ? GameLanguage.text("轮到你")
+                                : GameLanguage.text("轮到 \(name(t.turn))"))
+                                .foregroundStyle(gold)
+                                .accessibilityIdentifier("family-turn")
+                        }
+                        .id(t.number)
                     }
                     publicPlays
-                    if !t.finished && t.last == nil && t.trick.isEmpty && t.previousTrick.isEmpty && t.step < 4 {
-                        Text(TableSetup(game: CardTitle(t.variant), seats: t.counts.count, people: 1, rules: t.rules).overview)
-                            .font(.subheadline).multilineTextAlignment(.center)
-                            .foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 500)
-                            .padding(.horizontal, 6)
-                    }
-                    if t.finished { latestPlay(width: min(600, proxy.size.width)) }
+                    if t.finished { latestPlay(width: min(600, proxy.size.width - 20), compact: true) }
                 }
-                .padding(.vertical, 6).padding(.horizontal, 10)
+                .padding(.vertical, 9).padding(.horizontal, 10)
                 .frame(maxWidth: tableWidth + 20).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    private func badge(_ seat: Int) -> some View {
+        SeatBadge(count: t.counts[seat], active: seat == t.turn, local: seat == places.bottom) {
+            seatName(seat)
+        } status: {
+            seatStatus(seat)
+        }
+        .accessibilityIdentifier("family-seat-\(seat)")
     }
 
     private func seatName(_ seat: Int) -> some View {
@@ -235,7 +245,7 @@ struct FamilyTable: View {
             }
             if seat == t.landlord { Image(systemName: "crown.fill").foregroundStyle(gold).accessibilityLabel("地主") }
             if [.guandan, .tractor, .fiftyK].contains(t.variant) {
-                Text(verbatim: seat.isMultiple(of: 2) ? "A" : "B").foregroundStyle(gold)
+                TeamMark(seat: seat)
             }
             Text(verbatim: name(seat)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +259,7 @@ struct FamilyTable: View {
         } else if t.folded.contains(seat) { Text("弃牌") }
         else if t.variant == .goldenFlower && t.contributions.indices.contains(seat) {
             Text(verbatim: "\(t.seen.contains(seat) ? "◉" : "◌")  ·  \(t.contributions[seat])")
-        } else if t.passed.contains(seat) { Text("不出") }
+        } else if t.passed.contains(seat) { PassedLabel() }
         else if t.order.contains(seat) && !arranging {
             Text(verbatim: "#\((t.order.firstIndex(of: seat) ?? 0) + 1)")
         } else if arranging && t.order.contains(seat) {
@@ -257,7 +267,7 @@ struct FamilyTable: View {
         }
     }
 
-    @ViewBuilder private var publicPlays: some View {
+    @ViewBuilder private var tableInfo: some View {
         if t.variant == .landlord {
             if let landlord = t.landlord {
                 Text(verbatim: "♛ \(name(landlord))  ·  \(labels(t.bottom))  ·  ×\(t.stake)")
@@ -281,12 +291,15 @@ struct FamilyTable: View {
                     HStack(spacing: 14) { teams; wild }
                     VStack(spacing: 4) { teams; wild }
                 }
-            } else { teams }
-            if t.variant == .tractor && t.stage != .trump && suits.indices.contains(t.trump) {
+            } else if t.variant == .tractor && t.stage != .trump && suits.indices.contains(t.trump) {
                 let title = GameLanguage.text("主牌") + " "
-                Text(verbatim: title + suits[t.trump].symbol)
+                let trump = Text(verbatim: title + suits[t.trump].symbol)
                     .accessibilityLabel(Text(verbatim: title + suits[t.trump].spoken))
-            }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { teams; trump }
+                    VStack(spacing: 4) { teams; trump }
+                }
+            } else { teams }
         }
         if [.tractor, .fiftyK].contains(t.variant) {
             Text(verbatim: "A  \(t.captured[0])  ·  B  \(t.captured[1])").monospacedDigit()
@@ -294,6 +307,9 @@ struct FamilyTable: View {
         if t.variant == .goldenFlower {
             Text(verbatim: GameLanguage.text("总分池") + "  \(t.pool)   ·   ×\(t.stake)")
         }
+    }
+
+    @ViewBuilder private var publicPlays: some View {
         ForEach(t.trick, id: \.seat) { item in line(item) }
         if !t.previousTrick.isEmpty {
             DisclosureGroup("上一轮") {
@@ -319,26 +335,56 @@ struct FamilyTable: View {
         }
     }
 
-    @ViewBuilder private func latestPlay(width: CGFloat) -> some View {
-        if let play = t.lead ?? t.last {
-            // Older hosts only supply a reliable level while the hand is in progress.
-            if t.variant == .guandan, let combination = t.leadCombination,
-               let level = t.leadLevel ?? (t.finished ? nil : t.level) {
-                Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: level))
-                    .font(.headline).foregroundStyle(gold)
-                    .accessibilityIdentifier("family-lead-shape")
-            }
-            Text(verbatim: "\(name(play.seat))   \(labels(play.cards))").font(.subheadline.bold())
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
-                .accessibilityIdentifier("family-last")
-            if t.lead != nil && play.cards.count <= 8 {
-                HStack(spacing: 4) {
-                    ForEach(play.cards, id: \.self) { id in faceView(id) }
-                }.frame(maxWidth: min(width, CGFloat(play.cards.count) * 48))
+    /// Tractor plays are public immediately, including the fourth card that closes a trick.
+    private var latest: Play? {
+        if t.variant == .tractor { return t.trick.last ?? t.previousTrick.last }
+        return t.lead ?? t.last
+    }
+
+    private func latestPlay(width: CGFloat, compact: Bool) -> some View {
+        let play = latest
+        let stale = t.variant == .tractor ? t.trick.isEmpty : t.lead == nil
+        return VStack(spacing: 4) {
+            PlayedCards(play: play.map { TablePlay(seat: $0.seat, cards: $0.cards) },
+                        places: places, available: max(1, width), compact: compact)
+                .opacity(stale && !t.finished ? 0.55 : 1)
                 .accessibilityHidden(true)
+            if let play {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { caption(play, inline: true) }
+                    VStack(spacing: 2) { caption(play) }
+                }
+                .font(.subheadline.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                if stale && !t.finished { Text("重新领出").font(.footnote).foregroundStyle(gold) }
+            } else {
+                HStack(spacing: 9) {
+                    ForEach(["club", "diamond", "heart", "spade"], id: \.self) { suit in
+                        Image(systemName: "suit.\(suit).fill")
+                    }
+                }
+                .font(.title3).foregroundStyle(.white.opacity(0.19)).accessibilityHidden(true)
             }
-            if t.lead == nil && !t.finished { Text("重新领出").foregroundStyle(gold) }
+        }
+    }
+
+    @ViewBuilder private func caption(_ play: Play, inline: Bool = false) -> some View {
+        Text(verbatim: name(play.seat)).fontWeight(.semibold)
+            .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
+            .accessibilityIdentifier("family-last")
+        if let combination = t.leadCombination {
+            if inline { Text(verbatim: "·").accessibilityHidden(true) }
+            // Older hosts only supply a reliable level during a live hand.
+            if t.variant == .guandan {
+                if let level = t.leadLevel ?? (t.finished ? nil : t.level) {
+                    Text(verbatim: guanDanLabel(combination, count: play.cards.count, level: level))
+                        .foregroundStyle(gold)
+                        .accessibilityIdentifier("family-lead-shape")
+                }
+            } else {
+                Text(combination.shape.selectionName(in: t.variant, count: play.cards.count))
+                    .foregroundStyle(.white.opacity(0.83))
+            }
         }
     }
 
@@ -347,63 +393,69 @@ struct FamilyTable: View {
             .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
     }
 
-    private func personal(grouped: Bool = false) -> some View {
+    private func personal(inline: Bool = false) -> some View {
         GeometryReader { proxy in
-            privateArea(size: proxy.size)
-        }
-        .background(.black.opacity(grouped ? 0 : 0.12))
-    }
-
-    private func privateArea(size: CGSize) -> some View {
-        VStack(spacing: 0) {
-            HandScrollView(sizes: $handScroll) {
-                VStack(spacing: 10) {
-                    if arranging && phase == .active { rows(selected) }
-                    if phase == .active {
-                        if player.hand.isEmpty && t.stage == .compare {
-                            HStack {
-                                ForEach(0..<3, id: \.self) { _ in CardBack(label: "").frame(width: 60, height: 84) }
-                            }
-                        } else {
-                            rack(size: size)
-                        }
+            let width = proxy.size.width
+            VStack(spacing: 0) {
+                if inline {
+                    HStack(spacing: 8) {
+                        badge(places.bottom)
+                            .frame(maxWidth: width * 0.41, alignment: .leading)
+                        Spacer(minLength: 0)
+                        summary(width: width, inline: true)
+                            .opacity(active && phase == .active ? 1 : 0)
+                            .accessibilityHidden(!active || phase != .active)
                     }
-                    if active && arranging && selected.count == 13 && !player.accepts(choice) { Text("后一道不能弱于前一道。") }
-                }.padding(12).frame(maxWidth: 920).frame(maxWidth: .infinity)
-            }
-            .defaultScrollAnchor(.bottom)
-            .privacySensitive()
-            if active {
-                turnFooter(width: size.width)
-            } else if t.stage == .climb || t.stage == .trick {
-                // Keep the bottom-anchored hand in place while other players act.
-                turnFooter(width: size.width).hidden()
+                    .frame(minHeight: 24)
+                    .padding(.horizontal, 14)
+                }
+                HandScrollView(sizes: $handScroll) {
+                    VStack(spacing: 10) {
+                        if arranging && phase == .active { rows(selected) }
+                        if phase == .active {
+                            if player.hand.isEmpty && t.stage == .compare {
+                                HStack {
+                                    ForEach(0..<3, id: \.self) { _ in CardBack(label: "").frame(width: 60, height: 84) }
+                                }
+                            } else {
+                                rack(size: proxy.size)
+                            }
+                        }
+                        if active && arranging && selected.count == 13 && !player.accepts(choice) { Text("后一道不能弱于前一道。") }
+                    }.padding(.horizontal, 12).padding(.vertical, inline ? 6 : 12).frame(maxWidth: 920).frame(maxWidth: .infinity)
+                }
+                .defaultScrollAnchor(.bottom)
+                .privacySensitive()
+                if active || playStage {
+                    VStack(spacing: 0) {
+                        if !inline && phase == .active && playStage {
+                            summary(width: width).padding(.horizontal, 8).opacity(active ? 1 : 0)
+                        }
+                        controls
+                            .disabled(!active || interaction.isActive)
+                            .buttonStyle(TableActionStyle())
+                            .tint(gold)
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .allowsHitTesting(active)
+                    .accessibilityHidden(!active)
+                }
             }
         }
     }
 
-    private func turnFooter(width: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if phase == .active && (t.stage == .climb || t.stage == .trick) {
-                // Reserve the same height for instructions and live feedback. A change
-                // during a sweep could otherwise turn scrolling on and cancel the gesture.
-                let lines = textSize >= .xxLarge || width < 350 ? 2 : 1
-                selectionSummary
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(interaction.rejected != nil ? Color.playWarning : selected.isEmpty ? Color.white.opacity(0.82) : gold)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(lines, reservesSpace: true).minimumScaleFactor(0.75)
-                    .padding(.horizontal, 8)
-                    .privacySensitive()
-                    .accessibilityIdentifier("family-selection")
-            }
-            controls
-                .disabled(interaction.isActive)
-                .buttonStyle(TableActionStyle())
-                .tint(gold)
-                .padding(10)
-                .frame(maxWidth: .infinity).background(.black.opacity(0.16))
-        }
+    private func summary(width: CGFloat, inline: Bool = false) -> some View {
+        // Never change the scroll budget during a sweep or rejection.
+        let lines = inline || textSize >= .xxLarge || width < 350 ? 2 : 1
+        return selectionSummary(inline: inline)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(interaction.rejected != nil ? Color.playWarning : selected.isEmpty ? .white.opacity(0.82) : gold)
+            .multilineTextAlignment(inline ? .trailing : .center)
+            .lineLimit(lines, reservesSpace: !inline).minimumScaleFactor(0.75)
+            .frame(minHeight: inline ? summaryHeight : nil, alignment: .trailing)
+            .privacySensitive()
+            .accessibilityIdentifier("family-selection")
     }
 
     private func rows(_ cards: [Int]) -> some View {
@@ -417,7 +469,7 @@ struct FamilyTable: View {
         }
     }
 
-    private var selectionSummary: Text {
+    private func selectionSummary(inline: Bool) -> Text {
         if interaction.ready { return Text("松开出牌") }
         if let cards = interaction.rejected, let reason = player.playRejection(for: cards) {
             return Text("\(Image(systemName: "exclamationmark.circle.fill")) \(Text(reason.message))")
@@ -425,7 +477,8 @@ struct FamilyTable: View {
         if passHint && !interaction.isActive { return Text("不出") }
         let selection = selected
         if selection.isEmpty {
-            return handScroll.overflows ? Text("横滑选牌，点“出牌”") : Text("轻点或横滑选牌，上滑或点“出牌”")
+            if handScroll.overflows { return Text("横滑选牌，点“出牌”") }
+            return inline ? Text("轻点选牌，上滑出牌") : Text("轻点或横滑选牌，上滑或点“出牌”")
         }
         if t.stage == .trick {
             return player.accepts(choice) ? Text.cardCount(selection.count) : Text("不能这样出牌")
@@ -435,11 +488,15 @@ struct FamilyTable: View {
             if player.declarations(for: selection).count > 1 { return Text("选择牌型") }
             return Text(verbatim: guanDanLabel(play, count: selection.count, level: t.level))
         }
-        return Text(play.shape.selectionName(in: t.variant, count: selection.count))
+        let kind = Text(play.shape.selectionName(in: t.variant, count: selection.count))
+        if play.shape == .set, let id = selection.first, faces.indices.contains(id % 54) {
+            let rank = faces[id % 54].rank.label
+            return Text("\(kind) · \(Text(verbatim: rank))")
+        }
+        return kind
     }
 
     private func rack(size: CGSize) -> some View {
-        let playStage = t.stage == .climb || t.stage == .trick
         // Keep the engine's suit grouping for tricks and the player's order for arrangements.
         let order = t.stage == .climb || t.stage == .bid ? Array(player.hand.reversed()) : player.hand
         // Reserve the same control space on every turn so the cards keep their size.
@@ -452,24 +509,6 @@ struct FamilyTable: View {
                         canSwipe: active && playStage && !handScroll.overflows,
                         accepts: { player.accepts(.play($0)) }, play: playCards)
             .id(t.number)
-    }
-
-    private func faceView(_ id: Int) -> some View {
-        let face = id % 54
-        return Group {
-            if faces.indices.contains(face) {
-                CardFace(faces[face], label: spokenCard(id))
-            } else {
-                VStack(spacing: 3) {
-                    Image(systemName: "crown.fill")
-                    Text(verbatim: label(id)).font(.caption.bold()).minimumScaleFactor(0.65)
-                }
-                .foregroundStyle(face == 53 ? .red : .black)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.white, in: RoundedRectangle(cornerRadius: 6))
-            }
-        }
-        .aspectRatio(5.0 / 7.0, contentMode: .fit)
     }
 
     @ViewBuilder private var controls: some View {
@@ -503,8 +542,9 @@ struct FamilyTable: View {
                 Button { reset() } label: { Image(systemName: "arrow.uturn.backward") }
                     .accessibilityLabel("清空选择")
                     .accessibilityIdentifier("family-clear")
+                    .buttonStyle(TableActionStyle(icon: true))
                     .disabled(selection.isEmpty && !passHint)
-                playButton
+                playButton.buttonStyle(TableActionStyle(primary: true))
             }
         }
     }
@@ -588,16 +628,30 @@ struct FamilyTable: View {
 }
 
 struct TableActionStyle: ButtonStyle {
+    var primary = false
+    var icon = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     func makeBody(configuration: Configuration) -> some View {
+        let highlighted = enabled && primary
         configuration.label
             .font(.subheadline.bold())
             .multilineTextAlignment(.center)
-            .foregroundStyle(enabled ? Color(red: 0.03, green: 0.17, blue: 0.18) : .white.opacity(0.72))
-            .padding(.horizontal, 12)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(enabled ? gold : .white.opacity(0.14), in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .foregroundStyle(highlighted ? Color(red: 0.03, green: 0.17, blue: 0.18) : .white.opacity(enabled ? 1 : 0.55))
+            .padding(.horizontal, 5)
+            .frame(minWidth: 44, maxWidth: icon ? 46 : primary ? 128 : 96, minHeight: 46)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+                if highlighted {
+                    shape.fill(LinearGradient(colors: [Color.tableGold, Color(red: 0.96, green: 0.79, blue: 0.45)],
+                                              startPoint: .top, endPoint: .bottom))
+                } else {
+                    shape.fill(.white.opacity(enabled ? 0.14 : 0.075))
+                }
+            }
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.96 : 1)
+            .animation(reduced ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

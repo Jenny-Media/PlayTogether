@@ -41,94 +41,271 @@ struct TableSeats: Equatable {
             right = []
         }
     }
+
+    /// Arrival direction in the public pane, independent of the private hand's location.
+    func origin(of seat: Int) -> CGSize {
+        if seat == bottom { return CGSize(width: 0, height: 1) }
+        if let index = top.firstIndex(of: seat) {
+            return CGSize(width: top.count == 1 ? 0 : (index == 0 ? -0.5 : 0.5), height: -1)
+        }
+        let column = left.contains(seat) ? left : right
+        guard let index = column.firstIndex(of: seat) else { return .zero }
+        return CGSize(width: column == left ? -1 : 1, height: column.count == 1 ? 0 : (index == 0 ? -0.55 : 0.55))
+    }
 }
 
-/// Only public information belongs on this surface. Keep every label facing the reader.
-struct CardTable<Seat: View, Center: View>: View {
-    let count: Int
-    let viewer: Int
+struct TableFelt: View {
+    var body: some View {
+        GeometryReader { proxy in
+            RadialGradient(colors: [.tableGreen, Color(red: 0.025, green: 0.23, blue: 0.21),
+                                    Color(red: 0.015, green: 0.11, blue: 0.13)],
+                           center: UnitPoint(x: 0.5, y: 0.34), startRadius: 0,
+                           endRadius: max(proxy.size.width * 0.62, proxy.size.height * 0.67))
+        }
+        .ignoresSafeArea()
+    }
+}
+
+private struct TableRail: View {
+    let active: Bool
+    let compact: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        let rim = Ellipse()
+        ZStack {
+            rim.fill(RadialGradient(colors: [Color(red: 0.10, green: 0.49, blue: 0.36),
+                                              Color(red: 0.025, green: 0.25, blue: 0.20)],
+                                    center: .center, startRadius: 0, endRadius: 234))
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+            rim.stroke(.black.opacity(0.11), lineWidth: 7)
+            ZStack {
+                rim.stroke(Color.tableGold.opacity(0.52), lineWidth: 0.8)
+                rim.inset(by: 3).stroke(Color.tableGold.opacity(0.36), style: StrokeStyle(lineWidth: 0.7, dash: [1, 3]))
+            }
+            .mask {
+                LinearGradient(colors: [.white, .white, .clear, .clear, .clear, .white],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            rim.stroke(Color.tableGold, lineWidth: 2)
+                .mask {
+                    LinearGradient(colors: [.clear, .tableGold, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(maxWidth: 155, maxHeight: 42)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color.tableGold).frame(width: 7, height: 7)
+                        .rotationEffect(.degrees(45)).offset(y: 3.5)
+                }
+                .shadow(color: Color.tableGold.opacity(0.65), radius: 5)
+                .opacity(active ? 1 : 0)
+                .animation(reduced ? nil : .easeInOut(duration: 0.24), value: active)
+        }
+        .overlay(alignment: .top) {
+            if !compact {
+                Image(systemName: "suit.club.fill").font(.system(size: 15)).foregroundStyle(Color.tableGold)
+                    .shadow(color: .black.opacity(0.6), radius: 3).offset(y: -8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Reserve a stable oval for ordinary turns, then grow the scrollable table
+/// when a long play or large text needs more room than that reservation.
+private struct TableArea: Layout {
     let width: CGFloat
-    @ViewBuilder let seat: (Int, Bool) -> Seat
+    let minimumHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: max(minimumHeight, ideal.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// The private hand may be on another display pane. Only public information belongs here.
+struct CardTable<Seat: View, Center: View, Prompt: View>: View {
+    let places: TableSeats
+    let width: CGFloat
+    let height: CGFloat
+    let turn: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var showLocal = true
+    @ViewBuilder let seat: (Int) -> Seat
     @ViewBuilder let center: (CGFloat) -> Center
+    @ViewBuilder let prompt: () -> Prompt
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let places = TableSeats(count: count, viewer: viewer)
-        let room = max(1, width - 20)
-        let side = min(138, room * 0.26)
-        VStack(spacing: 6) {
-            if textSize.isAccessibilitySize || width < 310 {
-                // At the largest sizes the middle column cannot fit even one name.
-                ForEach(Array(places.left.reversed()) + places.top + places.right, id: \.self) { seat($0, false) }
+        let stacked = textSize.isAccessibilitySize || width < 310
+        let compact = height < 330
+        let side = min(150, width * 0.257)
+        let room = max(1, width - 8)
+        VStack(spacing: 10) {
+            if stacked {
+                ForEach(Array(places.left.reversed()) + places.top + places.right, id: \.self) { seat($0) }
                 center(room)
+                prompt()
             } else {
-                HStack(spacing: 8) {
-                    ForEach(places.top, id: \.self) { index in
-                        seat(index, places.top.count == 2 && room < 510)
-                            .frame(maxWidth: places.top.count == 1 ? 330 : .infinity)
+                TableArea(width: width, minimumHeight: height) {
+                    VStack(spacing: compact ? 5 : 10) {
+                        HStack(spacing: 12) {
+                            ForEach(places.top, id: \.self) { index in
+                                seat(index).frame(maxWidth: places.top.count == 1 ? 330 : min(195, width * 0.36))
+                            }
+                        }
+                        if places.left.isEmpty {
+                            center(room).fixedSize(horizontal: false, vertical: true)
+                                .frame(minHeight: 42, maxHeight: .infinity)
+                        } else {
+                            HStack(spacing: 4) {
+                                column(places.left, width: side)
+                                center(width - 2 * side - 8)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity)
+                                column(places.right, width: side)
+                            }
+                        }
+                        prompt()
+                            .contentTransition(.opacity)
+                            .animation(reduced ? nil : .easeInOut(duration: 0.2), value: turn)
+                            .font(compact ? .headline : .title2.weight(.semibold))
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                            .padding(.horizontal, 24)
                     }
+                    .padding(.top, compact ? 10 : 22)
+                    .padding(.bottom, compact ? 17 : 30)
+                    .frame(maxWidth: .infinity)
                 }
-                if places.left.isEmpty {
-                    center(room)
-                } else {
-                    HStack(spacing: 6) {
-                        column(places.left).frame(width: side)
-                        center(room - 2 * side - 12).frame(maxWidth: .infinity)
-                        column(places.right).frame(width: side)
-                    }
-                }
+                .background { TableRail(active: turn == places.bottom, compact: compact).padding(.horizontal, 4) }
             }
-            seat(places.bottom, false).frame(maxWidth: textSize.isAccessibilitySize ? .infinity : 330)
+            if showLocal { seat(places.bottom) }
         }
-        .padding(10)
         .frame(width: width)
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
-        .background {
-            let rim = RoundedRectangle(cornerRadius: 26, style: .continuous)
-            rim.fill(RadialGradient(colors: [Color(red: 0.04, green: 0.45, blue: 0.35),
-                                              Color(red: 0.02, green: 0.22, blue: 0.19)],
-                                    center: .center, startRadius: 0, endRadius: width * 0.65))
-            rim.inset(by: 4).stroke(Color.tableGold.opacity(0.38), lineWidth: 0.8)
-        }
     }
 
-    private func column(_ seats: [Int]) -> some View {
-        VStack(spacing: 6) {
-            ForEach(seats, id: \.self) { seat($0, true) }
+    private func column(_ indices: [Int], width: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            ForEach(indices, id: \.self) { index in
+                seat(index).frame(maxHeight: .infinity)
+            }
         }
+        .frame(width: width)
+    }
+}
+
+/// Decorative backs are capped at three. The printed number is always the actual count.
+private struct SeatFan: View {
+    let count: Int
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        let low = (1...2).contains(count)
+        ZStack {
+            ForEach(0..<min(2, max(0, count - 1)), id: \.self) { index in
+                back
+                    .rotationEffect(.degrees(index == 0 ? -16 : 16), anchor: .bottom)
+                    .offset(x: index == 0 ? -10 : 10, y: 2)
+                    .transition(reduced ? .identity : .opacity)
+            }
+            let edge = RoundedRectangle(cornerRadius: 4.5)
+            edge.fill(low ? Color(red: 0.33, green: 0.15, blue: 0.15) : Color(red: 0.025, green: 0.23, blue: 0.2))
+                .overlay(edge.inset(by: 2).stroke(Color.tableGold.opacity(0.42), lineWidth: 0.5))
+                .overlay(edge.stroke(low ? Color.playWarning : Color.tableGold, lineWidth: active ? 2 : 0.9))
+                .shadow(color: .black.opacity(0.48), radius: 2, y: 2)
+                .shadow(color: Color.tableGold.opacity(active ? 0.95 : 0), radius: 8)
+                .animation(reduced ? nil : .easeInOut(duration: 0.22), value: active)
+            VStack(spacing: 2) {
+                diamond
+                Text(verbatim: String(count)).font(.system(size: count > 9 ? 19 : 22, weight: .bold).monospacedDigit())
+                    .foregroundStyle(low ? Color.playWarning : active ? Color.tableGold : .white)
+                    .contentTransition(reduced ? .identity : .numericText())
+                diamond
+            }
+        }
+        .frame(width: 36, height: 49)
+        .offset(x: count == 2 ? 6 : 0)
+        .animation(reduced ? nil : .easeOut(duration: 0.16), value: count)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text.cardCount(count))
+    }
+
+    private var diamond: some View {
+        Rectangle().fill(Color.tableGold).frame(width: 2.5, height: 2.5).rotationEffect(.degrees(45))
+    }
+
+    private var back: some View {
+        let shape = RoundedRectangle(cornerRadius: 4)
+        return shape.fill(Color(red: 0.02, green: 0.22, blue: 0.18))
+            .overlay {
+                Canvas { context, size in
+                    var hatching = Path()
+                    for x in stride(from: -size.height, through: size.width, by: 5) {
+                        hatching.move(to: CGPoint(x: x, y: 0))
+                        hatching.addLine(to: CGPoint(x: x + size.height, y: size.height))
+                        hatching.move(to: CGPoint(x: x, y: size.height))
+                        hatching.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    }
+                    context.stroke(hatching, with: .color(.tableGold.opacity(0.4)), lineWidth: 0.45)
+                }.clipShape(shape)
+            }
+            .overlay(shape.stroke(Color.tableGold.opacity(0.85), lineWidth: 0.85))
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 2)
     }
 }
 
 struct SeatBadge<Name: View, Status: View>: View {
     let count: Int
     let active: Bool
-    let side: Bool
+    let local: Bool
     @ViewBuilder let name: () -> Name
     @ViewBuilder let status: () -> Status
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        let stacked = side || textSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 7))
+        let stacked = textSize.isAccessibilitySize
+        let fan = !local && !stacked && count > 0
+        let layout = local && !stacked ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 3))
         layout {
+            if fan { SeatFan(count: count, active: active).padding(.bottom, 3) }
             name()
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
-                .minimumScaleFactor(0.8)
-            Text.cardCount(count)
-                .font(.headline.monospacedDigit().bold())
-                .foregroundStyle(active ? Color(red: 0.07, green: 0.2, blue: 0.16) : Color.white)
-                .padding(.horizontal, side ? 4 : 7).padding(.vertical, 3)
-                .background(active ? Color.tableGold : .white.opacity(0.13), in: Capsule())
-                .lineLimit(textSize.isAccessibilitySize ? nil : 1)
-                .minimumScaleFactor(0.68).layoutPriority(1)
-            status().font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(active && !local ? Color.tableGold : .white)
+                .lineLimit(stacked ? nil : 1)
+                .minimumScaleFactor(0.78)
+                .animation(reduced ? nil : .easeInOut(duration: 0.2), value: active)
+            if !fan {
+                if local && !stacked { Text(verbatim: "·").accessibilityHidden(true) }
+                Text.cardCount(count).monospacedDigit().font(.subheadline.weight(.medium))
+                    .foregroundStyle(active && !local ? Color.tableGold : .white.opacity(0.88))
+                    .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.75).layoutPriority(1)
+            }
+            status().font(.footnote.monospacedDigit().weight(.medium)).foregroundStyle(Color.mint)
         }
-        .padding(.horizontal, 5).padding(.vertical, side ? 7 : 4)
-        .frame(maxWidth: .infinity)
-        .background(.black.opacity(active ? 0.32 : 0.18), in: RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).stroke(active ? Color.tableGold : .clear, lineWidth: 1.6))
+        .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct PassedLabel: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            dash
+            Text("已过牌")
+            dash
+        }
+        .foregroundStyle(Color(red: 0.73, green: 0.9, blue: 0.83))
+    }
+
+    private var dash: some View {
+        Rectangle().fill(.white.opacity(0.4)).frame(width: 7, height: 0.7)
     }
 }

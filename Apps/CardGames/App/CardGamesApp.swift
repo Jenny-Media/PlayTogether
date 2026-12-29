@@ -376,11 +376,8 @@ struct CardGamesRoot: View {
                 } else { Text("等待房主发牌").foregroundStyle(.secondary) }
             }
         }
-        .background {
-            LinearGradient(colors: [.tableGreen, Color(red: 0.015, green: 0.13, blue: 0.16)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { TableFelt() }
         .environment(\.cardRoomRevision, online ? session.snapshot?.revision : nil)
         .preferredColorScheme(.dark)
         .task(id: botJob) { await playComputer() }

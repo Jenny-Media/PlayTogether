@@ -115,7 +115,10 @@ struct HandRack<Position: Equatable>: View {
         .onChange(of: rows, initial: true) { previous = rows }
         .onChange(of: layout) { invalidate() }
         .onChange(of: rows) { invalidate() }
-        .onChange(of: position) { invalidate() }
+        .onChange(of: position) {
+            departure = nil
+            invalidate()
+        }
         .onChange(of: roomRevision) { invalidate() }
         .onChange(of: phase) { invalidate() }
         .onChange(of: selection) { invalidate() }
@@ -163,7 +166,7 @@ struct HandRack<Position: Equatable>: View {
             .offset(y: -(lift ?? (selected ? layout.lift : 0)))
             .animation(!reduceMotion && !tracksFinger ? .spring(duration: 0.23, bounce: 0.18) : nil,
                        value: tracksFinger)
-            .animation(interaction.animatesLift(reduceMotion: reduceMotion) ? .easeOut(duration: 0.13) : nil,
+            .animation(interaction.animatesLift(reduceMotion: reduceMotion) ? .spring(duration: 0.16, bounce: 0.12) : nil,
                        value: selected)
             .keyframeAnimator(initialValue: CGFloat.zero, trigger: warning) { content, x in
                 content.offset(x: shake ? x : 0)
@@ -201,6 +204,8 @@ struct HandRack<Position: Equatable>: View {
             } else if canSwipe, draft.ready {
                 let submitted = play(current.play)
                 if submitted && !reduceMotion {
+                    // Bridge a pending room acknowledgement or Big Two's Undo window.
+                    // A committed play hands motion over to the public pile.
                     departure = Departure(rows: rows.rows, layout: layout, ids: Set(current.play),
                                           lift: current.travel(lift: layout.lift, reduceMotion: false))
                 }

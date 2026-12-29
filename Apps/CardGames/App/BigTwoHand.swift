@@ -35,6 +35,7 @@ struct BigTwoDrag: Equatable {
 
 struct BigTwoHand: View {
     let view: BigTwoView
+    let names: [String]
     let width: CGFloat
     let canPlay: Bool
     let scrolls: Bool
@@ -67,7 +68,9 @@ struct BigTwoHand: View {
         VStack(spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("你的手牌").font(.headline)
+                    if let viewer = view.viewer {
+                        BigTwoSeat(view: view, names: names, seat: viewer)
+                    }
                     Text("第 \(view.handNumber) 局").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
@@ -121,10 +124,12 @@ struct BigTwoHand: View {
                 .accessibilityLabel("清空选择")
                 .disabled(selected.isEmpty && !passHint)
                 .accessibilityIdentifier("bigtwo-clear")
+                .buttonStyle(TableActionStyle(icon: true))
                 Button("出牌") {
                     guard !interaction.isActive, legal else { return }
                     submit(.play(selected))
                 }
+                .buttonStyle(TableActionStyle(primary: true))
                 .disabled(!legal)
                 .accessibilityIdentifier("bigtwo-play")
             }
