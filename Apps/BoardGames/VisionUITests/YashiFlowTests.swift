@@ -11,14 +11,14 @@ import XCTest
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
                         denySpace: Bool = false, canDismiss: Bool = false,
                         confirm: Bool = false, savedGame: String? = nil,
-                        window: Bool = false, arguments: [String] = []) -> XCUIApplication {
+                        window: Bool? = nil, arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
         let run = UUID().uuidString
         app.launchEnvironment["BOARD_HOST_TEST"] = run
-        if window { app.launchArguments += ["-board.display.test." + run, "window"] }
+        if let window { app.launchArguments += ["-board.display.test." + run, window ? "window" : "free"] }
         if let savedGame {
             app.launchArguments.append("--sample-save")
             app.launchEnvironment["YASHI_CASE"] = savedGame
@@ -101,7 +101,7 @@ import XCTest
     }
 
     func testMarkingADeadGoStoneLeavesItsNeighborAlone() {
-        let app = launch("goScoringTilt")
+        let app = launch("goScoringTilt", window: false)
         let marked = app.buttons["go-point-6-4"]
         let neighbor = app.buttons["go-point-7-4"]
         XCTAssertTrue(marked.waitForExistence(timeout: 15))
@@ -123,7 +123,7 @@ import XCTest
                 XCTAssertTrue(app.buttons["difficulty-" + id].isHittable, id)
             }
             // Hittability alone previously passed even with the rail drawn on top.
-            for id in ["choose-xiangqi", "setup-start"] {
+            for id in ["choose-xiangqi", "start-display-window", "start-display-free", "setup-start"] {
                 let underlying = app.buttons[id]
                 XCTAssertFalse(underlying.exists && underlying.isHittable, id)
             }
@@ -221,7 +221,7 @@ import XCTest
     }
 
     func testChangingPracticeGameReopensFreeBoard() {
-        let app = launch()
+        let app = launch(window: false)
         for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
         XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
         tap("yashi-more", in: app)
@@ -259,11 +259,41 @@ import XCTest
         XCTAssertFalse(app.buttons["free-retry"].exists)
     }
 
+    func testHomeChoicePersistsAndInGameSwitchIsTemporary() {
+        let app = launch("home", compact: true, largestText: true)
+        let window = app.buttons["start-display-window"]
+        let free = app.buttons["start-display-free"]
+        XCTAssertTrue(window.wait(for: \.isSelected, toEqual: true, timeout: 8))
+        XCTAssertTrue(free.isHittable)
+        XCTAssertLessThanOrEqual(app.buttons["choose-go"].frame.maxY, window.frame.minY)
+        XCTAssertLessThanOrEqual(window.frame.maxY, app.buttons["board-practice"].frame.minY)
+        free.tap()
+        XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
+        tap("board-practice", in: app)
+        tap("setup-start", in: app)
+        XCTAssertTrue(app.buttons["switch-to-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        switchDisplay("window", in: app)
+        tap("match-leave", in: app)
+        XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
+    }
+
     func testWindowChoiceInSettingsStartsPracticeWithoutOpeningSpace() {
         let app = launch()
+        tap("start-display-free", in: app)
+        XCTAssertTrue(app.buttons["start-display-free"].wait(for: \.isSelected, toEqual: true, timeout: 5))
         tap("board-settings", in: app)
-        tap("窗口棋盘", in: app)
+        XCTAssertTrue(app.buttons["settings-close"].waitForExistence(timeout: 5))
+        // visionOS can expose both the sheet and the window behind it.
+        let picker = app.segmentedControls["board-display"]
+        XCTAssertTrue(picker.buttons["自由棋盘"].wait(for: \.isSelected, toEqual: true, timeout: 5))
+        picker.buttons["窗口棋盘"].tap()
+        XCTAssertTrue(picker.buttons["窗口棋盘"].wait(for: \.isSelected, toEqual: true, timeout: 5))
         tap("settings-close", in: app)
+        XCTAssertTrue(app.buttons["settings-close"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["start-display-window"].wait(for: \.isSelected, toEqual: true, timeout: 5))
         for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
         XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["switch-to-window"].exists)
@@ -277,7 +307,7 @@ import XCTest
 
     func testWindowHandlesAllSixGames() {
         for scene in ["chess", "xiangqi", "star", "junqi", "go", "gomoku"] {
-            let app = launch(scene, compact: true, largestText: true, window: true)
+            let app = launch(scene, compact: true, largestText: true)
             XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 15), scene)
             XCTAssertTrue(app.buttons["match-leave"].isHittable, scene)
             XCTAssertFalse(app.buttons["switch-to-window"].exists, scene)
@@ -426,7 +456,7 @@ import XCTest
         XCTAssertFalse(app.buttons["jq-deploy"].exists)
     }
 
-    func testWindowOverrideEndsOnPracticeRematch() {
+    func testDisplayChoiceSurvivesPracticeRematchInBothDirections() {
         for window in [false, true] {
             let app = launch(window: window)
             for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
@@ -434,11 +464,28 @@ import XCTest
             for action in ["yashi-more", "gomoku-resign", "confirm-resign", "gomoku-rematch"] {
                 tap(action, in: app)
             }
-            let toggle = app.buttons[window ? "switch-to-free" : "switch-to-window"]
+            XCTAssertTrue(app.buttons["gomoku-rematch"].waitForNonExistence(timeout: 5))
+            let toggle = app.buttons[window ? "switch-to-window" : "switch-to-free"]
             XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 15))
             XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
+            XCTAssertEqual(toggle.label, window ? "切换到窗口棋盘" : "切换到自由棋盘")
             app.terminate()
         }
+    }
+
+    func testNearbyRematchKeepsWindowAfterLeavingFreeBoard() {
+        let app = launch("lineup", window: false)
+        for action in ["room-players", "lineup-member-1", "lineup-member-2", "lineup-start"] {
+            tap(action, in: app)
+        }
+        switchDisplay("window", in: app)
+        for action in ["yashi-more", "go-resign", "confirm-resign", "go-rematch"] {
+            tap(action, in: app)
+        }
+        XCTAssertTrue(app.buttons["go-rematch"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["switch-to-free"].wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        XCTAssertTrue(app.buttons["go-point-6-6"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["switch-to-window"].exists)
     }
 
     func testWindowGoScoringCanResume() {
@@ -454,7 +501,7 @@ import XCTest
     }
 
     func testWindowAndFreeKeepOnePendingMove() {
-        let app = launch("go", confirm: true)
+        let app = launch("go", confirm: true, window: false)
         let confirm = app.buttons["confirm-move"]
         tap("go-point-6-6", in: app)
         XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 5))
@@ -471,7 +518,7 @@ import XCTest
     }
 
     func testWindowAfterDenialAndCrownKeepsXiangqi() {
-        let app = launch("xiangqi", denySpace: true, canDismiss: true)
+        let app = launch("xiangqi", denySpace: true, canDismiss: true, window: false)
         checkResume(app)
         switchDisplay("window", in: app)
         tap("xq-point-6-4", in: app)
@@ -487,7 +534,7 @@ import XCTest
     }
 
     func testWindowSpectatorPreservesCursorAndCantPlay() {
-        let app = launch("watch")
+        let app = launch("watch", window: false)
         tap("watch-mark-2", in: app)
         switchDisplay("window", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].firstMatch.waitForExistence(timeout: 6))
@@ -502,7 +549,7 @@ import XCTest
     }
 
     func testSpaceDenialOffersResumeAndReturnsToHome() {
-        let app = launch(compact: true, largestText: true, denySpace: true)
+        let app = launch(compact: true, largestText: true, denySpace: true, window: false)
         for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
         checkResume(app)
         XCTAssertFalse(app.buttons["point-7-7"].exists)
@@ -513,7 +560,7 @@ import XCTest
     func testXiangqiResumesAfterDenialAndSpaceDismissal() {
         // Board attachments can be absent from XCUI even when visible.
         // Check placement, the actual side to move and history on both opens.
-        let app = launch("xiangqiResume", denySpace: true, canDismiss: true)
+        let app = launch("xiangqiResume", denySpace: true, canDismiss: true, window: false)
         for attempt in 0...1 {
             checkResume(app)
             tap("free-retry", in: app)
@@ -537,7 +584,7 @@ import XCTest
     }
 
     func testChessPawnDragAfterStandingUpright() {
-        let app = launch("chess")
+        let app = launch("chess", window: false)
         standUpright(app, point: "chess-point-6-4")
         let pawn = app.buttons["chess-point-6-4"]
         tap("chess-point-6-4", in: app)
@@ -552,7 +599,7 @@ import XCTest
         // Use an upright board for diagonal XCUI drags. With a flat attachment
         // visionOS 27.0 automation sends +144 for a -144 vertical delta.
         // Cover level-board taps in the six-game test and drag on device.
-        let app = launch("star")
+        let app = launch("star", window: false)
         standUpright(app, point: "star-point--4-6")
         tap("star-point--4-6", in: app)
         let destination = app.buttons["star-point--4-4"]
@@ -572,7 +619,7 @@ import XCTest
     }
 
     func testAllOtherSpatialBoardsFromHome() {
-        let app = launch()
+        let app = launch(window: false)
         for (title, point) in [("chess", "chess-point-7-0"), ("xiangqi", "xq-point-9-0"),
                                ("junqi", "jq-point-30"), ("star", "star-point--4-6"),
                                ("go", "go-point-0-0"), ("gomoku", "point-7-7")] {
@@ -628,7 +675,7 @@ import XCTest
     }
 
     func testPromotionSurvivesLoweringTheSpatialBoard() {
-        checkPromotion(launch("chess"))
+        checkPromotion(launch("chess", window: false))
     }
 
     func testWindowPromotionInCompactBoard() {
@@ -655,7 +702,7 @@ import XCTest
     }
 
     func testDestinationsFollowSelectionWithoutPlaying() {
-        let chess = launch("chess")
+        let chess = launch("chess", window: false)
         let knight = chess.buttons["chess-point-7-6"]
         XCTAssertTrue(knight.waitForExistence(timeout: 12))
         knight.tap()
@@ -673,7 +720,7 @@ import XCTest
         XCTAssertFalse(chess.buttons["review-board"].isEnabled)
         chess.terminate()
 
-        let xiangqi = launch("xiangqi")
+        let xiangqi = launch("xiangqi", window: false)
         tap("xq-point-7-1", in: xiangqi)
         // A cannon can land before the screen or capture the horse beyond it.
         XCTAssertTrue(xiangqi.buttons["xq-point-3-1"].isEnabled)
@@ -685,7 +732,7 @@ import XCTest
     }
 
     func testFreeXiangqiControlsAndMove() {
-        let app = launch("xiangqi", largestText: true)
+        let app = launch("xiangqi", largestText: true, window: false)
         let soldier = app.buttons["xq-point-6-4"]
         XCTAssertTrue(soldier.waitForExistence(timeout: 18))
         XCTAssertEqual(soldier.label, "红方第 5 路，第 4 横线")
@@ -713,7 +760,7 @@ import XCTest
     }
 
     func testFreeXiangqiElephantCanLandOnRightEdge() {
-        let app = launch("xiangqi")
+        let app = launch("xiangqi", window: false)
         let right = app.buttons["xq-point-7-8"]
         tap("xq-point-9-6", in: app)
         XCTAssertTrue(right.wait(for: \.isEnabled, toEqual: true, timeout: 5))
@@ -726,7 +773,7 @@ import XCTest
     }
 
     func testFreeXiangqiHorizontalDrag() {
-        let app = launch("xiangqi")
+        let app = launch("xiangqi", window: false)
         let cannon = app.buttons["xq-point-7-1"]
         let target = app.buttons["xq-point-7-6"]
         XCTAssertTrue(cannon.wait(for: \.isHittable, toEqual: true, timeout: 15))
@@ -741,7 +788,7 @@ import XCTest
         // XCUIAutomation on visionOS 27.0 reported +715 for a -715 row drag
         // on this attachment. Check row captures by tap, file drags above,
         // and verify the long depth gesture on a physical headset.
-        let app = launch("xiangqi")
+        let app = launch("xiangqi", window: false)
         let cannon = app.buttons["xq-point-7-1"]
         let horse = app.buttons["xq-point-0-1"]
         XCTAssertTrue(cannon.wait(for: \.isHittable, toEqual: true, timeout: 15))
@@ -753,7 +800,8 @@ import XCTest
     }
 
     func testXiangqiSpectatorNotationTracksTheCursor() {
-        let app = launch("watchXiangqi", window: true)
+        let app = launch("watchXiangqi")
+        XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 12))
         XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 25))
         tap("watch-roster", in: app)
         XCTAssertTrue(app.staticTexts["红方，兵五进一"].firstMatch.waitForExistence(timeout: 5))
@@ -784,7 +832,7 @@ import XCTest
     }
 
     func testFreeXiangqiSpectatorScrubsWithoutPlaying() {
-        let app = launch("watchXiangqi")
+        let app = launch("watchXiangqi", window: false)
         let point = app.buttons["xq-point-5-4"]
         XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 25))
         XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
@@ -810,7 +858,7 @@ import XCTest
     }
 
     func testFreeXiangqiPracticeFromHome() {
-        let app = launch()
+        let app = launch(window: false)
         tap("choose-xiangqi", in: app)
         tap("board-practice", in: app)
         tap("setup-start", in: app)
@@ -835,7 +883,7 @@ import XCTest
     }
 
     func testRevealingAfterTurningArmyBoard() {
-        let app = launch("junqi")
+        let app = launch("junqi", window: false)
         let tile = app.buttons["jq-point-30"]
         XCTAssertTrue(tile.waitForExistence(timeout: 15))
         tap("yashi-more", in: app)
@@ -861,7 +909,7 @@ import XCTest
     }
 
     func testGoResumesWithTheSameStonesAndScoringControls() {
-        let app = launch("dense", canDismiss: true)
+        let app = launch("dense", canDismiss: true, window: false)
         let stone = app.buttons["go-point-1-17"]
         tap("go-point-1-17", in: app)
         XCTAssertTrue(stone.wait(for: \.isEnabled, toEqual: false, timeout: 5))
@@ -881,7 +929,7 @@ import XCTest
     }
 
     func testLargeTextKeepsGoSpatialFromHome() {
-        let app = launch("home", compact: true, largestText: true)
+        let app = launch("home", compact: true, largestText: true, window: false)
         tap("board-practice", in: app)
         tap("9×9", in: app)
         tap("setup-start", in: app)
@@ -901,7 +949,7 @@ import XCTest
     }
 
     func testNineteenLinePlacementAndZoom() {
-        let app = launch("dense")
+        let app = launch("dense", window: false)
         for (row, column, sector) in [(0,0,-1), (9,9,-1), (18,18,-1), (1,18,2), (15,4,6), (7,8,4)] {
             let point = app.buttons["go-point-\(row)-\(column)"]
             XCTAssertTrue(point.waitForExistence(timeout: 15))
@@ -958,7 +1006,7 @@ import XCTest
     }
 
     func testWatchingGoOnFreeBoardStaysReadOnlyWhileScrubbing() {
-        let app = launch("watch")
+        let app = launch("watch", window: false)
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 25))
         XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("watch-mark-0", in: app)
@@ -981,7 +1029,7 @@ import XCTest
     }
 
     func testSpectatorResumesAtSameReplayCursor() {
-        let app = launch("watch", canDismiss: true)
+        let app = launch("watch", canDismiss: true, window: false)
         tap("watch-mark-2", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 6))
         tap("free-test-dismiss", in: app)
@@ -997,7 +1045,7 @@ import XCTest
     }
 
     func testObliqueBoardPreviewsAndMarbleSelection() {
-        let go = launch("goTilt", confirm: true)
+        let go = launch("goTilt", confirm: true, window: false)
         let center = go.buttons["go-point-6-6"]
         XCTAssertTrue(center.waitForExistence(timeout: 12))
         let frame = center.frame
@@ -1011,13 +1059,13 @@ import XCTest
         XCTAssertTrue(center.isEnabled)
         go.terminate()
 
-        let five = launch("gomokuTilt", confirm: true)
+        let five = launch("gomokuTilt", confirm: true, window: false)
         tap("point-5-5", in: five)
         XCTAssertTrue(five.buttons["confirm-move"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue(five.buttons["point-5-5"].isEnabled)
         five.terminate()
 
-        let star = launch("starTilt")
+        let star = launch("starTilt", window: false)
         tap("star-point--4-6", in: star)
         XCTAssertTrue(star.buttons["star-point--4-4"].waitForExistence(timeout: 5))
         XCTAssertTrue(star.buttons["star-point--4-6"].isSelected)
@@ -1026,7 +1074,7 @@ import XCTest
     }
 
     func testPopulatedGoAndConfirmation() {
-        let app = launch("go")
+        let app = launch("go", window: false)
         let point = app.buttons["go-point-6-6"]
         XCTAssertTrue(point.waitForExistence(timeout: 18))
         XCTAssertTrue(point.isEnabled)
@@ -1089,7 +1137,8 @@ import XCTest
     }
 
     func testHostReplacesSecondPlayerBeforeStarting() {
-        let app = launch("lineup")
+        // The Free Board header shows both participants by name.
+        let app = launch("lineup", window: false)
         tap("room-players", in: app)
         tap("lineup-member-1", in: app)
         tap("lineup-member-2", in: app)

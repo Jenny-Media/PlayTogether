@@ -617,6 +617,20 @@
         }
       }
     },
+    "切换到自由棋盘": {
+      "localizations": {
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換到自由棋盤" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Switch to Free Board" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cambiar a tablero libre" } }
+      }
+    },
+    "切换到窗口棋盘": {
+      "localizations": {
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換到視窗棋盤" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Switch to Window Board" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cambiar a tablero en ventana" } }
+      }
+    },
     "使用窗口棋盘": {
       "localizations": {
         "zh-Hant": {

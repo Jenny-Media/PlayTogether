@@ -2,11 +2,13 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var windowBoard = false
+    @Entry fileprivate var roomBoardDisplay: Binding<BoardDisplay>?
 }
 
 /// The starting display is a device preference, never part of room rules.
 enum BoardDisplay: String, CaseIterable {
-    case free, window
+    case window, free
+    static let fallback = BoardDisplay.window
 
     @MainActor static let key: String = {
         #if DEBUG && targetEnvironment(simulator)
@@ -18,7 +20,7 @@ enum BoardDisplay: String, CaseIterable {
     }()
 
     @MainActor static func initial(in defaults: UserDefaults = .standard) -> Self {
-        defaults.string(forKey: key).flatMap(Self.init(rawValue:)) ?? .free
+        defaults.string(forKey: key).flatMap(Self.init(rawValue:)) ?? fallback
     }
 
     var label: Text {
@@ -31,10 +33,41 @@ enum BoardDisplay: String, CaseIterable {
     var symbol: String {
         self == .free ? "move.3d" : "macwindow"
     }
+
+    var switchLabel: Text {
+        switch self {
+        case .free: Text("切换到自由棋盘", tableName: "Yashi")
+        case .window: Text("切换到窗口棋盘", tableName: "Yashi")
+        }
+    }
+}
+
+/// A nearby rematch replaces the round view. Keep the choice above that
+/// boundary, scoped to this window's current room, even when changing seats.
+struct RoomBoardDisplay: ViewModifier {
+    @State private var display = BoardDisplay.initial()
+
+    func body(content: Content) -> some View {
+        content.environment(\.roomBoardDisplay, $display)
+    }
+}
+
+/// Practice reuses the same table for a rematch. Its choice ends with the table.
+@propertyWrapper
+@MainActor
+struct BoardDisplayChoice: DynamicProperty {
+    @Environment(\.roomBoardDisplay) private var room
+    @State private var practice = BoardDisplay.initial()
+
+    var projectedValue: Binding<BoardDisplay> { room ?? $practice }
+    var wrappedValue: BoardDisplay {
+        get { projectedValue.wrappedValue }
+        nonmutating set { projectedValue.wrappedValue = newValue }
+    }
 }
 
 struct BoardDisplayPicker: View {
-    @AppStorage(BoardDisplay.key) private var display = BoardDisplay.free
+    @AppStorage(BoardDisplay.key) private var display = BoardDisplay.fallback
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -59,6 +92,8 @@ struct BoardDisplayButton: View {
     var body: some View {
         Button(action: action) {
             ViewThatFits(in: .horizontal) {
+                Label { destination.switchLabel } icon: { Image(systemName: destination.symbol) }
+                    .fixedSize()
                 Label { destination.label } icon: { Image(systemName: destination.symbol) }
                     .fixedSize()
                 Image(systemName: destination.symbol)
@@ -68,9 +103,9 @@ struct BoardDisplayButton: View {
         .tint(Color.jade)
         .font(.headline)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(destination.label)
+        .accessibilityLabel(destination.switchLabel)
         .accessibilityIdentifier(destination == .free ? "switch-to-free" : "switch-to-window")
-        .help(destination.label)
+        .help(destination.switchLabel)
     }
 }
 

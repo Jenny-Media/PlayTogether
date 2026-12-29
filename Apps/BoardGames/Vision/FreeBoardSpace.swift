@@ -116,9 +116,6 @@ struct FreeBoardInputs: Equatable {
     var pending: UUID?
     var revision: Int?
 
-    // A spectator can rewind from the result to any live position.
-    var finishedRound: Bool { cursor == nil && position.activeSeat == nil }
-
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
         !route.path.isEmpty || pending != nil || focus != .board
@@ -246,14 +243,6 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             } dismiss: { await dismiss() }
         }
         .onChange(of: space.alignment) { hint = false }
-        .onChange(of: board.inputs.finishedRound) { wasFinished, finished in
-            // Practice and legacy direct rooms reuse the host across rounds.
-            // Keep an existing free board in place when the mode is unchanged.
-            guard wasFinished, !finished, board.inputs.cursor == nil else { return }
-            let preferred = BoardDisplay.initial()
-            guard display != preferred else { return }
-            if preferred == .window { showWindow() } else { showFreeBoard() }
-        }
         .onChange(of: inputs) {
             if board.inputs.hasSelection { hint = false }
             space.update(id, board: board, locale: locale, covered: inputs.covered)

@@ -119,7 +119,7 @@ struct BoardSpectator: View {
     }
 
     #if os(visionOS)
-    @State private var display = BoardDisplay.initial()
+    @BoardDisplayChoice private var display
 
     private var freeBoard: FreeBoardInputs {
         FreeBoardInputs(position: position, cursor: cursor)

@@ -45,18 +45,21 @@ own position. Only moves and existing room messages travel between players.
   directly. Joining from setup puts matching games first. Invite friends by
   sharing a link or reading out the four-character code. On the headset, use
   nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
-- Practice, nearby play and watching start on a horizontal **Free Board** by default.
+- On Vision Pro, new players start in **Window Board** for practice, nearby
+  play and watching. The board and its controls share one upright window
+  alongside other apps. Resize it with the system window controls. Pick
+  **Window Board** or **Free Board** below the games on Home or in
+  **Settings → Default Board**. Both controls use the same saved choice.
+  An existing choice survives an update.
+- **Free Board** opens a movable horizontal board.
   Passthrough and Apple environments work in the same mixed space. Other
   apps’ windows return when you leave it. Pinch a walnut edge to move the
   board. The gold inlay lights up on both faces while you hold it. Use both
   hands to turn, tilt or resize it. The controls remain in the game window.
-- Choose **Window Board** in the controls to continue playing or watching
-  alongside other apps. The board and its controls share one upright window.
-  Resize it with the system window controls. **Free Board** returns to
-  immersive play. Switching displays keeps the position, turn, local move
-  confirmation and spectator replay cursor. It has no effect on other devices.
-  To start new games in a window, choose **Settings → Default Board → Window
-  Board** on Home. Switching during a match leaves this preference alone.
+- Use the switch in the game controls to change boards while playing or
+  watching. The position, turn, pending move and spectator replay cursor
+  stay intact. Rematches keep this choice for the current practice session
+  or nearby room. Switching leaves the saved default and other devices alone.
 - **More → Lay Flat** and **Stand Upright** turn the board in place.
   Both preserve its center and scale. **Smart Alignment** gently straightens
   the board as you rotate it close to horizontal or vertical. Mint corners
@@ -140,6 +143,8 @@ Checkers. For a system Home check, press the Digital Crown mid-game and
 resume in each display. Repeat as a spectator while reviewing an earlier
 move. With another app visible, start directly in Window Board and verify
 that the other app stays visible through turns, review and scoring.
+Switch boards, start a rematch and check that the board stays in the
+chosen mode. Return Home and verify a new game uses the saved default.
 During nearby play, keep looking at an intersection while your opponent
 requests undo. Check that it stays in place as the request appears and
 disappears. After two passes in Go, check that both players see which

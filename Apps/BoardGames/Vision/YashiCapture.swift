@@ -76,12 +76,8 @@ struct YashiCapture: View {
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
             } else if frame == "lineup" || frame == "goRequest" {
                 if show {
-                    if host.snapshot?.viewerIsPlaying == true {
-                        BoardTable(title: .go, mode: .nearby, players: 2, goSize: size, nearby: host, access: access,
-                                   history: $history, purchase: {}, exit: { closed = true })
-                    } else {
-                        UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
-                    }
+                    // Use the app's real per-room and per-round view identities.
+                    BoardGamesRoot(access: access, room: host)
                 } else { ProgressView() }
             } else if deploymentRoom {
                 if show {

@@ -114,9 +114,7 @@ struct BoardTable: View {
     #if os(visionOS)
     @Environment(\.yashiCovered) private var covered
     @State private var focus = YashiFocus.board
-    // The board and its adjoining panel must use the same per-match display.
-    // Switching it never writes the starting preference or game state.
-    @State private var display = BoardDisplay.initial()
+    @BoardDisplayChoice private var display
     #endif
 
     @Environment(\.scenePhase) private var scenePhase

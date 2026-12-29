@@ -127,9 +127,13 @@ struct BoardGamesRoot: View {
     @State private var selected: BoardTitle = .go
 
     #if DEBUG && targetEnvironment(simulator)
-    init(access: BoardAccess, initialURL: URL? = nil, preview: BoardTitle? = nil) {
+    init(access: BoardAccess, initialURL: URL? = nil, preview: BoardTitle? = nil, room: GroupSession? = nil) {
         self.access = access
         self.initialURL = initialURL
+        if let room, BoardAccess.isolatedHostFixture {
+            _nearby = State(initialValue: room)
+            _mode = State(initialValue: .nearby)
+        }
         if let preview, BoardAccess.isolatedHostFixture {
             _selected = State(initialValue: preview)
             _setup = State(initialValue: ProcessInfo.processInfo.arguments.contains("--show-setup"))
@@ -169,24 +173,11 @@ struct BoardGamesRoot: View {
                           purchase: { showPurchase = true }, join: joinRoom, launch: launch, setup: $setup)
                     .onAppear { if !hostedTest { hostSave.refresh(nearby) } }
             case .nearby:
-                if let snapshot = nearby.snapshot, snapshot.unified != nil, snapshot.game?.position == nil {
-                    UnifiedRoomHall(session: nearby, access: access, exit: goHome, history: $history)
-                } else if let state = nearby.snapshot?.game {
-                    if state.position != nil {
-                        table(.nearby)
-                            .id(state.roundID)
-                    } else {
-                        GroupWaiting(session: nearby, exit: goHome)
-                    }
-                } else {
-                    BoardLobby(session: nearby, invitation: $invitation, request: joinRequest,
-                               authorizeHost: authorizeHosting, exit: goHome)
-                        #if os(visionOS)
-                        .frame(maxWidth: 1080, maxHeight: 620)
-                        .glassBackgroundEffect(in: .rect(cornerRadius: 44))
-                        .tint(.mint)
-                        #endif
-                }
+                roomContent
+                    #if os(visionOS)
+                    .modifier(RoomBoardDisplay())
+                    .id(nearby.snapshot?.roomID)
+                    #endif
             case .local, .computer:
                 if let mode { table(mode).id(localID) }
             }
@@ -267,6 +258,27 @@ struct BoardGamesRoot: View {
             }
             .id(invitation.id)
             .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private var roomContent: some View {
+        if let snapshot = nearby.snapshot, snapshot.unified != nil, snapshot.game?.position == nil {
+            UnifiedRoomHall(session: nearby, access: access, exit: goHome, history: $history)
+        } else if let state = nearby.snapshot?.game {
+            if state.position != nil {
+                table(.nearby)
+                    .id(state.roundID)
+            } else {
+                GroupWaiting(session: nearby, exit: goHome)
+            }
+        } else {
+            BoardLobby(session: nearby, invitation: $invitation, request: joinRequest,
+                       authorizeHost: authorizeHosting, exit: goHome)
+                #if os(visionOS)
+                .frame(maxWidth: 1080, maxHeight: 620)
+                .glassBackgroundEffect(in: .rect(cornerRadius: 44))
+                .tint(.mint)
+                #endif
         }
     }
 

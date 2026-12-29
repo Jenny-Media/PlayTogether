@@ -13,30 +13,18 @@ import XiangqiCore
 
 final class YashiTests: XCTestCase {
     @MainActor
-    func testWindowModeIsOptIn() throws {
+    func testWindowIsDefaultAndExistingChoicesArePreserved() throws {
         let suite = "test.board-display." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .window)
+        XCTAssertNil(defaults.object(forKey: BoardDisplay.key))
         defaults.set("unrecognized", forKey: BoardDisplay.key)
-        XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
+        XCTAssertEqual(BoardDisplay.initial(in: defaults), .window)
         defaults.set("window", forKey: BoardDisplay.key)
         XCTAssertEqual(BoardDisplay.initial(in: defaults), .window)
         defaults.set("free", forKey: BoardDisplay.key)
         XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
-    }
-
-    @MainActor
-    func testOnlyLivePlayersObserveRoundBoundaries() throws {
-        var round = BoardTitle.gomoku.newRound()
-        try round.apply(.gomoku(.resign), by: 0)
-        let next = try round.nextRound()
-        for viewer in 0...1 {
-            let result = round.view(for: viewer)
-            XCTAssertTrue(FreeBoardInputs(position: result).finishedRound)
-            XCTAssertFalse(FreeBoardInputs(position: next.view(for: viewer)).finishedRound)
-            XCTAssertFalse(FreeBoardInputs(position: result, cursor: result.moveCount).finishedRound)
-        }
     }
 
     private func pitch(_ degrees: Float) -> simd_quatf {
