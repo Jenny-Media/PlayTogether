@@ -2,6 +2,20 @@ import BoardKit
 import ChessCore
 import SwiftUI
 
+extension ChessPiece {
+    var modelName: String {
+        let letter = switch kind {
+        case .king: "K"
+        case .queen: "Q"
+        case .knight: "N"
+        case .rook: "R"
+        case .bishop: "B"
+        case .pawn: "P"
+        }
+        return (side == .white ? "Light" : "Dark") + letter
+    }
+}
+
 struct ChessSurface: View {
     let grid: BoardGrid
 
@@ -13,11 +27,9 @@ struct ChessSurface: View {
             let rim = step * 0.32
             let area = CGRect(origin: .zero, size: size)
             let play = area.insetBy(dx: rim, dy: rim)
-            let walnut = [Color(red: 0.44, green: 0.26, blue: 0.15), Color(red: 0.25, green: 0.13, blue: 0.07)]
             let maple = Color(red: 0.97, green: 0.85, blue: 0.65)
             let oak = Color(red: 0.68, green: 0.43, blue: 0.26)
-            context.fill(Path(area), with: .linearGradient(Gradient(colors: walnut),
-                                                          startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.draw(Image(uiImage: BoardTimber.walnut), in: area)
             context.fill(Path(play), with: .color(maple))
             for row in 0..<8 {
                 for column in 0..<8 where !(row + column).isMultiple(of: 2) {
@@ -26,17 +38,10 @@ struct ChessSurface: View {
                     context.fill(Path(tile), with: .color(oak))
                 }
             }
-            for index in 0..<96 {
-                let y = size.height * CGFloat(index) / 96
-                let bow = sin(CGFloat(index) * 0.36) * step * 0.25
-                var line = Path()
-                line.move(to: CGPoint(x: 0, y: y))
-                line.addCurve(to: CGPoint(x: size.width, y: y + bow / 2),
-                              control1: CGPoint(x: size.width * 0.30, y: y + bow),
-                              control2: CGPoint(x: size.width * 0.64, y: y - bow))
-                let tint = index.isMultiple(of: 3) ? Color.black.opacity(0.055) : .white.opacity(0.085)
-                context.stroke(line, with: .color(tint), lineWidth: step * 0.024)
-            }
+            var grain = context
+            grain.blendMode = .multiply
+            grain.opacity = 0.32
+            grain.draw(Image(uiImage: BoardTimber.kaya), in: play)
             context.stroke(Path(play), with: .color(.black.opacity(0.4)), lineWidth: step * 0.035)
             let font = Font.system(size: step * 0.22, weight: .semibold, design: .rounded)
             for i in 0..<8 {
@@ -56,12 +61,23 @@ struct ChessSurface: View {
     }
 }
 
-/// Original profiles in a square 100-unit drawing space. The opposite rim
-/// remains visible on either wood tone, including in increased contrast mode.
+/// Keep the outlined silhouettes available with Increase Contrast.
 struct ChessToken: View {
     let piece: ChessPiece
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        if contrast == .increased { silhouette }
+        else {
+            Image("Atelier" + piece.modelName).resizable().interpolation(.high)
+                .scaleEffect(piece.kind == .pawn ? 0.78 : 1)
+                .shadow(color: piece.side == .white ? .black.opacity(0.9) : .white.opacity(0.65), radius: 0.9)
+                .shadow(color: .black.opacity(0.32), radius: 1.4, y: 1.5)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var silhouette: some View {
         Canvas { context, size in
             let unit = min(size.width, size.height) / 100
             guard unit > 0 else { return }

@@ -34,7 +34,6 @@ enum YashiFocus: Equatable {
 
 struct YashiPicker: View {
     @Binding var focus: YashiFocus
-    @Environment(\.yashiBearing) private var bearing
 
     var body: some View {
         VStack(spacing: 6) {
@@ -44,7 +43,6 @@ struct YashiPicker: View {
                         let index = row * 3 + column
                         Button { focus = .detail(index) } label: {
                             Image(systemName: "plus.magnifyingglass").font(.title)
-                                .rotationEffect(.degrees(-bearing))
                                 .padding(12).background(.black.opacity(0.58), in: Circle())
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background(.black.opacity(0.075), in: .rect(cornerRadius: 14))
@@ -76,7 +74,7 @@ struct YashiPrecision: View {
         switch position {
         case .go(let game):
             let n = game.board.size.rawValue
-            YashiRegionView(region: .init(side: n, sector: sector, flipped: flipped), enabled: enabled,
+            YashiRegionView(region: .init(side: n, sector: sector, flipped: flipped), enabled: enabled, goban: true,
                             marked: { game.board.dead.contains($0.row * n + $0.column) }) { p in
                 game.board.stones[p.row * n + p.column].map { $0 == .black }
             } legal: { p in
@@ -102,12 +100,13 @@ struct YashiPrecision: View {
 private struct YashiRegionView: View {
     let region: YashiRegion
     let enabled: Bool
+    var goban = false
     var marked: (BoardPoint) -> Bool = { _ in false }
     let black: (BoardPoint) -> Bool?
     let legal: (BoardPoint) -> Bool
     let select: (BoardPoint) -> Void
     @Environment(\.scenePhase) private var phase
-    @Environment(\.yashiBearing) private var bearing
+    @Environment(\.freeBoardOverlay) private var free
 
     var body: some View {
         GeometryReader { proxy in
@@ -120,9 +119,11 @@ private struct YashiRegionView: View {
                 return YashiPiece(.stone(black: dark), center, grid.step, ghost: marked(region.point(at: index)))
             }
             ZStack {
-                YashiGrain(radius: grid.step * 0.18)
-                lines(grid).allowsHitTesting(false).accessibilityHidden(true)
-                YashiRelief(pieces: pieces)
+                if !free {
+                    YashiRegionSurface(region: region, grid: grid, goban: goban)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                YashiRelief(pieces: pieces, goban: goban)
                 ForEach(indices, id: \.self) { i in
                     let p = region.point(at: i)
                     let local = BoardPoint(row: i / n, column: i % n)
@@ -144,10 +145,11 @@ private struct YashiRegionView: View {
                             Image(systemName: "xmark").font(.system(size: grid.step * 0.5, weight: .bold))
                                 .foregroundStyle(.red)
                                 .offset(x: center.x - b.midX, y: center.y - b.midY)
-                                .offset(z: grid.step * 0.31)
+                                .offset(z: free ? 0 : grid.step * 0.31)
                                 .accessibilityHidden(true).allowsHitTesting(false)
                         }
                     }
+                    .offset(z: free && black(p) != nil ? grid.step * YashiPiece.goScoringHeight : 0)
                     .position(x: b.midX, y: b.midY)
                 }
             }
@@ -160,7 +162,20 @@ private struct YashiRegionView: View {
         return dark ? Text("黑子") : Text("白子")
     }
 
-    private func lines(_ grid: BoardGrid) -> some View {
+}
+
+struct YashiRegionSurface: View {
+    let region: YashiRegion
+    let grid: BoardGrid
+    let goban: Bool
+
+    var body: some View {
+        if goban { GoWood() }
+        else { YashiGrain(radius: grid.step * 0.18) }
+        lines
+    }
+
+    private var lines: some View {
         Canvas { context, size in
             let ink = Color(red: 0.22, green: 0.12, blue: 0.05)
             let step = grid.step
@@ -172,11 +187,9 @@ private struct YashiRegionView: View {
                 let column = Text(verbatim: String(p.column + 1)).font(.system(size: step * 0.225)).foregroundStyle(ink)
                 var side = context
                 side.translateBy(x: step * 0.185, y: pos)
-                side.rotate(by: .degrees(-bearing))
                 side.draw(row, at: .zero)
                 var top = context
                 top.translateBy(x: pos, y: step * 0.185)
-                top.rotate(by: .degrees(-bearing))
                 top.draw(column, at: .zero)
                 // Lines continue to the edge on sides where the board continues.
                 lines.move(to: .init(x: region.column == 0 ? grid.inset : step * 0.33, y: pos))

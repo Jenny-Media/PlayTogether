@@ -35,6 +35,11 @@ import SwiftUI
     }
 }
 
+// Use only the RealityKit hover highlight on the wood and lid.
+private struct CaseButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 private struct YashiCaseStage: View {
     let title: BoardTitle
     let span: CGFloat
@@ -43,12 +48,10 @@ private struct YashiCaseStage: View {
     private var foot: CGFloat { span * 0.295 * cos(caseAngle * .pi / 180) }
     let shifted: Bool
     let covered: Bool
+    let open: () -> Void
     @Environment(\.physicalMetrics) private var metrics
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(YashiStudy.self) private var study
-    @State private var mount = YashiMount(studio: true)
-    @State private var id = UUID()
     @State private var display = YashiDisplay()
 
     // The case rests on its front edge. Two short rear feet meet the same
@@ -75,16 +78,36 @@ private struct YashiCaseStage: View {
     }
 
     var body: some View {
+        // Keep the assistive activation point on the hinge, between the two
+        // native targets. Only the physical wood receives hover highlights.
         ZStack {
-            YashiDesk(unit: span, width: span * 2.36, depth: span * 1.48, mount: mount)
+            displayCase.accessibilityHidden(true)
+            Button(action: open) {
+                // A fully clear seam fails hit testing on the open chess case.
+                RoundedRectangle(cornerRadius: span * 0.03)
+                    .fill(.black.opacity(0.015))
+                    .contentShape(.interaction, .rect(cornerRadius: span * 0.03))
+            }
+            .buttonStyle(CaseButtonStyle())
+            .frame(width: span * 0.75, height: span * 0.22)
+            .offset(y: -span * 0.24)
+            .offset(z: span * 0.44)
+            .accessibilityLabel(Text(title.name))
+            .accessibilityHint("对局设置")
+            .accessibilityIdentifier("yashi-open-case")
+        }
+        .simultaneousGesture(TapGesture().onEnded { open() })
+        .allowsHitTesting(!shifted && !covered)
+        .accessibilityHidden(shifted || covered)
+    }
+
+    private var displayCase: some View {
+        ZStack {
+            YashiDesk(unit: span, width: span * 2.36, depth: span * 1.48)
+                .allowsHitTesting(false)
                 .frame(width: span * 2.36, height: span * 1.48)
                 .rotation3DEffect(.degrees(90), axis: (x: 1, y: 0, z: 0))
                 .offset(y: foot)
-                .onAppear { study.gameTables[id] = mount }
-                .onDisappear {
-                    mount.window?.isEnabled = true
-                    study.gameTables.removeValue(forKey: id)
-                }
             ZStack {
                 RoundedRectangle(cornerRadius: span * 0.052)
                     .fill(.black.opacity(0.53))
@@ -93,6 +116,7 @@ private struct YashiCaseStage: View {
                     .offset(x: span * 0.028, y: span * 0.02)
                     .rotation3DEffect(.degrees(90), axis: (x: 1, y: 0, z: 0))
                     .offset(y: foot - 1)
+                    .allowsHitTesting(false)
                 RealityView { content in
                     let mount = stand()
                     mount.addChild(display.root)
@@ -103,6 +127,7 @@ private struct YashiCaseStage: View {
                     display.root.parent?.scale = [scale * 1.065, scale, scale]
                 }
                 .frame(width: span, height: span)
+                .gesture(TapGesture().targetedToAnyEntity().onEnded { _ in open() })
                 .rotation3DEffect(.degrees(caseAngle), axis: (x: 1, y: 0, z: 0))
                 .task(id: Selection(game: title, locale: locale, reduced: reduceMotion)) {
                     await display.show(title, locale: locale, animate: !reduceMotion && !covered)
@@ -113,8 +138,6 @@ private struct YashiCaseStage: View {
         }
         .frame(width: span, height: span)
         .offset(z: span * 0.22)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -141,8 +164,9 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
             let footerDepth = blocked ? 0 : span * 0.97
             ZStack(alignment: .top) {
                 if !blocked {
-                    YashiCaseStage(title: title, span: span, shifted: setup, covered: blocked)
-                        .position(x: proxy.size.width / 2, y: h * 0.543)
+                    YashiCaseStage(title: title, span: span, shifted: setup, covered: blocked) {
+                        setup = true
+                    }.position(x: proxy.size.width / 2, y: h * 0.543)
                 }
                 header().frame(height: 78).offset(y: max(0, h * 0.079 - 39))
                 if setup {
@@ -153,22 +177,6 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                         .onPreferenceChange(YashiSetupCovered.self) { editingOptions = $0 }
                         .onDisappear { editingOptions = false }
-                } else {
-                    Button {
-                        setup = true
-                    } label: {
-                        Color.white.opacity(0.001)
-                            .frame(width: span * 1.08, height: span * 0.87)
-                            .contentShape(.interaction, .rect(cornerRadius: 38))
-                            .contentShape(.hoverEffect, .rect(cornerRadius: 38))
-                            .hoverEffect()
-                    }
-                    .buttonStyle(.plain)
-                    .position(x: proxy.size.width / 2, y: h * 0.438)
-                    .offset(z: blocked ? 0 : span * 0.54)
-                    .accessibilityLabel(Text(title.name))
-                    .accessibilityHint("对局设置")
-                    .accessibilityIdentifier("yashi-open-case")
                 }
                 YashiRail(title: title, height: h * 0.128, open: setup) { game in
                     if title == game { setup = true } else { title = game }
@@ -414,6 +422,63 @@ struct YashiPlayerOptions: View {
     var body: some View {
         YashiChoices(label: "对弈人数", values: Array(StarGame.supportedSeatCounts), selection: $players) { Text("\($0) 人") }
             .accessibilityIdentifier("player-count")
+    }
+}
+
+/// A menu anchored to the setup panel can open behind the raised game rail.
+/// Present large text in its own sheet and keep the same per-game preference.
+struct YashiDifficultySheet: View {
+    let title: BoardTitle
+    @Binding var presented: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
+    @AppStorage private var difficulty: BoardDifficulty
+
+    init(title: BoardTitle, presented: Binding<Bool>) {
+        self.title = title
+        _presented = presented
+        _difficulty = AppStorage(wrappedValue: .medium, title.difficultyKey)
+    }
+
+    var body: some View {
+        Button { presented = true } label: {
+            HStack {
+                Text("陪练难度")
+                Spacer()
+                Text(difficulty.homeName).bold()
+                Image(systemName: "chevron.forward")
+            }
+        }
+        .accessibilityIdentifier(title.rawValue + "-difficulty")
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                List(BoardDifficulty.allCases, id: \.self) { level in
+                    Button {
+                        difficulty = level
+                        presented = false
+                    } label: {
+                        HStack {
+                            Text(level.homeName)
+                            Spacer()
+                            if difficulty == level { Image(systemName: "checkmark") }
+                        }
+                        .font(.body.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(height: 50)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(difficulty == level ? .isSelected : [])
+                    .accessibilityIdentifier("difficulty-\(level.rawValue)")
+                }
+                .navigationTitle("陪练难度")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { presented = false }
+                    }
+                }
+            }
+            .environment(\.dynamicTypeSize, textSize)
+            .frame(width: 520, height: 600)
+        }
     }
 }
 

@@ -65,6 +65,7 @@ struct ChessBoard: View {
     var pendingMove: ChessMove? = nil
     let play: (ChessMove) -> Void
     #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
     @Environment(\.yashiAngled) private var angled
     #endif
     @GestureState private var contact: CGPoint?
@@ -98,7 +99,7 @@ struct ChessBoard: View {
                     #if os(visionOS)
                     if layer != .lens {
                         YashiRelief(pieces: YashiPositions.chess(game, grid: grid, selected: origin,
-                                                                  preview: projection, angled: angled),
+                                                                  preview: projection, angled: angled, tabletop: freeBoardOverlay),
                                     margin: grid.step * 0.32)
                     }
                     #endif
@@ -110,7 +111,7 @@ struct ChessBoard: View {
                             capture: legal.contains(square) && selection.captures(at: square, from: origin, in: game),
                             immobile: legal.isEmpty, preview: target == square && legal.contains(square)
                         )
-                        squareView(cell, projection: projection, grid: grid, layer: layer)
+                        squareView(cell, destinations: legal, projection: projection, grid: grid, layer: layer)
                     }
                     if layer == .normal, let drag, let origin, let piece = game.piece(at: origin), target != nil {
                         ChessToken(piece: piece)
@@ -125,6 +126,9 @@ struct ChessBoard: View {
                 // Keep the notation rim outside the eight playable files.
                 .background {
                     ChessSurface(grid: grid)
+                    #if os(visionOS)
+                        .opacity(freeBoardOverlay ? 0 : 1)
+                    #endif
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                 }
@@ -149,7 +153,8 @@ struct ChessBoard: View {
         .sensoryFeedback(.selection, trigger: drag?.source) { _, next in next != nil }
     }
 
-    @ViewBuilder private func squareView(_ cell: ChessCell, projection: ChessGame?, grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
+    @ViewBuilder private func squareView(_ cell: ChessCell, destinations: Set<ChessPoint>,
+                                        projection: ChessGame?, grid: BoardGrid, layer: BoardDrawingLayer) -> some View {
         let point = cell.point
         let position = BoardPoint(row: point.row, column: point.column)
         let area = grid.hitTarget(position)
@@ -193,6 +198,14 @@ struct ChessBoard: View {
                 if let move = selection.tap(point, in: game) { play(move) }
             } label: {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
+                    #if os(visionOS)
+                    .overlay {
+                        if freeBoardOverlay, enabled, !changed, let piece = cell.piece {
+                            let clearance = ChessBodyTargets.clearance(at: point, in: game, destinations: destinations)
+                            ChessBodyTargets(piece: piece, step: grid.step, selected: cell.selected, clearance: clearance)
+                        }
+                    }
+                    #endif
             }
             #if os(visionOS)
             .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.capture ? .capture : .move))

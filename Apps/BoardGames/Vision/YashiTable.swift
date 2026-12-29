@@ -53,8 +53,26 @@ struct YashiPointStyle: ButtonStyle {
 extension EnvironmentValues {
     @Entry var yashiLobby: GroupSetup?
     @Entry var yashiAngled = false
-    @Entry var yashiBearing = 0.0
     @Entry var yashiCovered = false
+}
+
+/// Match the icon, hover region and single glass surface at every text size.
+struct YashiRoundButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 25, weight: .semibold))
+            .foregroundStyle(.white.opacity(enabled ? 1 : 0.45))
+            .frame(width: 68, height: 68)
+            .background(.black.opacity(configuration.isPressed ? 0.42 : 0.22), in: Circle())
+            .glassBackgroundEffect(in: Circle())
+            .contentShape(.interaction, Circle())
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.highlight, isEnabled: enabled)
+            .fixedSize()
+    }
 }
 
 extension View {
@@ -63,67 +81,6 @@ extension View {
             .background(.black.opacity(0.26), in: Capsule())
             .glassBackgroundEffect(in: Capsule())
             .overlay { Capsule().strokeBorder(.white.opacity(0.20), lineWidth: 1.25).allowsHitTesting(false) }
-    }
-}
-
-/// Local to one match and viewer. The owner keeps it while scoring or reconnecting.
-struct YashiPose: Equatable {
-    var pitch = 47.0
-    var yaw = 0.0
-    var zoom = 0.94
-
-    static let spectator = YashiPose(pitch: 49, yaw: 19)
-
-    // A tall back rank can hide its own pawns from a low viewing angle.
-    static func maximumPitch(for title: BoardTitle) -> Double { title == .chess ? 37 : 51 }
-
-    func pitch(for title: BoardTitle) -> Double { min(pitch, Self.maximumPitch(for: title)) }
-
-    mutating func turn() {
-        yaw += 90
-        if yaw > 180 { yaw -= 360 }
-    }
-}
-
-/// Dimensions are in points relative to one common desktop. Rotation and zoom
-/// change the board, never the supporting surface, bowls or controls.
-struct YashiLayout {
-    let extent: CGFloat
-    let span: CGFloat
-    let angle: Double
-    let turn: Double
-    let inset: CGFloat
-    let bowls: Bool
-    var deskWidth: CGFloat { extent * 1.76 }
-    var deskDepth: CGFloat { extent * 1.40 }
-    var deskCenter: CGFloat { -extent * 0.23 }
-    // The outermost corner projects at most 0.396 of the extent downward.
-    // Only the board pivots. The study furniture stays on the level desk.
-    var supportHeight: CGFloat { extent * 0.41 }
-    var bowlX: CGFloat { extent * 0.706 }
-    var bowlY: CGFloat { extent * 0.168 }
-    var bowlWidth: CGFloat { extent * 0.197 }
-    var lift: CGFloat { extent * 0.274 }
-    // Keep the control surface in front of the desk lip, even at its center.
-    var controlDepth: CGFloat { extent * 0.81 }
-    let distance: CGFloat
-
-    init(_ size: CGSize, pose: YashiPose, title: BoardTitle, aspect: CGFloat, covered: Bool) {
-        extent = min(max(1, size.height), max(1, size.width) * 0.564, 808)
-        turn = covered ? 0 : pose.yaw
-        angle = covered ? 0 : pose.pitch(for: title)
-        distance = -extent * (title == .chess ? 0.013 : 0.073)
-        let theta = turn * .pi / 180
-        let footprint = abs(cos(theta)) + abs(sin(theta))
-        let foreshortening = cos(angle * .pi / 180)
-        // Fit corners within the space between bowls. Preserve a strictly
-        // increasing zoom response even at the shallowest viewing angle.
-        let clearance = title == .chess ? 0.716 : 0.792
-        let upper = min(1.043 / (1 + (footprint - 1) * 0.66),
-                        1.15 / footprint, clearance / (foreshortening * footprint))
-        span = covered ? extent * 0.73 : extent * upper * pose.zoom
-        inset = span * min(aspect, 1 / aspect) * 0.096
-        bowls = (title == .go || title == .gomoku) && !covered
     }
 }
 
@@ -143,26 +100,21 @@ extension GroupSession {
     }
 }
 
-struct YashiTable<Board: View, Header: View, Tools: View>: View {
+struct YashiTable<Board: View, Header: View, Tools: View, Status: View>: View {
     let title: BoardTitle
     let watching: Bool
-    var aspect: CGFloat = 1
-    @Binding var pose: YashiPose
+    let backTitle: LocalizedStringKey
+    let back: () -> Void
     let session: GroupSession?
+    let freeBoard: FreeBoardInputs
     @ViewBuilder let board: () -> Board
     @ViewBuilder let header: () -> Header
     @ViewBuilder let tools: () -> Tools
-    @Environment(YashiStudy.self) private var study
-    @Environment(\.yashiCovered) private var covered
-    @State private var adjustments = false
-    @State private var id = UUID()
-    @State private var mount = YashiMount()
+    @ViewBuilder let status: () -> Status
+    @Environment(FreeBoardSpace.self) private var space
 
     var body: some View {
-        GeometryReader { outer in
-            let area = CGSize(width: outer.size.width, height: outer.size.height - 180)
-            let layout = YashiLayout(area, pose: pose, title: title, aspect: aspect, covered: covered)
-            let unit = layout.extent
+        FreeBoardHost(board: FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()))) {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     header()
@@ -183,164 +135,44 @@ struct YashiTable<Board: View, Header: View, Tools: View>: View {
                     }
                 }
                 .font(.title3).frame(height: 78)
-                GeometryReader { proxy in
-                    table(layout)
-                        .offset(z: covered ? 0 : layout.lift)
-                        .offset(y: covered ? 0 : layout.distance)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("yashi-board")
-                }
-                HStack(spacing: 12) {
-                    HStack(spacing: 12) {
-                        if !adjustments { YashiEnvironmentButton().labelStyle(.iconOnly) }
-                        Button {
-                            adjustments.toggle()
-                        } label: {
-                            if adjustments {
-                                Label("完成", systemImage: "checkmark")
-                            } else {
-                                Label { Text("查看棋盘", tableName: "Yashi") } icon: { Image(systemName: "rotate.3d") }
-                                    .labelStyle(.iconOnly)
-                            }
-                        }
-                        .accessibilityIdentifier(watching ? (adjustments ? "watch-done" : "watch-adjust") : "yashi-inspect")
-                    }.yashiPill()
-                    if adjustments { viewTools.yashiPill() }
-                    else {
-                        HStack(spacing: 10) { tools() }
-                            .foregroundStyle(Color.white, Color.white.opacity(0.91))
-                            .lineLimit(1).minimumScaleFactor(0.78)
-                            .yashiPill()
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("yashi-controls")
-                    }
-                }
-                .font(.title3).frame(height: 86)
-                .offset(y: covered ? 0 : -unit * 0.298)
-                .tint(.white.opacity(0.16))
-                .offset(z: covered ? 0 : layout.controlDepth)
+                HStack(spacing: 10) { tools() }
+                    .foregroundStyle(Color.white, Color.white.opacity(0.91))
+                    .lineLimit(1).minimumScaleFactor(0.78)
+                    .yashiPill()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("yashi-controls")
+                    .font(.title3).frame(height: 86)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .tint(.white.opacity(0.16))
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .onChange(of: covered) { if covered { adjustments = false } }
-    }
-
-    private func shadowShape(_ span: CGFloat) -> AnyShape {
-        if title == .star { return AnyShape(YashiOutline.star) }
-        if title == .junqi && aspect == 1 { return AnyShape(YashiOutline.cross) }
-        return AnyShape(RoundedRectangle(cornerRadius: span * 0.038))
-    }
-
-    private func table(_ layout: YashiLayout) -> some View {
-        let span = layout.span
-        let width = span * min(1,aspect)
-        let height = span / max(1,aspect)
-        return ZStack {
-            if !covered {
-                ZStack {
-                    YashiDesk(unit: layout.extent, width: layout.deskWidth, depth: layout.deskDepth, mount: mount)
-                        .frame(width: layout.deskWidth, height: layout.deskDepth)
-                        .offset(y: layout.deskCenter)
-                        .onAppear { study.gameTables[id] = mount }
-                        .onDisappear {
-                            mount.window?.isEnabled = true
-                            study.gameTables.removeValue(forKey: id)
-                        }
-                    YashiStand(height: layout.supportHeight)
-                        .frame(width: layout.extent, height: layout.extent)
-                    // Project the soft shadow onto the fixed desktop.
-                    ZStack {
-                        ForEach(0..<8, id: \.self) { index in
-                            let spread = span * CGFloat(index) * 0.008
-                            shadowShape(span)
-                                .fill(.black.opacity(0.14 - 0.016 * Double(index)))
-                                .frame(width: width * 0.974 + spread, height: height * 0.974 + spread)
-                        }
-                    }
-                    .blur(radius: span * 0.023)
-                    .rotationEffect(.degrees(layout.turn))
-                    .scaleEffect(x: 1, y: max(0.32, sin(layout.angle * .pi / 180)))
-                    .offset(z: 1.8)
-                    .allowsHitTesting(false)
-                    if layout.bowls {
-                        ForEach([false, true], id: \.self) { black in
-                            let d = layout.bowlWidth
-                            YashiBowl(black: black)
-                                .frame(width: d, height: d)
-                                .offset(x: (black ? 1 : -1) * layout.bowlX, y: layout.bowlY)
-                        }
-                    }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } resume: { retry in
+            VStack(spacing: 20) {
+                VStack(spacing: 8) {
+                    Text(title.name).font(.title.bold())
+                    status().font(.headline).foregroundStyle(.secondary)
                 }
-                .frame(width: layout.extent, height: layout.extent)
-                .rotation3DEffect(.degrees(90), axis: (1,0,0))
-                .offset(y: layout.supportHeight)
-                .allowsHitTesting(false)
+                Button(action: retry) {
+                    Label {
+                        Text(watching ? "继续观战" : "继续自由棋盘", tableName: "Yashi")
+                    } icon: { Image(systemName: "move.3d") }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).tint(Color.jade)
+                .disabled(space.busy || space.owner != nil)
+                .accessibilityIdentifier("free-retry")
+                Button(backTitle, action: back)
+                    .accessibilityIdentifier(watching ? "watch-back" : "match-leave")
             }
-            board()
-                .environment(\.yashiAngled, layout.angle >= 15)
-                .environment(\.yashiBearing, layout.turn)
-                .environment(\.boardDragPlane, BoardDragPlane(pitch: layout.angle, bearing: layout.turn))
-                .background(.black.opacity(0.01))
-                // Retire the old gesture recognizers on entry and exit. A
-                // drag or covered-piece hold must not cross a pose change.
-                .id(adjustments)
-                .disabled(adjustments || watching)
-                .allowsHitTesting(!adjustments && !watching)
-                .frame(width: span, height: span)
-                .rotation3DEffect(.degrees(layout.turn), axis: (0,0,1))
-                .offset(z: covered ? 0 : layout.inset)
-                .rotation3DEffect(.degrees(layout.angle), axis: (1,0,0))
+            .multilineTextAlignment(.center)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(maxWidth: 420)
+            .padding(36)
+            .glassBackgroundEffect(in: .rect(cornerRadius: 44))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: layout.extent, height: layout.extent)
-    }
-
-    private var tilt: Binding<Double> {
-        Binding(get: { pose.pitch(for: title) }, set: { pose.pitch = $0 })
-    }
-
-    private var viewTools: some View {
-        HStack(spacing: 14) {
-            Button {
-                pose.zoom = pose.zoom >= 0.93 ? 0.82 : 1
-            } label: {
-                Image(systemName: pose.zoom >= 0.93 ? "minus.magnifyingglass" : "plus.magnifyingglass")
-            }.accessibilityLabel(Text("棋盘大小")).accessibilityIdentifier("yashi-size")
-            Slider(value: $pose.zoom, in: 0.75...1)
-                .accessibilityLabel(Text("棋盘大小"))
-                .accessibilityIdentifier("yashi-zoom")
-            Button {
-                if title == .chess {
-                    pose.pitch = pose.pitch(for: title) >= 35 ? 27 : pose.pitch < 31 ? 32 : 37
-                } else {
-                    pose.pitch = pose.pitch >= 47 ? 32 : pose.pitch < 40 ? 42 : 50
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "angle")
-                    Text(verbatim: "\(Int(pose.pitch(for: title)))°").monospacedDigit().frame(width: 48)
-                }
-            }
-            .accessibilityLabel(Text("棋盘倾角", tableName: "Yashi"))
-            .accessibilityValue(Text(verbatim: "\(Int(pose.pitch(for: title)))°"))
-            .accessibilityIdentifier("yashi-angle")
-            Slider(value: tilt, in: 27...YashiPose.maximumPitch(for: title), step: 1) { Text("棋盘倾角", tableName: "Yashi") }
-                .labelsHidden().accessibilityIdentifier("yashi-tilt")
-            Button { pose.turn() } label: {
-                Label { Text("旋转棋盘", tableName: "Yashi") } icon: { Image(systemName: "rotate.right") }
-                    .labelStyle(.iconOnly)
-            }.accessibilityIdentifier("yashi-rotate")
-            Slider(value: $pose.yaw, in: -180...180, step: 1) { Text("旋转棋盘", tableName: "Yashi") }
-                .labelsHidden().accessibilityIdentifier("yashi-bearing")
-            Button {
-                pose = watching ? .spectator : YashiPose()
-            } label: {
-                Label { Text("重置视角", tableName: "Yashi") } icon: { Image(systemName: "arrow.counterclockwise") }
-                    .labelStyle(.iconOnly)
-            }.accessibilityIdentifier("yashi-reset")
-        }
-        .frame(maxWidth: 830)
     }
 }
 

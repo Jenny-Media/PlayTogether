@@ -2,12 +2,13 @@
 import SwiftUI
 import GoCore
 import GomokuCore
+import JunqiCore
 @_spi(Testing) import PlayTogetherKit
 
 struct YashiCapture: View {
     let frame: String
     let access: BoardAccess
-    @Environment(\.openImmersiveSpace) var open
+    @Environment(\.dynamicTypeSize) private var systemSize
     @State private var host = GroupSession.forGroups()
     @State private var other = GroupSession.forGroups()
     @State private var guest = GroupSession.forGroups()
@@ -15,8 +16,17 @@ struct YashiCapture: View {
     @State private var show = false
     @State private var closed = false
 
-    private var title: BoardTitle { BoardTitle(rawValue: frame) ?? .go }
-    private var size: GoSize { frame == "dense" ? .nineteen : .thirteen }
+    private var watching: Bool { frame == "watch" || frame == "watchXiangqi" }
+    private var armyTeams: Bool { frame == "junqiTeamsTilt" }
+    private var title: BoardTitle {
+        if armyTeams { return .junqi }
+        if frame.hasPrefix("xiangqi") { return .xiangqi }
+        return BoardTitle(rawValue: frame.replacingOccurrences(of: "Tilt", with: "")) ?? .go
+    }
+    private var size: GoSize {
+        if frame == "goScoringTilt" { return .nine }
+        return frame == "dense" ? .nineteen : .thirteen
+    }
     private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
 
     private var practice: Bool { ProcessInfo.processInfo.arguments.contains("--practice-view") }
@@ -24,7 +34,11 @@ struct YashiCapture: View {
     private var round: BoardRound {
         if title == .go {
             var game = GoGame(size: size)
-            if size == .thirteen {
+            if frame == "goScoringTilt" {
+                for move in [GoMove.place(58), .place(67), .pass, .pass, .mark(58)] {
+                    if let side = game.turn { _ = game.play(move, by: side) }
+                }
+            } else if size == .thirteen {
                 for i in points { if let side = game.turn { _ = game.play(.place(i), by: side) } }
             }
             return .go(GoMatch(board: game))
@@ -36,12 +50,26 @@ struct YashiCapture: View {
             }
             return game
         }
+        if frame == "xiangqiResume" {
+            var game = BoardTitle.xiangqi.newRound()
+            try? game.apply(.xiangqi(.play(.init(from: .init(row: 6, column: 4),
+                                                to: .init(row: 5, column: 4)))), by: 0)
+            return game
+        }
+        if armyTeams { return .junqi(.artworkPosition()) }
         return title.newRound(players: 6, computers: practice ? 5 : 0)
     }
 
     var body: some View {
         Group {
-            if closed || frame == "home" {
+            if frame == "home", BoardAccess.isolatedHostFixture,
+               ProcessInfo.processInfo.arguments.contains("--sample-save"), !show {
+                ProgressView().task {
+                    let game = ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)) ?? .go
+                    _ = access.beginRound(game.newRound(players: 2, computers: 1))
+                    show = true
+                }
+            } else if closed || frame == "home" {
                 let compact = ProcessInfo.processInfo.arguments.contains("--compact")
                 BoardGamesRoot(access: access, preview: ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)))
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
@@ -54,26 +82,23 @@ struct YashiCapture: View {
                         UnifiedRoomHall(session: host, access: access, exit: { closed = true }, history: $history)
                     }
                 } else { ProgressView() }
-            } else if frame == "watch" {
+            } else if watching {
                 if show, let position = guest.snapshot?.game?.spectator {
                     BoardSpectator(session: guest, access: access, position: position) { closed = true }
                 } else { ProgressView() }
             } else {
-                BoardTable(title: title, mode: practice ? .computer : .local, players: title == .star ? 6 : 2,
+                BoardTable(title: title, mode: (armyTeams || practice) ? .computer : .local,
+                           players: armyTeams ? 4 : (title == .star ? 6 : 2), variant: armyTeams ? .teamOpen : .flip,
                            goSize: size, nearby: host, access: access,
                            initialRound: round, history: $history, purchase: {}, exit: { closed = true })
                 .sheet(item: $history) { $0.replay }
             }
         }
+        .environment(\.dynamicTypeSize, ProcessInfo.processInfo.arguments.contains("--largest-text") ? .accessibility5 : systemSize)
         .task {
-            if ProcessInfo.processInfo.arguments.contains("--study") {
-                _ = await open(id: YashiStudy.spaceID)
-            } else if ProcessInfo.processInfo.arguments.contains("--clear-surroundings") {
-                _ = await open(id: "yashi-review-room")
-            }
-            if frame == "watch" || frame == "lineup" {
+            if watching || frame == "lineup" {
                 do {
-                    try await seatRoom(start: frame == "watch")
+                    try await seatRoom(start: watching)
                     show = true
                 } catch { print("Yashi scene failed", error) }
             }
@@ -89,7 +114,7 @@ struct YashiCapture: View {
     }
 
     private func seatRoom(start: Bool) async throws {
-        let rules = GroupSetup(.go, goSize: .thirteen)
+        let rules = GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
         guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
@@ -102,6 +127,16 @@ struct YashiCapture: View {
         try guest.join(ad, name: "小静", token: UUID())
         try await waitFor { guest.status == .joined }
         guard start else { return }
+        if frame == "watchXiangqi" {
+            for (i, row) in [6, 3].enumerated() {
+                let player = i == 0 ? host : other
+                try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }
+                try player.submitBoardMove(.xiangqi(.play(.init(from: .init(row: row, column: 4),
+                                                               to: .init(row: 5 - i, column: 4)))))
+            }
+            try await waitFor { guest.snapshot?.game?.spectator?.moveCount == 2 }
+            return
+        }
         for (i,point) in points.enumerated() {
             let player = i % 2 == 0 ? host : other
             try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }

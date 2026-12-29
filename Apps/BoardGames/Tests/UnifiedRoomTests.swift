@@ -442,7 +442,7 @@ final class UnifiedRoomTests: XCTestCase {
         let hall = UnifiedRoomHall(session: host, access: access, exit: {}, history: .constant(nil))
             .environment(\.scenePhase, .active)
             #if os(visionOS)
-            .environment(YashiStudy())
+            .environment(FreeBoardSpace())
             #endif
         window.rootViewController = UIHostingController(rootView: hall)
         window.isHidden = false
@@ -1132,19 +1132,37 @@ final class UnifiedRoomTests: XCTestCase {
 
     @MainActor
     private func capture(_ view: some View, name: String) async throws {
+        #if os(visionOS)
+        // The spectator's immersive scene can still be closing when the
+        // next room snapshot starts. Capture only the app's active window.
+        func activeWindow() -> UIWindowScene? {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first {
+                $0.session.role == .windowApplication && $0.activationState == .foregroundActive
+            }
+        }
+        try await until { activeWindow() != nil }
+        let scene = try XCTUnwrap(activeWindow())
+        #else
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        #endif
         let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
         window.rootViewController = UIHostingController(
             rootView: view.environment(\.locale, Locale(identifier: "zh-Hans")).tint(Color.jade)
                 #if os(visionOS)
-                .environment(YashiStudy())
+                .environment(FreeBoardSpace())
                 #endif
         )
         window.isHidden = false
         try await Task.sleep(for: .milliseconds(400))
+        #if os(visionOS)
+        try await until { scene.activationState == .foregroundActive }
+        #endif
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
+            XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name)
         }
         let shot = XCTAttachment(image: image)
         shot.name = name

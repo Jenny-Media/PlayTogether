@@ -32,6 +32,12 @@ When adding inputs such as package resources, update both Cloud filters and
 [check the diff](#check-one-change). The script predicts routing locally.
 Always check Cloud and TestFlight separately for actual outcomes.
 
+The [Board Games artwork workflow](../.github/workflows/board-artwork.yml)
+runs separately on GitHub for relevant pull requests and manual checks.
+It validates the saved models and generates an offline comparison using
+the recorded native captures. It has no distribution step. This does not
+change which app, Swift or catalog edits start Xcode Cloud.
+
 ## Card Games manual distribution
 
 Run the full `CardGamesCI` scheme locally before merging changes that

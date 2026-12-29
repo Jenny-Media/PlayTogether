@@ -228,7 +228,6 @@ struct BoardHome: View {
                 Text("同桌棋院", tableName: "Yashi").font(.system(.largeTitle, design: .serif, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Divider().frame(height: 32).padding(.horizontal, 4)
-                YashiEnvironmentButton(segmented: true)
                 BoardNicknameButton().frame(maxWidth: 116)
                 GameLanguageButton()
                 Button { panel = .settings } label: { Label("设置", systemImage: "gearshape").labelStyle(.iconOnly) }

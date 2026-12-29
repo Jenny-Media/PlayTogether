@@ -11,7 +11,7 @@ struct BoardGamesApp: App {
     @State private var access = BoardAccess.forApp()
 
     #if os(visionOS)
-    @State private var study = YashiStudy()
+    @State private var freeBoard = FreeBoardSpace()
     #endif
 
     var body: some Scene {
@@ -28,8 +28,7 @@ struct BoardGamesApp: App {
                 #endif
             }
             #if os(visionOS)
-            .modifier(YashiWindowLifecycle())
-            .environment(study)
+            .environment(freeBoard)
             .frame(minWidth: 960, minHeight: 660)
             #else
             .modifier(PracticeHeatMonitor())
@@ -42,17 +41,11 @@ struct BoardGamesApp: App {
         #endif
         #if os(visionOS)
 
-        ImmersiveSpace(id: YashiStudy.spaceID) {
-            YashiInterior().environment(study)
-        }
-        .immersionStyle(selection: .constant(.full), in: .full)
-        #if DEBUG && targetEnvironment(simulator)
-        // Isolate passthrough captures without closing another app's windows.
-        ImmersiveSpace(id: "yashi-review-room") {
-            Color.clear.modifier(YashiSpaceLifecycle(passthrough: true)).environment(study)
+        ImmersiveSpace(id: FreeBoardSpace.id, for: UUID.self) { owner in
+            FreeBoardScene(owner: owner.wrappedValue).environment(freeBoard)
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
-        #endif
+        .immersiveEnvironmentBehavior(.coexist)
         #endif
     }
 }
@@ -545,6 +538,6 @@ extension BoardTitle {
 #Preview {
     BoardGamesRoot(access: BoardAccess(keychainService: nil))
         #if os(visionOS)
-        .environment(YashiStudy())
+        .environment(FreeBoardSpace())
         #endif
 }

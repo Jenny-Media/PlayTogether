@@ -2,7 +2,45 @@ import BoardKit
 import GoCore
 import SwiftUI
 
+/// Orthographic passes from the same playing set as the spatial models.
+/// Keep the grid live so 9, 13 and 19 lines align with their hit targets.
+struct GoWood: View {
+    var body: some View {
+        Image("GoKaya").resizable().interpolation(.high)
+            #if !os(visionOS)
+            .shadow(color: .brown.opacity(0.24), radius: 6, y: 3)
+            #endif
+    }
+}
+
+struct GoSurface: View {
+    let grid: BoardGrid
+
+    var body: some View {
+        GoWood().overlay {
+            Canvas { context, _ in
+                drawIntersections(grid, in: &context, ink: Color(red: 0.24, green: 0.13, blue: 0.055))
+            }
+        }
+    }
+}
+
+private struct GoStone: View {
+    let black: Bool
+    let diameter: CGFloat
+
+    var body: some View {
+        Image(black ? "GoSlate" : "GoShell").resizable().interpolation(.high)
+            .frame(width: diameter, height: diameter)
+            .shadow(color: .black.opacity(0.42), radius: diameter * 0.062,
+                    x: diameter * 0.031, y: diameter * 0.08)
+    }
+}
+
 struct GoBoard: View {
+    #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
+    #endif
     let game: GoGame
     let flipped: Bool
     let enabled: Bool
@@ -82,6 +120,8 @@ struct GoBoard: View {
         }
         #if os(visionOS)
         .buttonStyle(YashiPointStyle())
+        .offset(z: freeBoardOverlay && game.scoring && game.stones[i] != nil
+                ? grid.step * YashiPiece.goScoringHeight : 0)
         #else
         .buttonStyle(.plain)
         #endif
@@ -122,18 +162,22 @@ struct GoBoard: View {
         if let preview, let side = game.turn { projection.play(.place(preview), by: side) }
         let removed = preview != nil ? projection.lastCaptures : []
         return ZStack {
-            WoodSurface(grid: grid)
+            GoSurface(grid: grid)
+                #if os(visionOS)
+                .opacity(freeBoardOverlay ? 0 : 1)
+                #endif
             #if os(visionOS)
             if layer != .lens {
-                YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed)))
+                YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed),
+                                                         showingDead: freeBoardOverlay), goban: true)
             }
             #endif
             ForEach(game.stones.indices, id: \.self) { i in
                 let center = grid.center(point(i))
                 if let stone = game.stones[i] {
-                    Stone(stone: stone == .black ? .black : .white, diameter: step * 0.93)
+                    GoStone(black: stone == .black, diameter: step * 0.93)
                         #if os(visionOS)
-                        .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
+                        .opacity((!freeBoardOverlay && game.dead.contains(i)) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
                         #else
                         .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : 1)
                         #endif
@@ -141,11 +185,14 @@ struct GoBoard: View {
                     if game.dead.contains(i) {
                         Image(systemName: "xmark").font(.system(size: step * 0.52, weight: .bold))
                             .foregroundStyle(.red).position(center)
+                            #if os(visionOS)
+                            .offset(z: freeBoardOverlay ? step * YashiPiece.goScoringHeight : 0)
+                            #endif
                     } else if last == i {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)
                             .frame(width: step * 0.38, height: step * 0.38).position(center)
                             #if os(visionOS)
-                            .offset(z: layer == .lens ? 0 : step * 0.39)
+                            .offset(z: layer == .lens ? 0 : step * 0.46)
                             #endif
                     }
                 } else if let owner = score?.territory[i] {
@@ -155,10 +202,10 @@ struct GoBoard: View {
             }
             if let side = game.turn, !game.scoring {
                 if let preview {
-                    Stone(stone: side == .black ? .black : .white, diameter: step * 0.92)
+                    GoStone(black: side == .black, diameter: step * 0.92)
                         .opacity(0.65).position(grid.center(point(preview)))
                 } else if let contact, drag == nil {
-                    Stone(stone: side == .black ? .black : .white, diameter: step * 0.92)
+                    GoStone(black: side == .black, diameter: step * 0.92)
                         .opacity(0.65).position(contact)
                 }
             }

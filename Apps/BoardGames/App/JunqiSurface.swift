@@ -57,31 +57,19 @@ struct JunqiSurface: View {
         let honey = Color(red: 1, green: 0.87, blue: 0.64)
         let oak = Color(red: 0.85, green: 0.62, blue: 0.35)
         let ink = Color(red: 0.28, green: 0.16, blue: 0.06)
-        #if !os(visionOS)
-        let wood = border.fill(LinearGradient(colors: [honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
-        #else
         let wood = Group {
             if grid.board.columns == 5 { YashiGrain(radius: unit * 0.42) }
-            else { YashiCarving(outline: .cross) }
+            else {
+                YashiCarving(outline: .cross)
+                    #if !os(visionOS)
+                    .background { Image(uiImage: BoardTimber.walnut).resizable().clipShape(border) }
+                    #endif
+            }
         }
-        #endif
         return wood
             .overlay {
                 Canvas { context, size in
                     guard unit > 0 else { return }
-                    #if !os(visionOS)
-                    for i in 0..<90 {
-                        let y = size.height * (CGFloat(i) + 0.5) / 90
-                        let rise = sin(CGFloat(i) * 0.32) * unit * 0.37
-                        var grain = Path()
-                        grain.move(to: CGPoint(x: 0, y: y))
-                        grain.addCurve(to: CGPoint(x: size.width, y: y + rise * 0.35),
-                                       control1: CGPoint(x: size.width * 0.32, y: y + rise),
-                                       control2: CGPoint(x: size.width * 0.66, y: y - rise))
-                        let tint = i.isMultiple(of: 3) ? ink.opacity(0.06) : Color.white.opacity(0.13)
-                        context.stroke(grain, with: .color(tint), lineWidth: unit * 0.042)
-                    }
-                    #endif
                     var roads = Path(), tracks = Path()
                     for link in grid.board.links {
                         if link.rail {

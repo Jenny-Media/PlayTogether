@@ -3,6 +3,9 @@ import GomokuCore
 import SwiftUI
 
 struct GomokuBoard: View {
+    #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
+    #endif
     let game: GomokuGame
     let enabled: Bool
     var flipped: Bool = false
@@ -110,6 +113,9 @@ struct GomokuBoard: View {
         let step = grid.step
         return ZStack {
             WoodSurface(grid: grid)
+                #if os(visionOS)
+                .opacity(freeBoardOverlay ? 0 : 1)
+                #endif
             ForEach(game.moves, id: \.self) { point in
                 if let stone = game.stone(at: point) {
                     Stone(stone: stone, diameter: step * 0.90)
@@ -127,11 +133,11 @@ struct GomokuBoard: View {
                 }
                 line.stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: step * 0.20, lineCap: .round))
                     #if os(visionOS)
-                    .offset(z: layer == .lens ? 0 : step * 0.39)
+                    .offset(z: layer == .lens ? 0 : step * YashiPiece.gomokuMarkHeight)
                     #endif
                 line.stroke(lacquer, style: StrokeStyle(lineWidth: step * 0.12, lineCap: .round))
                     #if os(visionOS)
-                    .offset(z: layer == .lens ? 0 : step * 0.395)
+                    .offset(z: layer == .lens ? 0 : step * (YashiPiece.gomokuMarkHeight + 0.005))
                     #endif
             }
             if let last = game.lastMove {
@@ -142,7 +148,7 @@ struct GomokuBoard: View {
                     .position(grid.center(last.boardPoint))
                     .id(last)
                     #if os(visionOS)
-                    .offset(z: layer == .lens ? 0 : step * 0.39)
+                    .offset(z: layer == .lens ? 0 : step * YashiPiece.gomokuMarkHeight)
                     #endif
             }
             if enabled, drag == nil, let contact, let turn = game.turn {
@@ -185,64 +191,11 @@ struct WoodSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: grid.step * 0.65, style: .continuous)
-        #if os(visionOS)
         let wood = YashiGrain(radius: grid.step * 0.35)
-        #else
-        let wood = edge.fill(LinearGradient(colors: [
-            Color(red: 0.99, green: 0.85, blue: 0.60),
-            Color(red: 0.94, green: 0.74, blue: 0.46),
-            Color(red: 0.88, green: 0.64, blue: 0.34)
-        ], startPoint: .topLeading, endPoint: .bottomTrailing))
-        #endif
         return wood.overlay {
             Canvas { context, size in
-                let side = size.width
-                let step = grid.step
                 let ink = Color(red: 0.28, green: 0.15, blue: 0.06)
-                #if !os(visionOS)
-                // Fixed curves keep the grain in place as the board redraws.
-                for i in 0 ..< 90 {
-                    let n = CGFloat(i)
-                    let y = side * (n + 0.5) / 90 + sin(n * 2.6) * step * 0.06
-                    let bend = step * sin(n * 0.24) * 0.45
-                    var grain = Path()
-                    grain.move(to: CGPoint(x: 0, y: y))
-                    grain.addCurve(
-                        to: CGPoint(x: side, y: y + bend * 0.4),
-                        control1: CGPoint(x: side * 0.36, y: y - bend),
-                        control2: CGPoint(x: side * 0.65, y: y + bend)
-                    )
-                    let tint = i.isMultiple(of: 3) ? ink.opacity(0.055) : Color.white.opacity(0.10)
-                    context.stroke(grain, with: .color(tint), lineWidth: step * 0.046)
-                }
-
-                #endif
-                let low = grid.inset
-                let high = side - low
-                var lines = Path()
-                for index in 1 ..< grid.rows - 1 {
-                    let p = low + CGFloat(index) * step
-                    lines.move(to: CGPoint(x: low, y: p))
-                    lines.addLine(to: CGPoint(x: high, y: p))
-                    lines.move(to: CGPoint(x: p, y: low))
-                    lines.addLine(to: CGPoint(x: p, y: high))
-                }
-                context.stroke(lines, with: .color(ink.opacity(0.82)), lineWidth: max(0.65, step * 0.029))
-                let border = CGRect(origin: .zero, size: size).insetBy(dx: low, dy: low)
-                context.stroke(Path(border), with: .color(ink), lineWidth: max(1, step * 0.046))
-
-                let edge = grid.rows == 9 ? 2 : 3
-                let far = grid.rows - 1 - edge
-                let middle = grid.rows / 2
-                var stars = [(edge, edge), (edge, far), (middle, middle), (far, edge), (far, far)]
-                if grid.rows == 19 {
-                    stars += [(edge, middle), (middle, edge), (middle, far), (far, middle)]
-                }
-                for (row, column) in stars {
-                    let center = grid.center(BoardPoint(row: row, column: column))
-                    let dot = CGRect(origin: center, size: .zero).insetBy(dx: -step * 0.11, dy: -step * 0.11)
-                    context.fill(Path(ellipseIn: dot), with: .color(ink))
-                }
+                drawIntersections(grid, in: &context, ink: ink)
             }
             .clipShape(edge)
         }
@@ -259,22 +212,45 @@ struct WoodSurface: View {
     }
 }
 
+/// Both games share exact grid coordinates, independent of their wood finish.
+func drawIntersections(_ grid: BoardGrid, in context: inout GraphicsContext, ink: Color) {
+    let side = grid.frame.width
+    let step = grid.step
+    let low = grid.inset
+    let high = side - low
+    var lines = Path()
+    for index in 1 ..< grid.rows - 1 {
+        let p = low + CGFloat(index) * step
+        lines.move(to: CGPoint(x: low, y: p))
+        lines.addLine(to: CGPoint(x: high, y: p))
+        lines.move(to: CGPoint(x: p, y: low))
+        lines.addLine(to: CGPoint(x: p, y: high))
+    }
+    context.stroke(lines, with: .color(ink.opacity(0.82)), lineWidth: max(0.65, step * 0.029))
+    let border = grid.frame.insetBy(dx: low, dy: low)
+    context.stroke(Path(border), with: .color(ink), lineWidth: max(1, step * 0.046))
+
+    let edge = grid.rows == 9 ? 2 : 3
+    let far = grid.rows - 1 - edge
+    let middle = grid.rows / 2
+    var stars = [(edge, edge), (edge, far), (middle, middle), (far, edge), (far, far)]
+    if grid.rows == 19 {
+        stars += [(edge, middle), (middle, edge), (middle, far), (far, middle)]
+    }
+    for (row, column) in stars {
+        let center = grid.center(BoardPoint(row: row, column: column))
+        let dot = CGRect(origin: center, size: .zero).insetBy(dx: -step * 0.11, dy: -step * 0.11)
+        context.fill(Path(ellipseIn: dot), with: .color(ink))
+    }
+}
+
 struct Stone: View {
     let stone: GomokuStone
     let diameter: CGFloat
 
     var body: some View {
         let black = stone == .black
-        let colors: [Color] = black
-            ? [Color(white: 0.42), Color(white: 0.17), Color(white: 0.06), .black]
-            : [.white, Color(red: 1, green: 0.99, blue: 0.95),
-               Color(red: 0.94, green: 0.91, blue: 0.85), Color(red: 0.72, green: 0.66, blue: 0.58)]
-        Circle()
-            .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.32, y: 0.24),
-                                 startRadius: 0, endRadius: diameter * 0.76))
-            .overlay {
-                Circle().strokeBorder(.black.opacity(black ? 0.48 : 0.17), lineWidth: diameter * 0.026)
-            }
+        Image(black ? "AtelierSlate" : "AtelierShellStone").resizable().interpolation(.high)
             .frame(width: diameter, height: diameter)
             .shadow(color: .black.opacity(0.36), radius: diameter * 0.055,
                     x: diameter * 0.025, y: diameter * 0.075)

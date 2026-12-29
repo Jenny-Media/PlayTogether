@@ -26,7 +26,7 @@ system routing in QA uses the scheme registered by that build. Bonjour uses
 `_boards._tcp`. Each app owns its purchase products, license cache and saves.
 Prices in the local fixture are for automated testing.
 
-## 雅室 on Apple Vision Pro
+## Apple Vision Pro
 
 Open the **BoardGamesVision** scheme with a visionOS 26 or newer destination.
 The headset, iPhone and iPad can be in the same room. Each device renders its
@@ -36,21 +36,42 @@ own position. Only moves and existing room messages travel between players.
   bottom strip to exchange the case. Choose **Computer Practice** directly
   on Home to configure a game against the computer. Opening the case or
   selecting the highlighted game again opens the same practice options.
+  Resume and New Game stay below the scrolling options. When text is large,
+  a separate sheet presents all five levels in front of the game selector.
+  Gaze feedback follows the wood of the case and its hinged lid.
   Create and Join stay separate below the case. Same-device
   play remains available on iPhone and iPad. Reduce Motion skips the exchange animation.
 - **Create Room** uses the selected game. **Join Room** opens the browser
   directly. Joining from setup puts matching games first. Invite friends by
   sharing a link or reading out the four-character code. On the headset, use
   nearby discovery, a link or code to join. Scanning a QR code stays on mobile.
-- The window starts in passthrough. Open **Study** to play in the lakeside
-  pavilion. Leaving the study keeps the game and room active. **Inspect Board**
-  lets you tilt, resize and rotate the board without placing a piece. Use
-  the buttons for presets or drag the sliders for smaller adjustments.
-  **Done** keeps the chosen view for play and scoring, including a move
-  awaiting confirmation. Reset restores the starting angle. Chess has a
-  lower tilt limit to keep the pawns visible. Spectators start with a
-  three-quarter view and can adjust it while watching live or rewinding.
-  Each person controls their own view for the current game.
+- Practice, nearby play and watching all open a horizontal **Free Board**.
+  Passthrough and Apple environments work in the same mixed space. Other
+  apps’ windows return when you leave it. Pinch a walnut edge to move the
+  board. The gold inlay lights up on both faces while you hold it. Use both
+  hands to turn, tilt or resize it. The controls remain in the game window.
+- **More → Lay Flat** and **Stand Upright** turn the board in place.
+  Both preserve its center and scale. **Smart Alignment** gently straightens
+  the board as you rotate it close to horizontal or vertical. Mint corners
+  indicate alignment. Keep rotating to leave it or turn off Smart Alignment
+  to keep an exact tilt. Both commands remain available with the assist off.
+  These controls work for players and spectators in passthrough and Apple
+  environments. The board floats freely and never attaches to a real surface.
+- **Lock Board** disables the rim while keeping pieces playable. **Reset
+  Position** brings it back within reach even when locked. If tracking is
+  slow, the board waits for a level starting pose. A failed reset keeps the
+  previous position. If the space cannot open, initial tracking fails or
+  the wearer closes the space, a compact window offers **Resume Free Board**
+  or **Resume Watching**. Reopening keeps the match and spectator replay cursor.
+  Closing the space alone does not leave a nearby room. The game can advance
+  while the window is open. Return to Home from practice or use the room
+  controls for nearby play. Both orientation commands wait for placement.
+  Each player and spectator can move their own board independently.
+- The spatial board stays active at every text size. Results, connection
+  problems, setup and move requests can add a scrollable panel alongside it.
+  The round back and review buttons keep their own hit areas. The compact
+  controls limit text scaling to fit, while the detail panel and recent
+  moves sheet use the selected text size.
 - Select a piece to see its legal destinations. Looking at a destination
   brightens its marker. Pinch to move or drag to the marked point. The headset
   keeps drag feedback on the board without the automatic touch magnifier.
@@ -70,7 +91,13 @@ own position. Only moves and existing room messages travel between players.
 The spatial target builds the same app sources and rule packages plus the
 Vision directory. RealityKit receives only projected piece locations and
 appearance. Ranks and move legality remain in the existing per-viewer logic.
-The immersive space contains no game state. The app window owns the room.
+The window owns the room and the move handler. The space displays its current
+position or the spectator’s public replay. Moving the board cannot change the
+logical grid or send a move. Device tracking provides a starting pose on entry
+and reset. Alignment uses the orientation of the board in the immersive space.
+It requires no room scan or Surroundings permission. The assist eases in
+within 11° and holds level within 5°. Translation and resizing alone never
+trigger alignment. Locking the board disables both orientation commands.
 
 For validation, run the BoardGamesVision scheme on a reserved Vision Pro
 simulator with a separate validation bundle suffix. Its UI tests use an
@@ -84,26 +111,23 @@ recovery in both hosting directions.
 
 ### Spatial assets
 
-Kaya.png and Walnut.png supply wood grain. Stillwater.png supplies the
-distant panorama and image-based light. All three are original generated
-textures. CaseIcons.png supplies the small illustrated selector icons. All
-four resources belong to the spatial target only. The six hinged display cases and
-the reusable game models are authored in [Blender](Artwork/Casework/README.md).
-Home keeps a level desk and displays the selected case at an incline.
-During play, the board pivots on a central stand independently of the level desk and bowls. RealityKit
-also draws the bowls and nearby study geometry.
-SwiftUI draws the markings, actions, projected move feedback and hit targets.
-The window carries a compact walnut stand. In the study a single visible
-match extends the stand into a desk using the window’s transform. The local
-stand returns on exit, when the transform is unavailable or when multiple
-game windows are open. The desk follows the window, with no physical table
-detection or camera access.
+The six hinged display cases and reusable game models are authored in
+[Blender](Artwork/Casework/README.md). Home keeps a level desk and displays
+the selected case at an incline. The games share one freestanding board
+rig with four walnut grips, gold inlay and a finished underside. The desk
+is only on Home. SwiftUI draws the markings, move feedback and accessible
+targets over the spatial board's logical grid.
 
-Grid and free-form drags use the same visionOS projection in BoardKit.
-The local depth change recovers the component lost along the slope of
-a tilted board. Both preview and release use the corrected point. Verify
-long diagonal drags after a quarter turn, with both small and large boards.
-On a headset, check direct lift-off as well as indirect pinch gestures.
+Kaya.png and Walnut.png supply wood grain on all three devices. On iPhone
+and iPad the overhead piece artwork comes from the same Blender models.
+Symbols, ranks, move markers and hit areas remain live. The headset alone
+loads the 3D case and piece models and the CaseIcons.png selector strip.
+
+On a headset, check direct lift-off and indirect pinch gestures after a
+quarter turn. Try selecting a pawn and pinching its head again to deselect it.
+Check the adjacent landing after flipping Army Chess and rotating Chinese
+Checkers. For a system Home check, press the Digital Crown mid-game and
+resume from the window. Repeat as a spectator while reviewing an earlier move.
 
 ## Play
 

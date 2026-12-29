@@ -109,9 +109,6 @@ struct BoardSpectator: View {
     @Environment(\.scenePhase) private var phase
     @State private var roundUI = RoundPresentation()
     @State private var review: Int?
-    #if os(visionOS)
-    @State private var tableView = YashiPose.spectator
-    #endif
 
     private var finished: Bool { session.snapshot?.phase == .finished }
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
@@ -120,10 +117,16 @@ struct BoardSpectator: View {
         layout.modifier(LiveTableDisplay(playing: LiveTableDisplay.liveRoom(session.snapshot?.phase, session.status)))
     }
 
+    #if os(visionOS)
+    private var freeBoard: FreeBoardInputs {
+        FreeBoardInputs(position: position, cursor: cursor)
+    }
+    #endif
+
     @ViewBuilder private var layout: some View {
         #if os(visionOS)
-        YashiTable(title: position.title, watching: true, aspect: position.boardAspect, pose: $tableView,
-                   session: session) {
+        YashiTable(title: position.title, watching: true, backTitle: "房间", back: exit,
+                   session: session, freeBoard: freeBoard) {
             board
         } header: {
             HStack(spacing: 16) {
@@ -143,6 +146,10 @@ struct BoardSpectator: View {
                     .accessibilityLabel(Text("房间成员", tableName: "Yashi")).accessibilityIdentifier("watch-roster")
             }.lineLimit(1).yashiPill()
         } tools: {
+            Menu { FreeBoardCommands() } label: {
+                Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("yashi-more")
             previous
             if position.moveCount > 0 {
                 YashiTimeline(count: position.moveCount, cursor: cursor) { i in
@@ -154,6 +161,11 @@ struct BoardSpectator: View {
             Button(finished ? "回到终局" : "回到实时") { review = nil }
                 .buttonStyle(.borderedProminent).tint(Color.jade)
                 .disabled(review == nil).accessibilityIdentifier("watch-live")
+        } status: {
+            HStack {
+                watchState
+                Text(verbatim: "\(cursor) / \(position.moveCount)").monospacedDigit()
+            }
         }
         .environment(\.yashiCovered, covered || showRoster)
         .sheet(isPresented: $showRoster) {

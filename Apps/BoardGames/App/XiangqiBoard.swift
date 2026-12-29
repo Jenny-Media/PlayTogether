@@ -39,6 +39,9 @@ struct XiangqiBoard: View {
     var pendingMove: XiangqiMove? = nil
     let confirm: (XiangqiMove) -> Void
 
+    #if os(visionOS)
+    @Environment(\.freeBoardOverlay) private var freeBoardOverlay
+    #endif
     @GestureState private var contact: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
@@ -69,8 +72,11 @@ struct XiangqiBoard: View {
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                     #if os(visionOS)
+                        .opacity(freeBoardOverlay ? 0 : 1)
+                    #endif
+                    #if os(visionOS)
                     if layer != .lens {
-                        YashiRelief(pieces: YashiPositions.xiangqi(game, grid: grid, selected: origin, preview: pendingMove))
+                        YashiRelief(pieces: YashiPositions.xiangqi(game, grid: grid, selected: freeBoardOverlay ? nil : origin, preview: pendingMove))
                     }
                     #endif
                     ForEach(0 ..< 90, id: \.self) { index in
@@ -92,7 +98,8 @@ struct XiangqiBoard: View {
                         XiangqiToken(piece: piece, diameter: grid.step)
                             .opacity(0.72)
                             #if os(visionOS)
-                            .offset(z: layer == .lens ? 0 : grid.step * 0.34)
+                            .offset(z: layer == .lens || (freeBoardOverlay && game.piece(at: pendingMove.to) == nil)
+                                    ? 0 : grid.step * 0.34)
                             #endif
                             .position(grid.center(BoardPoint(row: pendingMove.to.row, column: pendingMove.to.column)))
                             .allowsHitTesting(false).accessibilityHidden(true)
@@ -139,7 +146,8 @@ struct XiangqiBoard: View {
             .position(grid.center(position))
             #if os(visionOS)
             .environment(\.yashiInscriptionOnly, layer != .lens)
-            .offset(z: layer == .lens ? 0 : step * (cell.selected ? 0.33 : 0.22))
+            .offset(z: layer == .lens || (freeBoardOverlay && cell.piece == nil) ? 0 :
+                        step * (cell.selected && !freeBoardOverlay ? 0.33 : 0.22))
             #endif
         if layer != .lens {
             Button {
@@ -149,7 +157,8 @@ struct XiangqiBoard: View {
                 Color.clear.frame(width: area.width, height: area.height).contentShape(Rectangle())
             }
             #if os(visionOS)
-            .buttonStyle(YashiPointStyle(destination: !cell.legal ? .none : cell.piece == nil ? .move : .capture))
+            .buttonStyle(XiangqiFocus(grid: grid, point: position, occupied: cell.piece != nil, legal: cell.legal))
+            .offset(z: freeBoardOverlay && cell.piece != nil ? step * YashiPiece.diskHitHeight : 0)
             #else
             .buttonStyle(.plain)
             #endif
@@ -171,6 +180,52 @@ struct XiangqiBoard: View {
         }
     }
 }
+
+#if os(visionOS)
+/// At the corners the hit rectangle extends into two margins. Keep that
+/// forgiving target, but center the feedback on the actual intersection.
+struct XiangqiFocus: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    let center: CGPoint
+    let activation: UnitPoint
+    let diameter: CGFloat
+    let capture: Bool
+
+    init(grid: BoardGrid, point: BoardPoint, occupied: Bool, legal: Bool) {
+        let area = grid.hitTarget(point)
+        let location = grid.center(point)
+        center = CGPoint(x: location.x - area.minX, y: location.y - area.minY)
+        activation = area.isEmpty ? .center : UnitPoint(x: center.x / area.width, y: center.y / area.height)
+        diameter = grid.step * (occupied ? 0.96 : 0.52)
+        capture = occupied && legal
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .background {
+                // The artwork already draws the selection and legal moves.
+                // Leave the glyph and the small landing dot unobscured.
+                if enabled {
+                    // The attachment also needs a hit surface inside the ring.
+                    Circle().fill(.white.opacity(0.10))
+                        .overlay {
+                            Circle().strokeBorder(capture ? Color.orange : .white, lineWidth: diameter * 0.05)
+                        }
+                        .shadow(color: .black.opacity(0.65), radius: diameter * 0.035)
+                        .frame(width: diameter, height: diameter)
+                        .position(center)
+                }
+            }
+            .contentShape(.interaction, Rectangle())
+            .contentShape(.hoverEffect, Rectangle())
+            .hoverEffect(isEnabled: enabled) { effect, active, _ in
+                effect.opacity(active || pressed ? 1 : 0.015)
+            }
+            .accessibilityActivationPoint(activation)
+    }
+}
+#endif
 
 /// The drawing and VoiceOver descriptions derive from the same flags.
 private struct XiangqiCell {
@@ -286,20 +341,10 @@ struct XiangqiToken: View {
 
     var body: some View {
         let red = piece.side == .red
-        let ivory = Color(red: 1.0, green: 0.94, blue: 0.78)
-        #if os(visionOS)
-        let black = inscriptionOnly ? Color(red: 0.12, green: 0.06, blue: 0.03) : ivory
-        let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : black
-        #else
-        let ink = red ? Color(red: 0.68, green: 0.08, blue: 0.04) : ivory
-        #endif
-        let colors: [Color] = red
-            ? [.white, ivory, Color(red: 0.89, green: 0.72, blue: 0.47)]
-            : [Color(white: 0.32), Color(white: 0.13), Color(white: 0.04)]
-        Circle()
-            .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.29, y: 0.22),
-                                 startRadius: 0, endRadius: diameter * 0.82))
-            .overlay { Circle().strokeBorder(.black.opacity(0.36), lineWidth: diameter * 0.025) }
+        // A slightly deeper cinnabar keeps strokes distinct over the grain.
+        let ink = red ? Color(red: 0.57, green: 0.063, blue: 0.055) : Color(red: 0.10, green: 0.055, blue: 0.03)
+        Image("AtelierPearDisk").resizable().interpolation(.high)
+            .overlay { Circle().strokeBorder(.black.opacity(0.28), lineWidth: diameter * 0.023) }
             #if os(visionOS)
             .opacity(inscriptionOnly ? 0 : 1)
             #endif
@@ -322,33 +367,12 @@ struct XiangqiSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: step * 0.42, style: .continuous)
-        let honey = Color(red: 0.97, green: 0.79, blue: 0.51)
-        let oak = Color(red: 0.85, green: 0.60, blue: 0.33)
-        #if !os(visionOS)
-        let wood = edge.fill(LinearGradient(colors: [honey, honey, oak], startPoint: .topLeading, endPoint: .bottomTrailing))
-        #else
-        let wood = Group {
-            YashiGrain(radius: step * 0.42)
-        }
-        #endif
+        let wood = YashiGrain(radius: step * 0.42)
         return wood
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
                     let ink = Color(red: 0.29, green: 0.16, blue: 0.065)
-                    #if !os(visionOS)
-                    for i in 0 ..< 72 {
-                        let y = size.height * (CGFloat(i) + 0.5) / 72
-                        let bow = sin(CGFloat(i) * 0.28) * step * 0.45
-                        var grain = Path()
-                        grain.move(to: CGPoint(x: 0, y: y))
-                        grain.addCurve(to: CGPoint(x: size.width, y: y + bow * 0.4),
-                                       control1: CGPoint(x: size.width * 0.36, y: y - bow),
-                                       control2: CGPoint(x: size.width * 0.65, y: y + bow))
-                        let tint = i.isMultiple(of: 3) ? ink.opacity(0.06) : Color.white.opacity(0.11)
-                        context.stroke(grain, with: .color(tint), lineWidth: step * 0.035)
-                    }
-                    #endif
                     for (offset, title) in [(-2, "楚  河"), (2, "漢  界")] {
                         let label = Text(verbatim: title)
                             .font(.system(size: step * 0.52, weight: .medium, design: .serif))

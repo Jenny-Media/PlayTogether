@@ -87,6 +87,22 @@ final class GoFlowTests: XCTestCase {
         XCTAssertEqual(white.value as? String, "白子")
     }
 
+    /// Identical to the position in the spatial simulator and the Blender reference.
+    func testThirteenLineTabletopPosition() {
+        let app = open("13×13")
+        let moves = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
+        let center = app.buttons["go-point-6-6"]
+        let frame = center.frame
+        for (turn, point) in moves.enumerated() {
+            let cell = app.buttons["go-point-\(point / 13)-\(point % 13)"]
+            cell.tap()
+            XCTAssertEqual(cell.value as? String, turn.isMultiple(of: 2) ? "黑子" : "白子")
+        }
+        XCTAssertEqual(center.frame, frame)
+        XCTAssertTrue(center.isEnabled)
+        capture("go-tabletop")
+    }
+
     func testLargeBoardDragAndConfirmation() {
         let app = open("19×19")
         let start = app.buttons["go-point-18-18"]

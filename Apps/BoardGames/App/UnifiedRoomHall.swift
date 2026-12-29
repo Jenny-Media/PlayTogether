@@ -271,11 +271,6 @@ struct UnifiedRoomHall: View {
                 .navigationTitle("房间 \(NearbyService.shortCode(for: snapshot.roomID))")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    #if os(visionOS)
-                    if !fromTable {
-                        ToolbarItem(placement: .topBarTrailing) { YashiEnvironmentButton() }
-                    }
-                    #endif
                     if fromTable {
                         ToolbarItem(placement: .confirmationAction) { Button("返回") { dismiss() } }
                     }

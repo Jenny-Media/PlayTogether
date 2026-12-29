@@ -137,6 +137,7 @@ import SwiftUI
 
     init(_ game: BoardTitle, locale: Locale, prototype: Prototype? = nil) {
         self.game = game
+        defer { installTargets() }
         base.addChild(hinge)
         base.addChild(contents)
         let upper = prototype?.model.findEntity(named: "Upper")
@@ -180,6 +181,30 @@ import SwiftUI
         case .junqi: tiles()
         }
         setOpen(true, animated: false)
+    }
+
+    /// Hit the wood in its own coordinates. The lid follows its hinge during
+    /// an exchange. Neither the table nor the empty air above it is a button.
+    private func installTargets() {
+        let group = HoverEffectComponent.GroupID()
+        var highlight = HoverEffectComponent.HighlightHoverEffectStyle.default
+        highlight.strength = 0.32
+        func target(_ part: Entity, size: SIMD3<Float>, center: SIMD3<Float>) {
+            let shape = ShapeResource.generateBox(size: size).offsetBy(translation: center)
+            part.components.set(CollisionComponent(shapes: [shape], filter: .init(group: [], mask: [])))
+            part.components.set(InputTargetComponent())
+            part.components.set(HoverEffectComponent(.highlight(highlight, groupID: group)))
+        }
+        if isAuthored, let shell = base.findEntity(named: "Case"), let lid = hinge.findEntity(named: "Lid") {
+            for piece in [shell, lid] {
+                let bounds = piece.visualBounds(relativeTo: piece)
+                target(piece, size: bounds.extents, center: bounds.center)
+            }
+        } else {
+            let size = SIMD3<Float>(1, Self.shortEdge, Self.wall)
+            target(base, size: size, center: [0, 0, Self.wall / 2])
+            target(hinge, size: size, center: [0, -Self.shortEdge / 2, Self.wall / 2])
+        }
     }
 
     func setOpen(_ open: Bool, animated: Bool) {
@@ -352,8 +377,13 @@ import SwiftUI
         }
     }
 
+    // Verified against playing_sets.py for the USDZ load-failure path.
+    static let marbleColors = [0xc42234, 0x134fcd, 0x147453, 0xbd5a09, 0x933ac1, 0x087686]
+    static let tileColors = [0xa62b21, 0x1a4984, 0x29604a, 0x98400c, 0x703985, 0x146573]
+    static let coveredColor = 0x174533
+
     private func marbles() {
-        let dyes = [0x9534ca, 0xeb9611, 0x134bdb, 0x029c77, 0xd31820, 0x16cbe0]
+        let dyes = [4, 3, 1, 2, 0, 5].map { Self.marbleColors[$0] }
         for (i, dye) in dyes.enumerated() {
             let x = Float(i % 3 - 1) * 0.301
             let y: Float = i < 3 ? 0.106 : -0.106
@@ -374,7 +404,7 @@ import SwiftUI
     }
 
     private func discs() {
-        let wood = YashiCraft.finish(UIColor(rgb: 0xffe4c8), roughness: 0.4, wood: true)
+        let wood = YashiCraft.finish(UIColor(rgb: 0xdaa463), roughness: 0.4, wood: true)
         let mesh = YashiCraft.turned(
             [
                 (0, 0), (0.45, 0), (0.49, 0.04), (0.49, 0.33), (0.465, 0.38),
@@ -410,7 +440,7 @@ import SwiftUI
     private func tiles() {
         for i in 0..<6 {
             let red = i.isMultiple(of: 2)
-            let lacquer = YashiCraft.finish(UIColor(rgb: red ? 0xa42f1d : 0x345830), roughness: 0.35)
+            let lacquer = YashiCraft.finish(UIColor(rgb: Self.tileColors[red ? 0 : 1]), roughness: 0.36)
             let x: Float = red ? -0.22 : 0.22
             let y = Float(1 - i / 2) * 0.143
             block(contents, [0.381, 0.135, 0.051], [x, y, 0.097], lacquer, 0.012)
@@ -425,7 +455,7 @@ import SwiftUI
 }
 
 extension UIColor {
-    fileprivate convenience init(rgb: Int) {
+    convenience init(rgb: Int) {
         self.init(
             red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
             blue: CGFloat(rgb & 255) / 255, alpha: 1)

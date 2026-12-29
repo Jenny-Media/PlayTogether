@@ -34,7 +34,7 @@ targets:
   BoardGames:
     type: application
     platform: iOS
-    sources: [App, Resources]
+    sources: [App, Resources, Vision/Kaya.png, Vision/Walnut.png]
     dependencies:
       - package: BoardKit
       - package: PlayTogetherUI

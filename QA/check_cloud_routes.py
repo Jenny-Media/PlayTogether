@@ -18,7 +18,8 @@ MAHJONG_INPUTS = ("App/", "Sources/", "Tests/", "PurchaseTests/", "UITests/",
                   "FuzhouMahjong.xcodeproj/")
 CURRENT = {
     MAHJONG: MAHJONG_INPUTS + SHARED + UI,
-    BOARD: ("Apps/BoardGames/", "Games/Board/", "Packages/BoardKit/") + SHARED + UI,
+    BOARD: ("Apps/BoardGames/", "Games/Board/", "Packages/BoardKit/",
+            ".github/workflows/board-artwork.yml") + SHARED + UI,
     CARD: ("Apps/CardGames/", "Games/Card/", "Packages/CardKit/") + SHARED + UI,
 }
 IGNORED = ("website/", "Sites/BoardGames/", "Sites/CardGames/",
@@ -166,6 +167,12 @@ def self_test():
             for paths, apps in rows:
                 for path in paths:
                     self.check_routes([path], apps)
+
+        def test_standalone_artwork_checks_do_not_distribute(self):
+            for path in [".github/workflows/board-artwork.yml",
+                         "Apps/BoardGames/Artwork/Casework/playing_sets.py",
+                         "Apps/BoardGames/Vision/BoardAtelier.usdz"]:
+                self.check_routes([path], [BOARD], triggers_board=False)
 
         def test_deleted_and_moved_paths(self):
             # --no-renames reports deleted paths even though they no longer exist.

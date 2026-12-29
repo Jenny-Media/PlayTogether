@@ -1,0 +1,276 @@
+import SwiftUI
+import RealityKit
+import BoardKit
+import StarCore
+import XiangqiCore
+
+/// One local presentation, owned by the window that opened it. The window
+/// keeps its match, transport, practice save and confirmation state throughout.
+@MainActor @Observable final class FreeBoardSpace {
+    static let id = "board-games.free-board"
+    private(set) var owner: UUID?
+    private(set) var opened = false
+    private(set) var busy = false
+    private(set) var board: FreeBoardFrame?
+    private(set) var locale = Locale.current
+    private(set) var covered = false
+    var locked = false
+    struct AlignmentRequest: Equatable {
+        let id = UUID()
+        let direction: BoardAlignment
+    }
+    var alignment: AlignmentRequest?
+    var automaticAlignment: Bool {
+        UserDefaults.standard.object(forKey: BoardPlacement.key) as? Bool ?? true
+    }
+    private(set) var positioned = false
+    private(set) var reset = 0
+    var canAlign: Bool { opened && positioned && !locked }
+
+    func resetPosition() {
+        positioned = false
+        reset += 1
+    }
+
+    // The space can open before its first tracked pose. A late completion
+    // from the last game or reset must never enable the new board's controls.
+    func didPosition(_ id: UUID, request: Int) {
+        guard owner == id, reset == request else { return }
+        positioned = true
+    }
+
+    // Owned by the presenting window. Sample only when opening or resetting.
+    @ObservationIgnored private weak var controlsOrigin: Entity?
+
+    var controlsPosition: SIMD3<Float>? {
+        guard let matrix = controlsOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
+        let p = matrix.columns.3
+        return SIMD3(p.x, p.y, p.z)
+    }
+
+    func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
+                 controlsOrigin: Entity? = nil, open: () async -> Bool, dismiss: () async -> Void) async {
+        guard owner == nil, !busy else { return }
+        owner = id
+        self.controlsOrigin = controlsOrigin
+        busy = true
+        locked = false
+        update(id, board: board, locale: locale, covered: covered)
+        defer { busy = false }
+        guard await open() else { didClose(id); return }
+        // Leaving the match while the system is opening the space must
+        // neither orphan the board nor dismiss a subsequent match.
+        guard owner == id else { await dismiss(); return }
+        opened = true
+    }
+
+    func update(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool) {
+        guard owner == id else { return }
+        self.board = board
+        self.locale = locale
+        self.covered = covered
+    }
+
+    func leave(_ id: UUID, dismiss: @escaping @MainActor () async -> Void) {
+        guard owner == id else { return }
+        let close = opened
+        didClose(id)
+        guard close else { return }
+        busy = true
+        Task {
+            await dismiss()
+            busy = false
+        }
+    }
+
+    func didClose(_ id: UUID) {
+        guard owner == id else { return }
+        owner = nil
+        controlsOrigin = nil
+        alignment = nil
+        board = nil
+        opened = false
+        positioned = false
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var freeBoardOwner: UUID?
+    @Entry var freeBoardOverlay = false
+}
+
+/// Snapshot only the presentation inputs. Keep the original window binding
+/// for taps, drag selection and move confirmation (including locally flipped seats).
+struct FreeBoardInputs: Equatable {
+    let position: BoardPosition
+    var cursor: Int?
+    var flipped = false
+    var orientation = 0
+    var playable = false
+    var focus = YashiFocus.board
+    var selection = XiangqiSelection()
+    var chess = ChessSelection()
+    var route = StarSelection()
+    var pick = JunqiPick()
+    var deployment: JunqiDraft?
+    var pending: UUID?
+    var revision: Int?
+
+    var hasSelection: Bool {
+        selection.origin != nil || chess.origin != nil || pick.origin != nil ||
+        !route.path.isEmpty || pending != nil || focus != .board
+    }
+}
+
+struct FreeBoardFrame {
+    let inputs: FreeBoardInputs
+    let surface: AnyView
+}
+
+private struct BoardInputs: Equatable {
+    let content: FreeBoardInputs
+    let covered: Bool
+    let locale: Locale
+    let mode: BoardMoveMode
+}
+
+struct FreeBoardHost<Controls: View, Resume: View>: View {
+    let board: FreeBoardFrame
+    @ViewBuilder var controls: () -> Controls
+    @ViewBuilder var resume: (@escaping () -> Void) -> Resume
+    @Environment(FreeBoardSpace.self) private var space
+    @Environment(\.openImmersiveSpace) private var open
+    @Environment(\.dismissImmersiveSpace) private var dismiss
+    @Environment(\.locale) private var locale
+    @Environment(\.yashiCovered) private var covered
+    @Environment(\.scenePhase) private var phase
+    @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
+    @State private var id = UUID()
+    @State private var attempted = false
+    @State private var hint = true
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
+        ProcessInfo.processInfo.arguments.contains("--deny-first-space")
+    #endif
+    @State private var controlsOrigin = Entity()
+
+    private var inputs: BoardInputs {
+        BoardInputs(content: board.inputs, covered: covered || phase != .active, locale: locale, mode: mode)
+    }
+
+    // A replacement table can appear while its predecessor is closing. Wait
+    // for that transition without cancelling our own in-flight open. A real
+    // denial or Crown dismissal still requires an explicit retry.
+    private var shouldPresent: Bool {
+        !attempted && (space.owner == id || (!space.busy && space.owner == nil))
+    }
+
+    var body: some View {
+        Group {
+            if space.owner == id || (!attempted && space.owner == nil) {
+                controls()
+                    .background {
+                        // An empty reference entity provides the live window
+                        // centre in metres, without a new input surface.
+                        RealityView { content in content.add(controlsOrigin) }
+                            .frame(width: 1, height: 1)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    .overlay {
+                        if hint, space.opened, !space.locked, !inputs.covered, !board.inputs.hasSelection {
+                            Label {
+                                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
+                            } icon: { Image(systemName: "chevron.down") }
+                            .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                            .padding(.horizontal, 20).padding(.vertical, 12)
+                            .glassBackgroundEffect(in: Capsule())
+                            .offset(y: 142)
+                            .allowsHitTesting(false)
+                            .task {
+                                do { try await Task.sleep(for: .seconds(9)) } catch { return }
+                                hint = false
+                            }
+                        }
+                    }
+                    #if DEBUG && targetEnvironment(simulator)
+                    .overlay(alignment: .top) {
+                        // The simulator cannot press the physical Crown. Keep this
+                        // fixture clear of the board even in an angled capture.
+                        if BoardAccess.isolatedHostFixture, space.opened,
+                           ProcessInfo.processInfo.arguments.contains("--test-dismiss-space") {
+                            Button("Dismiss test space") { Task { await dismiss() } }
+                                .accessibilityIdentifier("free-test-dismiss")
+                                .disabled(!space.positioned)
+                        }
+                    }
+                    #endif
+                    .environment(\.freeBoardOwner, id)
+            } else {
+                // Dismissing the space leaves the window in charge of the
+                // same match. Only a deliberate action re-enters immersion.
+                resume {
+                    guard !space.busy, space.owner == nil else { return }
+                    // The previous RealityView may still own its anchor while
+                    // the system tears it down. Give the new scene its own.
+                    controlsOrigin = Entity()
+                    id = UUID()
+                    attempted = false
+                }
+            }
+        }
+        .task(id: shouldPresent) {
+            guard shouldPresent, !Task.isCancelled else { return }
+            defer { attempted = true }
+            #if DEBUG && targetEnvironment(simulator)
+            if simulateDenial { simulateDenial = false; return }
+            #endif
+            await space.present(id, board: board, locale: locale, covered: inputs.covered,
+                                controlsOrigin: controlsOrigin) {
+                if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
+                return false
+            } dismiss: { await dismiss() }
+        }
+        .onChange(of: space.alignment) { hint = false }
+        .onChange(of: inputs) {
+            if board.inputs.hasSelection { hint = false }
+            space.update(id, board: board, locale: locale, covered: inputs.covered)
+        }
+        .onDisappear { space.leave(id) { await dismiss() } }
+    }
+}
+
+struct FreeBoardCommands: View {
+    @AppStorage(BoardPlacement.key) private var automaticAlignment = true
+    @Environment(FreeBoardSpace.self) private var space
+    @Environment(\.freeBoardOwner) private var id
+
+    var body: some View {
+        if let id, space.owner == id {
+            Button { space.alignment = .init(direction: .horizontal) } label: {
+                Label { Text("水平放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle") }
+            }
+            .accessibilityIdentifier("free-horizontal")
+            .disabled(!space.canAlign)
+            Button { space.alignment = .init(direction: .vertical) } label: {
+                Label { Text("竖直放置", tableName: "Yashi") } icon: { Image(systemName: "rectangle.portrait") }
+            }
+            .accessibilityIdentifier("free-vertical")
+            .disabled(!space.canAlign)
+            Button { space.resetPosition() } label: {
+                Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
+            }
+            .accessibilityIdentifier("free-reset")
+            Button { space.locked.toggle() } label: {
+                Label {
+                    if space.locked { Text("解锁棋盘", tableName: "Yashi") }
+                    else { Text("锁定棋盘", tableName: "Yashi") }
+                } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
+            }
+            .accessibilityIdentifier("free-lock")
+            Toggle(isOn: $automaticAlignment) {
+                Label { Text("智能对齐", tableName: "Yashi") } icon: { Image(systemName: "level") }
+            }
+            .accessibilityIdentifier("free-alignment")
+        }
+    }
+}

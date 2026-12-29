@@ -10,6 +10,7 @@ struct YashiPiece: Equatable {
         case stone(black: Bool)
         case chess(ChessPiece)
         case disk
+        case chessMedallion
         case tile(Int?)
         case marble(Int)
     }
@@ -29,15 +30,34 @@ struct YashiPiece: Equatable {
         self.ghost = ghost
     }
 
+    // Share the raised height with the symbols attached to the pieces.
+    static let lift: CGFloat = 0.11
+    // Measured from the board, including the placement offset. See YashiTests.
+    static let gomokuMarkHeight: CGFloat = 0.41
+    // Scoring marks and hit regions share a plane just above the shell.
+    static let goScoringHeight: CGFloat = 0.46
+    // Keep the ray to a neighboring landing clear, even when the artwork
+    // rises on selection. These are interaction depths, in grid steps.
+    static let diskHitHeight: CGFloat = 0.16
+    static let marbleHitHeight: CGFloat = 0.15
+    static let tileHitHeight: CGFloat = 0.15
+    // A lifted pawn can hide the very next square at table height.
+    static func chessLift(_ kind: ChessKind) -> CGFloat { kind == .pawn ? 0.01 : lift }
+    static let chessDepth: CGFloat = 0.72
+    var tabletop = false
+
     // Compact sculptures keep the far rank legible in a tilted view.
     var depthScale: Float {
-        if case .chess = kind { return 0.90 }
+        if case .chess = kind { return tabletop ? Float(Self.chessDepth) : 0.90 }
         return 1
     }
 
     func position(in size: CGSize) -> SIMD3<Float> {
-        [Float(center.x - size.width / 2), Float(size.height / 2 - center.y),
-         Float(self.size.height * (raised ? 0.12 : 0.01))]
+        let lift: CGFloat
+        if tabletop, case .chess(let piece) = kind { lift = Self.chessLift(piece.kind) }
+        else { lift = Self.lift }
+        return [Float(center.x - size.width / 2), Float(size.height / 2 - center.y),
+                Float(self.size.height * (0.01 + (raised ? lift : 0)))]
     }
 }
 
@@ -63,14 +83,22 @@ struct YashiPiece: Equatable {
         case .stone(let black):
             root.addChild(YashiCraft.pebble(black: black))
         case .disk:
+            let pearwood = UIColor(rgb: 0xdaa463)
+            drum(root, 0.87, 0.19, 0.095, pearwood)
+            drum(root, 0.80, 0.012, 0.196, pearwood)
+        case .chessMedallion:
             drum(root, 0.86, 0.16, 0.08, walnut)
             drum(root, 0.87, 0.028, 0.092, brass)
             drum(root, 0.85, 0.055, 0.17, ivory)
         case .tile(let owner):
-            let color = owner.map { UIColor(StarMark.forSeat($0).color) } ?? UIColor(red: 0.08, green: 0.15, blue: 0.14, alpha: 1)
+            let palette = YashiCase.tileColors
+            let tint = owner.flatMap { palette.indices.contains($0) ? palette[$0] : nil }
+            let color = UIColor(rgb: tint ?? YashiCase.coveredColor)
             part(root, cube, [0.88, 0.80, 0.19], [0, 0, 0.095], color)
         case .marble(let seat):
-            part(root, ball, [0.77, 0.77, 0.77], [0, 0, 0.29], UIColor(StarMark.forSeat(seat).color))
+            let palette = YashiCase.marbleColors
+            let color = palette.indices.contains(seat) ? UIColor(rgb: palette[seat]) : ivory
+            part(root, ball, [0.77, 0.77, 0.77], [0, 0, 0.29], color)
         case .chess(let piece):
             chess(piece, root)
             // Let the upper silhouettes clear the near rank at sitting height.
@@ -217,15 +245,21 @@ struct YashiPiece: Equatable {
 /// Meshes have a common Z-up grid space. Each board owns its entities and light
 /// receivers. Only immutable meshes and materials are shared between windows.
 @MainActor struct YashiAtelier {
-    static let shared = Task<YashiAtelier?, Never> { @MainActor in
-        let light = YashiCase.studioLight
-        guard let url = Bundle.main.url(forResource: "BoardAtelier", withExtension: "usdz"),
-              let library = try? await Entity(contentsOf: url) else { return nil }
-        YashiCase.tuneFinish(library)
-        return YashiAtelier(library: library, light: await light.value)
+    static let shared = load("BoardAtelier")
+    static let go = load("GoTable")
+
+    private static func load(_ name: String) -> Task<YashiAtelier?, Never> {
+        Task { @MainActor in
+            let light = YashiCase.studioLight
+            guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+                  let library = try? await Entity(contentsOf: url) else { return nil }
+            YashiCase.tuneFinish(library)
+            return YashiAtelier(library: library, goban: name == "GoTable", light: await light.value)
+        }
     }
 
     private let library: Entity
+    let goban: Bool
     let light: EnvironmentResource?
 
     private func prototype(_ name: String) -> ModelEntity? {
@@ -246,29 +280,29 @@ struct YashiPiece: Equatable {
     }
 
     func board(_ outline: YashiOutline?) -> ModelEntity? {
-        switch outline {
+        if goban { return prototype("Goban") }
+        return switch outline {
         case .star: prototype("StarBoard")
         case .cross: prototype("CrossBoard")
         case nil: prototype("SquareBoard")
         }
     }
 
+    func bowl(black: Bool) -> ModelEntity? {
+        prototype(black ? "GoSlateBowl" : "GoShellBowl")
+    }
+
     func piece(_ kind: YashiPiece.Kind) -> ModelEntity? {
         switch kind {
-        case .stone(let black): return prototype(black ? "Slate" : "ShellStone")
+        case .stone(let black):
+            if goban { return prototype(black ? "GoSlate" : "GoShell") }
+            return prototype(black ? "Slate" : "ShellStone")
         case .disk: return prototype("PearDisk")
+        case .chessMedallion: return prototype("ChessMedallion")
         case .tile(let seat): return prototype(seat.map { "Block\($0)" } ?? "Concealed")
         case .marble(let seat): return prototype("Marble\(seat)")
         case .chess(let piece):
-            let letter = switch piece.kind {
-            case .king: "K"
-            case .queen: "Q"
-            case .knight: "N"
-            case .rook: "R"
-            case .bishop: "B"
-            case .pawn: "P"
-            }
-            return prototype((piece.side == .white ? "Light" : "Dark") + letter)
+            return prototype(piece.modelName)
         }
     }
 }
@@ -278,19 +312,39 @@ extension EnvironmentValues {
     @Entry var yashiInscriptionOnly = false
 }
 
-/// The glass window owns one set of real SwiftUI input targets. RealityKit
-/// contributes depth without creating a second set of gestures or AX elements.
+/// A RealityView attachment is its own hosting hierarchy. Report piece
+/// positions directly instead of relying on a preference crossing that boundary.
+@MainActor @Observable final class FreePieceProjection {
+    var pieces = [YashiPiece]()
+}
+
+extension EnvironmentValues {
+    @Entry var freeProjection: FreePieceProjection?
+}
+
 struct YashiRelief: View {
+    @Environment(\.freeProjection) private var projection
     let pieces: [YashiPiece]
+    var goban = false
     var margin: CGFloat = 0
     var outline: YashiOutline?
     @Environment(\.physicalMetrics) private var metrics
 
     var body: some View {
+        if let projection {
+            Color.clear
+                .onChange(of: pieces, initial: true) {
+                    if projection.pieces != pieces { projection.pieces = pieces }
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+        } else { windowModels }
+    }
+
+    private var windowModels: some View {
         GeometryReader { proxy in
             YashiContactShadows(pieces: pieces)
             RealityView { content in
-                let layer = await YashiModelLayer.atelierLayer()
+                let layer = await YashiModelLayer.atelierLayer(goban: goban)
                 content.add(layer)
                 content.add(YashiCraft.windowLight())
             } update: { content in
@@ -302,6 +356,19 @@ struct YashiRelief: View {
                 // the miniature's rotation and distort the point scale.
                 layer.scale = .init(repeating: Float(metrics.convert(CGFloat(1), to: .meters)))
                 layer.display(pieces, in: size, margin: margin, outline: outline)
+            } placeholder: {
+                // Keep a restored position legible while the model library loads.
+                if goban {
+                    ForEach(pieces.indices, id: \.self) { i in
+                        let piece = pieces[i]
+                        if case .stone(let black) = piece.kind {
+                            Image(black ? "GoSlate" : "GoShell").resizable()
+                                .frame(width: piece.size.width * 0.93, height: piece.size.width * 0.93)
+                                .opacity(piece.ghost ? 0.48 : 1)
+                                .position(piece.center)
+                        }
+                    }
+                }
             }
         }
         .allowsHitTesting(false)
@@ -312,9 +379,9 @@ struct YashiRelief: View {
 @MainActor final class YashiModelLayer: Entity {
     private var kit: YashiAtelier?
 
-    static func atelierLayer() async -> YashiModelLayer {
+    static func atelierLayer(goban: Bool = false) async -> YashiModelLayer {
         let layer = YashiModelLayer()
-        layer.kit = await YashiAtelier.shared.value
+        layer.kit = await (goban ? YashiAtelier.go : YashiAtelier.shared).value
         if let light = layer.kit?.light {
             var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
             studio.inheritsRotation = false
@@ -359,8 +426,14 @@ struct YashiRelief: View {
             addChild(board)
             cut = outline
         }
-        slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
-                      Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
+        if kit?.goban == true {
+            slab?.scale = SIMD3(repeating: Float(size.width))
+            // Leave a thin separation between the solid wood and the live grid.
+            slab?.position.z = -0.5
+        } else {
+            slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
+                          Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
+        }
         for model in dense.values { model.removeFromParent() }
         dense.removeAll(keepingCapacity: true)
         var groups = [Bool: [Transform]]()
