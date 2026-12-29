@@ -1,7 +1,28 @@
+@testable import BoardKit
 import XCTest
 @testable import ChessCore
 
 final class ChessResultsTests: XCTestCase {
+    func testOnlyDefenseSurvivesLimitedSearch() throws {
+        var game = ChessGame()
+        game.play("c2c3 b8a6 b2b4 d7d6 h2h3 e8d7 d1c2 d7e6 f2f3 h7h5 c2h7 d8e8 f3f4 c7c6 g2g4")
+        game.play("e6d5 d2d4 a6b4 f4f5 h8h7 h1h2 a7a5 e2e4 d5e4 f1g2 e4d3 b1a3 e7e5 e1f1 c8e6")
+        game.play("a3b1 f7f6 c1g5 c6c5 g5e3 b7b5 e3h6 e8f7 g1e2 e5d4 g2f3 a8a7 h6f4 h7h8 b1a3")
+        let restored = try game.restored()
+        game.play("f8e7 a1d1")
+        XCTAssertEqual(game.finish, .checkmate)
+        let defense = move("e6b3")
+        for level in [ChessDifficulty.hard, .expert, .ultimate] {
+            XCTAssertEqual(restored.computerMove(difficulty: level), defense)
+        }
+        // Effective Hard budgets on critical heat, serious heat and low power,
+        // plus Expert on critical heat and the nominal Hard budget.
+        for nodes in [137, 275, 550, 687, 1_100] {
+            let nominal = PracticeBudget(thermalState: .nominal, lowPower: false)
+            XCTAssertEqual(restored.tacticalMove(nodes: nodes, budget: nominal), defense, "\(nodes) nodes")
+        }
+    }
+
     func testUltimateFindsMateAndKeepsSpecialMovesInCaptureSearch() throws {
         var game = ChessGame()
         game.play("f2f3 e7e5 g2g4")
@@ -167,23 +188,38 @@ final class ChessResultsTests: XCTestCase {
         XCTAssertEqual(game.whiteSeat, 1)
     }
 
-    func testHardTakesAnExposedPawnBeforeBringingOutTheQueen() {
+    func testMediumTakesAnExposedPawnBeforeBringingOutTheQueen() {
         var game = ChessGame()
         game.play("d2d3 e7e5 e2e3 b7b5 c2c4 d7d6")
         // Qf3 threatens the rook on a8, but ...c6 blocks the diagonal and defends b5.
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move("c4b5"))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move("c4b5"))
     }
 
-    func testExpertDefendsKnightAgainstFourthPlyRecapture() {
+    func testTacticalSearchDefendsKnightAgainstFourthPlyRecapture() throws {
         var game = ChessGame()
         game.play("g1f3 b7b5 b2b3 b8c6 b1c3 e7e6 c3b5 a7a6 b5d4 d8f6")
-        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. With c3, White
-        // can take the queen on d4 if Black tries the same exchange.
+        // After a4 Nxd4 Nxd4 Qxd4 Black wins a knight. White can defend
+        // d4 with c3 or Bb2, or exchange the attacking knight immediately.
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move("a2a4"))
-        XCTAssertEqual(game.computerMove(difficulty: .expert), move("c2c3"))
-        XCTAssertEqual(game, start)
-        game.play("c2c3 c6d4 f3d4 f6d4 c3d4")
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move("a2a4"))
+        let critical = PracticeBudget(thermalState: .critical, lowPower: false)
+        for choice in [game.tacticalMove(nodes: 1_100, budget: critical),
+                       game.computerMove(difficulty: .hard),
+                       game.computerMove(difficulty: .expert)] {
+            var line = start
+            let defense = try XCTUnwrap(choice)
+            XCTAssertEqual(game, start)
+            XCTAssertTrue(line.play(defense, by: .white))
+            if defense == move("d4c6") {
+                XCTAssertEqual(start.piece(at: square("c6"))?.kind, .knight)
+                line.play("d7c6")
+                XCTAssertEqual(line.piece(at: square("c6"))?.kind, .pawn)
+            } else {
+                XCTAssertEqual(line.piece(at: square("d4"))?.kind, .knight)
+                line.play("c6d4 f3d4 f6d4")
+                XCTAssertTrue(line.legalMoves.contains { $0.to == square("d4") })
+            }
+        }
     }
 
     func testEasyRisksARookOnlyWithAnExistingMaterialLead() {

@@ -63,13 +63,19 @@ recomputing the board, checks, repetition and final result. An undo reverses
 one move or the latest resignation or agreed draw. The room or app handles
 consent. Replay takes a move count, with zero showing the starting position.
 
-The practice computer takes an immediate win and scores captures, check,
-progress and central control. Easy considers whether the moving piece
-would be exposed. Medium checks all opposing captures. Hard considers
-recaptures and checks opposing replies for forced losses. Expert also
-examines follow-up captures after every legal escape from check, including
-whether the capturing piece can be taken. It rewards increased horse,
-chariot and cannon mobility and discourages repeating positions.
-Ties follow source and destination in row order.
+Easy and Medium take an immediate win and score captures, check, progress
+and central control. Easy considers whether the moving piece would be
+exposed. Medium plays out the opponent's replies with the actual game
+history, checks for immediate losses and credits legal recaptures on the
+same square. Ties at these levels follow source and destination in row order.
+
+Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
+with 1,100, 5,500 and 40,000 nodes respectively. It checks for an immediate
+win, then looks for a defense that survives every legal reply. It checks
+known winning replies first on each new board, including wins by stalemate
+or repetition. If interrupted, it keeps a verified defense when available
+and prefers an unchecked move over a known loss. Low Power Mode and thermal
+pressure reduce the limits. All levels use the same adjudication of
+repeated checks and chases.
 
 Run `swift test` from this directory to exercise the package.

@@ -1,3 +1,4 @@
+@testable import BoardKit
 import XCTest
 @testable import XiangqiCore
 
@@ -35,6 +36,9 @@ private func repeatCycle(_ moves: [XiangqiMove], from start: XiangqiGame) throws
 }
 
 final class XiangqiGameTests: XCTestCase {
+    // The explicit node limits in these tests already account for throttling.
+    private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
+
     private func tacticalPosition(continuation: String) throws -> XiangqiGame {
         // Each move encodes source row, column, destination row, column.
         // Keep the entire history for check, chase and repetition decisions.
@@ -46,6 +50,10 @@ final class XiangqiGameTests: XCTestCase {
         8184 2002 9785 3444 5678 2414 6656 6160 8577 0224 7383 3022 3738 2243 8373 4454
         9091 6066 3808 7262 9181 1727 8161 4355 6131 6263 \(continuation)
         """
+        return try restoredPosition(history)
+    }
+
+    private func restoredPosition(_ history: String) throws -> XiangqiGame {
         var game = XiangqiGame()
         for token in history.split(whereSeparator: \.isWhitespace) {
             let p = token.compactMap(\.wholeNumberValue)
@@ -55,13 +63,45 @@ final class XiangqiGameTests: XCTestCase {
         return try JSONDecoder().decode(XiangqiGame.self, from: JSONEncoder().encode(game))
     }
 
+    func testOnlyDefenseSurvivesLimitedSearch() throws {
+        // Each line has one legal defense. Play out the previously selected
+        // move and the mating reply to keep the threat explicit.
+        let positions = [
+            ("9080 2124 6656 2464 5646 2757", "4636 5754", move(9, 4, 8, 4)),
+            ("9170 2797 7174 0224 7434 2442 7757", "0010 5754", move(0, 4, 1, 4)),
+            ("9674 2161 7776 3646 7456 2787 9274 3242 9080 8767 8090 6764 7496 6151 9484 5155 8494 0010",
+             "5678 5554", move(9, 4, 8, 4)),
+            // Expert vs Hard, opening seed 12455 with Expert playing Black.
+            ("""
+            6454 2722 9274 0224 9183 0726 9776 2161 6252 0807 7797 0113 9070 6163 8364 0787 9878 0010
+            7173 2252 7072 3242 6050 1332 6656 1014 6858 8783 9384 3444 7262 1411 6263 1191 8493 5292
+            9384 9295 8493 9593 6361 9192 6162 9262 7393 6292
+            """, "5040 9293", move(6, 4, 7, 2)),
+            ("""
+            9674 0224 9172 2726 7101 0001 9776 0314 7717 3646 1715 0818 1535 0103 9384 1815 3532 2171
+            3238 0383 3830 7174 8493 7473 3033 7375 3332 7585 3212 1403 1232 1575 3212 7576 7291 7674
+            9384 4656 6656 0314 5646 2628 9896 1425 9656 2514 5654 0726 4636 3444 5444 8586
+            """, "1202 8696", move(4, 4, 4, 6))
+        ]
+        for (history, trap, defense) in positions {
+            XCTAssertEqual(try restoredPosition(history + " " + trap).finish, .checkmate)
+            let game = try restoredPosition(history)
+            for level in [BoardDifficulty.hard, .expert, .ultimate] {
+                XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
+            }
+            for nodes in [137, 275, 550, 687, 1_100] {
+                XCTAssertEqual(game.tacticalMove(nodes: nodes, budget: nominal), defense, "\(trap), \(nodes) nodes")
+            }
+        }
+    }
+
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {
         for continuation in ["3101", "3121", "3130"] {
             let game = try tacticalPosition(continuation: continuation)
             XCTAssertEqual(game.turn, .black)
             for nodes in [5_000, 10_000, 20_000, 40_000] {
                 var defended = game
-                let choice = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
                 XCTAssertTrue(defended.play(choice, by: .black))
                 XCTAssertNotEqual(defended.winner, .red)
                 for reply in defended.legalMoves {
@@ -82,7 +122,7 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertEqual(trap.winner, .red)
         for nodes in [5_000, 10_000, 40_000] {
             var next = game
-            let win = try XCTUnwrap(game.ultimateMove(nodes: nodes))
+            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
             XCTAssertEqual(win, move(6, 6, 6, 3))
             XCTAssertTrue(next.play(win, by: .black))
             XCTAssertEqual(next.finish, .checkmate)
@@ -123,7 +163,7 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertNotEqual(game.computerMove(difficulty: .easy), trap)
     }
 
-    func testExpertDoesNotCreditACaptureAfterLosingByRepeatedCheck() throws {
+    func testMediumAndTacticalSearchAvoidLosingByRepeatedCheck() throws {
         var game = XiangqiGame()
         // The final six plies repeat the same check and evasion. Red has
         // a material gain on the board after the next cycle, but no turn.
@@ -141,15 +181,18 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertTrue(game.play(move(0, 3, 0, 4), by: .black))
         XCTAssertEqual(game.finish, .repeatedCheck)
         XCTAssertEqual(game.winner, .black)
-        XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: .expert)), check)
+        for level in [BoardDifficulty.medium, .hard, .expert] {
+            XCTAssertNotEqual(try XCTUnwrap(restored.computerMove(difficulty: level)), check)
+        }
     }
 
-    func testExpertPrefersACheckingForkToTakingASoldier() {
+    func testTacticalSearchPrefersACheckingForkToTakingASoldier() {
         var game = position([point(4, 2): red(.horse), point(3, 5): black(.chariot),
                              point(6, 3): black(.soldier)])
         let fork = move(4, 2, 2, 3)
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .hard), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .hard), fork)
         XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
         XCTAssertEqual(game, start)
         XCTAssertTrue(game.play(fork, by: .red))

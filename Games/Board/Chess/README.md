@@ -50,17 +50,21 @@ includes any resignation or agreement. Undo reverses one action, so an
 agreement or resignation can be reversed separately from the preceding move.
 Clock settings are absent because all games are untimed.
 
-The practice computer searches one, two or three half-moves on Easy,
-Medium or Hard. Easy discounts material exposed to immediate capture,
-giving partial credit for defenders. When it starts a turn at least four
-pawns ahead in material, Easy applies 15% of that risk penalty to give the
-learner chances to recover. Medium estimates a recapture at the
-end of its search. Hard searches the third half-move directly and discounts
-a queen capture of a lesser piece by half a pawn if the opponent can take
-the queen in reply. Expert keeps three plies and charges the full value of
-the capturing piece when a legal recapture is available at the horizon.
-This includes en passant and capture promotions. All levels use the same
-legal moves, history and results.
+Easy looks one half-move ahead and discounts material exposed to immediate
+capture, giving partial credit for defenders. When it starts a turn at least
+four pawns ahead in material, Easy applies 15% of that risk penalty to give
+the learner chances to recover. Medium searches three half-moves. At the
+horizon it discounts a queen capture of a lesser piece by half a pawn if
+the opponent can take the queen in reply.
+
+Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
+with 1,100, 5,500 and 48,000 nodes respectively. It checks for an immediate
+win, then screens candidate moves for a winning reply before searching
+deeper. A reply that refuted one candidate is tried first against other
+candidates where it is legal. If time or nodes run out, the search keeps
+a verified defense when available. It may have to play an unchecked move
+when the budget is too small to verify one. Low Power Mode and thermal
+pressure reduce the limits. All levels use the same rules and game history.
 
 Run `swift test` here. The move generation tests count legal continuations
 through three half-moves in the opening (8,902), Kiwipete (97,862), a

@@ -164,12 +164,6 @@ struct XiangqiPosition: Hashable, Sendable {
         return false
     }
 
-    /// Number of legal destinations for a piece, regardless of whose turn it is.
-    func mobility(from point: XiangqiPoint) -> Int {
-        guard let source = point.index, let piece = cells[source] else { return 0 }
-        return cells.indices.count { moving(piece, from: source, to: $0) != nil }
-    }
-
     /// Possible captures by the piece just moved, as if it could move again.
     func chasedIndices(from point: XiangqiPoint) -> [Int] {
         guard let source = point.index, let piece = cells[source], piece.kind.canChase else { return [] }

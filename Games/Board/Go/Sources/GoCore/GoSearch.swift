@@ -116,6 +116,16 @@ private final class GoNode {
 }
 
 extension GoGame {
+    // One evaluation, normalized over the same legal shortlist as Ultimate.
+    // This prior describes move preference, not the probability of winning.
+    func policyMove(minimumPrior: Float, budget: PracticeBudget = PracticeBudget()) -> GoMove? {
+        guard !budget.shouldStop, let network = GoNetwork.shared else { return nil }
+        let root = GoNode(self, history: LadderHistory(self, budget: budget))
+        _ = root.visit(network, budget: budget)
+        guard let best = root.children.first, best.prior >= minimumPrior, !budget.shouldStop else { return nil }
+        return best.move
+    }
+
     func searchMove(budget: PracticeBudget = PracticeBudget()) -> GoMove? {
         // Match the fallback below when time runs out before the first visit.
         guard !budget.shouldStop else { return Task.isCancelled ? nil : .pass }

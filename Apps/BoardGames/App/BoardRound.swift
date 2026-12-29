@@ -11,6 +11,14 @@ import ChessCore
 enum BoardTitle: String, CaseIterable, Sendable {
     case gomoku, xiangqi, star, junqi, chess, go
 
+    func reducesSearchWhenHot(at level: BoardDifficulty) -> Bool {
+        switch level {
+        case .easy, .medium: false
+        case .hard, .expert: self == .chess || self == .xiangqi
+        case .ultimate: true
+        }
+    }
+
     func newRound(players: Int = 2, computers: Int = 0, variant: JunqiVariant = .flip, goSize: GoSize = .nine) -> BoardRound {
         switch self {
         case .gomoku: .gomoku(GomokuMatch())

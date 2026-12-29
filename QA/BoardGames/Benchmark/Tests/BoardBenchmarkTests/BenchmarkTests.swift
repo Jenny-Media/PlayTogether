@@ -47,6 +47,26 @@ final class BenchmarkTests: XCTestCase {
         }
     }
 
+    func testProgressionUsesSeparateInclusiveBands() throws {
+        let flags = ["--games", "chess,xiangqi,go9,go13,go19", "--check-progression"]
+        XCTAssertThrowsError(try Options(flags + ["--check-target"]))
+        XCTAssertThrowsError(try Options(flags + ["--pairs", "31"]))
+        XCTAssertThrowsError(try Options(["--games", "gomoku", "--check-progression"]))
+        let options = try Options(flags + ["--pairs", "40"])
+        for match in Matchup.allCases {
+            let outer = match == .medium || match == .ultimate
+            let limits = outer ? 28...34 : 26...32
+            for wins in [limits.lowerBound - 1, limits.lowerBound, limits.upperBound, limits.upperBound + 1] {
+                let pairs = (1...40).map { i in
+                    let result: Result = i <= wins ? .win : .loss
+                    return Pair(seed: i, higherFirst: result, higherSecond: result)
+                }
+                let stats = Stats(game: .chess, matchup: match, pairs: pairs, times: [:])
+                XCTAssertEqual(options.accepts(stats), limits.contains(wins))
+            }
+        }
+    }
+
     func testUltimateTargetAndLatency() throws {
         let options = try Options(["--games", "all", "--match", "ultimate", "--check-target"])
         XCTAssertEqual(options.matchups, [.ultimate])

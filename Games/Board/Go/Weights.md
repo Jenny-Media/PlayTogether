@@ -1,6 +1,8 @@
-# Go Ultimate weights
+# Go practice weights
 
 The app bundles one offline network, `Sources/GoCore/g170e-b10c128.bin`. It replaces the earlier 4,124,446-byte six-block file. The Swift evaluator uses Apple's system Accelerate framework. No download, training, or engine installation is needed.
+
+Medium, Hard and Expert use one root evaluation when local play would continue. Each takes the most likely legal action if its normalized weight among the shortlisted moves reaches the board's threshold. Otherwise it keeps the local choice. Ultimate uses the full search and cleanup logic. Easy does not evaluate the network.
 
 ## Provenance and redistribution
 
