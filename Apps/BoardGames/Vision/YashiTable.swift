@@ -112,7 +112,7 @@ struct FreeBoardStrip: View {
         HStack(spacing: 10) {
             frame.strip
             Divider().frame(height: 28)
-            Button { space.windowRequest = owner } label: {
+            Button { space.requestWindow(owner) } label: {
                 Label { BoardDisplay.window.switchLabel } icon: { Image(systemName: BoardDisplay.window.symbol) }
             }
             .accessibilityIdentifier("strip-window")

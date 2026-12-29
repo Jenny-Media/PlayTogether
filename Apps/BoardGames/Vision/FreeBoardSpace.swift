@@ -15,10 +15,22 @@ import XiangqiCore
     private(set) var locale = Locale.current
     private(set) var covered = false
     var locked = false
-    var detailsVisible = true
-    var windowRequest: UUID?
+    private var expanded = true
+    var detailsVisible: Bool {
+        get { expanded || board?.inputs.needsDetails == true }
+        set { expanded = newValue }
+    }
+    private(set) var windowRequest: UUID?
     private(set) var enteringFromWindow = false
     private(set) var returning = false
+
+    // A remote rematch can replace this table during the animation. Commit
+    // the room choice on tap. Only the outgoing owner keeps rendering in 3D.
+    func requestWindow(_ id: UUID) {
+        guard owner == id, opened, !busy, !returning, windowRequest == nil else { return }
+        windowRequest = id
+        presentation?.wrappedValue = .window
+    }
 
     func prepareReturn(_ id: UUID, animated: Bool) async -> Bool {
         guard owner == id, !busy, !returning else { return false }
@@ -65,9 +77,10 @@ import XiangqiCore
 
     @ObservationIgnored private weak var rig: FreeBoardRig?
     @ObservationIgnored private var pose: Binding<FreeBoardPose?>?
+    @ObservationIgnored private var detailsChoice: Binding<Bool>?
     var returningPose: FreeBoardPose? { pose?.wrappedValue }
 
-    // Owned by the presenting window. Sample only when opening or resetting.
+    // Owned by the presenting window. Read at placement and mode switches.
     @ObservationIgnored private weak var controlsOrigin: Entity?
     @ObservationIgnored private var presentation: Binding<BoardPresentation>?
 
@@ -79,11 +92,13 @@ import XiangqiCore
 
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
                  controlsOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
-                 pose: Binding<FreeBoardPose?>? = nil, fromWindow: Bool = false,
+                 pose: Binding<FreeBoardPose?>? = nil, detailsChoice: Binding<Bool>? = nil,
+                 fromWindow: Bool = false,
                  open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
-        detailsVisible = true
+        self.detailsChoice = detailsChoice
+        expanded = detailsChoice?.wrappedValue ?? true
         enteringFromWindow = fromWindow
         self.controlsOrigin = controlsOrigin
         self.presentation = presentation
@@ -112,7 +127,6 @@ import XiangqiCore
         self.board = board
         self.locale = locale
         self.covered = covered
-        if board.inputs.needsDetails { detailsVisible = true }
     }
 
     func leave(_ id: UUID, interrupted: Bool = false, dismiss: @escaping @MainActor () async -> Void) {
@@ -132,6 +146,8 @@ import XiangqiCore
         // The match window outlives the immersive scene. Only the current
         // owner can write to its pose, and only after tracking succeeded.
         if positioned, let saved = rig?.savedPose { pose?.wrappedValue = saved }
+        detailsChoice?.wrappedValue = expanded
+        detailsChoice = nil
         rig = nil
         pose = nil
         // A rematch intentionally retires the old scene. Only a system
@@ -174,9 +190,16 @@ struct FreeBoardInputs: Equatable {
     var pending: UUID?
     var revision: Int?
     var difficulty: BoardDifficulty?
-    var needsDetails = false
+    var requiresPanel = false
+    var recovery = YashiRecovery.none
     var awaitingMove = false
     var reviewing = false
+
+    // A selected piece alone only needs board highlights. Expose actions
+    // that are unavailable on the strip, including a host's discovery retry.
+    var needsDetails: Bool {
+        requiresPanel || recovery != .none || pending != nil || focus != .board
+    }
 
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
@@ -244,6 +267,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
     @State private var id = UUID()
     @State private var pose: FreeBoardPose?
+    @State private var detailsExpanded = true
     #if DEBUG && targetEnvironment(simulator)
     @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
         ProcessInfo.processInfo.arguments.contains("--deny-first-space")
@@ -265,7 +289,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
 
     private func showWindow() {
         if space.owner == id {
-            space.windowRequest = id
+            space.requestWindow(id)
         } else {
             // A denied or interrupted space has no live board to animate.
             display = .window
@@ -283,9 +307,9 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
 
     var body: some View {
         Group {
-            if display == .window {
+            if display == .window && space.windowRequest != id {
                 windowBoard(showFreeBoard)
-            } else if display == .free && (space.owner == id || space.owner == nil) {
+            } else if space.windowRequest == id || (display == .free && (space.owner == id || space.owner == nil)) {
                 controls(showWindow)
                     .disabled(space.returning)
                     .background {
@@ -321,10 +345,9 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             }
         }
         .task(id: space.windowRequest) {
-            guard space.windowRequest == id, display == .free,
+            guard space.windowRequest == id, display == .window,
                   await space.prepareReturn(id, animated: !reduceMotion),
                   !Task.isCancelled else { return }
-            display = .window
             space.leave(id) { await dismiss() }
         }
         .task(id: shouldPresent) {
@@ -334,7 +357,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
                                 controlsOrigin: controlsOrigin, presentation: $display, pose: $pose,
-                                fromWindow: fromWindow) {
+                                detailsChoice: $detailsExpanded, fromWindow: fromWindow) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }

@@ -966,6 +966,9 @@ final class UnifiedRoomTests: XCTestCase {
         host.listenerChanged(.failed)
         XCTAssertEqual(host.yashiRecovery, .discovery)
         XCTAssertFalse(host.yashiRecovery.needsPanel, "Discovery loss must not replace the spatial board")
+        let view = try XCTUnwrap(host.snapshot?.game?.position)
+        let inputs = FreeBoardInputs(position: view, recovery: host.yashiRecovery)
+        XCTAssertTrue(inputs.needsDetails, "The playing host must be able to retry from a collapsed board")
         try host.submitBoardMove(.gomoku(.place(.init(row: 7, column: 7))))
         try await until { guest.snapshot?.canAct == true }
         try guest.submitBoardMove(.gomoku(.place(.init(row: 7, column: 8))))

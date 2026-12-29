@@ -129,8 +129,8 @@ struct BoardSpectator: View {
 
     private var freeBoard: FreeBoardInputs {
         FreeBoardInputs(position: position, cursor: cursor, difficulty: hostedLevel,
-                        needsDetails: session.yashiRecovery != .none || inactive ||
-                            session.snapshot?.phase == .paused || finished,
+                        requiresPanel: inactive || session.snapshot?.phase == .paused || finished,
+                        recovery: session.yashiRecovery,
                         reviewing: review != nil)
     }
     #endif

@@ -446,6 +446,11 @@ import XCTest
         XCTAssertTrue(app.staticTexts["go-score"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["go-turn"].label, "白棋确认计分")
         XCTAssertFalse(app.buttons["go-accept"].isEnabled)
+        switchDisplay("free", in: app)
+        let strip = app.staticTexts["strip-go-turn"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 15))
+        XCTAssertEqual(strip.label, "白棋确认计分")
+        XCTAssertFalse(app.buttons["go-accept"].isEnabled)
     }
 
     func testLargePracticeHintFollowsCurrentVariant() {
@@ -828,12 +833,33 @@ import XCTest
         XCTAssertTrue(app.buttons["strip-window"].isEnabled)
         tap("free-info", in: app)
         XCTAssertTrue(app.buttons["yashi-more"].waitForExistence(timeout: 5))
+        info.tap()
+        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
         tap("strip-window", in: app)
         XCTAssertTrue(app.buttons["switch-to-free"].wait(for: \.isEnabled, toEqual: true, timeout: 12))
         XCTAssertEqual(level.value as? String, "进阶")
-        switchDisplay("free", in: app)
+        // The full window switch is deliberately hidden after returning
+        // with details collapsed. Wait for the strip instead.
+        tap("switch-to-free", in: app)
         XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        info.tap()
+        XCTAssertTrue(level.waitForExistence(timeout: 5))
         XCTAssertEqual(level.value as? String, "进阶")
+    }
+
+    func testStarSelectionLeavesInfoCollapsed() {
+        let app = launch("starTilt", window: false)
+        let info = app.buttons["strip-info"]
+        XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 20))
+        info.tap()
+        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
+        tap("star-point--4-6", in: app)
+        XCTAssertTrue(app.buttons["star-point--4-4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(info.isEnabled)
+        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        tap("star-point--4-4", in: app)
+        XCTAssertFalse(app.buttons["yashi-more"].exists)
     }
 
     func testSpectatorCanUseStripWithFreeBoardAsDefault() {

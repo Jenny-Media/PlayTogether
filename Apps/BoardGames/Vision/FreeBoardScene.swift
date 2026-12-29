@@ -86,9 +86,11 @@ struct FreeBoardPose {
     // Motion belongs to this intermediate node, never the saved gameplay pose.
     let carrier = Entity()
     private(set) var eye: SIMD3<Float>?
+    private var tracking: (session: ARKitSession, provider: WorldTrackingProvider)?
     private weak var strip: ViewAttachmentEntity?
     private var stripPose: simd_float4x4?
     private var stripSize = SIMD3<Float>.zero
+    private var stripAbove = false
     private var transfer: AnimationPlaybackController?
     static let transferDuration = 0.49
     let placement: BoardPlacement
@@ -208,6 +210,7 @@ struct FreeBoardPose {
         let p = head.columns.3
         self.eye = [p.x, p.y, p.z]
         stripPose = nil
+        stripAbove = false
         let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
         root.transform = restored ?? start
         #if DEBUG && targetEnvironment(simulator)
@@ -257,20 +260,36 @@ struct FreeBoardPose {
         }
     }
 
-    static func trackedHead() async -> simd_float4x4? {
+    private func currentHead() -> simd_float4x4? {
+        guard let provider = tracking?.provider, provider.state == .running,
+              let anchor = provider.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
+              anchor.isTracked, Self.usable(anchor.originFromAnchorTransform) else { return nil }
+        return anchor.originFromAnchorTransform
+    }
+
+    private var currentEye: SIMD3<Float>? {
+        guard let p = currentHead()?.columns.3 else { return nil }
+        return [p.x, p.y, p.z]
+    }
+
+    func stopTracking() {
+        tracking?.session.stop()
+        tracking = nil
+    }
+
+    // Keep one provider for the lifetime of this board. Only the controls
+    // follow the viewer. The board and the saved seat reference stay fixed.
+    func trackedHead() async -> simd_float4x4? {
         guard WorldTrackingProvider.isSupported else { return nil }
-        let session = ARKitSession()
-        let tracking = WorldTrackingProvider()
-        defer { session.stop() }
+        if let head = currentHead() { return head }
+        stopTracking()
+        let session = ARKitSession(), provider = WorldTrackingProvider()
+        tracking = (session, provider)
         do {
-            try await session.run([tracking])
+            try await session.run([provider])
             for _ in 0..<35 {
                 try Task.checkCancellation()
-                if tracking.state == .running,
-                   let anchor = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
-                   anchor.isTracked, usable(anchor.originFromAnchorTransform) {
-                    return anchor.originFromAnchorTransform
-                }
+                if let head = currentHead() { return head }
                 try await Task.sleep(for: .milliseconds(30))
             }
         } catch {
@@ -281,7 +300,7 @@ struct FreeBoardPose {
 
     // Use the window centre as the visual origin of an explicit mode switch.
     // A stale window or a board behind the wearer must never fly through them.
-    func windowTransform(_ window: SIMD3<Float>?) -> Transform? {
+    func windowTransform(_ window: SIMD3<Float>?, eye: SIMD3<Float>?) -> Transform? {
         guard let eye, let window, let origin, root.isEnabled, !placement.holding else { return nil }
         let delta = window - eye
         let direction = origin.rotation.act([0, 1, 0])
@@ -292,11 +311,19 @@ struct FreeBoardPose {
         let upright = BoardAlignment.vertical.orientation(from: origin.rotation)
         let start = Transform(scale: .init(repeating: min(1, distance * 0.66)),
                               rotation: upright, translation: eye + delta * 0.94)
+        // Bound the whole rotating board along its path, including pieces.
+        // If the viewer moved into the path, switch immediately without motion.
+        let path = start.translation - root.position
+        let t = simd_clamp(dot(eye - root.position, path) / max(0.000001, length_squared(path)), 0, 1)
+        let radius = length(SIMD3(geometry.width / 2 + geometry.rim, geometry.fullHeight / 2,
+                                 max(geometry.back + 0.005, geometry.width * 0.15)))
+        let scale = max(root.scale.max(), start.scale.x)
+        guard length(root.position + t * path - eye) > radius * scale + 0.10 else { return nil }
         return Transform(matrix: root.transform.matrix.inverse * start.matrix)
     }
 
     func beginTransfer(toWindow: Bool, window: SIMD3<Float>?) -> Bool {
-        guard root.scene != nil, let upright = windowTransform(window) else { return false }
+        guard root.scene != nil, let upright = windowTransform(window, eye: currentEye) else { return false }
         placement.cancel()
         transfer?.stop()
         carrier.transform = toWindow ? Transform() : upright
@@ -311,9 +338,15 @@ struct FreeBoardPose {
         carrier.transform = Transform()
     }
 
-    // Project all eight corners onto the plane facing the wearer. The strip
-    // goes below the lowest visible corner even with a diagonal or rolled board.
-    // It has its own scale and never participates in a rim manipulation.
+    // A small dead band keeps normal tracking noise from moving the controls.
+    func updateViewpoint(_ position: SIMD3<Float>) {
+        if let eye, length_squared(position - eye) < 0.012 * 0.012 { return }
+        eye = position
+        stripPose = nil
+    }
+
+    // Angular bounds still work when an enlarged board reaches past the
+    // viewer. Switch edges before the controls would tuck under the wood.
     func stripTransform(board: Transform, size: SIMD3<Float>) -> Transform? {
         guard let eye, size.x > 0, size.y > 0 else { return nil }
         let delta = board.translation - eye
@@ -323,21 +356,28 @@ struct FreeBoardPose {
         let tangent = cross(SIMD3<Float>(0, 1, 0), normal)
         let right = length_squared(tangent) > 0.001 ? normalize(tangent) : SIMD3<Float>(1, 0, 0)
         let up = normalize(cross(normal, right))
-        var lowest: Float = 0
+        var below: Float = 0, above: Float = 0
         for x: Float in [-1, 1] {
             for y: Float in [-1, 1] {
-                for z: Float in [-geometry.back - 0.005, geometry.width * (geometry.title == .chess ? 0.15 : 0.05)] {
+                for z: Float in [-geometry.back - 0.005, geometry.width * (geometry.title == .chess ? 0.15 : 0.10)] {
                     let corner = SIMD3(x * (geometry.width / 2 + geometry.rim), y * geometry.fullHeight / 2, z)
                     let offset = board.rotation.act(board.scale * corner)
-                    let depth = max(0.1, distance - dot(offset, normal))
-                    lowest = max(lowest, -dot(offset, up) / depth)
+                    let angle = atan2(dot(offset, up), distance - dot(offset, normal))
+                    below = max(below, -angle)
+                    above = max(above, angle)
                 }
             }
         }
         let reach = min(1.3, max(0.55, distance))
         let scale = min(0.49 / size.x, 0.086 / size.y) * reach
-        let gap = 0.026 + size.y * scale / (2 * reach)
-        let ray = normalize(-normal - up * (min(1.4, lowest) + gap))
+        let gap = 0.026 + atan(size.y * scale / (2 * reach))
+        let down = asin(simd_clamp(normal.y, -1, 1))
+        // Use different thresholds in each direction to avoid flickering
+        // between the two edges when the wearer shifts slightly.
+        let limit: Float = (stripAbove ? 64 : 72) * .pi / 180
+        stripAbove = down + below + gap > limit && above - down < below + down
+        let angle = stripAbove ? above + gap : -below - gap
+        let ray = -normal * cos(angle) + up * sin(angle)
         let facing = simd_quatf(simd_float3x3(columns: (right, cross(-ray, right), -ray)))
         return Transform(scale: SIMD3(repeating: scale), rotation: facing, translation: eye + ray * reach)
     }
@@ -361,6 +401,7 @@ struct FreeBoardPose {
             if strip.isEnabled { strip.isEnabled = false }
             return
         }
+        if let currentEye { updateViewpoint(currentEye) }
         if stripPose != pose || stripSize != size {
             guard let transform = stripTransform(board: Transform(matrix: pose), size: size) else {
                 if strip.isEnabled { strip.isEnabled = false }
@@ -512,7 +553,7 @@ private struct FreeBoardView: View {
             }
             #endif
             await rig.placeWhenReady(controls: { space.controlsPosition }, returning: space.returningPose) {
-                await FreeBoardRig.trackedHead()
+                await rig.trackedHead()
             }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
@@ -541,6 +582,7 @@ private struct FreeBoardView: View {
         }
         .onDisappear {
             moving = false
+            rig.stopTracking()
             rig.subscriptions.removeAll()
             rig.finishTransfer()
             rig.placement.cancel()

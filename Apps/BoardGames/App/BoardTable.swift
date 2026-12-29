@@ -1075,8 +1075,8 @@ private extension BoardTable {
                         route: route, pick: pick, deployment: deployment, pending: pending?.id,
                         revision: online ? playRevision : nil,
                         difficulty: controlsComputer ? difficulty : nil,
-                        needsDetails: spatialNeedsPanel || deploying || scoringGo || pending != nil ||
-                            focus != .board || !route.path.isEmpty || pick.origin != nil,
+                        requiresPanel: spatialNeedsPanel || deploying || scoringGo,
+                        recovery: online ? nearby.yashiRecovery : .none,
                         awaitingMove: online && nearby.pendingAction)
     }
 
@@ -1260,7 +1260,10 @@ private extension BoardTable {
                     else if online && nearby.pendingAction { Text("正在确认落子…") }
                     else if computerTurn { Text("电脑思考中…") }
                     else if deploying { Text("正在布阵") }
-                    else if scoringGo { Text("确认计分") }
+                    else if case .go(let game) = position, scoringGo {
+                        Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
+                            .accessibilityIdentifier("strip-go-turn")
+                    }
                     else { Text(canPlay ? "轮到你了" : "等待对方落子") }
                 }
                 .frame(minWidth: 128).padding(.horizontal, 8)
