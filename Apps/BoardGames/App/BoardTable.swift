@@ -1081,7 +1081,7 @@ private extension BoardTable {
             Text(game.board.turn == .black ? "黑棋确认计分" : "白棋确认计分")
                 .accessibilityIdentifier("go-turn")
         } else if online && !canPlay { Text("等待对方落子") }
-        else if case .go(let game) = position, game.board.passed {
+        else if case .go(let game) = position, game.board.passed, proposal == nil {
             Text(goHint(game.board)).font(.headline).lineLimit(2)
         } else if title == .go || title == .gomoku {
             Text(activeSeat == position.firstSeat ? "黑棋落子" : "白棋落子")
@@ -1262,6 +1262,8 @@ private extension BoardTable {
                 // Reserve a stable pair of labeled controls without squeezing
                 // undo, pass or draw out of the smallest window.
                 confirmation().labelStyle(.titleOnly).frame(width: 234).tint(Color.jade)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .allowsTightening(true)
             } else {
                 confirmation().frame(width: 310).tint(Color.jade)
             }

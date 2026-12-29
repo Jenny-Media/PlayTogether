@@ -371,6 +371,7 @@ import XCTest
         XCTAssertTrue(app.buttons["accept-undo"].isHittable)
         XCTAssertFalse(decline.frame.intersects(app.buttons["confirm-move"].frame))
         XCTAssertFalse(app.buttons["go-pass"].exists)
+        XCTAssertEqual(app.staticTexts["go-turn"].label, "黑棋落子")
         let point = app.buttons["go-point-6-6"]
         let frame = point.frame
         decline.tap()
