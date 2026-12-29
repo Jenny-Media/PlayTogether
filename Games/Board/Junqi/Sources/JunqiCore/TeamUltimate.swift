@@ -39,7 +39,8 @@ struct TeamUltimate {
                                           maxTransitions: Int = .max) -> Decision? {
         let cutoff = ContinuousClock.now.advanced(by: Self.refinementTime(budget))
         func stopped() -> Bool { budget.shouldStop || ContinuousClock.now >= cutoff }
-        guard !Task.isCancelled, let fallback = view.computerMove(difficulty: .expert) else { return nil }
+        // Keep the incumbent inexpensive even when practice Expert can search.
+        guard !Task.isCancelled, let fallback = view.positionalMove(difficulty: .expert) else { return nil }
         var best = fallback
         var completed = 0, work = 0
         var usedComparison = false

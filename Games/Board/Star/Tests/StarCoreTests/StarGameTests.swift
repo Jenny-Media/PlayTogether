@@ -55,6 +55,7 @@ final class StarGameTests: XCTestCase {
         XCTAssertTrue(game.isLegal(route([118, 113, 93])))
         XCTAssertFalse(game.isLegal(followUp))
         let before = game
+        XCTAssertEqual(game.computerMove(difficulty: .hard), route([119, 112]))
         let move = try XCTUnwrap(game.computerMove(difficulty: .expert))
         XCTAssertEqual(game, before)
         XCTAssertEqual(move, route([119, 112]))
@@ -64,6 +65,7 @@ final class StarGameTests: XCTestCase {
             XCTAssertTrue(game.play(reply, by: seat))
         }
         XCTAssertTrue(game.isLegal(followUp))
+        XCTAssertEqual(game.computerMove(difficulty: .hard), followUp)
         XCTAssertEqual(game.computerMove(difficulty: .expert), followUp)
     }
 

@@ -1,11 +1,13 @@
 import BoardKit
-import ChessCore
 import Foundation
-import GoCore
 import GomokuCore
 import JunqiCore
 import StarCore
+#if !PRACTICE_PEERS
+import ChessCore
+import GoCore
 import XiangqiCore
+#endif
 
 /// SplitMix64. Only opening generation and the bootstrap use randomness.
 struct Generator: RandomNumberGenerator {
@@ -38,6 +40,7 @@ struct Opening<Game> {
 }
 
 extension Generator {
+    #if !PRACTICE_PEERS
     mutating func xiangqi() throws -> Opening<XiangqiGame> {
         var game = XiangqiGame()
         for _ in 0..<4 {
@@ -78,6 +81,8 @@ extension Generator {
         return try Opening(game, layout: (0..<64).map { game.piece(at: .init(row: $0 / 8, column: $0 % 8)) })
     }
 
+    #endif
+
     mutating func gomoku() throws -> Opening<GomokuGame> {
         var game = GomokuGame()
         let center = GomokuGame.size / 2
@@ -96,6 +101,7 @@ extension Generator {
         })
     }
 
+    #if !PRACTICE_PEERS
     mutating func go(_ size: GoSize) throws -> Opening<GoGame> {
         var game = GoGame(size: size)
         let width = size.rawValue
@@ -110,6 +116,8 @@ extension Generator {
         }
         return try Opening(game, layout: game.stones)
     }
+
+    #endif
 
     mutating func star(_ count: Int) throws -> Opening<StarGame> {
         guard var game = StarGame(seatCount: count) else { throw Failure("Invalid seat count") }

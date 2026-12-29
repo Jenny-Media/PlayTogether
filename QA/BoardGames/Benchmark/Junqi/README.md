@@ -64,6 +64,30 @@ move that the public rank solver would permit as a replacement.
 
 ## Hidden positions
 
+The ordinary tactical command also tests Medium and Hard on three Hidden
+endgames. For each level, both seat orientations of `two-defenders`
+must avoid every immediately winning reply in all 49 matching layouts.
+In `last-regiment` both orientations must keep the only winning attempt
+in all 57 matching layouts, including the unseen flag swap where it fails.
+In [shared-engineer](practice.json), two public railway moves have already
+accounted for two engineers. The remaining engineer could occupy either
+attacking square. Moving the last platoon between both attackers loses
+against every legal allocation because they cannot both be engineers.
+The driver tests the position after 56, 64 and 68 plies. Each prefix
+has 56 matching layouts per seat orientation and level. This gives
+424 checks for the first two deals and 672 more for the third.
+
+The `--duel-prototype open` command also verifies the shared reply check
+against every legal move and reply on 60 Open positions. It tests Medium,
+Hard, Expert and both search fallbacks with expired budgets. Each must
+avoid immediate loss when a safe alternative exists.
+The [Open practice tests](../Tests/BoardBenchmarkTests/OpenDuelTests.swift)
+replay fixed sequences covering a protected camp, a quiet blockade and
+an equal trade, plus a game against a player repeating a rear move.
+The Junqi package tests replay a bomb trade on Open deal 671 with both
+seat assignments and three budgets. They also check a Flip rail attack
+beside a locked headquarters piece, a quiet block and a winning counterattack.
+
 The tactical run exits unsuccessfully for any miss. The 30 Hidden positions include restored endgames, direct flag attacks, exchanges opening railway lines, ranks inferred from movement, immobilization and the move limit. Each fixture contains legal deployments and coordinate pairs in play order. The test swaps every pair of unequal opposing ranks, retains only valid games with an identical masked history and checks that the decision stays identical. Variants test robustness and are correlated. They are not independent games.
 
 - **safe** checks every legal reply through the host rules. No reply may win immediately.

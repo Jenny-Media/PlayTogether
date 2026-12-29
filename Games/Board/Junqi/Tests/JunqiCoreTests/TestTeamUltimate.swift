@@ -35,7 +35,7 @@ final class TeamUltimateTests: XCTestCase {
             XCTAssertEqual(view, same)
             XCTAssertTrue(TeamReply.moves(in: game.view(for: nil), model: .opponent).isEmpty)
             XCTAssertTrue(TeamReply.moves(in: game.view(for: (seat + 1) % 4), model: .partner).isEmpty)
-            XCTAssertEqual(TeamReply.moves(in: view, model: nil).first, view.computerMove(difficulty: .expert))
+            XCTAssertEqual(TeamReply.moves(in: view, model: nil).first, view.positionalMove(difficulty: .expert))
             let position = try XCTUnwrap(TeamReply.Position(view))
             for model in [TeamReply.partner, .opponent] {
                 let result = try XCTUnwrap(TeamReply.moves(in: view, model: model).first)
@@ -61,6 +61,27 @@ final class TeamUltimateTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(differences, 0)
+    }
+
+    func testEmergencyReplyUsesStaticScoringWhenPracticeExpertWouldSearch() throws {
+        for variant in [JunqiVariant.teamHidden, .teamOpen] {
+            var game = try opening(variant)
+            var checked = false
+            while let seat = game.turn {
+                let view = game.view(for: seat)
+                if view.canUseSearchBudget(at: .expert) {
+                    let scored = try XCTUnwrap(view.positionalMove(difficulty: .expert))
+                    if scored != view.computerMove(difficulty: .expert) {
+                        XCTAssertEqual(TeamReply.moves(in: view, model: nil), [scored])
+                        checked = true
+                        break
+                    }
+                }
+                let move = try XCTUnwrap(game.computerMove())
+                guard game.play(move, by: seat) else { return XCTFail("Illegal team move") }
+            }
+            XCTAssertTrue(checked, "Missing late-game distinction for \(variant)")
+        }
     }
 
     func testRoutesRespectRailBendsAndHeadquarters() {

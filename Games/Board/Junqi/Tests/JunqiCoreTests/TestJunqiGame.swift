@@ -261,6 +261,148 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
+    func testOpenExpertKeepsAPlayableUnitAgainstABombTrade() throws {
+        // Freeze the first 97 plies of deal 671. The bomb can trade for the
+        // last platoon even though the exchange looks bad for material.
+        let armies: [[JunqiRank]] = [
+            [.engineer, .flag, .mine, .mine, .platoon, .regiment, .bomb, .mine,
+             .division, .engineer, .company, .engineer, .division, .bomb, .platoon, .brigade,
+             .battalion, .army, .brigade, .battalion, .company, .platoon, .commander, .regiment,
+             .company],
+            [.division, .battalion, .company, .flag, .mine, .platoon, .mine, .platoon,
+             .mine, .brigade, .bomb, .commander, .engineer, .company, .company, .bomb,
+             .engineer, .regiment, .regiment, .division, .brigade, .platoon, .battalion, .engineer,
+             .army]
+        ]
+        let moves = [
+            (32, 27), (29, 34), (27, 26), (25, 21), (30, 36), (34, 33), (35, 20), (24, 39),
+            (44, 38), (33, 31), (49, 39), (19, 23), (38, 34), (28, 29), (20, 30), (31, 34),
+            (39, 34), (29, 27), (34, 32), (14, 13), (43, 44), (9, 39), (26, 27), (22, 17),
+            (44, 39), (4, 9), (39, 29), (5, 11), (54, 33), (9, 24), (30, 20), (21, 20),
+            (40, 46), (16, 21), (27, 28), (21, 27), (32, 27), (24, 29), (28, 29), (13, 19),
+            (29, 25), (19, 49), (25, 15), (49, 48), (45, 30), (17, 21), (50, 35), (12, 17),
+            (47, 42), (7, 13), (33, 31), (2, 7), (37, 32), (7, 12), (55, 50), (48, 53),
+            (50, 40), (23, 27), (15, 10), (27, 26), (32, 27), (18, 23), (10, 5), (26, 25),
+            (27, 25), (11, 16), (5, 11), (23, 27), (11, 16), (27, 32), (36, 32), (12, 11),
+            (25, 5), (17, 23), (30, 10), (23, 27), (35, 15), (27, 32), (31, 36), (13, 14),
+            (40, 28), (32, 30), (51, 50), (30, 31), (50, 30), (14, 29), (28, 23), (29, 54),
+            (23, 17), (54, 48), (59, 54), (21, 15), (54, 9), (11, 10), (16, 11), (48, 47),
+            (9, 13)
+        ]
+        for start in 0...1 {
+            func point(_ i: Int) -> Int { start == 0 ? i : 59 - i }
+            var game = JunqiGame(variant: .open, startingSeat: start)
+            for army in armies { XCTAssertTrue(game.play(.deploy(army), by: try XCTUnwrap(game.turn))) }
+            for (from, to) in moves {
+                XCTAssertTrue(game.play(.move(from: point(from), to: point(to)), by: try XCTUnwrap(game.turn)))
+            }
+            let actor = 1 - start
+            let view = game.view(for: actor)
+            var trap = game
+            XCTAssertTrue(trap.play(.move(from: point(31), to: point(30)), by: actor))
+            XCTAssertTrue(trap.play(.move(from: point(46), to: point(47)), by: start))
+            XCTAssertEqual(trap.result, .win(start))
+
+            let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+            var fallback = JunqiTactics(view: view, budget: expired, depthLimit: 2)
+            var hot = JunqiTactics(view: view, budget: PracticeBudget(thermalState: .critical, lowPower: false),
+                                   depthLimit: 2)
+            for move in [view.computerMove(difficulty: .expert), hot.choose(for: actor), fallback.choose(for: actor)] {
+                var after = game
+                let choice = try XCTUnwrap(move)
+                XCTAssertTrue(after.play(choice, by: actor))
+                let opponent = after.view(for: start)
+                for p in opponent.board.points {
+                    for target in opponent.targets(from: p) {
+                        var end = after
+                        XCTAssertTrue(end.play(.move(from: p, to: target), by: start))
+                        XCTAssertNotEqual(end.result, .win(start), "\(choice) permits \(p) → \(target)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testOpenShortSearchBreaksALongQuietCircuit() throws {
+        // Deal 22378 used to repeat a 28-ply circuit until the move limit.
+        let armies: [[JunqiRank]] = [
+            [.division, .flag, .platoon, .company, .division, .mine, .mine, .company, .mine,
+             .company, .commander, .engineer, .engineer, .battalion, .battalion, .regiment,
+             .brigade, .platoon, .bomb, .bomb, .platoon, .engineer, .regiment, .brigade, .army],
+            [.platoon, .flag, .mine, .engineer, .battalion, .mine, .army, .mine, .platoon,
+             .brigade, .bomb, .regiment, .engineer, .commander, .bomb, .division, .division,
+             .platoon, .brigade, .battalion, .company, .regiment, .company, .company, .engineer]
+        ]
+        var game = JunqiGame(variant: .open)
+        for (seat, army) in armies.enumerated() {
+            XCTAssertTrue(game.play(.deploy(army), by: seat))
+        }
+        while let seat = game.turn {
+            let move = try XCTUnwrap(game.computerMove(difficulty: seat == 0 ? .expert : .hard))
+            guard game.play(move, by: seat) else { return XCTFail("Illegal move") }
+        }
+        XCTAssertNotEqual(game.result, .draw)
+    }
+
+    func testCoveredExpertBudgetIsVisibleFromEverySeatAsArmiesShrink() throws {
+        for variant in [JunqiVariant.hidden, .teamHidden, .teamOpen] {
+            var rng = Repeatable()
+            var game = JunqiGame(variant: variant)
+            let board = JunqiBoard(variant: variant)
+            for seat in 0..<variant.seatCount {
+                XCTAssertTrue(game.play(.deploy(board.deployment(for: seat, using: &rng)), by: seat))
+            }
+            XCTAssertFalse(game.view(for: 0).canUseSearchBudget(at: .expert))
+            let threshold = variant == .hidden ? 38 : 84
+            while game.view(for: 0).pieces.compactMap({ $0 }).count > threshold {
+                let seat = try XCTUnwrap(game.turn)
+                let move = try XCTUnwrap(game.computerMove())
+                guard game.play(move, by: seat) else { return XCTFail("Illegal move") }
+            }
+            for seat in 0..<variant.seatCount {
+                let view = game.view(for: seat)
+                XCTAssertTrue(view.canUseSearchBudget(at: .expert))
+                XCTAssertFalse(view.canUseSearchBudget(at: .hard))
+            }
+        }
+    }
+
+    func testHiddenExpertBreaksASixMoveCycleBeforeTheEndgame() throws {
+        // Seed 22365. Hard and Expert previously circled 40–45–46 and
+        // 5–10–11 all the way to the 240-move draw.
+        let armies: [[JunqiRank]] = [
+            [.mine, .flag, .mine, .bomb, .regiment, .platoon, .army, .engineer, .mine, .commander,
+             .regiment, .brigade, .battalion, .platoon, .company, .battalion, .engineer, .bomb,
+             .company, .division, .division, .brigade, .platoon, .engineer, .company],
+            [.battalion, .mine, .company, .flag, .mine, .mine, .company, .bomb, .platoon, .company,
+             .division, .engineer, .platoon, .commander, .regiment, .bomb, .division, .engineer,
+             .brigade, .engineer, .brigade, .regiment, .battalion, .platoon, .army]
+        ]
+        var game = JunqiGame(variant: .hidden)
+        for (seat, army) in armies.enumerated() {
+            XCTAssertTrue(game.play(.deploy(army), by: seat))
+        }
+        // Recreate the decision directly. Hard now leaves the original line on ply seven.
+        let moves = [
+            (40, 36), (12, 17), (44, 38), (17, 21), (50, 46), (24, 23), (52, 48), (14, 13),
+            (47, 42), (19, 24), (45, 40), (5, 11), (49, 44), (25, 30), (54, 49), (20, 25),
+            (59, 54), (15, 20), (40, 45), (30, 35), (45, 30), (10, 15), (46, 40), (7, 12),
+            (51, 46), (2, 7), (40, 35), (16, 17), (46, 40), (11, 16), (42, 46), (7, 11),
+            (48, 42), (18, 19), (54, 48), (13, 18), (40, 45), (8, 13), (46, 40), (11, 5),
+            (45, 46), (5, 10), (40, 45), (10, 11), (46, 40)
+        ]
+        for (from, to) in moves {
+            XCTAssertTrue(game.play(.move(from: from, to: to), by: try XCTUnwrap(game.turn)))
+        }
+        let view = game.view(for: 1)
+        XCTAssertGreaterThan(view.pieces.compactMap { $0 }.count, 38)
+        XCTAssertTrue(game.view(for: 0).canUseSearchBudget(at: .expert))
+        XCTAssertEqual(view.positionalMove(difficulty: .expert), .move(from: 11, to: 5))
+        let retry = try XCTUnwrap(game.computerMove(difficulty: .expert))
+        XCTAssertNotEqual(retry, .move(from: 11, to: 5))
+        XCTAssertTrue(game.play(retry, by: 1))
+    }
+
     func testDifficultyChangesDecisionsWithFixedDeployments() throws {
         var easyDiffers = false, hardDiffers = false, expertDiffers = false
         for variant in [JunqiVariant.open, .hidden] {
@@ -539,7 +681,7 @@ final class JunqiGameTests: XCTestCase {
             XCTAssertEqual(Set(before.flagCandidates()[1]), [119, 153])
             XCTAssertEqual(before.flagCandidates()[3], [135])
             XCTAssertEqual(view.possibleRanks()[153], [.flag])
-            for level in [BoardDifficulty.expert, .ultimate] {
+            for level in [BoardDifficulty.hard, .expert, .ultimate] {
                 XCTAssertEqual(view.computerMove(difficulty: level), .move(from: 170, to: 153))
             }
             XCTAssertTrue(game.play(.move(from: 170, to: 153), by: 0))
@@ -547,7 +689,7 @@ final class JunqiGameTests: XCTestCase {
         }
     }
 
-    func testExpertTradesToStopAnImmediateFlagCaptureInBothDuels() throws {
+    func testHardAndExpertTradeToStopAnImmediateFlagCaptureInBothDuels() throws {
         let armies: [[JunqiRank]] = [
             [.mine, .battalion, .mine, .flag, .regiment, .platoon, .company, .company, .mine,
              .bomb, .engineer, .company, .brigade, .bomb, .division, .battalion, .brigade, .engineer,
@@ -582,6 +724,7 @@ final class JunqiGameTests: XCTestCase {
             XCTAssertTrue(blunder.play(.move(from: 6, to: 1), by: 0))
             XCTAssertEqual(blunder.result, .win(0))
 
+            XCTAssertEqual(view.computerMove(difficulty: .hard), .move(from: 32, to: 6))
             let defense = try XCTUnwrap(view.computerMove(difficulty: .expert))
             XCTAssertEqual(defense, .move(from: 32, to: 6))
             XCTAssertTrue(game.play(defense, by: 1))

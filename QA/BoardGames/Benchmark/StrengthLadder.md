@@ -3,7 +3,8 @@
 See the [first five-level results](StrengthResults.md) for the baseline,
 the three-game rebalance and the follow-up on 19×19 Go. The
 [Go endgame rerun](GoEndgame.md) covers all three sizes after the
-placement filter changed.
+placement filter changed. The [remaining ten modes](PracticeLadder.md)
+cover Gomoku, all Chinese Checkers layouts and all five Junqi variants.
 
 Use the macOS [external runner](External.md) to measure each level against
 fixed opponents. The native test suite measures the steps between levels.
@@ -73,7 +74,7 @@ primary Go comparison and inspect unchanged Easy and Ultimate replays.
 
 ## Native progression
 
-Use `--check-progression` with one or more of `chess,xiangqi,go9,go13,go19`.
+Use `--check-progression` with any selection of games or `--games all`.
 It checks the higher level's score, inclusively, over at least 32 pairs.
 The outer steps (Medium over Easy, Ultimate over Expert) aim for 70–85%.
 The inner steps (Hard over Medium, Expert over Hard) aim for 65–80%.
@@ -87,3 +88,9 @@ The historical `--check-target` remains available separately.
 
 For independent confirmation [reserve different offsets](README.md#choosing-openings).
 For product decisions also play complete games from the normal initial board.
+
+In three-, four- and six-player races, inspect `wins`, `losses`, `otherWins`
+and `draws` alongside the score. A win by another seat splits the points.
+For example, when comparing Medium to Easy in a six-player race, four more
+seats play at Medium. If those four win most races, the score can stay near
+50% even when Easy never wins. The same score bands apply to the CLI check.

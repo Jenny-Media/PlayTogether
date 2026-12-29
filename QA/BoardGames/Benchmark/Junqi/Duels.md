@@ -18,8 +18,10 @@ all choices lose, use the full set so the search can still return a move.
 The search reserves up to 4,096 transitions to find a first verified
 move even if the refinement deadline has expired. This work counts in the
 reported total. It stops on task cancellation. An interruption before
-establishing a safe choice can still leave the Expert move if the bounded
-scan runs out. The simulator checks actual battle results, mobility and
+establishing a safe choice can still leave the static positional move if
+the bounded scan runs out. This fallback uses Expert's positional scores
+directly so it cannot start a separate practice search with a new budget.
+The simulator checks actual battle results, mobility and
 the move cap. A deeper selective negamax search extends captures and
 flag defenses by up to two plies. It uses at most seven regular plies,
 12,800 search nodes before power and thermal reductions, and publishes
@@ -156,7 +158,25 @@ left, Open returned a completed first iteration in both tests and Hidden
 retained the tactical move during the first batch. All four were legal.
 These are simulated thermal states on a Mac. Device timings may differ.
 
-## Open validation
+## Open fallback after the practice rebalance
+
+At `db853bf` the 60 Open positions passed at nominal, low power, serious
+and critical settings, with 45,040 host replies checked. In a separate
+instrumented build we counted visits to `JunqiTactics.search` on opening
+seeds 1–32 with an expired critical budget. The practice search had added
+6,131 nodes at `c3155db`. The static fallback added zero. Both runs
+reported 2,129 simulator transitions. Stopping refinement at zero on
+the revised build also used no practice search and returned the same
+decisions as the expired budget.
+
+We repeated the 128 paired Open deployments below with five workers.
+Against frozen Ultimate the prototype won 182, drew six and lost 68
+(72.27%). Against frozen Expert it won 240 and lost 16 (93.75%).
+All 14,514 candidate decisions completed the safety stage. The scores
+and transition total matched the earlier run. This prototype is
+separate from the active practice opponent.
+
+## Original Open validation
 
 Seeds 46,101–46,228. The 128 unique deployments did not repeat a deal
 from the 64-deal development file.

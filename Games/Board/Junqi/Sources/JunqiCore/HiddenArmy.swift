@@ -115,6 +115,17 @@ struct HiddenArmy {
         return Self.support(blocked) != nil
     }
 
+    /// Can one complete deployment avoid every winning reply at once?
+    /// Removed pieces still consume ranks, even if their identities are uncertain.
+    func canAvoid(_ threats: [(point: Int, ranks: Set<JunqiRank>)]) -> Bool {
+        var remaining = allowed
+        for (point, ranks) in threats {
+            let slot = slots[point]
+            remaining[slot] &= ~Self.mask(ranks.contains)
+        }
+        return Self.support(remaining) != nil
+    }
+
     /// For uncertain exits only, estimate odds by drawing without replacement.
     func blockadeValue(at exits: [Int], victory: Int) -> Int {
         guard canBlockade(at: exits) else { return 0 }

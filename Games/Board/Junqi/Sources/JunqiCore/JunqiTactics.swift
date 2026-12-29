@@ -22,12 +22,16 @@ struct JunqiTactics {
     private let board: JunqiBoard
     private let flip: JunqiFlip?
     private let budget: PracticeBudget
+    private let horizon: Int
     private var remaining: Int
     private var choice: JunqiMove?
+    private var checkOpenReplies: Bool { view.variant == .open && horizon <= 2 }
 
-    init(view: JunqiView, budget: PracticeBudget = PracticeBudget()) {
+    init(view: JunqiView, budget: PracticeBudget = PracticeBudget(), depthLimit: Int = 4) {
         self.view = view
         self.budget = budget
+        // Unknown flips quickly make a long principal variation unreliable.
+        horizon = view.variant == .flip ? Self.flipHorizon : depthLimit
         board = view.board
         flip = JunqiFlip(view: view, board: board, budget: budget)
         remaining = budget.limit(2000)
@@ -40,14 +44,14 @@ struct JunqiTactics {
     }
 
     mutating func choose(for seat: Int) -> JunqiMove? {
-        // Unknown flips quickly make a long principal variation unreliable.
-        let horizon = view.variant == .flip ? Self.flipHorizon : 4
         for depth in 1...horizon {
             guard let score = search(view.pieces, seat, depth, 0, 0, -200_000, 200_000) else { break }
             if abs(score) >= 90_000 { break }
         }
         if Task.isCancelled { return nil }
-        return choice ?? view.computerMove(difficulty: .expert)
+        // If time expired before generating moves, the Open practice
+        // fallback still needs Medium's immediate-loss check.
+        return choice ?? view.positionalMove(difficulty: checkOpenReplies ? .medium : .expert)
     }
 
     private mutating func search(_ pieces: [JunqiPiece?], _ seat: Int, _ depth: Int, _ ply: Int,
@@ -149,6 +153,13 @@ struct JunqiTactics {
                     gain += 55 * (coveredNeighbors(to) - coveredNeighbors(from))
                 }
                 if ply == 0 && view.reversedRecentMove(from: from, to: to) { gain -= 70 }
+                if ply == 0, !flipping, horizon <= 2, battle == nil {
+                    // Short Open searches cannot see a long circuit. Discount
+                    // quiet routes since the last exchange, without pruning
+                    // a repeated move that may be the only flag defense.
+                    let repeats = view.repeatedRoute(from: from, to: to, lookback: view.moveCount)
+                    gain -= 70 * min(4, repeats)
+                }
                 let hint = ply == 0 && choice == .move(from: from, to: to) ? 10_000 : 0
                 moves.append(Option(from: from, to: to, gain: gain,
                                     priority: gain + material / 3 + hint, battle: battle))
@@ -165,6 +176,18 @@ struct JunqiTactics {
         // With at least two pieces still covered a final move always leaves
         // another possible flip. Only a flag capture (handled above) can win.
         if ply > 0 && turnsLeft == 1 && coveredCount >= 2 { return -balance }
+        if ply == 0, checkOpenReplies, turnsLeft > 1 {
+            // Hard drops quiet replies and Expert limits the reply list.
+            // Even a low-value trade can remove the last mobile piece.
+            let safe = moves.filter {
+                !view.losesInOpen(from: $0.from, to: $0.to, battle: $0.battle, for: seat)
+            }
+            if !safe.isEmpty {
+                moves = safe
+                // A later iteration may expire. Keep the completed choice.
+                if choice == nil { choice = safe.first?.move }
+            }
+        }
         var best = quietSearch ? max(0, alpha) : alpha
         if best >= beta { return best }
         var decision: JunqiMove?

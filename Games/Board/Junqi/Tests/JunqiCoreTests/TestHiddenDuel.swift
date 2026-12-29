@@ -2,6 +2,24 @@ import XCTest
 @testable import JunqiCore
 
 final class HiddenDuelTests: XCTestCase {
+    func testOnlyOneLastEngineerCanAvoidAWinningReply() throws {
+        var domains = HiddenArmy.initial
+        let engineer = HiddenArmy.mask { $0 == .engineer }
+        domains[10] = engineer
+        domains[11] = engineer
+        let other = Set(JunqiRank.armySet.filter { $0 != .engineer })
+        let threats = [(point: 12, ranks: other), (point: 13, ranks: other)]
+        let slots = Array(domains.indices)
+        let army = HiddenArmy(slots: slots, allowed: try XCTUnwrap(HiddenArmy.support(domains)))
+        XCTAssertTrue(army.canAvoid([threats[0]]))
+        XCTAssertTrue(army.canAvoid([threats[1]]))
+        XCTAssertFalse(army.canAvoid(threats))
+
+        domains[11] = HiddenArmy.initial[11]
+        let uncertain = HiddenArmy(slots: slots, allowed: try XCTUnwrap(HiddenArmy.support(domains)))
+        XCTAssertTrue(uncertain.canAvoid(threats))
+    }
+
     func testDeploymentSupportMatchesEverySmallAssignment() {
         // Compare the cycle-based filter with brute force on every 3x3
         // assignment problem, including unsatisfiable inventories.

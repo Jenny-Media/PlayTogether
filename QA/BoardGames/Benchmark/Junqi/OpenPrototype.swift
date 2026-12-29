@@ -52,6 +52,13 @@ func openPrototype() throws {
                     responses += 1
                     if try play(child, reply).result == .win(1 - actor) { loses = true }
                 }
+                guard case let .move(from, to) = move, let rank = projection.pieces[from]?.rank else {
+                    throw Problem("Missing Open mover at \(id)")
+                }
+                let battle = projection.pieces[to]?.rank.map { JunqiBattle.resolve(rank, against: $0) }
+                guard projection.losesInOpen(from: from, to: to, battle: battle, for: actor) == loses else {
+                    throw Problem("Open safety disagrees with host at \(id), \(move)")
+                }
                 if !loses { safe.append(move) }
             }
             if !wins.isEmpty { forced += 1 }
@@ -59,6 +66,18 @@ func openPrototype() throws {
             else if safe.count < moves.count { defenses += 1 }
             let allowed = !wins.isEmpty ? wins : safe.isEmpty ? moves : safe
             let expired = PracticeBudget(thermalState: .critical, lowPower: false, start: .now - .seconds(2))
+            // Every practice level above Easy should avoid immediate loss
+            // when possible, including searches that expire before starting.
+            var hard = JunqiTactics(view: projection, budget: expired, depthLimit: 1)
+            var expert = JunqiTactics(view: projection, budget: expired, depthLimit: 2)
+            let practice = [projection.computerMove(difficulty: .medium),
+                            projection.computerMove(difficulty: .hard), hard.choose(for: actor),
+                            projection.computerMove(difficulty: .expert), expert.choose(for: actor)]
+            for choice in practice {
+                guard let choice, (safe.isEmpty ? moves : safe).contains(choice) else {
+                    throw Problem("Unprotected practice move at \(id)")
+                }
+            }
             guard let early = policy.choose(budget: expired), early == policy.choose(stopAfter: 0),
                   allowed.contains(early.move), early.transitions <= 4_096 else {
                 throw Problem("Unprotected Open move at \(id)")

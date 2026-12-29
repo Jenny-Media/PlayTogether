@@ -53,4 +53,4 @@ module BoardKit -enable-testing "$kit/BoardDifficulty.swift" "$kit/PracticeBudge
 module FrozenJunqi "$out/$core"/*.swift
 swiftc "${flags[@]}" "$out/BoardKit.o" "$out/FrozenJunqi.o" "$core"/*.swift "$lab"/*.swift \
     "$out/MatchBuild.swift" -o "$out/$binary"
-cp "$lab/positions.json" "$lab/variants.json" "$lab/team-endgames.json" "$out/"
+cp "$lab/positions.json" "$lab/practice.json" "$lab/variants.json" "$lab/team-endgames.json" "$out/"

@@ -84,6 +84,22 @@ final class JunqiFlowTests: XCTestCase {
         XCTAssertFalse(confirm.isEnabled)
     }
 
+    func testOpenExpertHeatNoticeStartsAfterDeployment() throws {
+        try requireSimulatedHeat()
+        let app = launch(simulateHeat: true)
+        app.buttons["junqi-variant"].tap()
+        app.buttons["军棋 · 明棋"].tap()
+        app.segmentedControls.buttons["专家"].tap()
+        app.startBoardGame("computer")
+        let deploy = app.buttons["jq-deploy"]
+        XCTAssertTrue(deploy.waitForExistence(timeout: 8))
+        let notice = app.descendants(matching: .any)["practice-heat-notice"].firstMatch
+        XCTAssertFalse(notice.exists)
+        deploy.tap()
+        XCTAssertTrue(notice.waitForExistence(timeout: 8))
+        capture("junqi-open-heat")
+    }
+
     func testPrivatePracticeDeploymentAndResume() {
         let app = launch()
         app.buttons["junqi-variant"].tap()
@@ -154,11 +170,12 @@ final class JunqiFlowTests: XCTestCase {
         XCTAssertTrue(from.isEnabled)
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(simulateHeat: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "--isolated-practice"]
+        if simulateHeat { app.launchArguments.append("--simulate-serious-heat") }
         app.launch()
         let junqi = app.buttons["choose-junqi"]
         XCTAssertTrue(junqi.waitForExistence(timeout: 8))

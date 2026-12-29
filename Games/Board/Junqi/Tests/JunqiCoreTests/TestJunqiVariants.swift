@@ -18,13 +18,67 @@ final class JunqiVariantTests: XCTestCase {
         return g
     }
 
+    func testFlipMediumIgnoresLockedNeighborAndBlocksTheRealFlagAttack() throws {
+        for seat in 0...1 {
+            func p(_ i: Int) -> Int { seat == 0 ? i : 59 - i }
+            let enemy = 1 - seat
+            var cards: [(Int, Int, JunqiRank)] = [
+                (p(0), seat, .platoon), (p(1), enemy, .platoon), (p(3), enemy, .flag),
+                (p(6), seat, .flag), (p(7), enemy, .regiment), (p(8), enemy, .commander),
+                (p(12), seat, .company)
+            ]
+            if seat == 1 { cards.append((20, enemy, .mine)) }
+            var game = try revealed(cards)
+            XCTAssertTrue(game.play(.move(from: p(7), to: p(13)), by: enemy))
+            let capture = JunqiMove.move(from: p(8), to: p(6))
+            var trap = game
+            XCTAssertTrue(trap.play(.move(from: p(0), to: p(1)), by: seat))
+            XCTAssertTrue(trap.play(capture, by: enemy))
+            XCTAssertEqual(trap.result, .win(enemy))
+
+            let defense = try XCTUnwrap(game.computerMove(difficulty: .medium))
+            XCTAssertEqual(defense, .move(from: p(12), to: p(7)))
+            XCTAssertTrue(game.play(defense, by: seat))
+            XCTAssertFalse(game.play(capture, by: enemy))
+        }
+    }
+
+    func testFlipMediumDoesNotTradeWithALockedPieceJustForBeingNextToTheFlag() throws {
+        // The unrevealed card at 7 blocks the commander's rail. The platoon
+        // at 1 cannot leave headquarters, so neither piece threatens 6.
+        let game = try revealed([(0, 0, .platoon), (1, 1, .platoon), (6, 0, .flag), (8, 1, .commander)])
+        let choice = try XCTUnwrap(game.computerMove(difficulty: .medium))
+        XCTAssertNotEqual(choice, .move(from: 0, to: 1))
+    }
+
+    func testFlipMediumPrefersAQuietBlockToAnUnrelatedCaptureOrReveal() throws {
+        var game = try revealed([(6, 0, .flag), (7, 1, .engineer), (8, 1, .commander),
+                                 (12, 0, .company), (3, 1, .flag), (50, 0, .brigade), (55, 1, .platoon)])
+        XCTAssertTrue(game.play(.move(from: 7, to: 13), by: 1))
+        // Taking the distant platoon leaves the railway open to the commander.
+        var trap = game
+        XCTAssertTrue(trap.play(.move(from: 50, to: 55), by: 0))
+        XCTAssertTrue(trap.play(.move(from: 8, to: 6), by: 1))
+        XCTAssertEqual(trap.result, .win(1))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), .move(from: 12, to: 7))
+    }
+
     func testProtectFlagBeforeScoringMoreExpensiveCapture() throws {
         let g = try revealed([(0, 0, .flag), (5, 1, .commander), (10, 0, .bomb), (15, 1, .army)])
         var loss = g
         XCTAssertTrue(loss.play(.move(from: 10, to: 15), by: 0))
         XCTAssertTrue(loss.play(.move(from: 5, to: 0), by: 1))
         XCTAssertEqual(loss.result, .win(1))
+        XCTAssertEqual(g.computerMove(difficulty: .hard), .move(from: 10, to: 5))
         XCTAssertEqual(g.computerMove(difficulty: .ultimate), .move(from: 10, to: 5))
+    }
+
+    func testFlipMediumAndHardWinImmediatelyEvenWithAnAttackOnTheirOwnFlag() throws {
+        var game = try revealed([(0, 0, .flag), (5, 1, .commander), (10, 0, .bomb), (15, 1, .flag)])
+        XCTAssertEqual(game.computerMove(difficulty: .medium), .move(from: 10, to: 15))
+        let move = try XCTUnwrap(game.computerMove(difficulty: .hard))
+        XCTAssertTrue(game.play(move, by: 0))
+        XCTAssertEqual(game.result, .win(0))
     }
 
     func testFlipUltimateRejectsCampAttackThatOpensRailToOwnFlag() throws {

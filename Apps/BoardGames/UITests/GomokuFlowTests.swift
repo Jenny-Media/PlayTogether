@@ -429,6 +429,26 @@ final class GomokuFlowTests: XCTestCase {
         XCTAssertFalse(source.isSelected)
     }
 
+    func testHardHeatNoticeStartsAfterTheOpening() throws {
+        try requireSimulatedHeat()
+        let app = launch(simulateHeat: true)
+        app.segmentedControls.buttons["进阶"].tap()
+        app.startBoardGame("computer")
+        let notice = app.descendants(matching: .any)["practice-heat-notice"].firstMatch
+        for _ in 0..<3 {
+            let point = playablePoints(in: app).firstMatch
+            XCTAssertTrue(point.waitForExistence(timeout: 8))
+            XCTAssertFalse(notice.exists)
+            point.tap()
+        }
+        XCTAssertTrue(notice.waitForExistence(timeout: 8))
+        capture("gomoku-hard-heat")
+        app.buttons["move-mode"].tap()
+        app.buttons["陪练难度"].tap()
+        app.buttons["标准"].tap()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 4))
+    }
+
     func testComputerRepliesAndReturnsControl() throws {
         let app = launch()
         app.startBoardGame("computer")
@@ -979,11 +999,12 @@ final class GomokuFlowTests: XCTestCase {
     }
 
     private func launch(setup: Bool = true, standardText: Bool = false, host: Bool = false,
-                        persistentControls: Bool = false) -> XCUIApplication {
+                        persistentControls: Bool = false, simulateHeat: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "--isolated-practice"]
+        if simulateHeat { app.launchArguments.append("--simulate-serious-heat") }
         if host { app.launchArguments.append("--ui-test-host") }
         if standardText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
@@ -1016,6 +1037,14 @@ final class GomokuFlowTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCTestCase {
+    func requireSimulatedHeat() throws {
+        #if !DEBUG || !targetEnvironment(simulator)
+        throw XCTSkip("Simulated heat requires a Debug simulator build.")
+        #endif
     }
 }
 

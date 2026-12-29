@@ -290,7 +290,14 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 The [strength ladder](../../QA/BoardGames/Benchmark/StrengthLadder.md) compares all five levels with local reference engines on a Mac. The app never runs those engines. Go uses the same [bundled g170 weights](../../Games/Board/Go/Weights.md) for a single policy evaluation on Medium through Expert and a tree search on Ultimate.
-During active Ultimate play, and on Hard or Expert in Chess and Xiangqi, a thermometer notice appears on the device running the computer opponent when iOS reports serious or critical heat. Search and time budgets drop to one quarter or one eighth. The selected difficulty stays the same and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
+
+When iOS reports serious or critical heat, the device running the computer opponent shows a thermometer during active play at levels that can use a reduced search budget.
+
+- Ultimate in every game.
+- Hard and Expert in Chess, Xiangqi, Open Junqi after deployment and Gomoku from the fifth stone.
+- Expert in both Junqi team modes with 84 or fewer pieces, and in Hidden with 38 or fewer pieces. Before that threshold in Hidden, the notice can appear on the computer's turn if a recent quiet route is still reachable on the public board. The check allows an engineer's range without reading hidden ranks.
+
+Search and time budgets drop to one quarter or one eighth. The selected difficulty stays the same and the notice clears after cooling. Low Power Mode alone reduces the budget by half without showing a heat warning.
 In nearby Chinese Checkers with computer seats, the host also sees the warning in the room and while watching live, even when the human players are all guests.
 See [Ultimate measurements](../../QA/BoardGames/Benchmark/Ultimate.md), the [Go update](../../QA/BoardGames/Benchmark/GoUltimate.md) and the [Junqi Flip and Gomoku update](../../QA/BoardGames/Benchmark/Defense.md) for results and limitations.
 Practice works offline. Each game remembers its own selection locally, starting at Medium.

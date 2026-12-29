@@ -20,12 +20,12 @@ All levels open in the center and take an immediate win. Easy builds its
 own lines and blocks straight fours. Medium also blocks broken fours and looks for moves
 that create or prevent two winning replies. On both levels Black spreads
 play across the board when extending or blocking a line. Medium gives
-defense extra weight for both colors. Hard looks for forcing fours
-up to four attacking moves deep, with a budget of 14 search positions.
-It compares replies to the eight leading candidates in quiet positions.
-Expert searches up to seven attacks with a 48-position budget. It checks
-the twelve leading candidates for forcing counterattacks, budgeting up to
-24 positions and four opposing attacks per candidate.
-Equal initial scores favor the center, then the first point in row order.
+defense extra weight for both colors and recognizes open-three pressure.
+Through the fifth placement, Hard and Expert compare replies to eight
+and twelve opening candidates respectively. After that they use the
+same forcing-line search as Ultimate. Hard budgets 160 nodes as Black
+and 320 as White. Expert uses 1,600 and 3,200. White has more work
+to do to defend against Black's initiative. Ultimate keeps its full
+90,000 and 240,000 node budgets. Thermal limits apply to all three searches.
 
 Run `swift test` from this directory to test the package.

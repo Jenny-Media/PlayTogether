@@ -84,6 +84,21 @@ final class OpenUltimateTests: XCTestCase {
         XCTAssertEqual(policy.choose(stopAfter: second)?.completedDepth, 2)
     }
 
+    func testFallbackUsesStaticEvaluationWhenPracticeExpertWouldSearch() throws {
+        var game = try opening()
+        for _ in 0..<40 {
+            let seat = try XCTUnwrap(game.turn)
+            let view = game.view(for: seat)
+            let scored = try XCTUnwrap(view.positionalMove(difficulty: .expert))
+            if scored != view.computerMove(difficulty: .expert) {
+                XCTAssertEqual(try XCTUnwrap(OpenUltimate(view: view)).fallback, scored)
+                return
+            }
+            XCTAssertTrue(game.play(try XCTUnwrap(view.computerMove()), by: seat))
+        }
+        XCTFail("Expected an Open position where search changes the static move")
+    }
+
     func testBudgetExpiryAndCancellation() async throws {
         let view = try opening(start: 1).view(for: 1)
         let policy = try XCTUnwrap(OpenUltimate(view: view))

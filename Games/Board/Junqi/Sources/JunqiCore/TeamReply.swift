@@ -51,7 +51,8 @@ enum TeamReply {
         if let first = attempts.first {
             return actor.variant == .teamOpen ? attempts.map(\.move) : [first.move]
         }
-        if model == nil { best = actor.computerMove(difficulty: .expert) }
+        // A sampled reply must stay inside the outer search's budget.
+        if model == nil { best = actor.positionalMove(difficulty: .expert) }
         return best.map { [$0] } ?? []
     }
 

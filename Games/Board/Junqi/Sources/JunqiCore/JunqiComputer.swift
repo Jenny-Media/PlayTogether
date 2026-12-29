@@ -1,13 +1,33 @@
 import BoardKit
 
 extension JunqiView {
+    private var reducedArmies: Bool {
+        let remaining = pieces.reduce(0) { $0 + ($1 == nil ? 0 : 1) }
+        return remaining <= (seatCount == 4 ? 84 : 38)
+    }
+
+    /// Search eligibility for the computer opponent, as seen by the human.
+    /// A possible early retry belongs to the acting player alone.
+    public func canUseSearchBudget(at level: BoardDifficulty) -> Bool {
+        guard !deploying, result == nil else { return false }
+        switch level {
+        case .easy, .medium: return false
+        case .ultimate: return true
+        case .hard: return variant == .open
+        case .expert:
+            switch variant {
+            case .open: return true
+            case .flip: return false
+            case .teamOpen, .teamHidden: return reducedArmies
+            case .hidden: return reducedArmies || (turn != viewer && hasRepeatableQuietRoute)
+            }
+        }
+    }
+
     /// Evaluate only the same projection delivered to a human player.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> JunqiMove? {
-        let advanced = difficulty == .hard || difficulty == .expert
         guard let seat = viewer, seat == turn else { return nil }
-        let expert = difficulty == .expert
-        let geometry = board
-        if deploying { return .deploy(geometry.deployment(for: seat)) }
+        if deploying { return .deploy(board.deployment(for: seat)) }
 
         if difficulty == .ultimate {
             if variant == .open || variant == .flip {
@@ -17,6 +37,36 @@ extension JunqiView {
             return coveredMove(for: seat)
         }
 
+        if variant == .open, difficulty == .hard || difficulty == .expert {
+            var search = JunqiTactics(view: self, depthLimit: difficulty == .hard ? 1 : 2)
+            return search.choose(for: seat)
+        }
+        if difficulty == .expert, variant == .hidden || seatCount == 4 {
+            // Count occupied squares only. As the board thins, use the
+            // public-information reply search on the remaining armies.
+            if reducedArmies { return coveredMove(for: seat) }
+
+            // Quiet cycles can keep both armies above the threshold until
+            // the turn limit. Ask the reply search to reconsider a repeated
+            // route, leaving it available when it is the only safe defense.
+            if variant == .hidden {
+                let move = positionalMove(difficulty: .expert)
+                if case let .move(from, to) = move, pieces[to] == nil,
+                   repeatedRoute(from: from, to: to) > 0 {
+                    return coveredMove(for: seat)
+                }
+                return move
+            }
+        }
+        return positionalMove(difficulty: difficulty)
+    }
+
+    // Also the static fallback for searches. Never re-enter the dispatcher.
+    func positionalMove(difficulty: BoardDifficulty) -> JunqiMove? {
+        guard let seat = viewer, seat == turn else { return nil }
+        let geometry = board
+        let advanced = difficulty == .hard || difficulty == .expert
+        let expert = difficulty == .expert
         var goals = geometry.points.filter { point in
             guard let owner = pieces[point]?.owner else { return false }
             return owner % 2 != seat % 2 && pieces[point]?.rank == .flag
@@ -24,7 +74,7 @@ extension JunqiView {
         var certainFlags = Set<Int>()
         let partner = (seat + 2) % 4
         var partnerFlags = [Int]()
-        if expert && variant != .flip && variant != .open {
+        if advanced && variant != .flip && variant != .open {
             let locations = flagCandidates()
             // A failed attack on one headquarters can identify the partner's
             // flag even though Team Hidden still masks its rank.
@@ -50,8 +100,10 @@ extension JunqiView {
         // Only exposed enemy pieces have a known range and strength. Never
         // reconstruct hidden ranks from the host's deployment or deck.
         var threats: [Int: [JunqiRank]] = [:]
+        let flipMedium = variant == .flip && difficulty == .medium
         var flagAttackers = Set<Int>()
-        if advanced || (difficulty == .medium && variant == .flip) {
+        var intruders = Set<Int>()
+        if difficulty != .easy {
             for start in geometry.points {
                 guard let owner = pieces[start]?.owner, seat % 2 != owner % 2,
                       let rank = pieces[start]?.rank else { continue }
@@ -60,19 +112,22 @@ extension JunqiView {
                     if pieces[target]?.rank == .flag { flagAttackers.insert(start) }
                 }
             }
-        }
-        var intruders = Set<Int>()
-        if advanced {
+
             // A covered piece next to our flag may be able to take it.
             let ownFlags = geometry.points.filter {
                 (pieces[$0]?.rank == .flag && pieces[$0]?.owner.map { $0 % 2 == seat % 2 } == true)
                     || partnerFlags.contains($0)
             }
-            for link in geometry.links {
-                if ownFlags.contains(link.from) { flagAttackers.insert(link.to) }
-                if ownFlags.contains(link.to) { flagAttackers.insert(link.from) }
+            // Flip Medium has the exact attacks above. A revealed neighbor
+            // locked in headquarters cannot attack, and a face-down piece
+            // must be revealed before it can move.
+            if !flipMedium {
+                for link in geometry.links {
+                    if ownFlags.contains(link.from) { flagAttackers.insert(link.to) }
+                    if ownFlags.contains(link.to) { flagAttackers.insert(link.from) }
+                }
             }
-            if expert && !ownFlags.isEmpty {
+            if advanced && !ownFlags.isEmpty {
                 // Project a possible direct attack by any covered unit using
                 // ordinary movement. Its actual rank remains unknown.
                 for point in geometry.points {
@@ -86,13 +141,20 @@ extension JunqiView {
                 }
             }
         }
-        // Duel headquarters have only direct roads. A sole attacker must
-        // be removed, and a trade also stops it. Use only the ranks still
-        // possible from this player's public history.
+        // Only Hidden practice uses this guard. Expert and Ultimate have
+        // their own reply searches, including their static fallbacks.
+        let safety = variant == .hidden && (difficulty == .medium || difficulty == .hard)
+            ? HiddenDuel(view: self, seat: seat) : nil
+        // Headquarters have only direct roads. A trade stops a lone attacker.
+        // In team games the partner acts before the other rival, so only
+        // the next seat can force an immediate flag defense.
+        let teamDefense = seatCount == 4 && difficulty == .hard
+            && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
+        let immediate = teamDefense ? intruders.filter { pieces[$0]?.owner == (seat + 1) % seatCount } : intruders
         var flagThreat: (point: Int, ranks: [JunqiRank])?
-        if expert, variant == .hidden || variant == .open,
-           intruders.count == 1, let point = intruders.first {
-            let ranks = pieces[point]?.rank.map { [$0] } ?? possibleRanks()[point]
+        if advanced, variant == .hidden || variant == .open || teamDefense,
+           immediate.count == 1, let point = immediate.first {
+            let ranks = pieces[point]?.rank.map { [$0] } ?? safety?.ranks(at: point) ?? possibleRanks()[point]
             if !ranks.isEmpty && ranks.allSatisfy(\.mobile) { flagThreat = (point, ranks) }
         }
         // In Team Open we can avoid blocking the visible partner's advance.
@@ -104,12 +166,20 @@ extension JunqiView {
                 partnerMoves.formUnion(moves.filter { distance($0) < distance(origin) })
             }
         }
-        let exposedFlag = expert && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
+        let exposedFlag = advanced && variant == .flip && pieces.contains(JunqiPiece(owner: seat, rank: .flag))
+        let defendFlipFlag = flipMedium && !flagAttackers.isEmpty && moveCount + 1 < seatCount * JunqiGame.movesPerSeat
+        // In a hidden duel, give Hard a few turns to reposition. Then phase
+        // out the bonus over ten quiet plies, even if it finds new routes.
+        let quiet = variant == .hidden && difficulty == .hard ? quietMoveCount : 0
+        let maneuverBonus = max(0, 60 - 6 * max(0, quiet - 3))
         var best: JunqiMove?
         var bestDefendsFlag = false
+        var bestLoses = false
         var score = Int.min
         if let point = revealPoint(for: seat, difficulty: difficulty, distance: distance) {
             best = .flip(point)
+            // Revealing a card cannot block an already legal attack.
+            bestLoses = defendFlipFlag
             score = expert ? 5 : (difficulty == .medium ? 50 : 56)
         }
         for start in geometry.points where pieces[start]?.owner == seat {
@@ -161,22 +231,60 @@ extension JunqiView {
                 let threatened = threats[start]?.contains {
                     JunqiBattle.resolve($0, against: rank) == .attackerWins
                 } == true
-                if difficulty == .medium && variant == .flip && threatened { value += 70 }
-                if difficulty == .medium && variant == .hidden {
-                    // Build a safe approach to a possible flag without seeing the ranks.
-                    if after == 1 { value += 25 }
-                    if geometry.camps.contains(target) { value += 8 }
+                if flagAttackers.contains(target), opponent != nil, value > 0 { value += 300 }
+                if difficulty == .medium {
+                    switch variant {
+                    case .flip:
+                        if battle == .flagCaptured { return .move(from: start, to: target) }
+                        if threatened { value += 70 }
+                    case .open:
+                        if battle == .attackerWins {
+                            if canRecapture(from: start, to: target, rank: rank, seat: seat) {
+                                value -= 15 * rank.strength
+                            }
+                        } else if opponent == nil {
+                            // Entry protects a camp and can open a railway behind us.
+                            if canRecapture(from: start, to: target, rank: rank, seat: seat) {
+                                value -= 45 + 10 * rank.strength
+                            }
+                            let repeats = repeatedRoute(from: start, to: target, lookback: moveCount)
+                            value -= 20 * min(4, repeats)
+                        }
+                    case .hidden, .teamHidden, .teamOpen:
+                        if opponent != nil && geometry.home(for: seat).prefix(10).contains(target) {
+                            value += 90
+                        }
+                        if after == 1 { value += variant == .hidden ? 105 : 80 }
+                        if progress > 0 { value += 3 * rank.strength }
+                        if variant == .hidden && geometry.camps.contains(target) { value += 8 }
+                        if seatCount == 4 && rank == .engineer { value += 20 * progress }
+                    }
                 }
-                if advanced {
-                    if difficulty == .hard && seatCount == 4 {
+                if difficulty == .hard {
+                    if battle == .flagCaptured { return .move(from: start, to: target) }
+                    if intruders.contains(target), battle != .defenderWins { value += 400 }
+                    // Reposition instead of walking into an unknown exchange.
+                    if opponent == nil, variant == .hidden {
+                        let repeats = repeatedRoute(from: start, to: target, lookback: quiet)
+                        value += maneuverBonus - 60 * min(4, repeats)
+                    } else if opponent == nil && seatCount == 4 {
+                        value += 65
+                    }
+                    if variant == .flip, battle != .defenderWins, battle != .bothRemoved {
+                        value += followUp(from: start, to: target, rank: rank, seat: seat) / 2
+                    }
+                    if seatCount == 4 {
                         // Advance engineers toward enemy headquarters, but
                         // prioritize clearing threats in our own rear ranks.
+                        if after <= 2 { value += 100 }
+                        if progress > 0 { value += 4 * rank.strength }
                         if rank == .engineer { value += 35 * progress }
                         if opponent != nil && geometry.home(for: seat).prefix(10).contains(target) {
                             value += 100
                         }
                     }
-                    if flagAttackers.contains(target), opponent != nil, value > 0 { value += 300 }
+                }
+                if advanced {
                     if variant == .hidden, let owner = opponent?.owner {
                         // Only the rear two rows can contain mines. Keep engineers
                         // and bombs for those rows and remove threats in our own rear.
@@ -257,9 +365,22 @@ extension JunqiView {
                         JunqiBattle.resolve(rank, against: $0) != .defenderWins
                     }
                 } ?? false
-                if defendsFlag != bestDefendsFlag ? defendsFlag : value > score {
+                // Keep the ordinary ranking as the tie-breaker, including
+                // when every legal move loses. Never prune the last move.
+                let preferred = defendsFlag != bestDefendsFlag ? defendsFlag : value > score
+                if !preferred && !bestLoses { continue }
+                let loses: Bool
+                if defendFlipFlag {
+                    loses = exposesFlag(from: start, to: target, battle: battle, seat: seat)
+                } else if variant == .open && difficulty == .medium {
+                    loses = losesInOpen(from: start, to: target, battle: battle, for: seat)
+                } else {
+                    loses = safety?.losesOnReply(from: start, to: target, rank: rank) ?? false
+                }
+                if best == nil || (loses != bestLoses ? !loses : preferred) {
                     best = .move(from: start, to: target)
                     bestDefendsFlag = defendsFlag
+                    bestLoses = loses
                     score = value
                 }
             }
@@ -330,7 +451,7 @@ extension JunqiView {
             }
         }
         func risk(_ point: Int) -> Int {
-            let flagDanger = difficulty == .expert && geometry.links.contains { link in
+            let flagDanger = geometry.links.contains { link in
                 guard link.from == point || link.to == point else { return false }
                 let neighbor = link.from == point ? link.to : link.from
                 return pieces[neighbor]?.rank == .flag && pieces[neighbor]?.owner == seat
