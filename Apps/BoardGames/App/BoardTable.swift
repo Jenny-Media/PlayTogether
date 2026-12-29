@@ -10,6 +10,25 @@ import PlayTogetherKit
 import PlayTogetherUI
 import SwiftUI
 
+/// The selected level is local to the device running the computer players.
+/// A nearby guest's own practice preference is unrelated to the room.
+struct ComputerLevel: View {
+    let level: BoardDifficulty
+    var expanded = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if expanded { Text("陪练难度") }
+            else { Image(systemName: "cpu") }
+            Text(level.homeName).fontWeight(.semibold)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("陪练难度")
+        .accessibilityValue(Text(level.homeName))
+        .accessibilityIdentifier("match-computer-level")
+    }
+}
+
 /// Only a single new move between two live positions makes a sound. Returning
 /// from review, restoring a room and undoing a turn are silent.
 struct BoardMoveCue: Equatable {
@@ -219,8 +238,19 @@ struct BoardTable: View {
             .accessibilityIdentifier("match-leave")
             Spacer()
             if tabletop { TabletopPicker(placement: $placement) }
-            Text(mode.label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Group {
+                if controlsComputer {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            Text(mode.label)
+                            ComputerLevel(level: difficulty)
+                        }.fixedSize()
+                        ComputerLevel(level: difficulty)
+                    }
+                } else { Text(mode.label) }
+            }
+            .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            .lineLimit(1).minimumScaleFactor(0.7)
             Spacer()
             if !tabletop || !sideTools { moveMenu }
             Button {
@@ -882,13 +912,13 @@ struct BoardTable: View {
             .disabled(lastLocalStar == nil)
             .accessibilityIdentifier("undo-move")
         } else if case .go(let match) = position {
-            if !match.board.scoring { undoControls.disabled(!match.board.canUndo) }
+            if !match.board.scoring { undoControls().disabled(!match.board.canUndo) }
         } else if title != .junqi && (title != .star || mode == .computer) {
-            undoControls
+            undoControls()
         }
     }
 
-    @ViewBuilder private var undoControls: some View {
+    @ViewBuilder private func undoControls(strip: Bool = false) -> some View {
         if mode == .computer {
             Button {
                 do {
@@ -901,7 +931,7 @@ struct BoardTable: View {
                 } catch { moveFailed = true }
             } label: { Label("悔棋", systemImage: "arrow.uturn.backward") }
             .disabled(computerTurn || !local.canUndoPractice)
-            .accessibilityIdentifier("undo-move")
+            .accessibilityIdentifier(strip ? "strip-undo" : "undo-move")
         } else if let proposal {
             let draw = proposal.kind == .draw
             if online && viewer == proposal.requester {
@@ -923,7 +953,7 @@ struct BoardTable: View {
                 Label("请求悔棋", systemImage: "arrow.uturn.backward")
             }
                 .disabled(position.moveCount == 0 || (online && viewer == activeSeat))
-                .accessibilityIdentifier("request-undo")
+                .accessibilityIdentifier(strip ? "strip-undo" : "request-undo")
         }
     }
 
@@ -1043,7 +1073,16 @@ private extension BoardTable {
         FreeBoardInputs(position: position, flipped: flipped, orientation: starOrientation,
                         playable: canPlay, focus: focus, selection: selection, chess: chessSelection,
                         route: route, pick: pick, deployment: deployment, pending: pending?.id,
-                        revision: online ? playRevision : nil)
+                        revision: online ? playRevision : nil,
+                        difficulty: controlsComputer ? difficulty : nil,
+                        needsDetails: spatialNeedsPanel || deploying || scoringGo || pending != nil ||
+                            focus != .board || !route.path.isEmpty || pick.origin != nil,
+                        awaitingMove: online && nearby.pendingAction)
+    }
+
+    var canUndoOnBoard: Bool {
+        if case .go(let match) = position { return match.board.canUndo }
+        return true
     }
 
     func leaveSpatialBoard() {
@@ -1213,6 +1252,24 @@ private extension BoardTable {
             else if computerTurn { Text("电脑思考中…") }
             else if windowed { windowTurn }
             else { Text(canPlay ? "轮到你了" : "等待对方落子") }
+        } strip: {
+            HStack(spacing: 10) {
+                Group {
+                    if finished { Text("终局", tableName: "Yashi") }
+                    else if !connected { Text("棋局暂停", tableName: "Yashi") }
+                    else if online && nearby.pendingAction { Text("正在确认落子…") }
+                    else if computerTurn { Text("电脑思考中…") }
+                    else if deploying { Text("正在布阵") }
+                    else if scoringGo { Text("确认计分") }
+                    else { Text(canPlay ? "轮到你了" : "等待对方落子") }
+                }
+                .frame(minWidth: 128).padding(.horizontal, 8)
+                if !spatialNeedsPanel && !deploying && !scoringGo && title != .junqi &&
+                    (title != .star || mode == .computer) {
+                    undoControls(strip: true)
+                        .disabled(pending != nil || (online && nearby.pendingAction) || !canUndoOnBoard)
+                }
+            }
         }
         .onChange(of: selection.origin) { if title == .xiangqi { clearReplacedPreview() } }
         .environment(\.yashiCovered, covered || history != nil || roomDetails || prompt != nil || chooseNext ||
@@ -1220,6 +1277,7 @@ private extension BoardTable {
         .onChange(of: covered) { if covered { showingRecord = false } }
         .sheet(isPresented: $showingRecord) {
             ScrollView {
+                if controlsComputer { ComputerLevel(level: difficulty, expanded: true) }
                 status
                 BoardRecentMoves(position: position, through: position.moveCount,
                                  starOrientation: starOrientation, flipped: flipped)

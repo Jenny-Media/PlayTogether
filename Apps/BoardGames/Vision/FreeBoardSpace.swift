@@ -15,6 +15,28 @@ import XiangqiCore
     private(set) var locale = Locale.current
     private(set) var covered = false
     var locked = false
+    var detailsVisible = true
+    var windowRequest: UUID?
+    private(set) var enteringFromWindow = false
+    private(set) var returning = false
+
+    func prepareReturn(_ id: UUID, animated: Bool) async -> Bool {
+        guard owner == id, !busy, !returning else { return false }
+        returning = true
+        if animated, positioned, !covered, let rig,
+           rig.beginTransfer(toWindow: true, window: controlsPosition) {
+            try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration))
+        }
+        guard owner == id, returning else { return false }
+        if Task.isCancelled {
+            rig?.finishTransfer()
+            returning = false
+            windowRequest = nil
+            return false
+        }
+        return true
+    }
+
     struct AlignmentRequest: Equatable {
         let id = UUID()
         let direction: BoardAlignment
@@ -25,7 +47,7 @@ import XiangqiCore
     }
     private(set) var positioned = false
     private(set) var reset = 0
-    var canAlign: Bool { opened && positioned && !locked }
+    var canAlign: Bool { opened && positioned && !locked && !returning }
 
     func resetPosition() {
         pose?.wrappedValue = nil
@@ -57,10 +79,12 @@ import XiangqiCore
 
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
                  controlsOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
-                 pose: Binding<FreeBoardPose?>? = nil,
+                 pose: Binding<FreeBoardPose?>? = nil, fromWindow: Bool = false,
                  open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
+        detailsVisible = true
+        enteringFromWindow = fromWindow
         self.controlsOrigin = controlsOrigin
         self.presentation = presentation
         self.pose = pose
@@ -88,6 +112,7 @@ import XiangqiCore
         self.board = board
         self.locale = locale
         self.covered = covered
+        if board.inputs.needsDetails { detailsVisible = true }
     }
 
     func leave(_ id: UUID, interrupted: Bool = false, dismiss: @escaping @MainActor () async -> Void) {
@@ -116,6 +141,9 @@ import XiangqiCore
         }
         presentation = nil
         owner = nil
+        returning = false
+        enteringFromWindow = false
+        windowRequest = nil
         controlsOrigin = nil
         alignment = nil
         board = nil
@@ -145,6 +173,10 @@ struct FreeBoardInputs: Equatable {
     var deployment: JunqiDraft?
     var pending: UUID?
     var revision: Int?
+    var difficulty: BoardDifficulty?
+    var needsDetails = false
+    var awaitingMove = false
+    var reviewing = false
 
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
@@ -155,6 +187,7 @@ struct FreeBoardInputs: Equatable {
 struct FreeBoardFrame {
     let inputs: FreeBoardInputs
     let surface: AnyView
+    var strip = AnyView(EmptyView())
 }
 
 private struct BoardInputs: Equatable {
@@ -216,6 +249,8 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         ProcessInfo.processInfo.arguments.contains("--deny-first-space")
     #endif
     @State private var controlsOrigin = Entity()
+    @State private var fromWindow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var inputs: BoardInputs {
         BoardInputs(content: board.inputs, covered: covered || phase != .active, locale: locale, mode: mode)
@@ -229,8 +264,12 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     }
 
     private func showWindow() {
-        display = .window
-        space.leave(id) { await dismiss() }
+        if space.owner == id {
+            space.windowRequest = id
+        } else {
+            // A denied or interrupted space has no live board to animate.
+            display = .window
+        }
     }
 
     private func showFreeBoard() {
@@ -238,6 +277,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         // A late disappearance of the previous space must not close a new one.
         controlsOrigin = Entity()
         id = UUID()
+        fromWindow = display == .window && !reduceMotion
         display = .free
     }
 
@@ -247,6 +287,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                 windowBoard(showFreeBoard)
             } else if display == .free && (space.owner == id || space.owner == nil) {
                 controls(showWindow)
+                    .disabled(space.returning)
                     .background {
                         // An empty reference entity provides the live window
                         // centre in metres, without a new input surface.
@@ -256,7 +297,7 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                     }
                     .overlay {
                         if space.owner == id, space.opened, space.positioned,
-                           !space.locked, !inputs.covered, !board.inputs.hasSelection {
+                           !space.locked, !inputs.covered, !board.inputs.hasSelection, space.detailsVisible, !space.returning {
                             FreeBoardMovementHint()
                         }
                     }
@@ -279,13 +320,21 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
                 resume(showFreeBoard, showWindow)
             }
         }
+        .task(id: space.windowRequest) {
+            guard space.windowRequest == id, display == .free,
+                  await space.prepareReturn(id, animated: !reduceMotion),
+                  !Task.isCancelled else { return }
+            display = .window
+            space.leave(id) { await dismiss() }
+        }
         .task(id: shouldPresent) {
             guard shouldPresent, !Task.isCancelled else { return }
             #if DEBUG && targetEnvironment(simulator)
             if simulateDenial { simulateDenial = false; display = .suspended; return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
-                                controlsOrigin: controlsOrigin, presentation: $display, pose: $pose) {
+                                controlsOrigin: controlsOrigin, presentation: $display, pose: $pose,
+                                fromWindow: fromWindow) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }
@@ -294,6 +343,25 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             space.update(id, board: board, locale: locale, covered: inputs.covered)
         }
         .onDisappear { space.leave(id) { await dismiss() } }
+    }
+}
+
+struct FreeBoardPlacementButtons: View {
+    var shortcuts = false
+    @Environment(FreeBoardSpace.self) private var space
+
+    var body: some View {
+        Button { space.resetPosition() } label: {
+            Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
+        }
+        .accessibilityIdentifier(shortcuts ? "info-reset" : "free-reset")
+        Button { space.locked.toggle() } label: {
+            Label {
+                if space.locked { Text("解锁棋盘", tableName: "Yashi") }
+                else { Text("锁定棋盘", tableName: "Yashi") }
+            } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
+        }
+        .accessibilityIdentifier(shortcuts ? "info-lock" : "free-lock")
     }
 }
 
@@ -314,17 +382,7 @@ struct FreeBoardCommands: View {
             }
             .accessibilityIdentifier("free-vertical")
             .disabled(!space.canAlign)
-            Button { space.resetPosition() } label: {
-                Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
-            }
-            .accessibilityIdentifier("free-reset")
-            Button { space.locked.toggle() } label: {
-                Label {
-                    if space.locked { Text("解锁棋盘", tableName: "Yashi") }
-                    else { Text("锁定棋盘", tableName: "Yashi") }
-                } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
-            }
-            .accessibilityIdentifier("free-lock")
+            FreeBoardPlacementButtons()
             Toggle(isOn: $automaticAlignment) {
                 Label { Text("智能对齐", tableName: "Yashi") } icon: { Image(systemName: "level") }
             }

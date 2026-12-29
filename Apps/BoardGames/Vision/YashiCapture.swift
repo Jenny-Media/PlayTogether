@@ -15,9 +15,11 @@ struct YashiCapture: View {
     @State private var guest = GroupSession.forGroups()
     @State private var history: BoardHistory?
     @State private var show = false
+    @State private var entered = false
     @State private var closed = false
 
-    private var watching: Bool { frame == "watch" || frame == "watchXiangqi" }
+    private var watchingXiangqi: Bool { frame == "watchXiangqi" || frame == "watchXiangqiTilt" }
+    private var watching: Bool { frame == "watch" || watchingXiangqi }
     private var deploymentRoom: Bool { frame == "junqiWaiting" || frame == "junqiDeploy" }
     private var armyTeams: Bool { frame == "junqiTeamsTilt" }
     private var title: BoardTitle {
@@ -88,7 +90,14 @@ struct YashiCapture: View {
                 } else { ProgressView() }
             } else if watching {
                 if show, let position = guest.snapshot?.game?.spectator {
-                    BoardSpectator(session: guest, access: access, position: position) { closed = true }
+                    // In a real room the guest enters after launch. Let UI
+                    // tests attach to the lobby before opening a second scene.
+                    if ProcessInfo.processInfo.arguments.contains("--enter-from-room") && !entered {
+                        Button("观战") { entered = true }
+                            .accessibilityIdentifier("fixture-watch")
+                    } else {
+                        BoardSpectator(session: guest, access: access, position: position) { closed = true }
+                    }
                 } else { ProgressView() }
             } else {
                 BoardTable(title: title, mode: (armyTeams || practice) ? .computer : .local,
@@ -125,7 +134,7 @@ struct YashiCapture: View {
 
     private func seatRoom(start: Bool) async throws {
         let rules = deploymentRoom ? GroupSetup(.junqi, variant: .hidden)
-            : GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
+            : GroupSetup(watchingXiangqi ? .xiangqi : .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
         guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
@@ -153,7 +162,7 @@ struct YashiCapture: View {
         try guest.join(ad, name: "小静", token: UUID())
         try await waitFor { guest.status == .joined }
         guard start else { return }
-        if frame == "watchXiangqi" {
+        if watchingXiangqi {
             for (i, row) in [6, 3].enumerated() {
                 let player = i == 0 ? host : other
                 try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }

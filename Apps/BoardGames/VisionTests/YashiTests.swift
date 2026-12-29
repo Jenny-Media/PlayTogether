@@ -27,6 +27,77 @@ final class YashiTests: XCTestCase {
         XCTAssertEqual(BoardDisplay.initial(in: defaults), .free)
     }
 
+    @MainActor
+    func testNumberedFaceExtendsOnlyTheXiangqiWood() {
+        for title in BoardTitle.allCases {
+            let board = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            if title != .xiangqi {
+                XCTAssertEqual(board.faceHeight, board.size.height)
+                continue
+            }
+            XCTAssertEqual(board.size.width, 960, accuracy: 0.01)
+            XCTAssertEqual(board.size.height, 1060, accuracy: 0.01)
+            XCTAssertEqual(board.faceHeight, 1220, accuracy: 0.01)
+            let grid = BoardGrid(rows: 10, columns: 9, style: .intersections, size: board.size)
+            // The ray to the nearest stroke in the far margin clears a
+            // back-rank disk at the default seat, including its raised lip.
+            let edge = grid.center(.init(row: 0, column: 4))
+            let aim = CGPoint(x: edge.x, y: -board.fileBand / 2 + grid.step * 0.19)
+            let hit = projected(aim, on: board, height: grid.step * YashiPiece.diskHitHeight)
+            XCTAssertLessThan(hit.y, edge.y - grid.step * 0.43)
+            XCTAssertEqual(grid.step, 100, accuracy: 0.01)
+        }
+    }
+
+    @MainActor
+    func testStripFollowsBoardBelowItsSilhouetteWithoutRolling() throws {
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let rig = FreeBoardRig(geometry: geometry)
+            rig.place(head: matrix_identity_float4x4)
+            let size = SIMD3<Float>(0.4, 0.08, 0)
+            for angle: Float in [-90, -40, 0, 32, 90] {
+                for roll: Float in [0, .pi / 4, .pi] {
+                    let rotation = pitch(angle) * simd_quatf(angle: roll, axis: [0, 0, 1])
+                    let board = Transform(rotation: rotation, translation: [0.1, -0.2, -0.85])
+                    let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+                    XCTAssertGreaterThan(strip.translation.x, 0)
+                    XCTAssertGreaterThan(strip.rotation.act([0,1,0]).y, 0)
+                    XCTAssertGreaterThan(dot(normalize(-strip.translation), strip.rotation.act([0,0,1])), 0.999)
+                    let top = strip.translation + strip.rotation.act([0,size.y * strip.scale.y / 2,0])
+                    let up = strip.rotation.act([0,1,0])
+                    for x: Float in [-1,1] {
+                        for y: Float in [-1,1] {
+                            let p = SIMD3(x * (geometry.width / 2 + geometry.rim), y * geometry.fullHeight / 2, 0)
+                            let corner = board.translation + board.rotation.act(p)
+                            XCTAssertGreaterThan(dot(normalize(corner), up), dot(normalize(top), up), title.rawValue)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testTransferUsesWindowWithoutReplacingPlacement() throws {
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        rig.place(head: matrix_identity_float4x4)
+        rig.root.position.x += 0.1
+        rig.root.scale = .init(repeating: 1.2)
+        let before = rig.root.transform
+        let relative = try XCTUnwrap(rig.windowTransform([0,0,-1.1]))
+        let upright = Transform(matrix: before.matrix * relative.matrix)
+        XCTAssertEqual(upright.translation.z, -1.034, accuracy: 0.001)
+        XCTAssertEqual(upright.rotation.act([0,1,0]).y, 1, accuracy: 0.001)
+        XCTAssertNil(rig.windowTransform([0,0,1]))
+        XCTAssertNil(rig.windowTransform(nil))
+        rig.carrier.transform = relative
+        XCTAssertNotNil(rig.savedPose)
+        rig.finishTransfer()
+        XCTAssertEqual(rig.root.transform.matrix, before.matrix)
+        XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
+    }
+
     private func pitch(_ degrees: Float) -> simd_quatf {
         simd_quatf(angle: degrees * .pi / 180, axis: [1,0,0])
     }
@@ -763,6 +834,37 @@ final class YashiTests: XCTestCase {
         XCTAssertFalse(rig.root.components.has(ManipulationComponent.self))
         rig.lock(false)
         XCTAssertTrue(rig.root.components.has(ManipulationComponent.self))
+    }
+
+    @MainActor
+    func testCollapsedInformationReappearsForARequiredDecision() async {
+        let space = FreeBoardSpace()
+        let id = UUID()
+        let position = BoardTitle.go.newRound().view(for: 0)
+        let view = FreeBoardFrame(inputs: .init(position: position), surface: AnyView(EmptyView()))
+        await space.present(id, board: view, locale: .current, covered: false) { true } dismiss: { XCTFail() }
+        space.didPosition(id, request: space.reset)
+        space.detailsVisible = false
+        space.update(id, board: view, locale: .current, covered: false)
+        XCTAssertFalse(space.detailsVisible)
+        let pending = FreeBoardFrame(inputs: .init(position: position, needsDetails: true),
+                                     surface: AnyView(EmptyView()))
+        space.update(UUID(), board: pending, locale: .current, covered: false)
+        XCTAssertFalse(space.detailsVisible)
+        space.update(id, board: pending, locale: .current, covered: false)
+        XCTAssertTrue(space.detailsVisible)
+
+        let stale = await space.prepareReturn(UUID(), animated: false)
+        XCTAssertFalse(stale)
+        XCTAssertTrue(space.canAlign)
+        let switched = await space.prepareReturn(id, animated: false)
+        XCTAssertTrue(switched)
+        XCTAssertFalse(space.canAlign)
+        let repeated = await space.prepareReturn(id, animated: false)
+        XCTAssertFalse(repeated)
+        space.didClose(id)
+        XCTAssertFalse(space.returning)
+        XCTAssertNil(space.windowRequest)
     }
 
     @MainActor

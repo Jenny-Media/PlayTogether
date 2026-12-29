@@ -111,6 +111,12 @@ struct BoardSpectator: View {
     @State private var roundUI = RoundPresentation()
     @State private var review: Int?
 
+    @AppStorage(BoardTitle.star.difficultyKey) private var starLevel = BoardDifficulty.medium
+    private var hostedLevel: BoardDifficulty? {
+        guard session.isHost, case .star(let match) = position, match.computers > 0 else { return nil }
+        return starLevel
+    }
+
     private var finished: Bool { session.snapshot?.phase == .finished }
     private var cursor: Int { min(review ?? position.moveCount, position.moveCount) }
 
@@ -122,7 +128,10 @@ struct BoardSpectator: View {
     @BoardDisplayChoice private var display
 
     private var freeBoard: FreeBoardInputs {
-        FreeBoardInputs(position: position, cursor: cursor)
+        FreeBoardInputs(position: position, cursor: cursor, difficulty: hostedLevel,
+                        needsDetails: session.yashiRecovery != .none || inactive ||
+                            session.snapshot?.phase == .paused || finished,
+                        reviewing: review != nil)
     }
     #endif
 
@@ -172,6 +181,20 @@ struct BoardSpectator: View {
             HStack {
                 watchState
                 if !windowed { Text(verbatim: "\(cursor) / \(position.moveCount)").monospacedDigit() }
+            }
+        } strip: {
+            HStack(spacing: 8) {
+                Button { stepBack() } label: { Label("上一手", systemImage: "chevron.left") }
+                    .disabled(cursor == 0).accessibilityIdentifier("strip-previous")
+                Text(verbatim: "\(cursor)/\(position.moveCount)").monospacedDigit()
+                    .frame(minWidth: 76).accessibilityIdentifier("strip-cursor")
+                Button { stepForward() } label: { Label("下一手", systemImage: "chevron.right") }
+                    .disabled(cursor >= position.moveCount).accessibilityIdentifier("strip-next")
+                Button { review = nil } label: {
+                    Label(finished ? "回到终局" : "回到实时", systemImage: finished ? "forward.end" : "dot.radiowaves.left.and.right")
+                }
+                .tint(Color.jade)
+                .disabled(review == nil).accessibilityIdentifier("strip-live")
             }
         }
         .environment(\.yashiCovered, covered || showRoster)
@@ -289,6 +312,7 @@ struct BoardSpectator: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
+                    if let hostedLevel { ComputerLevel(level: hostedLevel, expanded: true) }
                     if review == nil { HostedHeatNotice(session: session) }
                     if let snapshot = session.snapshot {
                         if session.error == .checkpointFailed {
@@ -340,15 +364,18 @@ struct BoardSpectator: View {
         }
     }
 
+    private func stepBack() { review = max(0, cursor - 1) }
+    private func stepForward() { review = cursor + 1 < position.moveCount ? cursor + 1 : nil }
+
     private var previous: some View {
-        Button { review = max(0, cursor - 1) } label: {
+        Button(action: stepBack) {
             Label("上一手", systemImage: "chevron.left").labelStyle(.iconOnly)
                 .frame(width: 36, height: 40)
         }.disabled(cursor == 0).accessibilityIdentifier("watch-previous")
     }
 
     private var next: some View {
-        Button { review = cursor + 1 < position.moveCount ? cursor + 1 : nil } label: {
+        Button(action: stepForward) {
             Label("下一手", systemImage: "chevron.right").labelStyle(.iconOnly)
                 .frame(width: 36, height: 40)
         }.disabled(cursor >= position.moveCount).accessibilityIdentifier("watch-next")

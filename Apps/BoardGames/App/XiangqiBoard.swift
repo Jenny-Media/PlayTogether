@@ -380,7 +380,7 @@ struct XiangqiToken: View {
 struct XiangqiFiles: View {
     let flipped: Bool
     let top: Bool
-    var onWalnut = false
+    var spatial = false
 
     var body: some View {
         Canvas { context, size in
@@ -389,13 +389,12 @@ struct XiangqiFiles: View {
             let side: XiangqiSide = (top == flipped) ? .red : .black
             let red = side == .red
             let ink = red ? Color(red: 0.54, green: 0.09, blue: 0.045) : Color(red: 0.29, green: 0.16, blue: 0.065)
-            let inlay = red ? Color(red: 1, green: 0.63, blue: 0.44) : Color(red: 1, green: 0.91, blue: 0.70)
-            let scale: CGFloat = onWalnut ? 0.35 : (red ? 0.245 : 0.285)
+            let scale: CGFloat = spatial ? 0.38 : (red ? 0.245 : 0.285)
             for column in 0..<9 {
                 let x = size.width / 2 + CGFloat(flipped ? 4 - column : column - 4) * step
                 let label = Text(verbatim: side.fileLabel(column: column))
                     .font(.system(size: step * scale, weight: .semibold, design: .serif))
-                    .foregroundStyle(onWalnut ? inlay : ink)
+                    .foregroundStyle(ink)
                 context.draw(label, at: CGPoint(x: x, y: size.height / 2))
             }
         }

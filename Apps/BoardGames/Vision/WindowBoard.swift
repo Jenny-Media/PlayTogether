@@ -195,6 +195,7 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
                             .layoutPriority(1)
                         HStack(spacing: 10) {
                             Text(inputs.position.title.name)
+                            if let difficulty = inputs.difficulty { ComputerLevel(level: difficulty) }
                             if !watching {
                                 if case .go(let game) = inputs.position, game.board.scoring {
                                     let score = game.board.score

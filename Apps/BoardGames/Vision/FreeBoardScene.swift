@@ -16,7 +16,11 @@ struct FreeBoardGeometry: Hashable {
     }
     var width: Float { min(0.46, 0.54 * Float(aspect)) }
     var unit: Float { width / Float(size.width) }
-    var height: Float { Float(size.height) * unit }
+    // Number the pale face beyond the raised back ranks. Keep the original
+    // playable rectangle centered so no coordinate, drag or gaze target moves.
+    var fileBand: CGFloat { title == .xiangqi ? size.width / 9.6 * 0.80 : 0 }
+    var faceHeight: CGFloat { size.height + 2 * fileBand }
+    var height: Float { Float(faceHeight) * unit }
     var rim: Float { 0.025 }
     var depth: Float { width * 0.096 }
     var back: Float { depth + 0.002 }
@@ -79,6 +83,14 @@ struct FreeBoardPose {
     var models: YashiModelLayer?
     var subscriptions = [EventSubscription]()
     let world = Entity()
+    // Motion belongs to this intermediate node, never the saved gameplay pose.
+    let carrier = Entity()
+    private(set) var eye: SIMD3<Float>?
+    private weak var strip: ViewAttachmentEntity?
+    private var stripPose: simd_float4x4?
+    private var stripSize = SIMD3<Float>.zero
+    private var transfer: AnimationPlaybackController?
+    static let transferDuration = 0.49
     let placement: BoardPlacement
     private var origin: Transform?
     private var clearedPose: simd_float4x4?
@@ -93,7 +105,8 @@ struct FreeBoardPose {
         placement = BoardPlacement(width: geometry.width + 2 * geometry.rim, height: geometry.fullHeight)
         root.isEnabled = false
         world.addChild(root)
-        root.addChild(placement.content)
+        root.addChild(carrier)
+        carrier.addChild(placement.content)
         placement.content.addChild(grips)
         placement.content.addChild(heldEdge)
         placement.content.addChild(underside)
@@ -193,6 +206,8 @@ struct FreeBoardPose {
         origin = start
         clearedPose = nil
         let p = head.columns.3
+        self.eye = [p.x, p.y, p.z]
+        stripPose = nil
         let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
         root.transform = restored ?? start
         #if DEBUG && targetEnvironment(simulator)
@@ -203,7 +218,8 @@ struct FreeBoardPose {
             let center = head.columns.3
             let eye = SIMD3(center.x, center.y, center.z)
             let axis = root.orientation.act([1,0,0])
-            let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.18 : .pi / 6, axis: axis)
+            // Look farther down at the lower chess board to include its controls.
+            let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.225 : .pi / 6, axis: axis)
             root.position = eye + tilt.act(root.position - eye)
             root.orientation = tilt * root.orientation
             if scene == "xiangqiBack" {
@@ -263,6 +279,100 @@ struct FreeBoardPose {
         return nil
     }
 
+    // Use the window centre as the visual origin of an explicit mode switch.
+    // A stale window or a board behind the wearer must never fly through them.
+    func windowTransform(_ window: SIMD3<Float>?) -> Transform? {
+        guard let eye, let window, let origin, root.isEnabled, !placement.holding else { return nil }
+        let delta = window - eye
+        let direction = origin.rotation.act([0, 1, 0])
+        let distance = length(delta)
+        guard (0.45...3).contains(distance), dot(direction, delta) > 0.55 * distance,
+              dot(root.position - eye, direction) > 0.26,
+              (0.45...2.1).contains(root.scale.x) else { return nil }
+        let upright = BoardAlignment.vertical.orientation(from: origin.rotation)
+        let start = Transform(scale: .init(repeating: min(1, distance * 0.66)),
+                              rotation: upright, translation: eye + delta * 0.94)
+        return Transform(matrix: root.transform.matrix.inverse * start.matrix)
+    }
+
+    func beginTransfer(toWindow: Bool, window: SIMD3<Float>?) -> Bool {
+        guard root.scene != nil, let upright = windowTransform(window) else { return false }
+        placement.cancel()
+        transfer?.stop()
+        carrier.transform = toWindow ? Transform() : upright
+        transfer = carrier.move(to: toWindow ? upright : Transform(), relativeTo: root,
+                                duration: Self.transferDuration, timingFunction: .easeInOut)
+        return true
+    }
+
+    func finishTransfer() {
+        transfer?.stop()
+        transfer = nil
+        carrier.transform = Transform()
+    }
+
+    // Project all eight corners onto the plane facing the wearer. The strip
+    // goes below the lowest visible corner even with a diagonal or rolled board.
+    // It has its own scale and never participates in a rim manipulation.
+    func stripTransform(board: Transform, size: SIMD3<Float>) -> Transform? {
+        guard let eye, size.x > 0, size.y > 0 else { return nil }
+        let delta = board.translation - eye
+        let distance = length(delta)
+        guard distance.isFinite, distance > 0.2 else { return nil }
+        let normal = -delta / distance
+        let tangent = cross(SIMD3<Float>(0, 1, 0), normal)
+        let right = length_squared(tangent) > 0.001 ? normalize(tangent) : SIMD3<Float>(1, 0, 0)
+        let up = normalize(cross(normal, right))
+        var lowest: Float = 0
+        for x: Float in [-1, 1] {
+            for y: Float in [-1, 1] {
+                for z: Float in [-geometry.back - 0.005, geometry.width * (geometry.title == .chess ? 0.15 : 0.05)] {
+                    let corner = SIMD3(x * (geometry.width / 2 + geometry.rim), y * geometry.fullHeight / 2, z)
+                    let offset = board.rotation.act(board.scale * corner)
+                    let depth = max(0.1, distance - dot(offset, normal))
+                    lowest = max(lowest, -dot(offset, up) / depth)
+                }
+            }
+        }
+        let reach = min(1.3, max(0.55, distance))
+        let scale = min(0.49 / size.x, 0.086 / size.y) * reach
+        let gap = 0.026 + size.y * scale / (2 * reach)
+        let ray = normalize(-normal - up * (min(1.4, lowest) + gap))
+        let facing = simd_quatf(simd_float3x3(columns: (right, cross(-ray, right), -ray)))
+        return Transform(scale: SIMD3(repeating: scale), rotation: facing, translation: eye + ray * reach)
+    }
+
+    func installStrip(_ attachment: ViewAttachmentEntity) {
+        if strip !== attachment {
+            strip?.removeFromParent()
+            strip = attachment
+            stripPose = nil
+            world.addChild(attachment)
+            attachment.components.set(BillboardComponent())
+        }
+        updateStrip()
+    }
+
+    func updateStrip() {
+        guard let strip else { return }
+        let pose = placement.content.transformMatrix(relativeTo: world)
+        let size = strip.attachment.bounds.extents
+        guard root.isEnabled, transfer == nil else {
+            if strip.isEnabled { strip.isEnabled = false }
+            return
+        }
+        if stripPose != pose || stripSize != size {
+            guard let transform = stripTransform(board: Transform(matrix: pose), size: size) else {
+                if strip.isEnabled { strip.isEnabled = false }
+                return
+            }
+            strip.transform = transform
+            stripPose = pose
+            stripSize = size
+        }
+        if !strip.isEnabled { strip.isEnabled = true }
+    }
+
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
         if entity.parent !== placement.content { placement.content.addChild(entity) }
         let width = entity.attachment.bounds.extents.x
@@ -305,6 +415,8 @@ private struct FreeBoardView: View {
 
     @State private var projection = FreePieceProjection()
     @State private var moving = false
+    @State private var placed = false
+    @State private var entering = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -312,6 +424,7 @@ private struct FreeBoardView: View {
         let size = geometry.size
         let pieces = projection.pieces
         let visible = !space.covered && phase == .active && space.board != nil
+        let transferring = entering || space.returning
         RealityView { content, attachments in
             // Establish the hierarchy before the asynchronous model load. The
             // system can already be measuring the SwiftUI attachments then.
@@ -319,11 +432,15 @@ private struct FreeBoardView: View {
             content.add(YashiCraft.windowLight())
             if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: geometry.gridHeight) }
             if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.playHeight) }
+            if let strip = attachments.entity(for: "strip") { rig.installStrip(strip) }
             let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
             models.scale = .init(repeating: geometry.unit)
             rig.models = models
             rig.placement.content.addChild(models)
             rig.subscriptions = [
+                content.subscribe(to: SceneEvents.Update.self) { [weak currentRig = rig] _ in
+                    currentRig?.updateStrip()
+                },
                 content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
                     moving = true
                     rig.placement.begin(event.entity, automatic: space.automaticAlignment)
@@ -341,36 +458,30 @@ private struct FreeBoardView: View {
             ]
         } update: { _, attachments in
             rig.world.isEnabled = visible
-            rig.lock(space.locked, holding: visible && moving)
-            rig.models?.display(pieces, in: geometry.field, margin: geometry.margin)
+            rig.lock(space.locked || transferring, holding: visible && moving)
+            if let strip = attachments.entity(for: "strip") { rig.installStrip(strip) }
+            rig.models?.display(pieces, in: geometry.field, margin: geometry.margin,
+                                extraHeight: 2 * geometry.fileBand)
             if let grid = attachments.entity(for: "grid") {
                 rig.attach(grid, height: geometry.gridHeight)
             }
             if let surface = attachments.entity(for: "play") {
                 rig.attach(surface, height: geometry.playHeight)
             }
-            if geometry.title == .xiangqi {
-                // A raised back rank hides the far wood margin at shallow viewing
-                // angles. Inlay the numbers on the rails, clear of the pieces.
-                for top in [true, false] {
-                    guard let files = attachments.entity(for: top) else { continue }
-                    rig.attach(files, height: 0.001 + geometry.gridHeight)
-                    files.position.y = (top ? 1 : -1) * (geometry.height + geometry.rim) / 2
-                    files.isEnabled = !moving  // Give the gold grab indicator the rail.
-                }
-            }
         } attachments: {
-            if geometry.title == .xiangqi {
-                ForEach([true, false], id: \.self) { top in
-                    Attachment(id: top) {
-                        XiangqiFiles(flipped: frame.inputs.flipped, top: top, onWalnut: true)
-                            .frame(width: size.width, height: CGFloat(geometry.rim / geometry.unit))
-                    }
+            // The strip can be the only interactive attachment for a spectator.
+            // Mount it in its final pose, after the scene can accept input.
+            if placed && space.opened {
+                Attachment(id: "strip") {
+                    FreeBoardStrip(owner: owner, frame: frame)
+                        .environment(space)
+                        .environment(\.locale, space.locale)
+                        .allowsHitTesting(visible && !moving && !transferring)
                 }
             }
             Attachment(id: "grid") {
                 FreeBoardFace(inputs: frame.inputs, geometry: geometry)
-                    .frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: geometry.faceHeight)
                     .overlay {
                         YashiContactShadows(pieces: pieces)
                             .frame(width: geometry.field.width, height: geometry.field.height)
@@ -385,8 +496,8 @@ private struct FreeBoardView: View {
                     .environment(\.freeBoardOverlay, true)
                     .environment(\.yashiAngled, true)
                     .id(moving)
-                    .allowsHitTesting(visible && !moving)
-                    .disabled(!visible || moving)
+                    .allowsHitTesting(visible && !moving && !transferring)
+                    .disabled(!visible || moving || transferring)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("free-" + geometry.title.rawValue)
                     .environment(\.freeProjection, projection)
@@ -405,6 +516,15 @@ private struct FreeBoardView: View {
             }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
+                if !placed, space.enteringFromWindow, !reduceMotion,
+                   rig.beginTransfer(toWindow: false, window: space.controlsPosition) {
+                    entering = true
+                    try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration))
+                    rig.finishTransfer()
+                    entering = false
+                    guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                }
+                placed = true
                 space.didPosition(owner, request: request, rig: rig)
             } else {
                 // Without a reliable origin, offer a retry in the match window.
@@ -422,6 +542,7 @@ private struct FreeBoardView: View {
         .onDisappear {
             moving = false
             rig.subscriptions.removeAll()
+            rig.finishTransfer()
             rig.placement.cancel()
         }
     }
@@ -436,7 +557,17 @@ private struct FreeBoardFace: View {
     var body: some View {
         let size = geometry.size
         switch inputs.position {
-        case .xiangqi: XiangqiSurface(step: size.width / 9.6)
+        case .xiangqi:
+            XiangqiSurface(step: size.width / 9.6)
+                .overlay {
+                    VStack(spacing: 0) {
+                        XiangqiFiles(flipped: inputs.flipped, top: true, spatial: true)
+                            .frame(height: geometry.fileBand)
+                        Spacer(minLength: 0)
+                        XiangqiFiles(flipped: inputs.flipped, top: false, spatial: true)
+                            .frame(height: geometry.fileBand)
+                    }
+                }
         case .go(let match): intersections(match.board.size.rawValue, goban: true)
         case .gomoku: intersections(GomokuGame.size, goban: false)
         case .chess:

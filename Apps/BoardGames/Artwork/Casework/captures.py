@@ -65,8 +65,8 @@ def prepare(args):
     export(args.vision / "vision-junqiTeams.png", args.output / "spatial-teams.jpg",
            (3840, 2160), .5, .55, .60)
     for game in CASES:
-        # The lower starting chess board needs more room for its near rim.
-        board_y = .64 if game == "chess" else .55
+        # Leave room for the controls below the longer boards.
+        board_y = {"xiangqi": .63, "chess": .61, "star": .59, "junqi": .59}.get(game, .55)
         for prefix, x, y, span in [("home", .50, .48, .201), ("vision", .50, board_y, .62)]:
             source = args.vision / f"{prefix}-{game}.png"
             export(source, args.output / f"{prefix}-{game}.jpg", (3840, 2160), x, y, span)

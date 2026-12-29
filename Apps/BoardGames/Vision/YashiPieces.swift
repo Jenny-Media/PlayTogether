@@ -405,6 +405,7 @@ struct YashiRelief: View {
     private var dense: [Bool: Entity] = [:]
     private var lastSize: CGSize = .zero
     private var lastMargin: CGFloat = 0
+    private var lastExtraHeight: CGFloat = 0
     private var lastPieces: [YashiPiece]?
 
     // Exact grid coordinates give stable identity even when several stones
@@ -414,8 +415,11 @@ struct YashiRelief: View {
         init(_ p: CGPoint) { x = p.x; y = p.y }
     }
 
-    func display(_ pieces: [YashiPiece], in size: CGSize, margin: CGFloat, outline: YashiOutline? = nil) {
-        guard lastSize != size || lastMargin != margin || lastPieces != pieces || cut != outline else { return }
+    func display(_ pieces: [YashiPiece], in size: CGSize, margin: CGFloat, outline: YashiOutline? = nil,
+                 extraHeight: CGFloat = 0) {
+        guard lastSize != size || lastMargin != margin || lastPieces != pieces ||
+              cut != outline || lastExtraHeight != extraHeight else { return }
+        lastExtraHeight = extraHeight
         lastSize = size
         lastMargin = margin
         lastPieces = pieces
@@ -431,7 +435,7 @@ struct YashiRelief: View {
             // Leave a thin separation between the solid wood and the live grid.
             slab?.position.z = -0.5
         } else {
-            slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2),
+            slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2 + extraHeight),
                           Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
         }
         for model in dense.values { model.removeFromParent() }

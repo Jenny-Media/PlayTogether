@@ -816,6 +816,63 @@ import XCTest
         XCTAssertFalse(xiangqi.buttons["xq-point-0-1"].isEnabled)
     }
 
+    func testStripCanCollapseDetailsAndReturnToWindow() {
+        let app = launch("xiangqiTilt", window: false, arguments: ["--practice-view", "-xiangqi.difficulty", "hard"])
+        let info = app.buttons["strip-info"]
+        XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 20))
+        let level = app.descendants(matching: .any)["match-computer-level"].firstMatch
+        XCTAssertTrue(level.waitForExistence(timeout: 5))
+        XCTAssertEqual(level.value as? String, "进阶")
+        info.tap()
+        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["strip-window"].isEnabled)
+        tap("free-info", in: app)
+        XCTAssertTrue(app.buttons["yashi-more"].waitForExistence(timeout: 5))
+        tap("strip-window", in: app)
+        XCTAssertTrue(app.buttons["switch-to-free"].wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        XCTAssertEqual(level.value as? String, "进阶")
+        switchDisplay("free", in: app)
+        XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertEqual(level.value as? String, "进阶")
+    }
+
+    func testSpectatorCanUseStripWithFreeBoardAsDefault() {
+        let app = launch("watchXiangqiTilt", window: false, arguments: ["--enter-from-room"])
+        tap("fixture-watch", in: app)
+        XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 20))
+        let close = app.buttons["free-info"]
+        XCTAssertTrue(close.wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        close.tap()
+        XCTAssertTrue(app.buttons["watch-previous"].waitForNonExistence(timeout: 6))
+        tap("strip-previous", in: app)
+        XCTAssertTrue(app.staticTexts["strip-cursor"].wait(for: \.label, toEqual: "1/2", timeout: 6))
+        tap("strip-info", in: app)
+        XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 6))
+    }
+
+    func testSpectatorStripScrubsAndPreservesCursor() {
+        // Bring the bottom edge into the simulator's fixed field of view.
+        let app = launch("watchXiangqiTilt", window: true)
+        switchDisplay("free", in: app)
+        let previous = app.buttons["strip-previous"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 20))
+        XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["strip-undo"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["match-computer-level"].firstMatch.exists)
+        tap("strip-previous", in: app)
+        XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 6))
+        tap("strip-next", in: app)
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 6))
+        tap("strip-previous", in: app)
+        tap("strip-live", in: app)
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 6))
+        tap("strip-previous", in: app)
+        tap("strip-window", in: app)
+        XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["1 / 2"].exists)
+        XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
+    }
+
     func testFreeXiangqiControlsAndMove() {
         let app = launch("xiangqi", largestText: true, window: false)
         let soldier = app.buttons["xq-point-6-4"]
