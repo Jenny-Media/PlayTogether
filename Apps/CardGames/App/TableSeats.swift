@@ -205,7 +205,7 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
                 if !places.top.isEmpty {
                     HStack(spacing: 28) {
                         ForEach(places.top, id: \.self) { index in
-                            seat(index).frame(maxWidth: width * 0.36)
+                            seat(index).frame(maxWidth: places.top.count == 1 ? .infinity : width * 0.36)
                         }
                     }
                     .environment(\.horizontalSeat, true)
@@ -229,8 +229,9 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
                 .padding(.horizontal, 36)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, compact ? 18 : 30)
+            .padding(.vertical, height < 200 ? 8 : compact ? 18 : 30)
         }
+        .environment(\.shallowTable, height < 200)
         .background { PadTableRail(active: turn == places.bottom) }
     }
 
@@ -316,6 +317,7 @@ struct SeatBadge<Name: View, Status: View>: View {
     let local: Bool
     @Environment(\.padTable) private var pad
     @Environment(\.horizontalSeat) private var horizontal
+    @Environment(\.shallowTable) private var shallow
     @ViewBuilder let name: () -> Name
     @ViewBuilder let status: () -> Status
     @Environment(\.dynamicTypeSize) private var textSize
@@ -323,8 +325,9 @@ struct SeatBadge<Name: View, Status: View>: View {
 
     var body: some View {
         let stacked = textSize.isAccessibilitySize
-        let fan = !local && !stacked && count > 0
-        let layout = local && !stacked ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 3))
+        let fan = !local && !shallow && !stacked && count > 0
+        let inline = (local || (shallow && horizontal)) && !stacked
+        let layout = inline ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 3))
         let arrangement = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 0))
         arrangement {
             if fan {
@@ -334,15 +337,15 @@ struct SeatBadge<Name: View, Status: View>: View {
             }
             layout {
                 name()
-                    .font(pad == nil ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                    .font(pad == nil || shallow ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
                     .foregroundStyle(active && !local ? Color.tableGold : .white)
                     .lineLimit(stacked ? nil : 1)
                     .truncationMode(.middle)
                     .minimumScaleFactor(0.78)
                     .animation(reduced ? nil : .easeInOut(duration: 0.2), value: active)
                 if !fan {
-                    if local && !stacked { Text(verbatim: "·").accessibilityHidden(true) }
-                    Text.cardCount(count).monospacedDigit().font(pad == nil ? .subheadline.weight(.medium) : .title3)
+                    if inline { Text(verbatim: "·").accessibilityHidden(true) }
+                    Text.cardCount(count).monospacedDigit().font(pad == nil || shallow ? .subheadline.weight(.medium) : .title3)
                         .foregroundStyle(active && !local ? Color.tableGold : .white.opacity(0.88))
                         .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.75).layoutPriority(1)
                 }

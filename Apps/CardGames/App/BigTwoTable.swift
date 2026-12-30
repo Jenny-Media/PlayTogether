@@ -99,14 +99,17 @@ private struct BigTwoSurface: View {
 
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
         if let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
-                                    textSize: textSize) {
+                                    textSize: textSize, tallHand: true) {
             let hand = pad.handHeight(cards: 13, controls: PadTableLayout.bigTwoControls)
+            let axis = pad.sideBySide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 16))
             HandScrollView(sizes: $handScroll) {
-                VStack(spacing: 16) {
-                    publicArea(size: CGSize(width: pad.width, height: max(258, size.height - hand - 36)), large: true)
+                axis {
+                    let area = pad.sideBySide ? size.height - 36 : max(258, size.height - hand - 36)
+                    publicArea(size: CGSize(width: pad.tableWidth, height: area), large: true)
                     personalArea(width: pad.width, handLimit: hand - PadTableLayout.bigTwoControls)
+                        .frame(width: pad.width)
                 }
-                .frame(width: pad.width)
+                .frame(width: pad.sideBySide ? size.width - 28 : pad.width)
                 .frame(maxWidth: .infinity, minHeight: size.height - 20)
                 .padding(.vertical, 10)
             }

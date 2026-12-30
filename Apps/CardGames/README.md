@@ -168,11 +168,14 @@ code to enlarge it. In landscape the room controls move alongside the table.
 Guests see the room code and their own seat after joining. Only the host can
 share the invitation or start the game.
 
-The hand stays below the table in both orientations. Large hands use balanced
-rows and keep cards on their row as you play. Rotating the iPad reflows the hand
+The hand normally stays below the table. Short landscape windows can place
+long hands, Chinese Poker arrangements and Big Two beside the table to keep
+the cards readable. Large hands use balanced rows and keep cards on their row
+as you play. Rotating the iPad reflows the hand
 and keeps your selection. Narrow windows and accessibility text sizes use the
 scrollable layout. Connection recovery and seat replacement use the shared
-room controls.
+room controls. When the host changes games or rules, guests who need to
+confirm see the changes above the seats.
 
 ## Big Two
 

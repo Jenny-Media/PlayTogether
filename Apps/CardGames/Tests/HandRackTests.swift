@@ -106,6 +106,56 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testPadLobbyShowsDistinctLongNamesInNarrowSeats() throws {
+        let prefix = "春风明月松林小径听雨"
+        for suffix in ["甲山间自在逍遥客", "乙山间自在逍遥客"] {
+            let name = prefix + suffix
+            let seat = PadLobbyIdentity(name: name, host: false, local: false).frame(width: 113)
+            let wrapped = Text(verbatim: name).font(.headline).frame(width: 113)
+            let original = try XCTUnwrap(ImageRenderer(content: wrapped).uiImage)
+            let rendered = try XCTUnwrap(ImageRenderer(content: seat).uiImage)
+            XCTAssertEqual(rendered.size, original.size)
+        }
+    }
+
+    @MainActor
+    func testPadZhengShangyouBudgetsTheExtraCardsInTheFirstSeats() async throws {
+        let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: 700, height: 640), isPad: true, textSize: .large))
+        XCTAssertEqual(pad.capacity, 13)
+        for players in Variant.shangyou.seats {
+            let deal = try Deal(.shangyou, seats: players, seed: 128)
+            for seat in 0..<players {
+                let player = deal.view(for: seat)
+                let table = FamilyTable(player: player, names: [], ready: true, priorTable: nil) { _ in }
+                XCTAssertEqual(table.padDealSize, player.hand.count)
+                let budget = pad.handHeight(cards: table.padDealSize) - PadTableLayout.controls
+                let rows = HandRows(player.hand, capacity: pad.capacity)
+                let rack = HandLayout(rows: rows, available: pad.width, heightLimit: budget, accessibility: false, pad: pad)
+                XCTAssertLessThanOrEqual((rack.height + rack.lift + 7) * CGFloat(rows.rows.count) - 4, budget)
+            }
+        }
+    }
+
+    func testShortLandscapeHandsHaveRoomForRanksAndControls() throws {
+        for size in [CGSize(width: 960, height: 520), CGSize(width: 1024, height: 580),
+                     CGSize(width: 1133, height: 650), CGSize(width: 1194, height: 730)] {
+            let pad = try XCTUnwrap(PadTableLayout(size: size, isPad: true, textSize: .large, tallHand: true))
+            XCTAssertTrue(pad.sideBySide)
+            XCTAssertGreaterThanOrEqual(pad.tableWidth, 370)
+            XCTAssertLessThanOrEqual(pad.width + pad.tableWidth + 56, size.width + 0.01)
+            for (count, controls) in [(13, PadTableLayout.bigTwoControls), (27, PadTableLayout.controls),
+                                      (33, PadTableLayout.controls), (33, PadTableLayout.controls + 30)] {
+                let rows = HandRows(Array(0..<count), capacity: pad.capacity)
+                let budget = pad.handHeight(cards: count, controls: controls) - controls
+                let rack = HandLayout(rows: rows, available: pad.width, heightLimit: budget, accessibility: false, pad: pad)
+                XCTAssertLessThanOrEqual((rack.height + rack.lift + 7) * CGFloat(rows.rows.count) - 4, budget)
+                XCTAssertGreaterThanOrEqual(rack.step, 44)
+                XCTAssertGreaterThanOrEqual(rack.width, size.height >= 650 ? 90 : 60)
+            }
+        }
+    }
+
     func testPadAdaptsToWindowAndKeepsTheViewerAtTheBottom() throws {
         let size = CGSize(width: 1024, height: 1200)
         XCTAssertNil(PadTableLayout(size: size, isPad: false, textSize: .large))

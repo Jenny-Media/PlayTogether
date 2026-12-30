@@ -24,6 +24,10 @@ struct PadCardLobby<Review: View>: View {
     private var canStart: Bool {
         session.status == .hosting && snapshot.ruleReview == nil && seated == snapshot.seats.count
     }
+    private var confirmationID: UUID? {
+        guard let request = snapshot.ruleReview, request.seats.contains(snapshot.viewer) else { return nil }
+        return request.id
+    }
     private var invitation: URL? {
         session.isHost ? URL(string: CardInvite.url(for: snapshot.roomID)) : nil
     }
@@ -53,6 +57,13 @@ struct PadCardLobby<Review: View>: View {
                     .font(.headline).foregroundStyle(.white.opacity(0.82))
                     if setup.people < setup.seats { Text(setup.summary) }
                 }
+                if confirmationID != nil {
+                    VStack(spacing: 14) { review() }
+                        .buttonStyle(ConfirmationButton())
+                        .padding(18)
+                        .frame(maxWidth: min(pad.width, 670))
+                        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20))
+                }
                 layout {
                     table(width: tableWidth, wide: wide)
                     controls
@@ -64,6 +75,8 @@ struct PadCardLobby<Review: View>: View {
             .frame(maxWidth: .infinity, minHeight: pad.size.height - 48)
             .padding(.vertical, 24)
         }
+        // A guest may have scrolled to the seat list when a new request arrives.
+        .id(confirmationID)
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(.white)
         .tint(.mint)
@@ -120,7 +133,10 @@ struct PadCardLobby<Review: View>: View {
                         Image(systemName: "suit.spade.fill").font(.largeTitle).foregroundStyle(Color.tableGold)
                         Text(cardLobbyLabel(.roomCode(NearbyService.shortCode(for: snapshot.roomID))))
                             .font(.title2.monospaced().bold())
-                        Text(cardLobbyLabel(.waitingForHost)).font(.headline)
+                        if snapshot.ruleReview == nil {
+                            Text(cardLobbyLabel(.waitingForHost)).font(.headline)
+                                .accessibilityIdentifier("card-waiting-for-host")
+                        }
                         Text(setup.overview).font(.subheadline).foregroundStyle(.white.opacity(0.82))
                             .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
                     }
@@ -134,6 +150,18 @@ struct PadCardLobby<Review: View>: View {
         .padding(.horizontal, 22).padding(.vertical, 30)
         .frame(width: width).frame(minHeight: height)
         .background { PadTableRail(active: session.isHost) }
+    }
+
+    private struct ConfirmationButton: ButtonStyle {
+        @Environment(\.isEnabled) private var enabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.font(.headline)
+                .foregroundStyle(Color(red: 0.02, green: 0.17, blue: 0.16))
+                .padding(.horizontal, 22).frame(minHeight: 48)
+                .background(Color.tableGold, in: Capsule())
+                .opacity(enabled && !configuration.isPressed ? 1 : 0.65)
+        }
     }
 
     private func column(_ ids: [Int]) -> some View {
@@ -156,18 +184,8 @@ struct PadCardLobby<Review: View>: View {
                         .accessibilityHidden(true)
                     Text(cardLobbyLabel(.emptySeat)).foregroundStyle(.white.opacity(0.8))
                 } else {
-                    HStack(spacing: 6) {
-                        if seat.status == .host {
-                            Image(systemName: "crown.fill").foregroundStyle(Color.tableGold).accessibilityLabel("房主")
-                        }
-                        Text(verbatim: names.indices.contains(id) ? names[id] : seat.name ?? "")
-                            .font(.headline).lineLimit(2).truncationMode(.middle)
-                        if snapshot.viewer == id {
-                            Text(cardLobbyLabel(.you)).font(.subheadline.bold()).foregroundStyle(Color.tableGold)
-                                .padding(.horizontal, 9).padding(.vertical, 4)
-                                .background(Color.tableGold.opacity(0.12), in: Capsule())
-                        }
-                    }
+                    PadLobbyIdentity(name: names.indices.contains(id) ? names[id] : seat.name ?? "",
+                                     host: seat.status == .host, local: snapshot.viewer == id)
                     if seat.status == .disconnected { Text(cardLobbyLabel(.offline)).foregroundStyle(Color.playWarning) }
                 }
             }
@@ -178,7 +196,7 @@ struct PadCardLobby<Review: View>: View {
 
     private var controls: some View {
         VStack(spacing: 20) {
-            review()
+            if confirmationID == nil { review() }
             VStack(spacing: 0) {
                 if session.hostRoom?.canConfigureFixedLobby == true {
                     row("更换玩法与人数", icon: "slider.horizontal.3", action: edit)
@@ -230,5 +248,26 @@ struct PadCardLobby<Review: View>: View {
             .padding(.vertical, 18).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct PadLobbyIdentity: View {
+    let name: String
+    let host: Bool
+    let local: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if host {
+                Image(systemName: "crown.fill").foregroundStyle(Color.tableGold).accessibilityLabel("房主")
+            }
+            // Two legacy names can differ only in the middle, beyond the second line.
+            Text(verbatim: name).font(.headline).fixedSize(horizontal: false, vertical: true)
+            if local {
+                Text(cardLobbyLabel(.you)).font(.subheadline.bold()).foregroundStyle(Color.tableGold)
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Color.tableGold.opacity(0.12), in: Capsule())
+            }
+        }
     }
 }

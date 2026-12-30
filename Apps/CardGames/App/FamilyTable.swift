@@ -159,7 +159,7 @@ struct FamilyTable: View {
 
     // HandRows preserves row membership as cards leave. Reserve the original
     // number of rows until the rack itself coalesces the last five cards.
-    private var padDealSize: Int {
+    var padDealSize: Int {
         let counts = (priorTable ?? t).counts
         if counts.indices.contains(player.seat), counts[player.seat] <= 5 { return 5 }
         switch t.variant {
@@ -167,7 +167,10 @@ struct FamilyTable: View {
         case .guandan, .fiftyK: return 27
         case .landlord: return t.landlord == player.seat ? 20 : 17
         case .runFast: return 16
-        case .shangyou: return 54 / max(1, t.counts.count)
+        case .shangyou:
+            // Deal distributes the remainder to the first seats.
+            let seats = max(1, t.counts.count)
+            return 54 / seats + (player.seat < 54 % seats ? 1 : 0)
         case .thirteen: return 13
         case .redTen: return t.counts.count == 5 ? 10 : 13
         case .goldenFlower: return 3
@@ -185,18 +188,20 @@ struct FamilyTable: View {
 
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
         if let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
-                                    textSize: textSize), !showingResults {
+                                    textSize: textSize, tallHand: [.guandan, .tractor, .fiftyK, .thirteen].contains(t.variant)),
+           !showingResults {
             let hand = pad.handHeight(cards: padDealSize, controls: padControls)
             let inline = t.counts.indices.contains(player.seat)
-            VStack(spacing: 0) {
-                shared(tableWidth: pad.width, inline: inline, pad: pad)
+            let axis = pad.sideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            axis {
+                shared(tableWidth: pad.tableWidth, inline: inline, pad: pad)
                 if !t.finished {
-                    personal(inline: inline, pad: pad).frame(height: hand)
+                    personal(inline: inline, pad: pad).frame(width: pad.width + 28, height: hand)
                 } else if landing {
-                    Color.clear.frame(height: hand).accessibilityHidden(true)
+                    Color.clear.frame(width: pad.width + 28, height: hand).accessibilityHidden(true)
                 }
             }
-            .frame(width: pad.width + 28)
+            .frame(width: pad.sideBySide ? size.width : pad.width + 28)
             .frame(maxWidth: .infinity)
             .environment(\.padTable, pad)
         } else {
@@ -234,7 +239,10 @@ struct FamilyTable: View {
 
     private func shared(tableWidth: CGFloat = 660, inline: Bool = false, pad: PadTableLayout? = nil) -> some View {
         GeometryReader { pane in
-            let pinTurn = (t.variant == .tractor && landing) || t.stage == .trick || (t.variant == .guandan && !showingResults &&
+            // A retained play and its caption can push the prompt out of the
+            // scroll viewport after the other players pass.
+            let pinTurn = (pad != nil && (pane.size.height < 380 || textSize > .large)) ||
+                (t.variant == .tractor && landing) || t.stage == .trick || (t.variant == .guandan && !showingResults &&
                 (pane.size.height < 300 || textSize > .large))
             VStack(spacing: 0) {
                 tableScroll(tableWidth: tableWidth, inline: inline, pinTurn: pinTurn, pad: pad)

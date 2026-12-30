@@ -35,6 +35,7 @@ struct PlayedCards: View {
         try Task.checkCancellation()
     }
     @Environment(\.padTable) private var pad
+    @Environment(\.shallowTable) private var shallow
     let play: TablePlay?
     let places: TableSeats
     let available: CGFloat
@@ -44,7 +45,7 @@ struct PlayedCards: View {
 
     var body: some View {
         let cards = play?.cards ?? []
-        let layout = PlayedLayout(count: cards.count, available: available, compact: compact, large: pad != nil)
+        let layout = PlayedLayout(count: cards.count, available: available, compact: compact, large: pad != nil && !shallow)
         let origin = play.map { places.origin(of: $0.seat) } ?? .zero
         let animate = !reduced && phase == .active
         let travel = min(available * 0.46, compact ? 64 : 110)
