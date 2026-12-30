@@ -3,6 +3,11 @@ import SwiftUI
 extension Color {
     static let playWarning = Color(red: 1, green: 0.69, blue: 0.62)
     static let tableGold = Color(red: 1, green: 0.87, blue: 0.56)
+
+    static func opponentCount(_ count: Int, active: Bool, normal: Color = .white) -> Color {
+        if (1...2).contains(count) { return .playWarning }
+        return active ? .tableGold : normal
+    }
 }
 
 extension Text {
@@ -19,10 +24,14 @@ struct TableSeats: Equatable {
     let left: [Int]
     let right: [Int]
 
-    init(count: Int, viewer: Int) {
+    init(count: Int, viewer: Int, flankPair: Bool = false) {
         bottom = viewer
         func seat(_ offset: Int) -> Int { (viewer + offset) % count }
         switch count {
+        case 3 where flankPair:
+            top = []
+            left = [seat(2)]
+            right = [seat(1)]
         case 2, 3:
             top = (1..<count).reversed().map(seat)
             left = []
@@ -134,6 +143,7 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
     let height: CGFloat
     let turn: Int?
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.padTable) private var pad
     var showLocal = true
     @ViewBuilder let seat: (Int) -> Seat
     @ViewBuilder let center: (CGFloat) -> Center
@@ -146,7 +156,9 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
         let side = min(150, width * 0.257)
         let room = max(1, width - 8)
         VStack(spacing: 10) {
-            if stacked {
+            if pad != nil {
+                padSurface
+            } else if stacked {
                 ForEach(Array(places.left.reversed()) + places.top + places.right, id: \.self) { seat($0) }
                 center(room)
                 prompt()
@@ -190,6 +202,54 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
         .multilineTextAlignment(.center)
     }
 
+    @ScaledMetric(relativeTo: .title3) private var nameWidth: CGFloat = 110
+
+    private var padSurface: some View {
+        let side = width * 0.245
+        let compact = height < 405
+        // A horizontal fan needs 52 pt, two 30 pt margins and a 6 pt gap.
+        // Keep a full line for the name and seat number in crowded columns.
+        let paired = compact && places.left.count > 1
+        let textSeats = height < 200 || (paired && side < 52 + 60 + 6 + nameWidth)
+        return TableArea(width: width, minimumHeight: height) {
+            VStack(spacing: compact ? 7 : 16) {
+                if !places.top.isEmpty {
+                    HStack(spacing: 28) {
+                        ForEach(places.top, id: \.self) { index in
+                            seat(index).frame(maxWidth: places.top.count == 1 ? .infinity : width * 0.36)
+                        }
+                    }
+                    .environment(\.horizontalSeat, true)
+                }
+                HStack(spacing: 8) {
+                    if !places.left.isEmpty {
+                        column(places.left, width: side).environment(\.shallowTable, textSeats)
+                    }
+                    center(places.left.isEmpty ? width - 48 : width - 2 * side - 40)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                    if !places.right.isEmpty {
+                        column(places.right, width: side).environment(\.shallowTable, textSeats)
+                    }
+                }
+                .environment(\.horizontalSeat, paired && !textSeats)
+                .frame(maxHeight: .infinity)
+                HStack(spacing: 12) {
+                    prompt()
+                        .font(.title2.bold())
+                        .contentTransition(.opacity)
+                        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: turn)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, 36)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, height < 200 ? 8 : compact ? 18 : 30)
+        }
+        .environment(\.shallowTable, height < 200)
+        .background { PadTableRail(active: turn == places.bottom) }
+    }
+
     private func column(_ indices: [Int], width: CGFloat) -> some View {
         VStack(spacing: 10) {
             ForEach(indices, id: \.self) { index in
@@ -205,8 +265,9 @@ private struct SeatFan: View {
     let count: Int
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
-
+    @Environment(\.padTable) private var pad
     var body: some View {
+        let large = pad != nil
         let low = (1...2).contains(count)
         ZStack {
             ForEach(0..<min(2, max(0, count - 1)), id: \.self) { index in
@@ -224,13 +285,17 @@ private struct SeatFan: View {
                 .animation(reduced ? nil : .easeInOut(duration: 0.22), value: active)
             VStack(spacing: 2) {
                 diamond
-                Text(verbatim: String(count)).font(.system(size: count > 9 ? 19 : 22, weight: .bold).monospacedDigit())
-                    .foregroundStyle(low ? Color.playWarning : active ? Color.tableGold : .white)
+                Text(verbatim: String(count)).font(.system(size: large ? 25 : count > 9 ? 19 : 22, weight: .bold).monospacedDigit())
+                    .foregroundStyle(Color.opponentCount(count, active: active))
                     .contentTransition(reduced ? .identity : .numericText())
-                diamond
+                if large {
+                    Text(count == 1 ? "card.unit.one" : "card.unit.other")
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                } else { diamond }
             }
         }
-        .frame(width: 36, height: 49)
+        .frame(width: large ? 52 : 36, height: large ? 70 : 49)
         .offset(x: count == 2 ? 6 : 0)
         .animation(reduced ? nil : .easeOut(duration: 0.16), value: count)
         .accessibilityElement(children: .ignore)
@@ -265,6 +330,9 @@ struct SeatBadge<Name: View, Status: View>: View {
     let count: Int
     let active: Bool
     let local: Bool
+    @Environment(\.padTable) private var pad
+    @Environment(\.horizontalSeat) private var horizontal
+    @Environment(\.shallowTable) private var shallow
     @ViewBuilder let name: () -> Name
     @ViewBuilder let status: () -> Status
     @Environment(\.dynamicTypeSize) private var textSize
@@ -272,24 +340,34 @@ struct SeatBadge<Name: View, Status: View>: View {
 
     var body: some View {
         let stacked = textSize.isAccessibilitySize
-        let fan = !local && !stacked && count > 0
-        let layout = local && !stacked ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 3))
-        layout {
-            if fan { SeatFan(count: count, active: active).padding(.bottom, 3) }
-            name()
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(active && !local ? Color.tableGold : .white)
-                .lineLimit(stacked ? nil : 1)
-                .truncationMode(.middle)
-                .minimumScaleFactor(0.78)
-                .animation(reduced ? nil : .easeInOut(duration: 0.2), value: active)
-            if !fan {
-                if local && !stacked { Text(verbatim: "·").accessibilityHidden(true) }
-                Text.cardCount(count).monospacedDigit().font(.subheadline.weight(.medium))
-                    .foregroundStyle(active && !local ? Color.tableGold : .white.opacity(0.88))
-                    .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.75).layoutPriority(1)
+        let fan = !local && !shallow && !stacked && count > 0
+        let inline = (local || (shallow && horizontal)) && !stacked
+        let layout = inline ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 3))
+        let arrangement = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 0))
+        arrangement {
+            if fan {
+                SeatFan(count: count, active: active)
+                    .padding(.horizontal, pad == nil ? 0 : 30)
+                    .padding(.bottom, pad == nil ? 3 : 8)
             }
-            status().font(.footnote.monospacedDigit().weight(.medium)).foregroundStyle(Color.mint)
+            layout {
+                name()
+                    .font(pad == nil || shallow ? .subheadline.weight(.semibold) : .title3.weight(.semibold))
+                    .foregroundStyle(active && !local ? Color.tableGold : .white)
+                    .lineLimit(stacked ? nil : 1)
+                    .truncationMode(.middle)
+                    .minimumScaleFactor(0.78)
+                    .animation(reduced ? nil : .easeInOut(duration: 0.2), value: active)
+                if !fan {
+                    if inline { Text(verbatim: "·").accessibilityHidden(true) }
+                    Text.cardCount(count).monospacedDigit().font(pad == nil || shallow ? .subheadline.weight(.medium) : .title3)
+                        .foregroundStyle(local ? Color.white.opacity(0.88) :
+                            Color.opponentCount(count, active: active, normal: .white.opacity(0.88)))
+                        .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.75).layoutPriority(1)
+                }
+                status().font((pad == nil ? Font.footnote : .body).monospacedDigit().weight(.medium))
+                    .foregroundStyle(Color.mint)
+            }
         }
         .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
         .accessibilityElement(children: .combine)

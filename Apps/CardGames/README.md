@@ -161,6 +161,24 @@ and scores work with both switches off.
 The last public play lands before the scores appear. Reduce Motion
 shows the result immediately. Neither setting delays the recorded move.
 
+## iPad
+
+In a full-size window the lobby seats players around the invitation. Tap the QR
+code to enlarge it. In landscape the room controls move alongside the table.
+Guests see the room code and their own seat after joining. Only the host can
+share the invitation or start the game.
+
+The hand normally stays below the table. Short landscape windows can place
+long hands, Chinese Poker arrangements and Big Two beside the table to keep
+the cards readable. If the hand and controls would overflow a short window,
+the table and hand use separate compact panes. Crowded side seats put the
+count below the name so the seat number stays visible. Large hands use
+balanced rows and keep cards on their row as you play. Rotating the iPad
+reflows the hand and keeps your selection. Narrow windows and accessibility
+text sizes use the scrollable layout. Connection recovery and seat replacement
+use the shared room controls. When the host changes games or rules, guests who need to
+confirm see the changes above the seats.
+
 ## Big Two
 
 [Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.

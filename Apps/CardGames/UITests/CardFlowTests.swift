@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -843,6 +844,8 @@ final class CardFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             XCUIDevice.shared.hinge?.angle = angle
         }
+        // Launch on the inner display even if the shared simulator was left closed.
+        hinge.angle = .pi
         let app = launch(arguments: ["--opening-pair"])
         app.buttons["card-practice"].tap()
         hinge.angle = .pi / 2
@@ -892,6 +895,8 @@ final class CardFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             XCUIDevice.shared.hinge?.angle = angle
         }
+        // Folding directly from closed can leave the game on the cover display.
+        hinge.angle = .pi
         let app = launch()
         app.buttons["card-choose"].tap()
         app.buttons["game-landlord"].tap()
@@ -1301,6 +1306,227 @@ final class CardFlowTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'family-card-'"))
     }
 
+    func testNarrowPadBigTwoKeepsSwipeDropAndUndo() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        for wider in [false, true] {
+            let args = ["--opening-pair", "--narrow-ipad"] + (wider ? ["--wider-big-two"] : [])
+            let app = launch("en", arguments: args)
+            app.buttons["card-practice"].tap()
+            let card = app.buttons["bigtwo-card-2"]
+            let play = app.buttons["bigtwo-play"]
+            let undo = app.buttons["quick-undo"]
+            XCTAssertTrue(card.waitForExistence(timeout: 6))
+            capture(wider ? "NarrowTwo-900-520" : "NarrowTwo-660-520")
+            XCTAssertFalse(bigTwoScrolls(app))
+            XCTAssertTrue(card.isHittable && play.isHittable)
+            if wider {
+                swipe(card, up: 85)
+            } else {
+                card.press(forDuration: 0.25, thenDragTo: app.staticTexts["bigtwo-drop-zone"])
+            }
+            XCTAssertTrue(undo.waitForExistence(timeout: 2))
+            undo.tap()
+            XCTAssertTrue(card.isHittable)
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Requires an isolated iPad simulator host")
+        #endif
+    }
+
+    func testNarrowPadRanksAndOpponentIdentities() throws {
+        #if DEBUG && targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let app = launch("en", arguments: ["--ui-test-host", "--narrow-ipad"], hostRun: UUID())
+        for game in ["guandan", "tractor", "goldenFlower", "shangyou", "runFast"] {
+            app.buttons["card-choose"].tap()
+            XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
+            let choice = app.buttons["game-" + game]
+            for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+            choice.tap()
+            let six = game == "goldenFlower" || game == "shangyou"
+            if six { app.segmentedControls.firstMatch.buttons.element(boundBy: game == "shangyou" ? 3 : 4).tap() }
+            app.buttons["card-practice"].tap()
+            if game == "tractor" { app.buttons["trump-2"].tap() }
+            let action = app.buttons[game == "goldenFlower" ? "flower-peek" : "family-play"]
+            XCTAssertTrue(action.waitForExistence(timeout: 6))
+            capture("narrow-" + game)
+            XCTAssertTrue(action.isHittable, game)
+            if six {
+                for index in [1, 2, 4, 5] {
+                    let seat = app.descendants(matching: .any)["family-seat-\(index)"]
+                    XCTAssertTrue(seat.label.contains("Computer \(index)"), seat.label)
+                    XCTAssertTrue(seat.isHittable)
+                }
+            } else if game == "runFast" {
+                let seat = app.descendants(matching: .any)["family-seat-1"]
+                XCTAssertTrue(seat.label.contains("2 cards"), seat.label)
+            } else {
+                let all = hand(in: app).allElementsBoundByIndex
+                XCTAssertEqual(all.count, game == "tractor" ? 33 : 27)
+                let first = try XCTUnwrap(all.first)
+                let last = try XCTUnwrap(all.last)
+                XCTAssertTrue(first.isHittable && last.isHittable, game)
+                let rack = app.scrollViews.containing(.button, identifier: first.identifier).firstMatch
+                XCTAssertGreaterThanOrEqual(first.frame.minY, rack.frame.minY - 1, game)
+                XCTAssertLessThanOrEqual(last.frame.maxY, rack.frame.maxY + 1, game)
+                if game == "guandan" {
+                    let played = app.buttons[last.identifier]
+                    swipe(last, up: 85)
+                    XCTAssertTrue(played.waitForNonExistence(timeout: 4))
+                }
+            }
+            app.buttons["card-leave"].tap()
+            XCTAssertTrue(app.buttons["card-choose"].waitForExistence(timeout: 5))
+        }
+        #else
+        throw XCTSkip("Requires an isolated iPad simulator host")
+        #endif
+    }
+
+    // XCTest can report the new orientation while the iPad is still rotating.
+    // Wait for the control we are about to use to settle before tapping or measuring.
+    private func rotatePad(_ app: XCUIApplication, to orientation: UIDeviceOrientation,
+                           tracking anchor: XCUIElement) async throws {
+        XCUIDevice.shared.orientation = orientation
+        for _ in 0..<10 {
+            let before = anchor.exists ? anchor.frame : .null
+            try await Task.sleep(for: .milliseconds(400))
+            let bounds = app.frame
+            if (bounds.width > bounds.height) == orientation.isLandscape,
+               !before.isEmpty, bounds.contains(before), anchor.exists, anchor.frame == before {
+                return
+            }
+        }
+        XCTFail("iPad layout did not settle after rotation for \(anchor)")
+    }
+
+    func testShortPadTablesKeepTurnAndHandUsable() async throws {
+        #if DEBUG && targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let app = launch("en", arguments: ["--ui-test-host", "--short-ipad", "--opening-pair"], hostRun: UUID())
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try await rotatePad(app, to: .landscapeLeft, tracking: app.buttons["card-choose"])
+        for (game, count) in [("shangyou", 14), ("fiftyK", 25), ("guandan", 27), ("tractor", 33), ("big-two", 13)] {
+            app.buttons["card-choose"].tap()
+            XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
+            let choice = app.buttons["game-" + game]
+            for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+            choice.tap()
+            if game == "shangyou" { app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap() }
+            app.buttons["card-practice"].tap()
+            if game == "tractor" { app.buttons["trump-2"].tap() }
+            let prefix = game == "big-two" ? "bigtwo" : "family"
+            XCTAssertTrue(app.buttons[prefix + "-play"].waitForExistence(timeout: 6), game)
+            let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix + "-card-"))
+            let all = cards.allElementsBoundByIndex
+            let first = try XCTUnwrap(all.first)
+            let last = try XCTUnwrap(all.last)
+            let turn = app.staticTexts[prefix + "-turn"]
+            capture("short-pad-" + game)
+            XCTAssertEqual(all.count, count, game)
+            XCTAssertTrue(turn.isHittable, game)
+            XCTAssertTrue(first.isHittable && last.isHittable, game)
+            // The 700 pt window stacks two rows under the table. The wider
+            // window places the hand alongside it, leaving room for taller faces.
+            XCTAssertGreaterThan(first.frame.height, game == "shangyou" ? 80 : 100, game)
+            let local = app.descendants(matching: .any)[prefix + "-seat-0"]
+            XCTAssertLessThanOrEqual(local.frame.maxY, first.frame.minY, game)
+            if game == "shangyou" {
+                let played = app.buttons[first.identifier]
+                swipe(first, up: 85)
+                XCTAssertTrue(played.waitForNonExistence(timeout: 4))
+            } else if game == "big-two" {
+                XCTAssertFalse(bigTwoScrolls(app))
+            } else if game == "fiftyK" {
+                XCTAssertEqual(turn.label, "Your turn")
+            }
+            app.buttons["card-leave"].tap()
+            XCTAssertTrue(app.buttons["card-choose"].waitForExistence(timeout: 5))
+        }
+        #else
+        throw XCTSkip("Requires an isolated iPad simulator host")
+        #endif
+    }
+
+    /// Rotate a live room and deal, so a restart or lost selection cannot hide a layout bug.
+    func testPadTablesAndWaitingRoomsRotateInPlace() async throws {
+        #if DEBUG && targetEnvironment(simulator)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let device = XCUIDevice.shared
+        let original = device.orientation
+        defer { device.orientation = original }
+        let app = launch("en", arguments: ["--ui-test-host", "--landlord-reply", "--opening-pair", "--wildcard-lead"],
+                         hostRun: UUID())
+        let games = ["landlord", "runFast", "guandan", "big-two", "thirteen",
+                     "tractor", "shangyou", "fiftyK", "redTen", "goldenFlower"]
+        for game in games {
+            app.buttons["card-choose"].tap()
+            XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
+            let choice = app.buttons["game-" + game]
+            for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+            choice.tap()
+            if game == "shangyou" { app.segmentedControls.firstMatch.buttons.element(boundBy: 3).tap() }
+            app.buttons["card-create"].tap()
+            let code = app.staticTexts["nearby-room-code"]
+            XCTAssertTrue(code.waitForExistence(timeout: 8), game)
+            let originalCode = code.label
+            for landscape in [false, true] {
+                if landscape { try await rotatePad(app, to: .landscapeLeft, tracking: code) }
+                XCTAssertEqual(app.frame.width > app.frame.height, landscape)
+                XCTAssertEqual(code.label, originalCode, game)
+                XCTAssertTrue(app.buttons["card-enlarge-qr"].isHittable, game)
+                XCTAssertTrue(app.buttons["card-edit-room"].isHittable, game)
+                XCTAssertFalse(app.buttons["nearby-start"].isEnabled, game)
+                capture("pad-\(game)-lobby-" + (landscape ? "wide" : "tall"))
+            }
+            app.buttons["card-leave-lobby"].tap()
+            app.buttons["Leave"].tap()
+            XCTAssertTrue(app.buttons["card-practice"].waitForExistence(timeout: 5))
+            app.buttons["card-practice"].tap()
+            let prefix = game == "big-two" ? "bigtwo" : "family"
+            let local = app.descendants(matching: .any)[prefix + "-seat-0"]
+            XCTAssertTrue(local.waitForExistence(timeout: 6), game)
+            let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix + "-card-"))
+            if game == "tractor" { app.buttons["trump-2"].tap() }
+            let action = game == "goldenFlower" ? "flower-peek" : prefix + "-play"
+            XCTAssertTrue(app.buttons[action].waitForExistence(timeout: 6), game)
+            if game == "landlord" { cards.firstMatch.tap() }
+            for landscape in [true, false] {
+                if !landscape { try await rotatePad(app, to: .portrait, tracking: local) }
+                XCTAssertEqual(app.frame.width > app.frame.height, landscape)
+                let opponent = app.descendants(matching: .any)[prefix + "-seat-1"]
+                XCTAssertTrue(opponent.exists, game)
+                XCTAssertTrue(opponent.frame.maxY < local.frame.minY || opponent.frame.maxX < local.frame.minX, game)
+                XCTAssertLessThanOrEqual(app.buttons[action].frame.maxY, app.frame.maxY, game)
+                if game == "goldenFlower" {
+                    XCTAssertEqual(cards.count, 0)
+                    XCTAssertTrue(app.buttons["flower-peek"].isHittable)
+                } else {
+                    let all = cards.allElementsBoundByIndex
+                    let first = try XCTUnwrap(all.first)
+                    let last = try XCTUnwrap(all.last)
+                    XCTAssertTrue(first.isHittable && last.isHittable, game)
+                    XCTAssertLessThanOrEqual(local.frame.maxY, first.frame.minY, game)
+                    if game == "landlord" {
+                        XCTAssertTrue(first.isSelected)
+                        XCTAssertEqual(all.count, 17)
+                        XCTAssertEqual(last.frame.midY - first.frame.midY < first.frame.height, landscape)
+                    }
+                    if game == "guandan" { XCTAssertEqual(all.count, 27) }
+                    if game == "tractor" { XCTAssertEqual(all.count, 33) }
+                }
+                capture("pad-\(game)-table-" + (landscape ? "wide" : "tall"))
+            }
+            app.buttons["card-leave"].tap()
+            XCTAssertTrue(app.buttons["card-choose"].waitForExistence(timeout: 5))
+        }
+        #else
+        throw XCTSkip("Requires an isolated iPad simulator host")
+        #endif
+    }
+
     func testDirectHostAndAdjustWaitingRoom() throws {
         let app = try launchHost()
         app.buttons["card-choose"].tap()
@@ -1592,7 +1818,9 @@ final class CardFlowTests: XCTestCase {
 
     func testCustomGuestPreviewAndRuleChange() throws {
         #if DEBUG && targetEnvironment(simulator)
-        let app = launch(arguments: ["--ui-test-host", "--ui-test-invite"], hostRun: UUID())
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        let args = ["--ui-test-host", "--ui-test-invite"] + (pad ? ["--short-ipad"] : [])
+        let app = launch(arguments: args, hostRun: UUID())
         app.buttons["card-nearby"].tap()
         let room = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'nearby-room-'")).firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 8))
@@ -1614,8 +1842,14 @@ final class CardFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["standard-v1-full"].exists)
         XCTAssertTrue(app.staticTexts["change-v1-last"].exists)
         capture("guest-confirm")
+        let waiting = app.staticTexts["card-waiting-for-host"]
+        if pad {
+            XCTAssertFalse(waiting.exists)
+            XCTAssertTrue(confirm.isHittable)
+        }
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        if pad { XCTAssertTrue(waiting.waitForExistence(timeout: 5)) }
         XCTAssertTrue(app.staticTexts["change-v1-last"].exists)
         app.buttons["card-leave-lobby"].tap()
         #else

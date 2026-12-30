@@ -45,8 +45,26 @@ enum CardTestRun {
     static let wildcardLead = id != nil && ProcessInfo.processInfo.arguments.contains("--wildcard-lead")
     static let landlordReply = id != nil && ProcessInfo.processInfo.arguments.contains("--landlord-reply")
     static let tractorReply = id != nil && ProcessInfo.processInfo.arguments.contains("--tractor-reply")
-    // 375 × 667 phone, excluding the status bar and table toolbar.
-    static let compactTable = id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table")
+    static let shortPad = id != nil && ProcessInfo.processInfo.arguments.contains("--short-ipad")
+    static let narrowPad = id != nil && ProcessInfo.processInfo.arguments.contains("--narrow-ipad")
+    static func tableSize(_ variant: Variant?) -> CGSize? {
+        // 375 × 667 phone, excluding the status bar and table toolbar.
+        if id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table") {
+            return CGSize(width: 375, height: 597)
+        }
+        if narrowPad {
+            switch variant {
+            case .shangyou, .goldenFlower: return CGSize(width: 650, height: 700)
+            case .tractor: return CGSize(width: 800, height: 560)
+            case nil:
+                let width = ProcessInfo.processInfo.arguments.contains("--wider-big-two") ? 900 : 660
+                return CGSize(width: width, height: 520)
+            default: return CGSize(width: 700, height: 560)
+            }
+        }
+        guard shortPad else { return nil }
+        return variant == .shangyou ? CGSize(width: 700, height: 640) : CGSize(width: 1024, height: 580)
+    }
     #endif
 
     static var hostService: String {
@@ -223,6 +241,10 @@ struct CardGamesRoot: View {
             } else if online {
                 CardLobby(session: session, invitation: $invitation, preferred: selected, authorize: authorize,
                           exit: leave, rules: { rulesGame = $0 })
+                    #if DEBUG && targetEnvironment(simulator)
+                    .frame(maxWidth: CardTestRun.shortPad && session.snapshot != nil ? 800 : nil,
+                           maxHeight: CardTestRun.shortPad && session.snapshot != nil ? 600 : nil)
+                    #endif
             } else {
                 CardHome(selected: $selected, seats: $seats, access: access, create: create,
                          resumeHost: hostSave.needsReview ? { refreshSave(); mode = .recovery } : nil,
@@ -342,6 +364,9 @@ struct CardGamesRoot: View {
 
     private func table(_ position: CardPosition, state: FeedbackState) -> some View {
         let landing = state.landing(after: lastLive, reduced: reduceMotion)
+        #if DEBUG && targetEnvironment(simulator)
+        let testSize = CardTestRun.tableSize(position.game.variant)
+        #endif
         return VStack(spacing: 6) {
             let bar = HStack {
                 Button {
@@ -386,7 +411,7 @@ struct CardGamesRoot: View {
                                          duration: UIAccessibility.isVoiceOverRunning ? .seconds(5) : .milliseconds(2_500))
                 }
                 #if DEBUG && targetEnvironment(simulator)
-                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                .frame(maxWidth: testSize?.width, maxHeight: testSize?.height)
                 #endif
             } else if let player = position.player {
                 FamilyTable(player: player, names: names, ready: ready, priorTable: landing?.table) { move in
@@ -394,7 +419,7 @@ struct CardGamesRoot: View {
                     submit(.action(move))
                 }
                 #if DEBUG && targetEnvironment(simulator)
-                .frame(maxWidth: CardTestRun.compactTable ? 375 : nil, maxHeight: CardTestRun.compactTable ? 597 : nil)
+                .frame(maxWidth: testSize?.width, maxHeight: testSize?.height)
                 #endif
             }
             if position.seat == nil && landing == nil {
@@ -536,6 +561,34 @@ struct CardGamesRoot: View {
     private func newPractice() {
         do {
             #if DEBUG && targetEnvironment(simulator)
+            if CardTestRun.narrowPad, let variant = selected.variant, variant == .guandan || variant == .tractor {
+                begin(try CardMatch(fourPlayerPractice: variant, seed: 128))
+                return
+            }
+            if CardTestRun.narrowPad, selected.variant == .runFast {
+                // Computer 1 has two cards left, with a short table and text-only counts.
+                var deal = try Deal(.runFast, seats: 3, seed: 3)
+                for _ in 0..<18 {
+                    let seat = deal.table.turn
+                    guard let move = deal.view(for: seat).suggestion() else { throw CardError.invalidDeal }
+                    try deal.apply(move, by: seat)
+                }
+                begin(CardMatch(practice: deal))
+                return
+            }
+            if CardTestRun.shortPad, selected.variant == .fiftyK {
+                // Retain a pair and its new-lead caption alongside the turn prompt.
+                var deal = try Deal(.fiftyK, seats: 4, seed: 128)
+                let player = deal.view(for: 0)
+                let pairs = player.hand.flatMap { first in player.hand.map { [first, $0] } }
+                guard let pair = pairs.first(where: { $0[0] != $0[1] && player.accepts(.play($0)) }) else {
+                    throw CardError.invalidDeal
+                }
+                try deal.apply(.play(pair), by: 0)
+                for seat in 1...3 { try deal.apply(.pass, by: seat) }
+                begin(CardMatch(practice: deal))
+                return
+            }
             if CardTestRun.inspectLanding, selected.variant == nil || selected.variant == .tractor {
                 var match = try selected.variant == nil ? CardMatch(practiceSeed: 6)
                     : CardMatch(fourPlayerPractice: .tractor, seed: 274)

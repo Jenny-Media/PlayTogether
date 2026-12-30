@@ -26,6 +26,7 @@
 		32C6F897C80129D5AC1D2223 /* CardPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497C0FF50151D05614430841 /* CardPersistenceTests.swift */; };
 		32E1E66E21C0DFFA375C63B9 /* CardKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8A3BFFB86B55A4E1CFF24CD4 /* CardKit */; };
 		3963A5DE7E30092AA1EC2672 /* CardKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1F29287535BC2AC5E12BCEC9 /* CardKit */; };
+		422E331F0336193757D88E6D /* PadTableLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7BE143638CB560790CC98F /* PadTableLayout.swift */; };
 		47B250E9EFF7391DC76E7EC2 /* CardGamesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4922CD91311ABED7B532BA02 /* CardGamesApp.swift */; };
 		4D34CD28275931AD660C65C2 /* HandFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4EAADD0F194C2DB9F37C02D /* HandFace.swift */; };
 		56A96FF4085F5ACEC10C2662 /* HandLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B510627598CD1F412D4044E7 /* HandLayout.swift */; };
@@ -36,6 +37,7 @@
 		71B97AEE854681CC42AD1B29 /* LobbyLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8718ACFF066000B630CE21E4 /* LobbyLabels.swift */; };
 		7A9FE868CC8653839E94926E /* BigTwoCore in Frameworks */ = {isa = PBXBuildFile; productRef = F0304A6F57CC342C5F20521F /* BigTwoCore */; };
 		7F9639E22164258A3026D5CE /* CardInvitePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0126E24C6F48607550F6F6B0 /* CardInvitePreview.swift */; };
+		850923588C9F73039A165497 /* PadCardLobby.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878CA5D67F30711A75FFDF03 /* PadCardLobby.swift */; };
 		8F5D009E7771E800B1F9D874 /* CardAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD32D969BCBD3DFB6594B8F6 /* CardAudio.swift */; };
 		95DA349217176858226B21DC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DC19CE6981FAF1523D377677 /* PrivacyInfo.xcprivacy */; };
 		A7FC5B99C1DDCE563BE0F505 /* CardGamePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F1977BFCF0387D06B0DAB4 /* CardGamePicker.swift */; };
@@ -104,8 +106,10 @@
 		65BDEB33781B6D3A58B8B32A /* CardHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardHome.swift; sourceTree = "<group>"; };
 		73F79F8CABCEE3F282A33098 /* FamilyTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyTable.swift; sourceTree = "<group>"; };
 		7A38CC0DAA0509256618D27C /* CardPurchaseFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPurchaseFlowTests.swift; sourceTree = "<group>"; };
+		7A7BE143638CB560790CC98F /* PadTableLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadTableLayout.swift; sourceTree = "<group>"; };
 		831020E932DDB0D62469ACB6 /* CardPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPolicy.swift; sourceTree = "<group>"; };
 		8718ACFF066000B630CE21E4 /* LobbyLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LobbyLabels.swift; sourceTree = "<group>"; };
+		878CA5D67F30711A75FFDF03 /* PadCardLobby.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadCardLobby.swift; sourceTree = "<group>"; };
 		8F20311D1623DEC552BF47D6 /* CardInvite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardInvite.swift; sourceTree = "<group>"; };
 		91BCE51CA7E16927347CA4E7 /* CardGamesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CardGamesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		97B6769404EABCC24EBB2FC5 /* TableSeats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableSeats.swift; sourceTree = "<group>"; };
@@ -278,6 +282,8 @@
 				B510627598CD1F412D4044E7 /* HandLayout.swift */,
 				A8FAB81EC36313165F14F226 /* HandRack.swift */,
 				8718ACFF066000B630CE21E4 /* LobbyLabels.swift */,
+				878CA5D67F30711A75FFDF03 /* PadCardLobby.swift */,
+				7A7BE143638CB560790CC98F /* PadTableLayout.swift */,
 				B637E3C1A145A1612BE4ABBE /* PlayedCards.swift */,
 				97B6769404EABCC24EBB2FC5 /* TableSeats.swift */,
 			);
@@ -505,6 +511,8 @@
 				56A96FF4085F5ACEC10C2662 /* HandLayout.swift in Sources */,
 				AED18A2035AB828FFAD03DF2 /* HandRack.swift in Sources */,
 				71B97AEE854681CC42AD1B29 /* LobbyLabels.swift in Sources */,
+				850923588C9F73039A165497 /* PadCardLobby.swift in Sources */,
+				422E331F0336193757D88E6D /* PadTableLayout.swift in Sources */,
 				010D8A6B37866FDA09149EB1 /* PlayedCards.swift in Sources */,
 				0727455AC8E57558AFFF0798 /* TableSeats.swift in Sources */,
 			);

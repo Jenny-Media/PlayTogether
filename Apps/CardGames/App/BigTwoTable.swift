@@ -38,6 +38,7 @@ private struct BigTwoSurface: View {
     @State private var passHint = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Filter immediately, including the first render of an arriving snapshot.
     private var hand: CardHand<PlayingCard> {
@@ -97,7 +98,27 @@ private struct BigTwoSurface: View {
     }
 
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
-        if size.width >= 640 && size.width > size.height * 1.18 {
+        let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                 textSize: textSize, tallHand: true)
+        if let pad, !pad.needsCompactSplit(cards: 13, controls: PadTableLayout.bigTwoControls,
+                                           tableHeight: PadTableLayout.bigTwoTable + PadTableLayout.bigTwoInsets) {
+            let hand = pad.handHeight(cards: 13, controls: PadTableLayout.bigTwoControls)
+            let axis = pad.sideBySide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 16))
+            HandScrollView(sizes: $handScroll) {
+                axis {
+                    let available = size.height - PadTableLayout.bigTwoInsets
+                    let area = pad.sideBySide ? available : max(PadTableLayout.bigTwoTable, available - hand)
+                    publicArea(size: CGSize(width: pad.tableWidth, height: area), large: true)
+                    personalArea(width: pad.width, handLimit: hand - PadTableLayout.bigTwoControls)
+                        .frame(width: pad.width)
+                }
+                .frame(width: pad.sideBySide ? size.width - 28 : pad.width)
+                .frame(maxWidth: .infinity, minHeight: size.height - 20)
+                .padding(.vertical, 10)
+            }
+            .overlay { dragPreview() }
+            .environment(\.padTable, pad)
+        } else if pad != nil || (size.width >= 640 && size.width > size.height * 1.18) {
             HStack(spacing: 0) {
                 pane { publicArea(size: $0) }
                 pane(containsHand: true) { personalArea(width: $0.width) }
@@ -128,9 +149,9 @@ private struct BigTwoSurface: View {
         }
     }
 
-    private func publicArea(size: CGSize) -> some View {
+    private func publicArea(size: CGSize, large: Bool = false) -> some View {
         PublicTrick(view: view, priorScores: priorScores, names: names, width: size.width,
-                    height: min(size.height, size.width > 500 ? 344 : 286),
+                    height: large ? size.height : min(size.height, size.width > 500 ? 344 : 286),
                     drop: drop, dropFrame: $dropFrame)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("bigtwo-table")
@@ -143,7 +164,7 @@ private struct BigTwoSurface: View {
         return .targeted
     }
 
-    @ViewBuilder private func personalArea(width: CGFloat) -> some View {
+    @ViewBuilder private func personalArea(width: CGFloat, handLimit: CGFloat? = nil) -> some View {
         if priorScores == nil && (view.winner != nil || view.viewer == nil) {
             BigTwoScores(view: view, names: names)
         } else if phase == .active {
@@ -160,7 +181,7 @@ private struct BigTwoSurface: View {
                         if view.canPass { Text("即将过牌") }
                     }
                 }
-                BigTwoHand(view: view, names: names, width: width, canPlay: canPlay && view.canAct,
+                BigTwoHand(view: view, names: names, width: width, heightLimit: handLimit, canPlay: canPlay && view.canAct,
                            scrolls: handScroll.overflows,
                            hand: Binding(get: { hand }, set: { order = $0 }),
                            passHint: $passHint, drag: $drag, dropFrame: dropFrame, play: play)
@@ -252,6 +273,7 @@ private struct PublicTrick: View {
     let names: [String]
     let width: CGFloat
     let height: CGFloat
+    @Environment(\.padTable) private var pad
     let drop: DropStatus
     @Binding var dropFrame: CGRect
     private var places: TableSeats { TableSeats(count: view.counts.count, viewer: view.viewer ?? 0) }
@@ -286,10 +308,11 @@ private struct PublicTrick: View {
     }
 
     private func dropZone(width: CGFloat) -> some View {
-        let cardWidth = max(18, min(46, width * 0.26))
+        let cardWidth = max(18, min(pad == nil ? 46 : min(height * 0.19, 88), width * 0.26))
         let play = view.lastPlay.map { TablePlay(seat: $0.seat, cards: $0.cards.map(\.id)) }
         return VStack(spacing: 5) {
-            PlayedCards(play: play, places: places, available: max(1, width - 12), compact: width < 225)
+            PlayedCards(play: play, places: places, available: max(1, width - 12),
+                        compact: width < 225 || (pad != nil && height < 400))
                 .opacity(view.lead == nil ? 0.55 : 1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: view.lastPlay?.cards.map(\.spoken).joined(separator: ", ") ?? ""))

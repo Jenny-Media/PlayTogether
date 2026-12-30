@@ -76,6 +76,149 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    func testPadRackFitsEveryDealInBothOrientations() throws {
+        for size in [CGSize(width: 744, height: 1036), CGSize(width: 1133, height: 650),
+                     CGSize(width: 1032, height: 1280), CGSize(width: 1376, height: 936)] {
+            let pad = try XCTUnwrap(PadTableLayout(size: size, isPad: true, textSize: .large))
+            for count in 1...33 {
+                let ids = Array(0..<count)
+                let rows = HandRows(ids, capacity: pad.capacity)
+                let height = pad.handHeight(cards: count) - PadTableLayout.controls
+                let layout = HandLayout(rows: rows, available: pad.width, heightLimit: height, accessibility: false, pad: pad)
+                let total = (layout.height + layout.lift + 7) * CGFloat(rows.rows.count) - 4
+                XCTAssertLessThanOrEqual(total, height + 0.01, "\(size) · \(count)")
+                XCTAssertGreaterThanOrEqual(layout.step, 44)
+                XCTAssertEqual(rows.rows.flatMap { $0 }, ids)
+                for row in rows.rows {
+                    XCTAssertLessThanOrEqual(layout.width + CGFloat(row.count - 1) * layout.step, pad.width + 0.01)
+                    for (index, id) in row.enumerated() {
+                        let point = CGPoint(x: CGFloat(index) * layout.step + 4, y: layout.lift + 4)
+                        XCTAssertEqual(layout.hit(point, row: row, selected: []), index)
+                        XCTAssertEqual(layout.hit(CGPoint(x: point.x, y: 1), row: row, selected: [id]), index)
+                    }
+                }
+                if count == 17 {
+                    XCTAssertEqual(rows.rows.map(\.count), pad.landscape ? [17] : [9, 8])
+                    XCTAssertGreaterThan(layout.width, 90)
+                }
+                if count == 33 { XCTAssertEqual(rows.rows.count, pad.landscape ? 2 : 3) }
+            }
+        }
+    }
+
+    @MainActor
+    func testPadLobbyShowsDistinctLongNamesInNarrowSeats() throws {
+        let prefix = "春风明月松林小径听雨"
+        for suffix in ["甲山间自在逍遥客", "乙山间自在逍遥客"] {
+            let name = prefix + suffix
+            let seat = PadLobbyIdentity(name: name, host: false, local: false).frame(width: 113)
+            let wrapped = Text(verbatim: name).font(.headline).frame(width: 113)
+            let original = try XCTUnwrap(ImageRenderer(content: wrapped).uiImage)
+            let rendered = try XCTUnwrap(ImageRenderer(content: seat).uiImage)
+            XCTAssertEqual(rendered.size, original.size)
+        }
+    }
+
+    @MainActor
+    func testPadZhengShangyouBudgetsTheExtraCardsInTheFirstSeats() async throws {
+        let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: 700, height: 640), isPad: true, textSize: .large))
+        XCTAssertEqual(pad.capacity, 13)
+        for players in Variant.shangyou.seats {
+            let deal = try Deal(.shangyou, seats: players, seed: 128)
+            for seat in 0..<players {
+                let player = deal.view(for: seat)
+                let table = FamilyTable(player: player, names: [], ready: true, priorTable: nil) { _ in }
+                XCTAssertEqual(table.padDealSize, player.hand.count)
+                let budget = pad.handHeight(cards: table.padDealSize) - PadTableLayout.controls
+                let rows = HandRows(player.hand, capacity: pad.capacity)
+                let rack = HandLayout(rows: rows, available: pad.width, heightLimit: budget, accessibility: false, pad: pad)
+                XCTAssertLessThanOrEqual((rack.height + rack.lift + 7) * CGFloat(rows.rows.count) - 4, budget)
+            }
+        }
+    }
+
+    func testShortLandscapeHandsHaveRoomForRanksAndControls() throws {
+        for size in [CGSize(width: 960, height: 520), CGSize(width: 1024, height: 580),
+                     CGSize(width: 1133, height: 650), CGSize(width: 1194, height: 730)] {
+            let pad = try XCTUnwrap(PadTableLayout(size: size, isPad: true, textSize: .large, tallHand: true))
+            XCTAssertTrue(pad.sideBySide)
+            XCTAssertGreaterThanOrEqual(pad.tableWidth, 370)
+            XCTAssertLessThanOrEqual(pad.width + pad.tableWidth + 56, size.width + 0.01)
+            for (count, controls) in [(13, PadTableLayout.bigTwoControls), (27, PadTableLayout.controls),
+                                      (33, PadTableLayout.controls), (33, PadTableLayout.controls + 30)] {
+                let rows = HandRows(Array(0..<count), capacity: pad.capacity)
+                let budget = pad.handHeight(cards: count, controls: controls) - controls
+                let rack = HandLayout(rows: rows, available: pad.width, heightLimit: budget, accessibility: false, pad: pad)
+                XCTAssertLessThanOrEqual((rack.height + rack.lift + 7) * CGFloat(rows.rows.count) - 4, budget)
+                XCTAssertGreaterThanOrEqual(rack.step, 44)
+                XCTAssertGreaterThanOrEqual(rack.width, size.height >= 650 ? 90 : 60)
+            }
+        }
+    }
+
+    func testCompactSplitUsesTheOpeningRackAndSpaceForActions() throws {
+        func needsSplit(_ width: CGFloat, _ height: CGFloat, cards: Int, bigTwo: Bool = false) throws -> Bool {
+            let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: width, height: height),
+                                                   isPad: true, textSize: .large, tallHand: true))
+            return bigTwo ? pad.needsCompactSplit(cards: cards, controls: PadTableLayout.bigTwoControls,
+                                                   tableHeight: PadTableLayout.bigTwoTable + PadTableLayout.bigTwoInsets)
+                          : pad.needsCompactSplit(cards: cards)
+        }
+        XCTAssertTrue(try needsSplit(660, 520, cards: 13, bigTwo: true))
+        XCTAssertTrue(try needsSplit(900, 520, cards: 13, bigTwo: true))
+        XCTAssertTrue(try needsSplit(700, 560, cards: 27))
+        XCTAssertTrue(try needsSplit(800, 560, cards: 33))
+        XCTAssertFalse(try needsSplit(700, 640, cards: 27))
+        XCTAssertFalse(try needsSplit(960, 520, cards: 33)) // Wide enough for the larger split.
+        XCTAssertFalse(try needsSplit(1032, 1280, cards: 13, bigTwo: true))
+    }
+
+    @MainActor
+    func testNarrowSixPlayerTableShowsDifferentSideNames() throws {
+        let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: 650, height: 700), isPad: true, textSize: .large))
+        func render(_ name: String) throws -> Data {
+            let table = CardTable(places: TableSeats(count: 6, viewer: 0), width: pad.width,
+                                  height: 320, turn: 0, showLocal: false) { index in
+                SeatBadge(count: 3, active: false, local: false) {
+                    Text(verbatim: index == 1 ? name : "Computer \(index)")
+                } status: { EmptyView() }
+            } center: { _ in Color.clear.frame(height: 40) } prompt: { EmptyView() }
+            let view = table.environment(\.padTable, pad).environment(\.dynamicTypeSize, .large)
+            return try XCTUnwrap(ImageRenderer(content: view).uiImage?.pngData())
+        }
+        // Accessibility labels still contain the names when both visible labels are just "…".
+        XCTAssertNotEqual(try render("2 · Alice"), try render("3 · Daniel"))
+    }
+
+    func testOpponentCountWarnsEvenOnTextOnlySeats() {
+        for count in 1...2 {
+            XCTAssertEqual(Color.opponentCount(count, active: false, normal: .gray), .playWarning)
+            XCTAssertEqual(Color.opponentCount(count, active: true), .playWarning)
+        }
+        XCTAssertEqual(Color.opponentCount(0, active: false, normal: .gray), .gray)
+        XCTAssertEqual(Color.opponentCount(3, active: true), .tableGold)
+    }
+
+    func testPadAdaptsToWindowAndKeepsTheViewerAtTheBottom() throws {
+        let size = CGSize(width: 1024, height: 1200)
+        XCTAssertNil(PadTableLayout(size: size, isPad: false, textSize: .large))
+        XCTAssertNil(PadTableLayout(size: size, isPad: true, textSize: .accessibility2))
+        XCTAssertNil(PadTableLayout(size: CGSize(width: 480, height: 900), isPad: true, textSize: .large))
+        XCTAssertNil(PadTableLayout(size: CGSize(width: 900, height: 460), isPad: true, textSize: .large))
+        for count in 2...6 {
+            for viewer in 0..<count {
+                let places = TableSeats(count: count, viewer: viewer, flankPair: true)
+                let seats = places.left + places.top + places.right + [places.bottom]
+                XCTAssertEqual(seats.sorted(), Array(0..<count))
+                XCTAssertEqual(places.bottom, viewer)
+                if count == 3 {
+                    XCTAssertEqual(places.origin(of: (viewer + 1) % 3), CGSize(width: 1, height: 0))
+                    XCTAssertEqual(places.origin(of: (viewer + 2) % 3), CGSize(width: -1, height: 0))
+                }
+            }
+        }
+    }
+
     func testPhoneRowsAndExposedIndices() {
         for width: CGFloat in [320, 351, 378, 416] {
             for (count, expected) in [(3, [3]), (5, [5]), (13, [7, 6]), (17, [9, 8]),

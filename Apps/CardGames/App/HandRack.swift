@@ -45,6 +45,7 @@ struct HandRack<Position: Equatable>: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.cardRoomRevision) private var roomRevision
     @Environment(\.cardFeedback) private var feedback
+    @Environment(\.padTable) private var pad
     @State private var previous: HandRows?
     @State private var stroke: HandStroke?
     @State private var inputGeneration = 0
@@ -54,9 +55,9 @@ struct HandRack<Position: Equatable>: View {
 
     var body: some View {
         let accessible = textSize.isAccessibilitySize
-        let capacity = HandLayout.capacity(width: width, count: cards.count, accessibility: accessible)
+        let capacity = pad?.capacity ?? HandLayout.capacity(width: width, count: cards.count, accessibility: accessible)
         let rows = HandRows(cards, capacity: capacity, previous: previous)
-        let layout = HandLayout(rows: rows, available: width, heightLimit: heightLimit, accessibility: accessible)
+        let layout = HandLayout(rows: rows, available: width, heightLimit: heightLimit, accessibility: accessible, pad: pad)
         let marked = Set(interaction.draft ?? selection)
         VStack(spacing: 7) {
             ForEach(rows.rows.indices, id: \.self) { line in
