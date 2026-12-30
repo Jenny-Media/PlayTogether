@@ -12,6 +12,20 @@ import XiangqiCore
 @testable import BoardGames
 
 final class YashiTests: XCTestCase {
+    func testHomeActionsLeaveRoomAboveTheSystemBar() {
+        for h in stride(from: CGFloat(660), through: 1060, by: 5) {
+            let footer = YashiHomeLayout(height: h)
+            XCTAssertGreaterThan(footer.controlsDepth, footer.span * 0.21)
+            XCTAssertLessThanOrEqual(footer.controlsDepth, h * 0.10)
+            XCTAssertGreaterThanOrEqual(footer.railTop, h * 0.60)
+            XCTAssertGreaterThanOrEqual(footer.pickerTop - footer.railTop - footer.railHeight, 10)
+            XCTAssertGreaterThanOrEqual(footer.actionsTop - footer.pickerTop - footer.pickerHeight, 10)
+            XCTAssertGreaterThanOrEqual(footer.pickerHeight, 56)
+            XCTAssertGreaterThanOrEqual(footer.actionsHeight, 54)
+            XCTAssertLessThanOrEqual(footer.actionsTop + footer.actionsHeight + 52, h + 0.001)
+        }
+    }
+
     @MainActor
     func testWindowIsDefaultAndExistingChoicesArePreserved() throws {
         let suite = "test.board-display." + UUID().uuidString
