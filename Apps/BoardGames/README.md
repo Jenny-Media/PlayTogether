@@ -312,7 +312,7 @@ Run the [offline strength benchmark](../../QA/BoardGames/Benchmark/README.md) to
 All six games offer Easy, Medium, Hard, Expert and Ultimate using local Swift code.
 The [strength ladder](../../QA/BoardGames/Benchmark/StrengthLadder.md) compares all five levels with local reference engines on a Mac. The app never runs those engines. Go uses the same [bundled g170 weights](../../Games/Board/Go/Weights.md) for a single policy evaluation on Medium through Expert and a tree search on Ultimate.
 
-Xiangqi uses the [Pikafish team’s CC0 Xiangqi network for Fairy-Stockfish](../../Games/Board/Xiangqi/Weights.md) with our Swift search from Medium through Ultimate. Easy retains its beginner rules. See the [current paired results](../../QA/BoardGames/Benchmark/XiangqiExpert.md).
+Xiangqi uses the [Pikafish team’s CC0 Xiangqi network for Fairy-Stockfish](../../Games/Board/Xiangqi/Weights.md) with our Swift search from Medium through Ultimate. Easy retains its beginner rules. See the [current paired results](../../QA/BoardGames/Benchmark/XiangqiReview.md).
 
 When iOS reports serious or critical heat, the device running the computer opponent shows a thermometer during active play at levels that can use a reduced search budget.
 

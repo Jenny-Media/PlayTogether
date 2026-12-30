@@ -8,4 +8,4 @@ The [Fairy-Stockfish network list](https://fairy-stockfish.github.io/nnue/) iden
 
 The app uses its Swift rules and tactical search with a native Swift evaluator. It does not include either external engine or the standard Pikafish network. Medium through Ultimate share these weights. The first request validates the size and digest, then decodes shared immutable weights. Scratch storage is local to each evaluation. If resources are missing or invalid, each level falls back to its [previous rules or search](README.md). The benchmark requires a valid model for every run that uses Medium through Ultimate, including the beginner comparison.
 
-For the reference positions, matched games, device tests and reproduction instructions, see the [initial Ultimate experiment](../../../QA/BoardGames/Benchmark/XiangqiCC0.md) and [current level comparison](../../../QA/BoardGames/Benchmark/XiangqiExpert.md).
+For the reference positions, matched games, device tests and reproduction instructions, see the [initial Ultimate experiment](../../../QA/BoardGames/Benchmark/XiangqiCC0.md) and [current level comparison](../../../QA/BoardGames/Benchmark/XiangqiReview.md).

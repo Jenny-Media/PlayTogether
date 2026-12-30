@@ -67,45 +67,63 @@ The evaluator rebuilds both 512-channel feature sums at each leaf. It uses rank 
 
 ## Reproduce
 
-Keep the native resource bundles next to the executable. Use the local [reference binary and network](External.md). Set `fairy` and `XIANGQI_CC0` to their absolute paths, preserving the network filename. Set `frozen` to the absolute path of the Release BoardBenchmark from the classical base commit `d570577`, saved outside the build directory. Run from the repository root in Bash. This example runs batches sequentially. The recorded strength runs used up to eight concurrent processes with one thread per opponent. Run the timing command separately.
+These tables compare **40,000 nodes for both Swift players**. The `--nodes` option changes only Fairy's budget. Running `xiangqi-cc0` or `timing` from the current checkout would use the 200K Ultimate with a 2.8-second deadline. See the [current results](XiangqiReview.md) for that player.
 
-The report and timing commands pin the original classical executable to SHA-256 `7a501208b0de16fab325863679253543c4994007ff571c3624f9914c1c173785`. When rebuilding locally, verify the classical source revision and record its executable hash independently before generating results. Supply that hash with `--classical-sha256` immediately after `report` or `timing`. Never derive it from the result folders. The trial and control must use different executables.
+| Revision | Role |
+| --- | --- |
+| `d570577` | Classical Ultimate control against Fairy |
+| `e975f42` | Original CC0 experiment against classical Ultimate and Fairy, plus the original timing comparison |
+| `b800e13` | Bundled 40K evaluator for the separate adoption timing measurement |
+| Current checkout | Offline report and replay validation only |
+
+Run from the repository root in Bash with all three historical commits available. Set `fairy` and `XIANGQI_CC0` to the absolute paths of the [reference binary and network](External.md). Preserve the network filename. Each build stays beside its own resource bundles. The commands run sequentially. The recorded strength runs used up to eight concurrent processes with one thread per opponent.
 
 ```bash
-set -e
-# The archived build needs no override. For a verified local rebuild,
-# set CLASSICAL_SHA256 to the independently recorded digest.
-control_args=()
-if [[ -n ${CLASSICAL_SHA256:-} ]]; then
-    control_args=(--classical-sha256 "$CLASSICAL_SHA256")
-fi
+set -eo pipefail
 qa=QA/BoardGames/Benchmark
-export XIANGQI_CC0
-swift test -c release --package-path Games/Board/Xiangqi
-swift test -c release --package-path "$qa"
-swift build -c release --package-path "$qa" --product BoardBenchmark
-bench="$qa/.build/release/BoardBenchmark"
 out=$(mktemp -d)
+build_revision() {
+    local rev=$1
+    mkdir "$out/$rev"
+    git archive "$rev" Games/Board Packages/BoardKit "$qa" | tar -x -C "$out/$rev"
+    swift build -c release --package-path "$out/$rev/$qa" --product BoardBenchmark
+}
+build_revision d570577
+build_revision e975f42
+build_revision b800e13
+swift build -c release --package-path "$qa" --product BoardBenchmark
+
+frozen="$out/d570577/$qa/.build/release/BoardBenchmark"
+experiment="$out/e975f42/$qa/.build/release/BoardBenchmark"
+adoption="$out/b800e13/$qa/.build/release/BoardBenchmark"
+reporter="$qa/.build/release/BoardBenchmark"
+classical_sha=$(shasum -a 256 "$frozen" | awk '{print $1}')
+
 panel() {
-    local name=$1 nodes=$2 start=$3 batch=$4 s base trial
-    local -a runs=() controls=()
-    for ((s=start; s<start+8*batch; s+=batch)); do
+    local name=$1 nodes=$2 start=$3 batch=$4 batches=$5 s base trial
+    local -a runs=() controls=() settings=()
+    for ((s=start; s<start+batches*batch; s+=batch)); do
         base="$out/$name-base-$s"
         trial="$out/$name-trial-$s"
         settings=(--binary "$fairy" --network "$XIANGQI_CC0" --nodes "$nodes" --pairs "$batch" --skip "$s")
         "$frozen" external --game xiangqi --level ultimate --engine fairy --skill 20 "${settings[@]}" --output "$base"
-        "$bench" xiangqi-cc0 "${settings[@]}" --output "$trial"
+        "$experiment" xiangqi-cc0 "${settings[@]}" --output "$trial"
         runs+=("$base" "$trial")
         controls+=("$base")
     done
-    "$bench" xiangqi-cc0 report "${control_args[@]}" "${runs[@]}"
+    "$reporter" xiangqi-cc0 report --classical-sha256 "$classical_sha" "${runs[@]}"
     if [[ $name == primary ]]; then
-        "$bench" xiangqi-cc0 timing "${control_args[@]}" "$XIANGQI_CC0" "${controls[@]}"
+        "$experiment" xiangqi-cc0 timing "$XIANGQI_CC0" "${controls[@]}"
+        "$adoption" xiangqi-cc0 timing "$XIANGQI_CC0" "${controls[@]}"
     fi
 }
-panel primary 1000 14336 4
-panel repeat 1000 12288 1
-panel high 40000 12288 1
+# For a six-game smoke test, use only the following call in place of all three panels.
+# panel primary 1000 14336 1 1
+panel primary 1000 14336 4 8
+panel repeat 1000 12288 1 8
+panel high 40000 12288 1 8
 ```
 
-Each base folder holds the standard external reports. Each trial folder holds a manifest and four complete replays per opening, including per-move timings. The offline report replays legal histories, checks the exact initial layout and moves, verifies both seats and the native, opponent and network identities across batches, and rejects mixed budgets, nonconsecutive offsets and altered logs. The native executable digest identifies each build within its own series. The initial candidate predates the extra 40,000-node command option and offline diagnostics. The same evaluator now lives in XiangqiCore. The command runs Ultimate through the public game API and keeps the former handcrafted evaluator available for the comparison.
+Each base folder contains the standard external reports. Each trial folder contains a manifest and four complete replays per opening with per-move timings. The current reporter verifies the classical executable digest, replay hashes, opening sequence, seats, opponents, network and budgets before the historical timing commands run. Those older commands predate `--classical-sha256`. The first timing output corresponds to [Speed and verification](#speed-and-verification) and the second to [Adoption checks](#adoption-checks).
+
+For the archived classical build, the current reporter defaults to SHA-256 `7a501208b0de16fab325863679253543c4994007ff571c3624f9914c1c173785`. The example measures the clean `d570577` rebuild before generating results. Never take the expected digest from a result folder. The trial and control must use different executables.
