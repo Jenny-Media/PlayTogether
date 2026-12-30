@@ -37,6 +37,13 @@ class ArtworkTests(TestCase):
             self.assertAlmostEqual(r/50, rp/30)
             self.assertAlmostEqual(z/62, zp/14)
 
+    def test_checks_actual_case_lettering_against_playing_set(self):
+        verify.check_xiangqi_case()
+        black, red = sets.case_labels()
+        with patch.object(sets, "case_labels", return_value=(black, red.replace("俥", "車"))):
+            with self.assertRaisesRegex(ValueError, "Wrong Xiangqi stamp"):
+                verify.check_xiangqi_case()
+
     def test_rejects_changed_cannon(self):
         black, red = sets.case_labels()
         with patch.object(sets, "case_labels", return_value=(black.replace("砲", "炮"), red)):

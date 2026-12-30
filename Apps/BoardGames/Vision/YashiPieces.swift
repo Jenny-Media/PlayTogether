@@ -461,7 +461,10 @@ struct YashiRelief: View {
                 addChild(model)
             }
             model.position = item.position(in: size)
-            model.scale = [Float(item.size.width), Float(item.size.height), Float(item.size.height) * item.depthScale]
+            // Keep the authored depth, inscription plane and input targets.
+            let face: Float = item.kind == .disk ? Float(XiangqiInk.diameter / 0.87) : 1
+            model.scale = [Float(item.size.width) * face, Float(item.size.height) * face,
+                           Float(item.size.height) * item.depthScale]
             if item.ghost { model.components.set(OpacityComponent(opacity: 0.48)) }
             else { model.components.remove(OpacityComponent.self) }
             previous[key] = (item, model)

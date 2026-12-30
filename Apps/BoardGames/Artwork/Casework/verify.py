@@ -10,7 +10,7 @@ import re
 import statistics
 import zipfile
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 from pxr import Usd, UsdGeom, UsdShade
 
 import playing_sets as sets
@@ -155,9 +155,65 @@ def luminance(rgb):
 
 def xiangqi_ink():
     source = (BOARD / "App/XiangqiBoard.swift").read_text()
-    red = re.search(r"let ink = red\s*\?\s*Color\(red:\s*([\d.]+),\s*green:\s*([\d.]+),\s*blue:\s*([\d.]+)\)", source)
+    red = re.search(r"static let red = Color\(red:\s*([\d.]+),\s*green:\s*([\d.]+),\s*blue:\s*([\d.]+)\)", source)
     require(red, "Update contrast sampling for the Xiangqi lettering")
     return tuple(round(float(value) * 255) for value in red.groups())
+
+
+def check_xiangqi_case():
+    """Match each baked face in its real tray slot to the live board stamp."""
+    with Image.open(image("XiangqiPair")) as pair:
+        require(pair.size == (519, 343) and "A" in pair.getbands(), "Check Xiangqi shelf emblem")
+    path = image("XiangqiInk")
+    with Image.open(path) as sheet:
+        require(sheet.size == (2048, 2048) and "A" in sheet.getbands(), "Missing Xiangqi alpha sheet")
+        alpha = sheet.getchannel("A")
+    source = (BOARD / "App/XiangqiBoard.swift").read_text()
+    require(f'Array("{sets.XIANGQI_STAMPS}")' in source, "Board and case disagree on stamp order")
+    stamps = {}
+    for i, label in enumerate([*sets.XIANGQI_STAMPS, "楚河", "漢界"]):
+        x, y = (i % 4) * 512, (i // 4) * 512
+        # Compare the inner 68% only. The double ring is common to all faces.
+        crop = alpha.crop((x + 82, y + 82, x + 430, y + 430))
+        require(8 < ImageStat.Stat(crop).mean[0] < 100, f"Empty or filled stamp {label}")
+        stamps[label] = crop
+    require(len({im.tobytes() for im in stamps.values()}) == 16, "Duplicate Xiangqi stamp")
+
+    case = model(CASES["xiangqi"])
+    with zipfile.ZipFile(case) as archive, archive.open("textures/Vermilion.png") as f:
+        atlas = Image.open(f).convert("RGB")
+    stage = Usd.Stage.Open(str(case))
+    mesh = UsdGeom.Mesh(stage.GetPrimAtPath("/root/Set/SetWoodwork"))
+    indices = mesh.GetFaceVertexIndicesAttr().Get()
+    points = mesh.GetPointsAttr().Get()
+    uv = UsdGeom.PrimvarsAPI(mesh).GetPrimvar("st").ComputeFlattened()
+    # Each cap is one circular polygon. Read each camp from its back rank toward the divider.
+    caps = []
+    start = 0
+    for count in mesh.GetFaceVertexCountsAttr().Get():
+        if count == 48:
+            right, top, left, bottom = range(start, start + count, count // 4)
+            x, y, _ = (points[indices[right]] + points[indices[left]]) * 0.5
+            require(uv[right][0] > uv[left][0] and uv[top][1] > uv[bottom][1], "Reversed Xiangqi stamp")
+            # The face radius is 46 mm on a 100 mm stamp chart.
+            u = (uv[right][0] + uv[left][0]) * 0.5
+            v = (uv[top][1] + uv[bottom][1]) * 0.5
+            r = (uv[right][0] - u) * 34 / 46
+            face = atlas.crop(((u-r)*atlas.width, (1-v-r)*atlas.height,
+                               (u+r)*atlas.width, (1-v+r)*atlas.height))
+            caps.append((y < 0, -round(abs(y), 4), x, face))
+        start += count
+    require(len(caps) == 32, "Expected 32 Xiangqi faces")
+    labels = "".join(sets.case_labels())
+    for i, (_, _, _, face) in enumerate(sorted(caps, key=lambda cap: cap[:3])):
+        label = labels[i]
+        expected = stamps[label].resize(face.size).point(lambda a: 255 if a >= 128 else 0)
+        ink = face.getchannel("G").point(lambda g: 255 if g < 123 else 0)
+        common = ImageStat.Stat(ImageChops.darker(ink, expected)).sum[0]
+        total = ImageStat.Stat(ImageChops.lighter(ink, expected)).sum[0]
+        require(common > 0.80 * total, f"Wrong Xiangqi stamp at slot {i}: expected {label}")
+        red = ImageStat.Stat(face, expected).median[0] > 115
+        require(red == (i >= 16), f"Wrong ink for {label} in slot {i}")
 
 
 def check_face(name, pixels):
@@ -242,6 +298,9 @@ def check_images():
 def fingerprint():
     files = [ROOT / file for file in ("casework.py", "playing_sets.py", "go_table.py",
                                       "mobile_pieces.py", "pour-716.json")]
+    files.append(ROOT / "xiangqi_ink.swift")
+    for name in ("XiangqiInk", "XiangqiPair"):
+        files += [image(name), image(name).parent / "Contents.json"]
     files += [model(name) for name in [*CASES.values(), "BoardAtelier", "GoTable"]]
     files += [image(name) for names in ART.values() for name in names]
     # Include new spatial rendering helpers automatically, even when a
@@ -251,7 +310,7 @@ def fingerprint():
     files += [image(name).parent / "Contents.json" for names in ART.values() for name in names]
     files += [BOARD / "App" / f"{name}.swift" for name in (
         "BoardFinish", "ChessArtwork", "ChessBoard", "JunqiRailBoard", "JunqiSurface",
-        "XiangqiBoard", "GomokuBoard", "StarBoardView", "GoBoard")]
+        "HomeIllustration", "XiangqiBoard", "GomokuBoard", "StarBoardView", "GoBoard")]
     files += list((ROOT / "References").glob("*.jpg"))
     return {str(p.relative_to(BOARD)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
@@ -269,6 +328,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     check_design()
     check_models()
+    check_xiangqi_case()
     check_images()
     check_references()
     snapshot = fingerprint()
@@ -277,4 +337,4 @@ if __name__ == "__main__":
     expected = json.loads(LOCK.read_text())
     changed = sorted(k for k in expected.keys() | snapshot.keys() if expected.get(k) != snapshot.get(k))
     require(not changed, "Artwork changed. Regenerate and review together before recording:\n" + "\n".join(changed))
-    print("Checked six sets, eight models and 29 mobile images.")
+    print("Checked six sets, eight models and 29 mobile images plus the Xiangqi stamps and emblem.")

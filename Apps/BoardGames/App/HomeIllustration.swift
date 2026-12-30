@@ -46,18 +46,13 @@ struct BoardIllustration: View {
             func point(_ x: Int, _ y: Int) -> CGPoint {
                 CGPoint(x: CGFloat(x) * unit, y: CGFloat(y) * unit)
             }
-            func piece(_ p: CGPoint, radius: CGFloat, color: Color, symbol: String? = nil, print: Color = .black) {
+            func piece(_ p: CGPoint, radius: CGFloat, color: Color) {
                 let box = CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius)
                 g.fill(Path(ellipseIn: box.offsetBy(dx: 0, dy: 2)), with: .color(.black.opacity(0.32)))
                 let disc = Path(ellipseIn: box)
                 g.fill(disc, with: .color(color))
                 g.fill(disc, with: .radialGradient(Gradient(colors: [.white.opacity(0.44), .clear, .black.opacity(0.19)]),
                        center: CGPoint(x: p.x - radius * 0.35, y: p.y - radius * 0.38), startRadius: 0, endRadius: radius * 1.48))
-                if let symbol {
-                    g.stroke(Path(ellipseIn: box.insetBy(dx: 3, dy: 3)), with: .color(print), lineWidth: 1.1)
-                    g.draw(Text(verbatim: symbol).font(.system(size: radius * 1.15, design: .serif).bold())
-                        .foregroundColor(print), at: p)
-                }
             }
             switch game {
             case .gomoku, .go, .xiangqi, .junqi:
@@ -101,8 +96,10 @@ struct BoardIllustration: View {
                         piece(point(x, y), radius: unit * 0.46, color: .white)
                     }
                 } else {
-                    piece(point(-1, 0), radius: unit * 0.94, color: ivory, symbol: "帥", print: cinnabar)
-                    piece(point(1, 0), radius: unit * 0.94, color: ivory, symbol: "馬", print: ink)
+                    let width = unit * 4
+                    let height = width * 343 / 519
+                    g.draw(Image("XiangqiPair"), in: CGRect(x: -width / 2, y: -height / 2,
+                                                         width: width, height: height))
                 }
             case .chess:
                 for y in -span...span {

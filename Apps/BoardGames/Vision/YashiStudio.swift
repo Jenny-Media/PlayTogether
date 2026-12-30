@@ -342,11 +342,12 @@ struct YashiTokenIcon: View {
         let rects: [BoardTitle: CGRect] = [
             .go: CGRect(x: 538, y: 102, width: 456, height: 391),
             .star: CGRect(x: 1032, y: 128, width: 454, height: 318),
-            .xiangqi: CGRect(x: 20, y: 589, width: 519, height: 343),
             .chess: CGRect(x: 585, y: 506, width: 325, height: 456),
             .junqi: CGRect(x: 998, y: 583, width: 527, height: 338),
         ]
-        return rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
+        var icons = rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
+        icons[.xiangqi] = UIImage(named: "XiangqiPair")
+        return icons
     }()
 
     var body: some View {

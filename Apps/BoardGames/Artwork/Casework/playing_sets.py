@@ -20,6 +20,7 @@ ENAMEL = (
 ARMY_TRAYS = (0, 1)
 NEUTRAL_BACK = ("Covered", "174533")
 AGATE = ("c42234", "134fcd", "147453", "bd5a09", "933ac1", "087686")
+XIANGQI_STAMPS = "帥仕相傌俥炮兵將士象馬車砲卒"
 MARBLE_TRAYS = (4, 3, 1, 2, 0, 5)
 
 # Radii and heights of a stone in units of its radius. Only the case
