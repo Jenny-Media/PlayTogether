@@ -416,10 +416,8 @@ import SwiftUI
                 disc.scale = .init(repeating: 0.144)
                 disc.position = [Float(i) * 0.15 - 0.375, row == 0 ? 0.104 : -0.104, 0.1]
                 contents.addChild(disc)
-                let text = Text(verbatim: String(c)).font(.system(size: 76, weight: .heavy, design: .serif))
-                    .frame(width: 104, height: 104).overlay(Circle().strokeBorder(lineWidth: 3))
-                    .foregroundStyle(row == 0 ? Color.black : Color(red: 0.67, green: 0.04, blue: 0.02))
-                imprint(text, on: disc, size: [0.82, 0.82], at: [0, 0, 0.369])
+                let label = XiangqiInscription(glyph: String(c), red: row == 1, diameter: 128)
+                imprint(label, on: disc, size: [0.98, 0.98], at: [0, 0, 0.383])
             }
         }
         block(contents, [0.918, 0.019, 0.083], [0, 0, 0.095], finish)

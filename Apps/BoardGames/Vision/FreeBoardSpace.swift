@@ -15,6 +15,53 @@ import XiangqiCore
     private(set) var locale = Locale.current
     private(set) var covered = false
     var locked = false
+    private var expanded = false
+    var detailsVisible: Bool {
+        get { expanded || board?.inputs.needsDetails == true }
+        set { expanded = newValue }
+    }
+    private(set) var windowRequest: UUID?
+    private(set) var enteringFromWindow = false
+    private(set) var windowVisible = false
+    private(set) var returning = false
+
+    // Only the rig with a measured, rendered board can release the source.
+    func lifted(_ id: UUID, request: Int) {
+        guard owner == id, request == reset, !returning else { return }
+        windowVisible = false
+    }
+
+    // A remote rematch can replace this table during the animation. Commit
+    // the room choice on tap. Only the outgoing owner keeps rendering in 3D.
+    func requestWindow(_ id: UUID) {
+        guard owner == id, opened, !busy, !returning, windowRequest == nil else { return }
+        windowRequest = id
+        presentation?.wrappedValue = .window
+    }
+
+    func prepareReturn(_ id: UUID, animated: Bool) async -> Bool {
+        guard owner == id, !busy, !returning else { return false }
+        returning = true
+        if animated, positioned, !covered, let rig,
+           rig.returnToWindow(windowPose) {
+            try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration - Self.fade))
+        }
+        // Give the destination time to draw even on a no-motion handoff.
+        if owner == id, returning, !Task.isCancelled {
+            windowVisible = true
+            try? await Task.sleep(for: .seconds(Self.fade))
+        }
+        guard owner == id, returning else { return false }
+        if Task.isCancelled {
+            rig?.finishTransfer()
+            windowVisible = false
+            returning = false
+            windowRequest = nil
+            return false
+        }
+        return true
+    }
+
     struct AlignmentRequest: Equatable {
         let id = UUID()
         let direction: BoardAlignment
@@ -25,7 +72,7 @@ import XiangqiCore
     }
     private(set) var positioned = false
     private(set) var reset = 0
-    var canAlign: Bool { opened && positioned && !locked }
+    var canAlign: Bool { opened && positioned && !locked && !returning }
 
     func resetPosition() {
         pose?.wrappedValue = nil
@@ -38,30 +85,40 @@ import XiangqiCore
     func didPosition(_ id: UUID, request: Int, rig: FreeBoardRig? = nil) {
         guard owner == id, reset == request else { return }
         self.rig = rig
+        windowVisible = false
         positioned = true
     }
 
     @ObservationIgnored private weak var rig: FreeBoardRig?
     @ObservationIgnored private var pose: Binding<FreeBoardPose?>?
+    @ObservationIgnored private var detailsChoice: Binding<Bool>?
     var returningPose: FreeBoardPose? { pose?.wrappedValue }
 
-    // Owned by the presenting window. Sample only when opening or resetting.
-    @ObservationIgnored private weak var controlsOrigin: Entity?
+    // Owned by the presenting window. Read at placement and mode switches.
+    @ObservationIgnored private weak var windowOrigin: Entity?
     @ObservationIgnored private var presentation: Binding<BoardPresentation>?
 
-    var controlsPosition: SIMD3<Float>? {
-        guard let matrix = controlsOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
-        let p = matrix.columns.3
-        return SIMD3(p.x, p.y, p.z)
+    static let fade = 0.14
+
+    var windowPose: Transform? {
+        guard let matrix = windowOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
+        return Transform(matrix: matrix)
     }
 
+    var windowCenter: SIMD3<Float>? { windowPose?.translation }
+
     func present(_ id: UUID, board: FreeBoardFrame, locale: Locale, covered: Bool,
-                 controlsOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
-                 pose: Binding<FreeBoardPose?>? = nil,
+                 windowOrigin: Entity? = nil, presentation: Binding<BoardPresentation>? = nil,
+                 pose: Binding<FreeBoardPose?>? = nil, detailsChoice: Binding<Bool>? = nil,
+                 fromWindow: Bool = false,
                  open: () async -> Bool, dismiss: () async -> Void) async {
         guard owner == nil, !busy else { return }
         owner = id
-        self.controlsOrigin = controlsOrigin
+        self.detailsChoice = detailsChoice
+        expanded = detailsChoice?.wrappedValue ?? false
+        enteringFromWindow = fromWindow
+        windowVisible = fromWindow
+        self.windowOrigin = windowOrigin
         self.presentation = presentation
         self.pose = pose
         busy = true
@@ -107,6 +164,8 @@ import XiangqiCore
         // The match window outlives the immersive scene. Only the current
         // owner can write to its pose, and only after tracking succeeded.
         if positioned, let saved = rig?.savedPose { pose?.wrappedValue = saved }
+        detailsChoice?.wrappedValue = expanded
+        detailsChoice = nil
         rig = nil
         pose = nil
         // A rematch intentionally retires the old scene. Only a system
@@ -116,7 +175,11 @@ import XiangqiCore
         }
         presentation = nil
         owner = nil
-        controlsOrigin = nil
+        returning = false
+        enteringFromWindow = false
+        windowVisible = false
+        windowRequest = nil
+        windowOrigin = nil
         alignment = nil
         board = nil
         opened = false
@@ -145,6 +208,21 @@ struct FreeBoardInputs: Equatable {
     var deployment: JunqiDraft?
     var pending: UUID?
     var revision: Int?
+    var difficulty: BoardDifficulty?
+    var requiresPanel = false
+    // A failed write or move can change the actions inside an already open
+    // panel without advancing the board, revision or player.
+    var saveFailed = false
+    var moveFailed = false
+    var recovery = YashiRecovery.none
+    var awaitingMove = false
+    var reviewing = false
+
+    // A selected piece alone only needs board highlights. Expose actions
+    // that are unavailable on the strip, including a host's discovery retry.
+    var needsDetails: Bool {
+        requiresPanel || saveFailed || moveFailed || recovery != .none || pending != nil || focus != .board
+    }
 
     var hasSelection: Bool {
         selection.origin != nil || chess.origin != nil || pick.origin != nil ||
@@ -155,6 +233,9 @@ struct FreeBoardInputs: Equatable {
 struct FreeBoardFrame {
     let inputs: FreeBoardInputs
     let surface: AnyView
+    var strip = AnyView(EmptyView())
+    var more = AnyView(EmptyView())
+    var details = AnyView(EmptyView())
 }
 
 private struct BoardInputs: Equatable {
@@ -164,42 +245,9 @@ private struct BoardInputs: Equatable {
     let mode: BoardMoveMode
 }
 
-// Keep the timer local to the hint. Expiring it must not rebuild the
-// controls while a spectator is pressing a command in the More menu.
-private struct FreeBoardMovementHint: View {
-    @Environment(FreeBoardSpace.self) private var space
-    @AppStorage(BoardDisplay.key + ".movementHintSeen") private var seen = false
-    @State private var visible = false
-
-    var body: some View {
-        if visible || !seen {
-            Label {
-                Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
-            } icon: { Image(systemName: "chevron.down") }
-            .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.horizontal, 20).padding(.vertical, 12)
-            .glassBackgroundEffect(in: Capsule())
-            .offset(y: 142)
-            .allowsHitTesting(false)
-            .accessibilityIdentifier("free-movement-hint")
-            .onAppear {
-                visible = true
-                seen = true
-            }
-            .onDisappear { visible = false }
-            .onChange(of: space.alignment) { visible = false }
-            .task {
-                do { try await Task.sleep(for: .seconds(9)) } catch { return }
-                visible = false
-            }
-        }
-    }
-}
-
-struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
+struct FreeBoardHost<WindowBoard: View, Resume: View>: View {
     let board: FreeBoardFrame
     @Binding var display: BoardPresentation
-    @ViewBuilder var controls: (@escaping () -> Void) -> Controls
     @ViewBuilder var windowBoard: (@escaping () -> Void) -> WindowBoard
     @ViewBuilder var resume: (@escaping () -> Void, @escaping () -> Void) -> Resume
     @Environment(FreeBoardSpace.self) private var space
@@ -211,11 +259,14 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
     @AppStorage(BoardMoveMode.key) private var mode = BoardMoveMode.instant
     @State private var id = UUID()
     @State private var pose: FreeBoardPose?
+    @State private var detailsExpanded = false
     #if DEBUG && targetEnvironment(simulator)
     @State private var simulateDenial = BoardAccess.isolatedHostFixture &&
         ProcessInfo.processInfo.arguments.contains("--deny-first-space")
     #endif
-    @State private var controlsOrigin = Entity()
+    @State private var windowOrigin = Entity()
+    @State private var fromWindow = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var inputs: BoardInputs {
         BoardInputs(content: board.inputs, covered: covered || phase != .active, locale: locale, mode: mode)
@@ -228,56 +279,60 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
         display == .free && (space.owner == id || (!space.busy && space.owner == nil))
     }
 
-    private func showWindow() {
-        display = .window
-        space.leave(id) { await dismiss() }
-    }
+    // Used only after an interruption. Normal switches start on the strip.
+    private func showWindow() { display = .window }
 
     private func showFreeBoard() {
         guard space.owner == nil else { return }
         // A late disappearance of the previous space must not close a new one.
-        controlsOrigin = Entity()
         id = UUID()
+        fromWindow = display == .window
         display = .free
     }
 
     var body: some View {
+        let window = display == .window && space.windowRequest != id
+        let immersive = space.windowRequest == id || (display == .free && (space.owner == id || space.owner == nil))
+        let visible = window || (space.owner == id ? space.windowVisible : immersive && fromWindow)
         Group {
-            if display == .window {
-                windowBoard(showFreeBoard)
-            } else if display == .free && (space.owner == id || space.owner == nil) {
-                controls(showWindow)
-                    .background {
-                        // An empty reference entity provides the live window
-                        // centre in metres, without a new input surface.
-                        RealityView { content in content.add(controlsOrigin) }
-                            .frame(width: 1, height: 1)
-                            .allowsHitTesting(false).accessibilityHidden(true)
+            if window || immersive {
+                // The window owns the live match and its modal presentations.
+                // Retain just an empty reference point when the board is away.
+                ZStack {
+                    Color.clear.allowsHitTesting(false)
+                    if visible || (space.returning && space.owner == id) {
+                        windowBoard(showFreeBoard)
+                            .opacity(visible ? 1 : 0)
+                            .allowsHitTesting(window)
+                            .accessibilityHidden(!window)
+                            .transition(.opacity)
                     }
-                    .overlay {
-                        if space.owner == id, space.opened, space.positioned,
-                           !space.locked, !inputs.covered, !board.inputs.hasSelection {
-                            FreeBoardMovementHint()
-                        }
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: FreeBoardSpace.fade), value: visible)
+                .background {
+                    BoardWindowReference(origin: windowOrigin, inputs: board.inputs)
+                }
+                .persistentSystemOverlays(immersive && !inputs.covered ? .hidden : .automatic)
+                #if DEBUG && targetEnvironment(simulator)
+                .overlay(alignment: .top) {
+                    if BoardAccess.isolatedHostFixture, space.owner == id, space.opened,
+                       ProcessInfo.processInfo.arguments.contains("--test-dismiss-space") {
+                        Button("Dismiss test space") { Task { await dismiss() } }
+                            .accessibilityIdentifier("free-test-dismiss")
+                            .disabled(!space.positioned)
                     }
-                    #if DEBUG && targetEnvironment(simulator)
-                    .overlay(alignment: .top) {
-                        // The simulator cannot press the physical Crown. Keep this
-                        // fixture clear of the board even in an angled capture.
-                        if BoardAccess.isolatedHostFixture, space.opened,
-                           ProcessInfo.processInfo.arguments.contains("--test-dismiss-space") {
-                            Button("Dismiss test space") { Task { await dismiss() } }
-                                .accessibilityIdentifier("free-test-dismiss")
-                                .disabled(!space.positioned)
-                        }
-                    }
-                    #endif
-                    .environment(\.freeBoardOwner, id)
+                }
+                #endif
             } else {
-                // Dismissing the space leaves the window in charge of the
-                // same match. Only a deliberate action re-enters immersion.
+                // Only a deliberate action re-enters after a Crown dismissal.
                 resume(showFreeBoard, showWindow)
             }
+        }
+        .task(id: space.windowRequest) {
+            guard space.windowRequest == id, display == .window,
+                  await space.prepareReturn(id, animated: !reduceMotion),
+                  !Task.isCancelled else { return }
+            space.leave(id) { await dismiss() }
         }
         .task(id: shouldPresent) {
             guard shouldPresent, !Task.isCancelled else { return }
@@ -285,7 +340,8 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             if simulateDenial { simulateDenial = false; display = .suspended; return }
             #endif
             await space.present(id, board: board, locale: locale, covered: inputs.covered,
-                                controlsOrigin: controlsOrigin, presentation: $display, pose: $pose) {
+                                windowOrigin: windowOrigin, presentation: $display, pose: $pose,
+                                detailsChoice: $detailsExpanded, fromWindow: fromWindow) {
                 if case .opened = await open(id: FreeBoardSpace.id, value: id) { return true }
                 return false
             } dismiss: { await dismiss() }
@@ -294,6 +350,24 @@ struct FreeBoardHost<Controls: View, WindowBoard: View, Resume: View>: View {
             space.update(id, board: board, locale: locale, covered: inputs.covered)
         }
         .onDisappear { space.leave(id) { await dismiss() } }
+    }
+}
+
+struct FreeBoardPlacementButtons: View {
+    @Environment(FreeBoardSpace.self) private var space
+
+    var body: some View {
+        Button { space.resetPosition() } label: {
+            Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
+        }
+        .accessibilityIdentifier("free-reset")
+        Button { space.locked.toggle() } label: {
+            Label {
+                if space.locked { Text("解锁棋盘", tableName: "Yashi") }
+                else { Text("锁定棋盘", tableName: "Yashi") }
+            } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
+        }
+        .accessibilityIdentifier("free-lock")
     }
 }
 
@@ -314,17 +388,7 @@ struct FreeBoardCommands: View {
             }
             .accessibilityIdentifier("free-vertical")
             .disabled(!space.canAlign)
-            Button { space.resetPosition() } label: {
-                Label { Text("重置位置", tableName: "Yashi") } icon: { Image(systemName: "scope") }
-            }
-            .accessibilityIdentifier("free-reset")
-            Button { space.locked.toggle() } label: {
-                Label {
-                    if space.locked { Text("解锁棋盘", tableName: "Yashi") }
-                    else { Text("锁定棋盘", tableName: "Yashi") }
-                } icon: { Image(systemName: space.locked ? "lock.open" : "lock") }
-            }
-            .accessibilityIdentifier("free-lock")
+            FreeBoardPlacementButtons()
             Toggle(isOn: $automaticAlignment) {
                 Label { Text("智能对齐", tableName: "Yashi") } icon: { Image(systemName: "level") }
             }

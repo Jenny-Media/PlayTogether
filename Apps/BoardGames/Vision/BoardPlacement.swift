@@ -60,6 +60,7 @@ enum BoardAlignment {
     // including the hit targets, together under one visual correction.
     let content = Entity()
     let ready = Entity()
+    var clearanceOffset: (Transform) -> SIMD3<Float> = { _ in .zero }
     private weak var heldBoard: Entity?
     private var initialRotation: simd_quatf?
     private var rotated = false
@@ -89,10 +90,11 @@ enum BoardAlignment {
         cancel()
         var pose = board.transform
         pose.rotation = alignment.orientation(from: pose.rotation)
+        pose.translation += clearanceOffset(pose)
         if animated && board.scene != nil {
             settling = board.move(to: pose, relativeTo: board.parent, duration: 0.22, timingFunction: .easeInOut)
         } else {
-            board.orientation = pose.rotation
+            board.transform = pose
         }
     }
 
@@ -103,7 +105,15 @@ enum BoardAlignment {
     }
 
     func update(_ board: Entity) {
-        guard heldBoard === board, releasedRotation == nil, let initialRotation else { return }
+        guard heldBoard === board, releasedRotation == nil, board.scale.min() > 0 else { return }
+        // Preview the whole board at its reachable position without fighting
+        // RealityKit's raw transform, even with rotation assist switched off.
+        defer {
+            var pose = board.transform
+            pose.rotation *= content.orientation
+            content.position = board.orientation.inverse.act(clearanceOffset(pose)) / board.scale
+        }
+        guard let initialRotation else { return }
         // Translating or resizing a previously tilted board must leave it tilted.
         if !rotated {
             guard abs(simd_dot(board.orientation.vector, initialRotation.vector)) < cos(Float.pi / 720) else { return }
@@ -121,10 +131,10 @@ enum BoardAlignment {
     }
 
     func end(_ board: Entity) {
-        // Bake in the orientation seen during the gesture, without changing
-        // the final position or scale supplied by RealityKit.
-        if heldBoard === board, let releasedRotation, rotated {
-            board.orientation = releasedRotation
+        // RealityKit may supply a final transform after WillRelease.
+        if heldBoard === board, let releasedRotation {
+            if rotated { board.orientation = releasedRotation }
+            board.position += clearanceOffset(board.transform)
         }
         cancel()
     }
@@ -136,6 +146,7 @@ enum BoardAlignment {
         initialRotation = nil
         rotated = false
         releasedRotation = nil
+        content.position = .zero
         content.orientation = simd_quatf(angle: 0, axis: [1,0,0])
         ready.isEnabled = false
     }

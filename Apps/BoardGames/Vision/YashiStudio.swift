@@ -91,7 +91,7 @@ private struct YashiCaseStage: View {
             .buttonStyle(CaseButtonStyle())
             .frame(width: span * 0.75, height: span * 0.22)
             .offset(y: -span * 0.24)
-            .offset(z: span * 0.44)
+            .offset(z: span * 0.22)
             .accessibilityLabel(Text(title.name))
             .accessibilityHint("对局设置")
             .accessibilityIdentifier("yashi-open-case")
@@ -99,15 +99,17 @@ private struct YashiCaseStage: View {
         .simultaneousGesture(TapGesture().onEnded { open() })
         .allowsHitTesting(!shifted && !covered)
         .accessibilityHidden(shifted || covered)
+        .offset(z: -span * 0.06)
     }
 
     private var displayCase: some View {
         ZStack {
-            YashiDesk(unit: span, width: span * 2.36, depth: span * 1.48)
+            YashiDesk(unit: span, width: span * 2.20, depth: span * 0.86)
                 .allowsHitTesting(false)
-                .frame(width: span * 2.36, height: span * 1.48)
+                .frame(width: span * 2.20, height: span * 0.86)
                 .rotation3DEffect(.degrees(90), axis: (x: 1, y: 0, z: 0))
                 .offset(y: foot)
+                .offset(z: -span * 0.16)
             ZStack {
                 RoundedRectangle(cornerRadius: span * 0.052)
                     .fill(.black.opacity(0.53))
@@ -137,7 +139,29 @@ private struct YashiCaseStage: View {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: shifted)
         }
         .frame(width: span, height: span)
-        .offset(z: span * 0.22)
+    }
+}
+
+/// Leave the system bar clear of the room buttons, including on short windows.
+struct YashiHomeLayout {
+    let span, controlsDepth: CGFloat
+    let railTop, railHeight, pickerTop, pickerHeight, actionsTop, actionsHeight: CGFloat
+
+    init(height: CGFloat) {
+        span = min(height * 0.423, height * 0.60 - 150)
+        // The shelf ends 0.21 spans in front of the window. Use only
+        // enough depth to clear it and keep the three rows together.
+        controlsDepth = span * 0.23
+        let gap = max(10, height * 0.016)
+        railHeight = height * 0.118
+        pickerHeight = max(56, min(66, height * 0.066))
+        actionsHeight = min(78, height * 0.082)
+        // Leave space inside the window for the one-line hover hint, even
+        // when the picker reaches its minimum height in a short window.
+        let rowHeight = railHeight + pickerHeight + actionsHeight + gap * 2
+        railTop = min(height * 0.65, height - 52 - rowHeight)
+        pickerTop = railTop + railHeight + gap
+        actionsTop = pickerTop + pickerHeight + gap
     }
 }
 
@@ -160,44 +184,41 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
         GeometryReader { proxy in
             let h = min(proxy.size.height, proxy.size.width * 0.81, 1060)
             let width = min(proxy.size.width - 50, h * 1.33)
-            let span = h * 0.423
-            let railTop = h * 0.628
-            let footerDepth = blocked ? 0 : span * 0.97
+            let footer = YashiHomeLayout(height: h)
+            let span = footer.span
+            let footerDepth = blocked ? 0 : footer.controlsDepth
+            let railTop = footer.railTop
             ZStack(alignment: .top) {
                 if !blocked {
                     YashiCaseStage(title: title, span: span, shifted: setup, covered: blocked) {
                         setup = true
-                    }.position(x: proxy.size.width / 2, y: h * 0.543)
+                    }.position(x: proxy.size.width / 2, y: railTop - h * 0.125)
                 }
                 header().frame(height: 78).offset(y: max(0, h * 0.079 - 39))
                 if setup {
                     options()
                         .frame(width: min(width * 0.46, 540), height: railTop - max(120, h * 0.185) - 20)
                         .position(x: proxy.size.width / 2 + width * 0.245, y: (railTop + max(120, h * 0.185) - 20) / 2)
-                        .offset(z: blocked ? 0 : span * 0.47)
+                        .offset(z: footerDepth)
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                         .onPreferenceChange(YashiSetupCovered.self) { editingOptions = $0 }
                         .onDisappear { editingOptions = false }
                 }
-                YashiRail(title: title, height: h * 0.128, open: setup) { game in
+                YashiRail(title: title, height: footer.railHeight, open: setup) { game in
                     if title == game { setup = true } else { title = game }
                 }
                 .frame(width: min(width * 0.745, 966))
-                .offset(y: railTop - h * 0.023).offset(z: footerDepth)
-                let pickerHeight = max(56, min(66, h * 0.066))
-                let pickerTop = railTop + h * 0.105 + max(10, h * 0.016)
+                .offset(y: railTop).offset(z: footerDepth)
                 YashiBoardChoice(helpGroup: displayHelp)
                     .allowsHitTesting(!blocked)
                     .accessibilityHidden(blocked)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .frame(width: min(width * 0.6, 536), height: pickerHeight)
-                    .offset(y: pickerTop)
-                    .offset(z: footerDepth)
+                    .frame(width: min(width * 0.6, 536), height: footer.pickerHeight)
+                    .offset(y: footer.pickerTop).offset(z: footerDepth)
                 actions()
-                    .frame(width: setup ? h * 0.685 : min(width * 0.745, 966), height: min(78, h * 0.082))
+                    .frame(width: setup ? h * 0.685 : min(width * 0.745, 966), height: footer.actionsHeight)
                     .overlay(alignment: .bottom) {
-                        // Keep help outside the buttons. A system tooltip can
-                        // intercept taps in a compact, depth-offset selector.
+                        // Keep help outside the buttons to avoid intercepting taps.
                         if !blocked {
                             ZStack {
                                 ForEach(BoardDisplay.allCases, id: \.self) { mode in
@@ -220,8 +241,7 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
                             .accessibilityHidden(true)
                         }
                     }
-                    .offset(y: pickerTop + pickerHeight + max(10, h * 0.016))
-                    .offset(z: footerDepth)
+                    .offset(y: footer.actionsTop).offset(z: footerDepth)
                 if hasResume && !setup {
                     ScrollView {
                         resume().frame(maxWidth: .infinity)
@@ -229,7 +249,7 @@ struct YashiStudio<Header: View, Options: View, Resume: View, Actions: View>: Vi
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(width: width * 0.29, height: h * 0.39)
                     .position(x: proxy.size.width / 2 - width * 0.327, y: h * 0.405)
-                    .offset(z: blocked ? 0 : span * 0.41)
+                    .offset(z: footerDepth)
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.26), value: setup)
@@ -322,11 +342,12 @@ struct YashiTokenIcon: View {
         let rects: [BoardTitle: CGRect] = [
             .go: CGRect(x: 538, y: 102, width: 456, height: 391),
             .star: CGRect(x: 1032, y: 128, width: 454, height: 318),
-            .xiangqi: CGRect(x: 20, y: 589, width: 519, height: 343),
             .chess: CGRect(x: 585, y: 506, width: 325, height: 456),
             .junqi: CGRect(x: 998, y: 583, width: 527, height: 338),
         ]
-        return rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
+        var icons = rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
+        icons[.xiangqi] = UIImage(named: "XiangqiPair")
+        return icons
     }()
 
     var body: some View {

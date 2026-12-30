@@ -280,7 +280,7 @@ private struct XiangqiCell {
                     .frame(width: step * 0.58, height: step * 0.58)
             }
             if let piece {
-                XiangqiToken(piece: piece, diameter: step * 0.86)
+                XiangqiToken(piece: piece, diameter: step * XiangqiInk.diameter)
             }
             if lastTo {
                 Rectangle().fill(indigo)
@@ -347,6 +347,54 @@ extension XiangqiPiece {
     }
 }
 
+/// The same raster stamps are baked into the display case. Crop once, in
+/// pixels, so the rare horse, chariot and cannon forms never use font fallback.
+enum XiangqiInk {
+    static let diameter: CGFloat = 0.826
+    static let red = Color(red: 0.576, green: 0.059, blue: 0.031)
+    static let black = Color(red: 0.125, green: 0.075, blue: 0.055)
+    static let stamps: [String: CGImage] = {
+        guard let sheet = UIImage(named: "XiangqiInk")?.cgImage else { return [:] }
+        let width = CGFloat(sheet.width) / 4
+        var result: [String: CGImage] = [:]
+        let labels = Array("帥仕相傌俥炮兵將士象馬車砲卒").map(String.init) + ["楚河", "漢界"]
+        for (i, label) in labels.enumerated() {
+            result[label] = sheet.cropping(to: CGRect(x: CGFloat(i % 4) * width, y: CGFloat(i / 4) * width,
+                                                      width: width, height: width))
+        }
+        return result
+    }()
+
+    static func image(_ glyph: String) -> Image? {
+        stamps[glyph].map { Image(decorative: $0, scale: 1).renderingMode(.template).interpolation(.high) }
+    }
+}
+
+struct XiangqiInscription: View {
+    let glyph: String
+    let red: Bool
+    let diameter: CGFloat
+
+    var body: some View {
+        Group {
+            if let stamp = XiangqiInk.image(glyph) {
+                stamp.resizable()
+            } else {
+                Text(verbatim: glyph).font(.system(size: diameter * 0.59, weight: .semibold, design: .serif))
+                    .frame(width: diameter, height: diameter)
+                    .overlay { Circle().inset(by: diameter * 0.089).stroke(lineWidth: diameter * 0.016) }
+            }
+        }
+        .foregroundStyle(red ? XiangqiInk.red : XiangqiInk.black)
+        .frame(width: diameter, height: diameter)
+        #if !os(visionOS)
+        // Only the flat disk needs an engraved highlight. A shadow on the
+        // spatial attachment can outline the entire transparent stamp.
+        .shadow(color: .white.opacity(0.44), radius: diameter * 0.004, y: diameter * 0.009)
+        #endif
+    }
+}
+
 struct XiangqiToken: View {
     #if os(visionOS)
     @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
@@ -355,23 +403,21 @@ struct XiangqiToken: View {
     let diameter: CGFloat
 
     var body: some View {
-        let red = piece.side == .red
-        // A slightly deeper cinnabar keeps strokes distinct over the grain.
-        let ink = red ? Color(red: 0.57, green: 0.063, blue: 0.055) : Color(red: 0.10, green: 0.055, blue: 0.03)
-        Image("AtelierPearDisk").resizable().interpolation(.high)
-            .overlay { Circle().strokeBorder(.black.opacity(0.28), lineWidth: diameter * 0.023) }
+        ZStack {
             #if os(visionOS)
-            .opacity(inscriptionOnly ? 0 : 1)
+            if !inscriptionOnly { disk }
+            #else
+            disk
             #endif
-            .overlay {
-                Circle().inset(by: diameter * 0.075).stroke(ink.opacity(0.82), lineWidth: diameter * 0.032)
-                Text(verbatim: piece.glyph)
-                    .font(.system(size: diameter * 0.63, weight: .semibold, design: .serif))
-                    .lineLimit(1).foregroundStyle(ink)
-            }
-            .frame(width: diameter, height: diameter)
-            .shadow(color: .black.opacity(0.40), radius: diameter * 0.055,
-                    x: diameter * 0.025, y: diameter * 0.075)
+            XiangqiInscription(glyph: piece.glyph, red: piece.side == .red, diameter: diameter)
+        }
+        .frame(width: diameter, height: diameter)
+    }
+
+    private var disk: some View {
+        Image("AtelierPearDisk").resizable().interpolation(.high)
+            .shadow(color: .black.opacity(0.26), radius: diameter * 0.038,
+                    x: diameter * 0.015, y: diameter * 0.044)
     }
 }
 
@@ -380,7 +426,7 @@ struct XiangqiToken: View {
 struct XiangqiFiles: View {
     let flipped: Bool
     let top: Bool
-    var onWalnut = false
+    var spatial = false
 
     var body: some View {
         Canvas { context, size in
@@ -389,13 +435,12 @@ struct XiangqiFiles: View {
             let side: XiangqiSide = (top == flipped) ? .red : .black
             let red = side == .red
             let ink = red ? Color(red: 0.54, green: 0.09, blue: 0.045) : Color(red: 0.29, green: 0.16, blue: 0.065)
-            let inlay = red ? Color(red: 1, green: 0.63, blue: 0.44) : Color(red: 1, green: 0.91, blue: 0.70)
-            let scale: CGFloat = onWalnut ? 0.35 : (red ? 0.245 : 0.285)
+            let scale: CGFloat = spatial ? 0.36 : 0.245
             for column in 0..<9 {
                 let x = size.width / 2 + CGFloat(flipped ? 4 - column : column - 4) * step
                 let label = Text(verbatim: side.fileLabel(column: column))
-                    .font(.system(size: step * scale, weight: .semibold, design: .serif))
-                    .foregroundStyle(onWalnut ? inlay : ink)
+                    .font(.system(size: step * scale, weight: .medium))
+                    .foregroundStyle(ink)
                 context.draw(label, at: CGPoint(x: x, y: size.height / 2))
             }
         }
@@ -409,33 +454,38 @@ struct XiangqiSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: step * 0.42, style: .continuous)
-        let wood = YashiGrain(radius: step * 0.42)
-        return wood
+        return YashiGrain(radius: step * 0.42)
+            .overlay { edge.fill(Color(red: 0.92, green: 0.73, blue: 0.47).opacity(0.29)) }
             .overlay {
                 Canvas { context, size in
                     guard step > 0 else { return }
                     let ink = Color(red: 0.29, green: 0.16, blue: 0.065)
-                    for (offset, title) in [(-2, "楚  河"), (2, "漢  界")] {
-                        let label = Text(verbatim: title)
-                            .font(.system(size: step * 0.52, weight: .medium, design: .serif))
-                            .foregroundStyle(ink.opacity(0.8))
+                    for (offset, title) in [(-2, "楚河"), (2, "漢界")] {
                         let center = CGPoint(x: size.width / 2 + CGFloat(offset) * step, y: size.height / 2)
-                        context.draw(label, at: center)
+                        if let stamp = XiangqiInk.image(title) {
+                            var image = context.resolve(stamp)
+                            image.shading = .color(ink.opacity(0.84))
+                            context.draw(image, in: CGRect(x: center.x - step, y: center.y - step,
+                                                           width: 2 * step, height: 2 * step))
+                        } else {
+                            context.draw(Text(verbatim: title).font(.system(size: step * 0.44))
+                                .foregroundStyle(ink), at: center)
+                        }
                     }
                     context.translateBy(x: size.width / 2 - step * 4, y: size.height / 2 - step * 4.5)
                     context.scaleBy(x: step, y: step)
-                    context.stroke(lines, with: .color(ink.opacity(0.85)), lineWidth: 0.026)
+                    context.stroke(lines, with: .color(ink.opacity(0.85)), lineWidth: 0.023)
                     let rim = CGRect(x: 0, y: 0, width: 8, height: 9)
-                    context.stroke(Path(rim), with: .color(ink), lineWidth: 0.046)
-                    context.stroke(Path(rim.insetBy(dx: -0.09, dy: -0.09)), with: .color(ink), lineWidth: 0.02)
+                    context.stroke(Path(rim), with: .color(ink), lineWidth: 0.041)
+                    context.stroke(Path(rim.insetBy(dx: -0.09, dy: -0.09)), with: .color(ink), lineWidth: 0.011)
                 }
                 .clipShape(edge)
             }
             .overlay {
                 edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.62), .brown.opacity(0.64)],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: step * 0.09)
+                                                 startPoint: .top, endPoint: .bottom), lineWidth: step * 0.052)
             }
-            .shadow(color: .brown.opacity(0.22), radius: step * 0.24, y: step * 0.12)
+            .shadow(color: .brown.opacity(0.17), radius: step * 0.16, y: step * 0.075)
     }
 
     private var lines: Path {

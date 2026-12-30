@@ -1,3 +1,4 @@
+import RealityKit
 import SwiftUI
 
 extension EnvironmentValues {
@@ -148,6 +149,43 @@ struct BoardWindowSizing: ViewModifier {
     }
 }
 
+/// Share the exact layout between the upright surface and its invisible
+/// reference. A window can move or resize while an immersive space is open.
+struct BoardWindowLayout {
+    let height, width, boardWidth: CGFloat
+
+    init(size: CGSize, aspect: CGFloat) {
+        height = max(0, size.height - 184)
+        width = min(size.width, max(720, height * aspect + 40))
+        boardWidth = max(0, min(width - 40, height * aspect))
+    }
+}
+
+struct BoardWindowReference: View {
+    let origin: Entity
+    let inputs: FreeBoardInputs
+    @PhysicalMetric(from: .meters) private var pointsPerMeter: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { bounds in
+            let aspect = inputs.focus == .board ? inputs.position.boardAspect : 1
+            let layout = BoardWindowLayout(size: bounds.size, aspect: aspect)
+            // The anchor's basis vectors each span one board width. Read
+            // them in immersive space to include the system's window scale.
+            let width = Float(layout.boardWidth / pointsPerMeter)
+            RealityView { content in
+                content.add(origin)
+                origin.scale = SIMD3(repeating: width)
+            } update: { _ in
+                origin.scale = SIMD3(repeating: width)
+            }
+            .frame(width: 1, height: 1)
+            .position(x: bounds.size.width / 2, y: 88 + layout.height / 2)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 /// Keep one upright playing surface between two stable rails. The board owns
 /// its full proposal so gaze targets, hit testing and drag coordinates agree.
 struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: View {
@@ -169,9 +207,8 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
     var body: some View {
         GeometryReader { bounds in
             let aspect = inputs.focus == .board ? inputs.position.boardAspect : 1
-            let height = max(0, bounds.size.height - 184)
-            let width = min(bounds.size.width, max(720, height * aspect + 40))
-            let boardWidth = max(0, min(width - 40, height * aspect))
+            let layout = BoardWindowLayout(size: bounds.size, aspect: aspect)
+            let (height, width, boardWidth) = (layout.height, layout.width, layout.boardWidth)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Button(action: back) {
@@ -195,6 +232,7 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
                             .layoutPriority(1)
                         HStack(spacing: 10) {
                             Text(inputs.position.title.name)
+                            if let difficulty = inputs.difficulty { ComputerLevel(level: difficulty) }
                             if !watching {
                                 if case .go(let game) = inputs.position, game.board.scoring {
                                     let score = game.board.score

@@ -16,7 +16,11 @@ struct FreeBoardGeometry: Hashable {
     }
     var width: Float { min(0.46, 0.54 * Float(aspect)) }
     var unit: Float { width / Float(size.width) }
-    var height: Float { Float(size.height) * unit }
+    // Number the pale face beyond the raised back ranks. Keep the original
+    // playable rectangle centered so no coordinate, drag or gaze target moves.
+    var fileBand: CGFloat { title == .xiangqi ? size.width / 9.6 * 0.80 : 0 }
+    var faceHeight: CGFloat { size.height + 2 * fileBand }
+    var height: Float { Float(faceHeight) * unit }
     var rim: Float { 0.025 }
     var depth: Float { width * 0.096 }
     var back: Float { depth + 0.002 }
@@ -79,8 +83,17 @@ struct FreeBoardPose {
     var models: YashiModelLayer?
     var subscriptions = [EventSubscription]()
     let world = Entity()
+    // Motion belongs to this intermediate node, never the saved gameplay pose.
+    let carrier = Entity()
+    private var tracking: (session: ARKitSession, provider: WorldTrackingProvider)?
+    private weak var strip: ViewAttachmentEntity?
+    private var stripPose: simd_float4x4?
+    private var stripSize = SIMD3<Float>.zero
+    private var transfer: AnimationPlaybackController?
+    static let transferDuration = 0.64
     let placement: BoardPlacement
     private var origin: Transform?
+    private var placementEye: SIMD3<Float>?
     private var clearedPose: simd_float4x4?
 
     var savedPose: FreeBoardPose? {
@@ -93,7 +106,8 @@ struct FreeBoardPose {
         placement = BoardPlacement(width: geometry.width + 2 * geometry.rim, height: geometry.fullHeight)
         root.isEnabled = false
         world.addChild(root)
-        root.addChild(placement.content)
+        root.addChild(carrier)
+        carrier.addChild(placement.content)
         placement.content.addChild(grips)
         placement.content.addChild(heldEdge)
         placement.content.addChild(underside)
@@ -131,6 +145,10 @@ struct FreeBoardPose {
             rail([r, h, depth], [direction * (w + r) / 2, 0, 0.001 - depth/2])
         }
         finishBack()
+        placement.clearanceOffset = { [weak self] pose in
+            guard let self, let eye = currentEye ?? placementEye else { return .zero }
+            return stripClearance(for: pose, eye: eye)
+        }
         lock(false)
     }
 
@@ -162,8 +180,8 @@ struct FreeBoardPose {
             head != matrix_identity_float4x4
     }
 
-    // Put the board on the line of sight to the window, just below
-    // its controls. Looking at a button off-centre must not steer it.
+    // Center the board on the bearing of the game window. Looking at a
+    // button off-centre must not steer it.
     // Only the initial pose and an explicit reset use this reference.
     private func startingPose(head: simd_float4x4, controls: SIMD3<Float>?) -> Transform {
         let p = head.columns.3
@@ -193,8 +211,12 @@ struct FreeBoardPose {
         origin = start
         clearedPose = nil
         let p = head.columns.3
-        let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
+        stripPose = nil
+        let eye = SIMD3(p.x, p.y, p.z)
+        placementEye = eye
+        let restored = returning?.restored(for: geometry, origin: start, eye: eye)
         root.transform = restored ?? start
+        if let restored { root.position += stripClearance(for: restored, eye: eye) }
         #if DEBUG && targetEnvironment(simulator)
         // Reproducible oblique view of the real board for the capture harness.
         // Rotate about the eye only in this isolated fixture, never a live game.
@@ -203,7 +225,8 @@ struct FreeBoardPose {
             let center = head.columns.3
             let eye = SIMD3(center.x, center.y, center.z)
             let axis = root.orientation.act([1,0,0])
-            let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.18 : .pi / 6, axis: axis)
+            // Look farther down at the lower chess board to include its controls.
+            let tilt = simd_quatf(angle: geometry.title == .chess ? .pi * 0.225 : .pi / 6, axis: axis)
             root.position = eye + tilt.act(root.position - eye)
             root.orientation = tilt * root.orientation
             if scene == "xiangqiBack" {
@@ -241,26 +264,207 @@ struct FreeBoardPose {
         }
     }
 
-    static func trackedHead() async -> simd_float4x4? {
-        guard WorldTrackingProvider.isSupported else { return nil }
-        let session = ARKitSession()
-        let tracking = WorldTrackingProvider()
-        defer { session.stop() }
+    private func currentHead() -> simd_float4x4? {
+        guard let provider = tracking?.provider, provider.state == .running,
+              let anchor = provider.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
+              anchor.isTracked, Self.usable(anchor.originFromAnchorTransform) else { return nil }
+        return anchor.originFromAnchorTransform
+    }
+
+    private var currentEye: SIMD3<Float>? {
+        guard let p = currentHead()?.columns.3 else { return nil }
+        return [p.x, p.y, p.z]
+    }
+
+    func stopTracking() {
+        tracking?.session.stop()
+        tracking = nil
+    }
+
+    // Sample the wearer at placement, reset and return. The board and its
+    // controls never follow the viewer.
+    func trackedHead() async -> simd_float4x4? {
+        guard !Task.isCancelled, WorldTrackingProvider.isSupported else { return nil }
+        if let head = currentHead() { return head }
+        stopTracking()
+        let session = ARKitSession(), provider = WorldTrackingProvider()
+        tracking = (session, provider)
         do {
-            try await session.run([tracking])
+            try await session.run([provider])
             for _ in 0..<35 {
                 try Task.checkCancellation()
-                if tracking.state == .running,
-                   let anchor = tracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
-                   anchor.isTracked, usable(anchor.originFromAnchorTransform) {
-                    return anchor.originFromAnchorTransform
-                }
+                if let head = currentHead() { return head }
                 try await Task.sleep(for: .milliseconds(30))
             }
         } catch {
+            if tracking?.session === session { stopTracking() }
             try? await Task.sleep(for: .milliseconds(250))
         }
         return nil
+    }
+
+    // This runs in the placement task, so Reset and closing the scene cancel
+    // it before starting a new session. A paused provider can resume itself.
+    // Restarting tracking must never move the board or replace its saved pose.
+    func maintainTracking() async {
+        var delay = 1
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard world.isEnabled else { continue }
+            if let provider = tracking?.provider, provider.state != .stopped {
+                delay = 1
+                continue
+            }
+            let head = await trackedHead()
+            delay = head == nil ? min(delay * 2, 8) : 1
+        }
+    }
+
+    // Use the window centre as the visual origin of an explicit mode switch.
+    // A stale window or a board behind the wearer must never fly through them.
+    func windowTransform(_ window: Transform?, eye: SIMD3<Float>?) -> Transform? {
+        guard let eye, let window, let origin, root.isEnabled, !placement.holding else { return nil }
+        let delta = window.translation - eye
+        let direction = origin.rotation.act([0, 1, 0])
+        let distance = length(delta)
+        guard (0.45...3).contains(distance), dot(direction, delta) > 0.55 * distance,
+              dot(root.position - eye, direction) > 0.26,
+              (0.45...2.1).contains(root.scale.x) else { return nil }
+        let width = window.scale.x
+        let normal = window.rotation.act([0,0,1])
+        guard (0.12...1.6).contains(width), dot(normal, -delta) > distance * 0.35 else { return nil }
+        // Match the live playing field, including its yaw and pitch. Leave
+        // enough space ahead of the window for the wooden back of the model.
+        let scaleAtWindow = width / geometry.width
+        let depth = geometry.back * scaleAtWindow + 0.004
+        let start = Transform(scale: .init(repeating: scaleAtWindow),
+                              rotation: window.rotation, translation: window.translation + normal * depth)
+        // Bound the whole rotating board along its path, including pieces.
+        // If the viewer moved into the path, switch immediately without motion.
+        // The window can be much larger than the tabletop. Interpolate
+        // the safety radius along with the scale of the moving board.
+        let radius = length(SIMD3(geometry.width / 2 + geometry.rim, geometry.fullHeight / 2,
+                                 max(geometry.back + 0.005, geometry.width * 0.15)))
+        let center = root.position - eye
+        let path = start.translation - root.position
+        let r = radius * root.scale.max() + 0.10
+        let growth = radius * (start.scale.x - root.scale.max())
+        // Squared distance minus squared radius is quadratic. Test both
+        // endpoints and any interior minimum throughout the eased motion.
+        let a = length_squared(path) - growth * growth
+        let b = dot(center, path) - r * growth
+        let c = length_squared(center) - r * r
+        guard c > 0, a + 2 * b + c > 0 else { return nil }
+        if a > 0, -b > 0, -b < a, c <= b * b / a { return nil }
+        return Transform(matrix: root.transform.matrix.inverse * start.matrix)
+    }
+
+    // Let visionOS finish revealing the new scene with the wooden board
+    // still aligned over its source. Starting the move during the system
+    // fade can hide the first half of the lift.
+    static let revealDuration = 0.28
+
+    func stageLift(from window: Transform?) -> Bool {
+        guard root.scene != nil, let upright = windowTransform(window, eye: currentEye) else { return false }
+        carrier.transform = upright
+        return true
+    }
+
+    func lift() {
+        transfer = carrier.move(to: Transform(), relativeTo: root, duration: Self.transferDuration,
+                                timingFunction: .easeInOut)
+    }
+
+    func returnToWindow(_ window: Transform?) -> Bool {
+        guard root.scene != nil, let upright = windowTransform(window, eye: currentEye) else { return false }
+        placement.cancel()
+        transfer?.stop()
+        transfer = carrier.move(to: upright, relativeTo: root, duration: Self.transferDuration,
+                                timingFunction: .easeInOut)
+        return true
+    }
+
+    func finishTransfer() {
+        transfer?.stop()
+        transfer = nil
+        carrier.transform = Transform()
+    }
+
+    /// Local to placement.content. The top edge of the glass stays just
+    /// outside the near rim, including the number bands. As the board lies
+    /// down, a shallow hinge raises that edge, never dipping below the wood.
+    func stripTransform(board: Transform, size: SIMD3<Float>) -> Transform? {
+        let zoom = board.scale.x
+        guard zoom.isFinite, zoom > 0, size.x > 0, size.y > 0 else { return nil }
+        let level = simd_clamp(board.rotation.act([0,0,1]).y, 0, 1)
+        // Match the board one-for-one through normal manipulation. At the
+        // extremes preserve readable buttons without growing past the rim.
+        let zoomFactor = simd_clamp(zoom, 0.75, 1.30) / zoom
+        let scale = min(1.12, 0.48 / size.x) * zoomFactor
+        // A tall decision panel must not rise in front of the near rank.
+        // Limit its lift while keeping the lower edge above the playing plane.
+        let height = size.y * scale
+        let angle = min(level * level * .pi / 6, asin(min(1, 0.045 / height)))
+        let hinge = simd_quatf(angle: angle, axis: [1,0,0])
+        let half = hinge.act([0, height * 0.5, 0])
+        let gap = 0.012 + 0.025 * level * level
+        return Transform(scale: .init(repeating: scale), rotation: hinge,
+                         translation: [0, -geometry.fullHeight / 2 - gap - half.y, 0.004 + half.z])
+    }
+
+    // Leave the entire strip in front of the seat, including when the board
+    // is rolled. Reserve space for Info before RealityKit measures it. Move
+    // only on placement or a gesture, never in response to a head movement.
+    func stripClearance(for board: Transform, eye: SIMD3<Float>) -> SIMD3<Float> {
+        var direction = board.translation - eye
+        direction.y = 0
+        guard length_squared(direction) > 0.0001 else { return .zero }
+        direction = normalize(direction)
+        // At full zoom allow for the 800-point details stack including
+        // deployment or scoring. Ramp up the reserve to keep the initial
+        // tabletop still when the player first takes hold of an edge.
+        let zoom = simd_clamp(board.scale.x - 1, 0, 1)
+        let reserve = SIMD3<Float>(0.8, 0.35 + 0.19 * zoom, 0)
+        let clearance = min(0.10, 0.05 * board.scale.x)
+        var offset: Float = 0
+        for size in [reserve, stripSize] {
+            guard let strip = stripTransform(board: board, size: size) else { continue }
+            let transform = board.matrix * strip.matrix
+            // Project the two half-axes to find the closest glass corner.
+            let axis = SIMD4<Float>(direction, 0)
+            let depth = dot(axis, transform.columns.3 - SIMD4(eye, 1))
+            let extent = abs(dot(axis, transform.columns.0)) * size.x / 2
+                + abs(dot(axis, transform.columns.1)) * size.y / 2
+            offset = max(offset, clearance + extent - depth)
+        }
+        return direction * offset
+    }
+
+    func installStrip(_ attachment: ViewAttachmentEntity) {
+        if strip !== attachment {
+            strip?.removeFromParent()
+            strip = attachment
+            stripPose = nil
+            placement.content.addChild(attachment)
+        }
+        updateStrip()
+    }
+
+    func updateStrip() {
+        guard let strip else { return }
+        let pose = placement.content.transformMatrix(relativeTo: world)
+        let size = strip.attachment.bounds.extents
+        guard root.isEnabled, transfer == nil else { return }
+        if stripPose != pose || stripSize != size {
+            guard let transform = stripTransform(board: Transform(matrix: pose), size: size) else {
+                if strip.isEnabled { strip.isEnabled = false }
+                return
+            }
+            strip.transform = transform
+            stripPose = pose
+            stripSize = size
+        }
+        if !strip.isEnabled { strip.isEnabled = true }
     }
 
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
@@ -305,6 +509,11 @@ private struct FreeBoardView: View {
 
     @State private var projection = FreePieceProjection()
     @State private var moving = false
+    @AppStorage(BoardDisplay.key + ".movementHintSeen") private var hintSeen = false
+    @State private var hintVisible = false
+    @State private var ready = false
+    @State private var placed = false
+    @State private var entering = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -312,6 +521,8 @@ private struct FreeBoardView: View {
         let size = geometry.size
         let pieces = projection.pieces
         let visible = !space.covered && phase == .active && space.board != nil
+        let transferring = !placed || entering || space.returning
+        let canHint = placed && visible && space.opened && !space.detailsVisible && !frame.inputs.hasSelection && !moving
         RealityView { content, attachments in
             // Establish the hierarchy before the asynchronous model load. The
             // system can already be measuring the SwiftUI attachments then.
@@ -319,11 +530,15 @@ private struct FreeBoardView: View {
             content.add(YashiCraft.windowLight())
             if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: geometry.gridHeight) }
             if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.playHeight) }
+            if let strip = attachments.entity(for: "strip") { rig.installStrip(strip) }
             let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
             models.scale = .init(repeating: geometry.unit)
             rig.models = models
             rig.placement.content.addChild(models)
             rig.subscriptions = [
+                content.subscribe(to: SceneEvents.Update.self) { [weak currentRig = rig] _ in
+                    currentRig?.updateStrip()
+                },
                 content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
                     moving = true
                     rig.placement.begin(event.entity, automatic: space.automaticAlignment)
@@ -339,38 +554,35 @@ private struct FreeBoardView: View {
                     moving = false
                 }
             ]
+            ready = true
         } update: { _, attachments in
             rig.world.isEnabled = visible
-            rig.lock(space.locked, holding: visible && moving)
-            rig.models?.display(pieces, in: geometry.field, margin: geometry.margin)
+            rig.lock(space.locked || transferring, holding: visible && moving)
+            if let strip = attachments.entity(for: "strip") { rig.installStrip(strip) }
+            rig.models?.display(pieces, in: geometry.field, margin: geometry.margin,
+                                extraHeight: 2 * geometry.fileBand)
             if let grid = attachments.entity(for: "grid") {
                 rig.attach(grid, height: geometry.gridHeight)
             }
             if let surface = attachments.entity(for: "play") {
                 rig.attach(surface, height: geometry.playHeight)
             }
-            if geometry.title == .xiangqi {
-                // A raised back rank hides the far wood margin at shallow viewing
-                // angles. Inlay the numbers on the rails, clear of the pieces.
-                for top in [true, false] {
-                    guard let files = attachments.entity(for: top) else { continue }
-                    rig.attach(files, height: 0.001 + geometry.gridHeight)
-                    files.position.y = (top ? 1 : -1) * (geometry.height + geometry.rim) / 2
-                    files.isEnabled = !moving  // Give the gold grab indicator the rail.
-                }
-            }
         } attachments: {
-            if geometry.title == .xiangqi {
-                ForEach([true, false], id: \.self) { top in
-                    Attachment(id: top) {
-                        XiangqiFiles(flipped: frame.inputs.flipped, top: top, onWalnut: true)
-                            .frame(width: size.width, height: CGFloat(geometry.rim / geometry.unit))
-                    }
-                }
+            // Keep the same three attachment identities across the handoff.
+            // Disable input until placement without rearranging the grid,
+            // playing surface or controls while visionOS mounts the scene.
+            Attachment(id: "strip") {
+                FreeBoardStrip(owner: owner, frame: frame, hintVisible: hintVisible)
+                    .environment(space)
+                    .environment(\.freeBoardOwner, owner)
+                    .environment(\.locale, space.locale)
+                    .opacity(transferring ? 0 : 1)
+                    .allowsHitTesting(visible && !moving && !transferring)
+                    .accessibilityHidden(!visible || transferring)
             }
             Attachment(id: "grid") {
                 FreeBoardFace(inputs: frame.inputs, geometry: geometry)
-                    .frame(width: size.width, height: size.height)
+                    .frame(width: size.width, height: geometry.faceHeight)
                     .overlay {
                         YashiContactShadows(pieces: pieces)
                             .frame(width: geometry.field.width, height: geometry.field.height)
@@ -385,14 +597,15 @@ private struct FreeBoardView: View {
                     .environment(\.freeBoardOverlay, true)
                     .environment(\.yashiAngled, true)
                     .id(moving)
-                    .allowsHitTesting(visible && !moving)
-                    .disabled(!visible || moving)
+                    .allowsHitTesting(visible && !moving && !transferring)
+                    .disabled(!visible || moving || transferring)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("free-" + geometry.title.rawValue)
                     .environment(\.freeProjection, projection)
             }
         }
-        .task(id: space.reset) {
+        .task(id: ready && space.opened ? space.reset : nil) {
+            guard ready, space.opened else { return }
             let request = space.reset
             rig.placement.cancel()
             #if DEBUG && targetEnvironment(simulator)
@@ -400,18 +613,51 @@ private struct FreeBoardView: View {
                 moving = true
             }
             #endif
-            await rig.placeWhenReady(controls: { space.controlsPosition }, returning: space.returningPose) {
-                await FreeBoardRig.trackedHead()
+            await rig.placeWhenReady(controls: { space.windowCenter }, returning: space.returningPose) {
+                await rig.trackedHead()
             }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
+                if !placed, space.enteringFromWindow, !reduceMotion,
+                   rig.stageLift(from: space.windowPose) {
+                    entering = true
+                    try? await Task.sleep(for: .seconds(FreeBoardRig.revealDuration))
+                    guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    space.lifted(owner, request: request)
+                    rig.lift()
+                    try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration))
+                    rig.finishTransfer()
+                    entering = false
+                    guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                }
+                placed = true
                 space.didPosition(owner, request: request, rig: rig)
+                #if DEBUG && targetEnvironment(simulator)
+                // Let UI tests wait for the scene handoff before taking the
+                // first accessibility snapshot of the immersive space.
+                if BoardAccess.isolatedHostFixture, let run = ProcessInfo.processInfo.environment["BOARD_HOST_TEST"] {
+                    let name = CFNotificationName(rawValue: "media.jenny.BoardGames.placed.\(run)" as CFString)
+                    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+                }
+                #endif
+                await rig.maintainTracking()
             } else {
                 // Without a reliable origin, offer a retry in the match window.
                 space.leave(owner, interrupted: true) { await dismiss() }
             }
         }
+        // Attachment subtrees can remount as RealityKit measures their size.
+        // Keep the first-use timer on the scene so it survives remeasurement.
+        .task(id: canHint) {
+            hintVisible = false
+            guard canHint, !hintSeen else { return }
+            hintSeen = true
+            hintVisible = true
+            do { try await Task.sleep(for: .seconds(9)) } catch { return }
+            hintVisible = false
+        }
         .onChange(of: space.alignment) { _, request in
+            hintVisible = false
             guard let request, visible, space.canAlign, owner == space.owner else { return }
             rig.placement.align(rig.root, to: request.direction, animated: !reduceMotion)
         }
@@ -421,7 +667,9 @@ private struct FreeBoardView: View {
         }
         .onDisappear {
             moving = false
+            rig.stopTracking()
             rig.subscriptions.removeAll()
+            rig.finishTransfer()
             rig.placement.cancel()
         }
     }
@@ -436,7 +684,17 @@ private struct FreeBoardFace: View {
     var body: some View {
         let size = geometry.size
         switch inputs.position {
-        case .xiangqi: XiangqiSurface(step: size.width / 9.6)
+        case .xiangqi:
+            XiangqiSurface(step: size.width / 9.6)
+                .overlay {
+                    VStack(spacing: 0) {
+                        XiangqiFiles(flipped: inputs.flipped, top: true, spatial: true)
+                            .frame(height: geometry.fileBand)
+                        Spacer(minLength: 0)
+                        XiangqiFiles(flipped: inputs.flipped, top: false, spatial: true)
+                            .frame(height: geometry.fileBand)
+                    }
+                }
         case .go(let match): intersections(match.board.size.rawValue, goban: true)
         case .gomoku: intersections(GomokuGame.size, goban: false)
         case .chess:

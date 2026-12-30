@@ -1306,6 +1306,9 @@ def package(groups):
         margin=6,
         margin_type="EXTEND",
     )
+    for ob in groups:
+        if "stamp" in ob.data.attributes:
+            ob.data.attributes.remove(ob.data.attributes["stamp"])
     atlas.scale(opt.size, opt.size)
     atlas.filepath_raw = str(out / f"{tag}.png")
     atlas.file_format = "PNG"
@@ -1501,65 +1504,59 @@ def star_set():
                 )
 
 
-def glyph(text, x, y, z, mat):
-    # Outline the face inscription once. No font is included in the USDZ.
-    font = bpy.data.fonts.load("/System/Library/Fonts/STHeiti Medium.ttc", check_existing=True)
-    data = bpy.data.curves.new("Inscription", "FONT")
-    data.font = font
-    data.body = text
-    data.resolution_u = 3
-    data.align_x = data.align_y = "CENTER"
-    data.size = 1.0
-    ob = bpy.data.objects.new("Calligraphy", data)
-    sc.collection.objects.link(ob)
-    bpy.context.view_layer.update()
-    mesh = bpy.data.meshes.new_from_object(ob)
-    bpy.data.objects.remove(ob, do_unlink=True)
-    lo = [min(v.co[k] for v in mesh.vertices) for k in (0, 1)]
-    hi = [max(v.co[k] for v in mesh.vertices) for k in (0, 1)]
-    scale = 64 / max(b - a for a, b in zip(lo, hi))
-    for v in mesh.vertices:
-        v.co = (
-            Vector(
-                (x + (v.co.x - (lo[0] + hi[0]) / 2) * scale, y + (v.co.y - (lo[1] + hi[1]) / 2) * scale, z)
-            )
-            * 0.001
-        )
-    mesh.materials.append(mat)
+def xiangqi_ink(name, color):
+    # Read the same alpha stamps as the live board. An independent coordinate
+    # per vertex keeps the lettering planar, even after packing the bake UVs.
+    mask = Path(__file__).resolve().parents[2] / "Resources/Assets.xcassets/XiangqiInk.imageset/XiangqiInk.png"
+    mat = surface(name, "efc382", 0.36, grain=("wood", "d29852", "ffdfa4"), coat=0.09)
+    nodes = mat.node_tree.nodes
+    link = mat.node_tree.links.new
+    coordinates = nodes.new("ShaderNodeAttribute")
+    coordinates.attribute_name = "stamp"
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.image = bpy.data.images.load(str(mask), check_existing=True)
+    link(coordinates.outputs["Vector"], texture.inputs["Vector"])
+    ink = nodes.new("ShaderNodeMixRGB")
+    link(texture.outputs["Alpha"], ink.inputs[0])
+    link(next(n for n in nodes if n.type == "VALTORGB").outputs[0], ink.inputs[1])
+    ink.inputs[2].default_value = tint(color)
+    link(ink.outputs[0], nodes.get("Principled BSDF").inputs["Base Color"])
+    return mat
+
+
+def xiangqi_face(letter, x, y, material, rim):
+    # Close the turned body with a dedicated front chart. Unwrapping the
+    # inscription as a lathe strip compresses the fine strokes near the rim.
+    slot = sets.XIANGQI_STAMPS.index(letter)
+    vertices = [v.co.copy() for v in rim]
+    mesh = bpy.data.meshes.new("Inscription")
+    mesh.from_pydata(vertices, [], [list(range(len(vertices)))])
+    mesh.materials.append(material)
+    uv = [(point.x * 1000 - x + 50, point.y * 1000 - y + 50) for point in vertices]
+    stamp = mesh.attributes.new("stamp", "FLOAT_VECTOR", "POINT")
+    for item, (u, v) in zip(stamp.data, uv, strict=True):
+        item.vector = ((slot % 4 + u / 100) / 4, (3 - slot // 4 + v / 100) / 4, 0)
     ob = bpy.data.objects.new("Seal", mesh)
     sc.collection.objects.link(ob)
     ob["assembly"] = "Set"
     objects.append(ob)
-    uv = [
-        (
-            mesh.vertices[l.vertex_index].co.x * 1000 - x + 34,
-            mesh.vertices[l.vertex_index].co.y * 1000 - y + 34,
-        )
-        for l in mesh.loops
-    ]
-    charts.append((ob, 68, 68, 2.2, uv))
+    charts.append((ob, 100, 100, 3.6, uv))
 
 
 def chinese_set():
     corners()
     dividers([], [0], 132)
     body = pearwood()
-    cinnabar = surface("Cinnabar", "97140e", 0.54, coat=0)
-    ink = surface("Ink", "190e08", 0.54, coat=0)
+    cinnabar = xiangqi_ink("Cinnabar", "930f08")
+    ink = xiangqi_ink("Ink", "20130e")
     for sign, mat, names in zip((1, -1), (ink, cinnabar), sets.case_labels()):
         for j, letter in enumerate(names):
             x = (j % 8 - 3.5) * 105
             y = sign * (175 if j < 8 else 65)
-            turn(
-                "Set",
-                body,
-                (x, y, 49),
-                sets.disk_profile(50, 62),
-                36,
-                density=1.65,
-            )
-            turn("Set", mat, (x, y, 108), [(40, 0), (41, 2), (43, 3), (43.8, 3), (44, 2)], 40)
-            glyph(letter, x, y, 107.55, mat)
+            # The first flat ring of the lip bounds the inlaid top.
+            profile = sets.disk_profile(50, 62)
+            disk = turn("Set", body, (x, y, 49), profile[:7], 48)
+            xiangqi_face(letter, x, y, mat, disk.data.vertices[-48:])
 
 
 def add_text():

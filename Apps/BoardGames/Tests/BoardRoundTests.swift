@@ -408,6 +408,21 @@ final class BoardRoundTests: XCTestCase {
     #endif
 
     @MainActor
+    func testXiangqiInscriptionsIncludeBothCampsAndRiver() throws {
+        let kinds: [XiangqiKind] = [.general, .advisor, .elephant, .horse, .chariot, .cannon, .soldier]
+        let labels = [XiangqiSide.red, .black].flatMap { side in
+            kinds.map { XiangqiPiece(side: side, kind: $0).glyph }
+        }
+        XCTAssertEqual(labels.joined(), "帥仕相傌俥炮兵將士象馬車砲卒")
+        XCTAssertEqual(XiangqiInk.stamps.count, 16)
+        for label in labels + ["楚河", "漢界"] {
+            let stamp = try XCTUnwrap(XiangqiInk.stamps[label], label)
+            XCTAssertEqual(stamp.width, 512, label)
+            XCTAssertEqual(stamp.height, stamp.width, label)
+        }
+    }
+
+    @MainActor
     func testSharedBoardFinishesAndPieceArtworkAreBundled() throws {
         for name in ["Kaya", "Walnut"] {
             XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "png"))

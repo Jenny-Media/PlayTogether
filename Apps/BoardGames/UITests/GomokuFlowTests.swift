@@ -449,6 +449,27 @@ final class GomokuFlowTests: XCTestCase {
         XCTAssertTrue(notice.waitForNonExistence(timeout: 4))
     }
 
+    func testDifficultyIsVisibleAndTracksTheActivePracticeLevel() {
+        let app = launch(standardText: true)
+        app.segmentedControls.buttons["进阶"].tap()
+        app.startBoardGame("computer")
+        let level = app.descendants(matching: .any)["match-computer-level"].firstMatch
+        XCTAssertTrue(level.waitForExistence(timeout: 8))
+        XCTAssertEqual(level.value as? String, "进阶")
+        app.buttons["move-mode"].tap()
+        app.buttons["陪练难度"].tap()
+        app.buttons["标准"].tap()
+        XCTAssertTrue(app.buttons["陪练难度"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(level.value as? String, "标准")
+    }
+
+    func testNoDifficultyInSameDeviceGame() {
+        let app = launch(standardText: true)
+        app.startBoardGame("local")
+        XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.descendants(matching: .any)["match-computer-level"].firstMatch.exists)
+    }
+
     func testComputerRepliesAndReturnsControl() throws {
         let app = launch()
         app.startBoardGame("computer")

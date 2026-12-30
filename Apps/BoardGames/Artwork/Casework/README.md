@@ -30,7 +30,7 @@ done
 for model in Art/*.usdz; do usdchecker "$model"; done
 ```
 
-The Xiangqi outlines use STHeiti Medium on macOS. The preview renderer also uses Songti and two optional background plates. Run a single case with `--render both --art /path/to/plates --save` to render against loft.png and lake.png and save its Blender scene. Neither plate ships with the app.
+The preview renderer also uses Songti and two optional background plates. Run a single case with `--render both --art /path/to/plates --save` to render against loft.png and lake.png and save its Blender scene. Neither plate ships with the app.
 
 The generator bakes diffuse illumination and color with the lid open, downsamples from 4096 to 2048 pixels square, then checks the embedded texture against the bake. Only copy verified USDZ files to Apps/BoardGames/Vision. Keep the mesh names and axes intact.
 
@@ -90,9 +90,9 @@ pieces remain distinct, and that concealed Army tiles have identical backs.
 
 ## Changing a playing set
 
-Use `playing_sets.py` for seat colors, tray order and profiles. The case uses
-the live Xiangqi inscriptions in `App/XiangqiBoard.swift`. The two heights of
-the pearwood disk share a profile. Overhead chess has its own boxwood
+Use `playing_sets.py` for seat colors, tray order and profiles. The case and
+playing disks share a turned pearwood profile. The case stops at the lip to
+make room for a separate planar face. Overhead chess has its own boxwood
 medallion. Keep team identity separate from the marble palette and only
 apply a team's enamel if the viewer is allowed to know the owner.
 
@@ -100,6 +100,30 @@ Rebuild the affected case, the playing library and its mobile pass together
 using the commands above. Go has its own library. Keep the box-only and
 mobile-only cameras separate. A change to either shader or geometry needs
 a native comparison, including the fallback for a missing library.
+
+### Xiangqi calligraphy
+
+The live pieces, replay, confirmation previews, and the Vision Pro case use
+the same `XiangqiInk` alpha sheet. Its 4 × 4 cells hold seven red stamps,
+seven black stamps, then 楚河 and 漢界. SwiftUI tints the artwork and keeps
+the original accessible names. Blender reads the same alpha in each of the
+32 tray slots. The printed artwork is independent of the device fonts.
+
+To rebuild the sheet on macOS, run the following commands in the scratch
+directory with `source_dir` set as above. Supply the Kaiti collection that
+contains STKaitiTC-Bold if the font is unavailable by name.
+
+```sh
+swift "$source_dir/xiangqi_ink.swift" /path/to/Kaiti.ttc
+cp XiangqiInk.png "$source_dir/../../Resources/Assets.xcassets/XiangqiInk.imageset/"
+.venv/bin/python "$source_dir/casework.py" xiangqi --threads 6 --samples 10
+usdchecker Art/Vermilion.usdz
+```
+
+Check the tray order and lettering before copying the new Vermilion.usdz.
+The shared Home and game selector emblem `XiangqiPair` is a separate
+transparent Blender render of 帥 and 將. Review it whenever the lettering
+changes. Lettering alone leaves the blank playing meshes unchanged.
 
 ### Automated checks
 
@@ -115,9 +139,11 @@ python gallery.py --output /tmp/board-gallery
 The pull request artwork workflow runs these checks without Apple signing
 credentials. Its downloadable HTML contains the recorded simulator views
 and the current mobile image strip. The job verifies the asset bindings,
-mesh sizes, fallback palette, glyphs, visible silhouettes, distinct tiles and
+mesh sizes, fallback palette, visible silhouettes, distinct tiles and
 colors, and compares the source and asset digests against `approved.json`.
-The project targets for median contrast over the middle half of each axis
+For Xiangqi, the verifier samples each case face through its exported UVs,
+checks the ink color and requires over 80% overlap with the matching stamp
+using intersection over union. The project targets for median contrast over the middle half of each axis
 are 4.5 for ranks and red lettering, and 3.0 for seat symbols. Spot checks
 on a headset are still needed for reflected light, depth and gaze.
 

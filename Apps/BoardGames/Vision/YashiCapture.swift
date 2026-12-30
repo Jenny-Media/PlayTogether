@@ -5,6 +5,24 @@ import GomokuCore
 import JunqiCore
 @_spi(Testing) import PlayTogetherKit
 
+// Exercise the real practice write and retry path. Only the first completed
+// round is dropped, in a disposable simulator-only store.
+private final class ScoringDefaults: UserDefaults {
+    private var failed = false
+
+    override func set(_ value: Any?, forKey name: String) {
+        if !failed, name == BoardAccess.archiveKey, let data = value as? Data,
+           let archive = try? JSONDecoder().decode(BoardAccess.Archive.self, from: data),
+           let save = archive.saves.values.first,
+           let game = try? JSONDecoder().decode(BoardRound.self, from: save),
+           game.turn == .finished {
+            failed = true
+            return
+        }
+        super.set(value, forKey: name)
+    }
+}
+
 struct YashiCapture: View {
     let frame: String
     let access: BoardAccess
@@ -15,9 +33,12 @@ struct YashiCapture: View {
     @State private var guest = GroupSession.forGroups()
     @State private var history: BoardHistory?
     @State private var show = false
+    @State private var entered = false
     @State private var closed = false
+    @State private var scoringAccess: BoardAccess?
 
-    private var watching: Bool { frame == "watch" || frame == "watchXiangqi" }
+    private var watchingXiangqi: Bool { frame == "watchXiangqi" || frame == "watchXiangqiTilt" }
+    private var watching: Bool { frame == "watch" || watchingXiangqi }
     private var deploymentRoom: Bool { frame == "junqiWaiting" || frame == "junqiDeploy" }
     private var armyTeams: Bool { frame == "junqiTeamsTilt" }
     private var title: BoardTitle {
@@ -26,7 +47,7 @@ struct YashiCapture: View {
         return BoardTitle(rawValue: frame.replacingOccurrences(of: "Tilt", with: "")) ?? .go
     }
     private var size: GoSize {
-        if frame == "goScoringTilt" { return .nine }
+        if frame == "goScoringTilt" || frame == "goRetryTilt" { return .nine }
         return frame == "dense" ? .nineteen : .thirteen
     }
     private let points = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
@@ -36,7 +57,7 @@ struct YashiCapture: View {
     private var round: BoardRound {
         if title == .go {
             var game = GoGame(size: size)
-            if frame == "goScoringTilt" {
+            if frame == "goScoringTilt" || frame == "goRetryTilt" {
                 for move in [GoMove.place(58), .place(67), .pass, .pass, .mark(58)] {
                     if let side = game.turn { _ = game.play(move, by: side) }
                 }
@@ -75,6 +96,18 @@ struct YashiCapture: View {
                 let compact = ProcessInfo.processInfo.arguments.contains("--compact")
                 BoardGamesRoot(access: access, preview: ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)))
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
+            } else if frame == "goRetryTilt", BoardAccess.isolatedHostFixture {
+                if let scoringAccess {
+                    BoardTable(title: .go, mode: .computer, players: 2, variant: .flip, goSize: size,
+                               nearby: host, access: scoringAccess, initialRound: round, history: $history,
+                               purchase: {}, exit: { closed = true })
+                } else {
+                    ProgressView().task {
+                        guard let store = ScoringDefaults(suiteName: "BoardGames.UITests." + UUID().uuidString) else { return }
+                        let isolated = BoardAccess(defaults: store, keychainService: nil)
+                        if isolated.beginRound(round) { scoringAccess = isolated }
+                    }
+                }
             } else if frame == "lineup" || frame == "goRequest" {
                 if show {
                     // Use the app's real per-room and per-round view identities.
@@ -88,7 +121,14 @@ struct YashiCapture: View {
                 } else { ProgressView() }
             } else if watching {
                 if show, let position = guest.snapshot?.game?.spectator {
-                    BoardSpectator(session: guest, access: access, position: position) { closed = true }
+                    // In a real room the guest enters after launch. Let UI
+                    // tests attach to the lobby before opening a second scene.
+                    if ProcessInfo.processInfo.arguments.contains("--enter-from-room") && !entered {
+                        Button("观战") { entered = true }
+                            .accessibilityIdentifier("fixture-watch")
+                    } else {
+                        BoardSpectator(session: guest, access: access, position: position) { closed = true }
+                    }
                 } else { ProgressView() }
             } else {
                 BoardTable(title: title, mode: (armyTeams || practice) ? .computer : .local,
@@ -125,7 +165,7 @@ struct YashiCapture: View {
 
     private func seatRoom(start: Bool) async throws {
         let rules = deploymentRoom ? GroupSetup(.junqi, variant: .hidden)
-            : GroupSetup(frame == "watchXiangqi" ? .xiangqi : .go, goSize: .thirteen)
+            : GroupSetup(watchingXiangqi ? .xiangqi : .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
         guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
@@ -153,7 +193,7 @@ struct YashiCapture: View {
         try guest.join(ad, name: "小静", token: UUID())
         try await waitFor { guest.status == .joined }
         guard start else { return }
-        if frame == "watchXiangqi" {
+        if watchingXiangqi {
             for (i, row) in [6, 3].enumerated() {
                 let player = i == 0 ? host : other
                 try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }
