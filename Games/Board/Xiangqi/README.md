@@ -74,19 +74,31 @@ recomputing the board, checks, repetition and final result. An undo reverses
 one move or the latest resignation or agreed draw. The room or app handles
 consent. Replay takes a move count, with zero showing the starting position.
 
-Easy and Medium take an immediate win and score captures, check, progress
-and central control. Easy considers whether the moving piece would be
-exposed. Medium plays out the opponent's replies with the actual game
-history, checks for immediate losses and credits legal recaptures on the
-same square. Ties at these levels follow source and destination in row order.
+Easy takes an immediate win and scores captures, checks, progress and
+central control. It checks whether the moving piece would be exposed and
+breaks ties in row order. Easy never loads the network.
 
-Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
-with 1,100, 5,500 and 40,000 nodes respectively. It checks for an immediate
-win, then looks for a defense that survives every legal reply. It checks
-known winning replies first on each new board, including wins by stalemate
-or repetition. If interrupted, it keeps a verified defense when available
-and prefers an unchecked move over a known loss. Low Power Mode and thermal
-pressure reduce the limits. All levels use the same adjudication of
+Medium, Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
+and [offline CC0 evaluator](Weights.md). They search up to 1,900, 4,500,
+18,000 and 200,000 nodes respectively. Ultimate stops at the node limit
+or a 2.8-second search deadline, whichever comes first. On iOS, Low Power Mode
+halves both limits. Serious and critical thermal states reduce both to
+one quarter and one eighth respectively. The clock is checked periodically,
+so returning the move can take slightly longer.
+
+If the network is missing or damaged,
+Medium checks for mate and legal recaptures in the recorded history.
+Hard, Expert and Ultimate revert to material and positioning at 1,100,
+5,500 and 40,000 nodes. The Ultimate fallback keeps the same deadline.
+See the [original calibration](../../../QA/BoardGames/Benchmark/XiangqiLadder.md),
+[Ultimate timing](../../../QA/BoardGames/Benchmark/Xiangqi200K.md) and
+[Expert results](../../../QA/BoardGames/Benchmark/XiangqiExpert.md).
+
+The search checks for an immediate win, then looks for a defense that
+survives every legal reply. It checks known winning replies first on each
+new board, including wins by stalemate or repetition.
+If interrupted, it keeps a verified defense when available
+and prefers an unchecked move over a known loss. All levels use the same adjudication of
 repeated checks and chases.
 
 Run `swift test` from this directory to exercise the package.

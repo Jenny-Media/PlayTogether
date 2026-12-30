@@ -8,6 +8,8 @@ Build from the repository root with Swift 6. The package and tests require no en
 
 These examples reuse the [original opening sets](ExternalResults.md). For new validation, [reserve unused openings for each mode](README.md#choosing-openings) and change the offsets below.
 
+For Xiangqi Medium through Ultimate, including the default five-level run, keep `XiangqiCore_XiangqiCore.bundle` beside `BoardBenchmark`. The Swift model is bundled independently of the external engine’s `--network` option.
+
 For Go Medium through Ultimate, including the default five-level run, keep the native `GoCore_GoCore.bundle` beside `BoardBenchmark`. The runner checks those weights separately from the six-block network passed to KataGo.
 
 ```sh

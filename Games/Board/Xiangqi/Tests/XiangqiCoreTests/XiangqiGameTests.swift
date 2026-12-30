@@ -150,8 +150,16 @@ final class XiangqiGameTests: XCTestCase {
         for (history, trap, defense) in positions {
             XCTAssertEqual(try restoredPosition(history + " " + trap).finish, .checkmate)
             let game = try restoredPosition(history)
-            for level in [BoardDifficulty.hard, .expert, .ultimate] {
+            for level in [BoardDifficulty.medium, .hard, .expert, .ultimate] {
                 XCTAssertEqual(game.computerMove(difficulty: level), defense, trap)
+            }
+            // Exercise the effective node limits when power or heat restricts the search.
+            let network = try XCTUnwrap(XiangqiNetwork.shared)
+            for nodes in [1_900, 4_500, XiangqiGame.expertNodes, XiangqiGame.ultimateNodes] {
+                for divisor in [2, 4, 8] {
+                    let move = game.tacticalMove(nodes: nodes / divisor, budget: nominal, network: network)
+                    XCTAssertEqual(move, defense, "\(trap), \(nodes / divisor) nodes")
+                }
             }
             for nodes in [137, 275, 550, 687, 1_100] {
                 XCTAssertEqual(game.tacticalMove(nodes: nodes, budget: nominal), defense, "\(trap), \(nodes) nodes")
@@ -159,13 +167,32 @@ final class XiangqiGameTests: XCTestCase {
         }
     }
 
+    func testUltimateBudgetAndExpiredDeadline() throws {
+        XCTAssertEqual(XiangqiGame.ultimateNodes, 200_000)
+        for (state, lowPower, divisor) in [(ProcessInfo.ThermalState.nominal, false, 1),
+                                           (.fair, true, 2), (.serious, false, 4), (.critical, true, 8)] {
+            let budget = PracticeBudget(thermalState: state, lowPower: lowPower)
+            XCTAssertEqual(XiangqiGame.ultimateTimeLimit(for: budget), .milliseconds(2_800 / divisor))
+            XCTAssertEqual(budget.limit(XiangqiGame.ultimateNodes), 200_000 / divisor)
+        }
+
+        let game = try restoredPosition("7775 2726 9170 2125")
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
+        let expired = ContinuousClock.now.advanced(by: .milliseconds(-2_801))
+        for model in [network, nil] {
+            let choice = game.ultimateMove(network: model, budget: nominal, start: expired)
+            XCTAssertEqual(try XCTUnwrap(choice), game.legalMoves.first)
+        }
+    }
+
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
         for continuation in ["3101", "3121", "3130"] {
             let game = try tacticalPosition(continuation: continuation)
             XCTAssertEqual(game.turn, .black)
             for nodes in [5_000, 10_000, 20_000, 40_000] {
                 var defended = game
-                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
+                let choice = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal, network: network))
                 XCTAssertTrue(defended.play(choice, by: .black))
                 XCTAssertNotEqual(defended.winner, .red)
                 for reply in defended.legalMoves {
@@ -184,9 +211,10 @@ final class XiangqiGameTests: XCTestCase {
         XCTAssertTrue(trap.play(try XCTUnwrap(game.legalMoves.first), by: .black))
         XCTAssertTrue(trap.play(move(0, 1, 1, 1), by: .red))
         XCTAssertEqual(trap.winner, .red)
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
         for nodes in [5_000, 10_000, 40_000] {
             var next = game
-            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal))
+            let win = try XCTUnwrap(game.tacticalMove(nodes: nodes, budget: nominal, network: network))
             XCTAssertEqual(win, move(6, 6, 6, 3))
             XCTAssertTrue(next.play(win, by: .black))
             XCTAssertEqual(next.finish, .checkmate)
@@ -255,7 +283,8 @@ final class XiangqiGameTests: XCTestCase {
                              point(6, 3): black(.soldier)])
         let fork = move(4, 2, 2, 3)
         let start = game
-        XCTAssertEqual(game.computerMove(difficulty: .medium), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium, network: nil), move(4, 2, 6, 3))
+        XCTAssertEqual(game.computerMove(difficulty: .medium), fork)
         XCTAssertEqual(game.computerMove(difficulty: .hard), fork)
         XCTAssertEqual(game.computerMove(difficulty: .expert), fork)
         XCTAssertEqual(game, start)

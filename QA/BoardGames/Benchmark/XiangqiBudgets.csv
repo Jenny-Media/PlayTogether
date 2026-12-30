@@ -1,0 +1,16 @@
+budget,opponent,opponent_nodes,pairs,wins,draws,losses,score_pct,red_pct,black_pct,paired_lower95,paired_upper95
+200000,Current Ultimate,40000,8,9,7,0,78.125,87.5,68.75,65.625,90.625
+320000,Current Ultimate,40000,8,10,6,0,81.25,75.0,87.5,68.75,90.625
+480000,Current Ultimate,40000,8,9,7,0,78.125,68.75,87.5,65.625,90.625
+40000,Fairy-Stockfish NNUE,1000,4,8,0,0,100.0,100.0,100.0,100.0,100.0
+200000,Fairy-Stockfish NNUE,1000,4,8,0,0,100.0,100.0,100.0,100.0,100.0
+320000,Fairy-Stockfish NNUE,1000,4,8,0,0,100.0,100.0,100.0,100.0,100.0
+480000,Fairy-Stockfish NNUE,1000,4,8,0,0,100.0,100.0,100.0,100.0,100.0
+40000,Fairy-Stockfish NNUE,5000,8,4,0,12,25.0,37.5,12.5,6.25,50.0
+200000,Fairy-Stockfish NNUE,5000,8,6,5,5,53.125,62.5,43.75,31.25,75.0
+320000,Fairy-Stockfish NNUE,5000,8,9,2,5,62.5,87.5,37.5,40.625,84.375
+480000,Fairy-Stockfish NNUE,5000,8,7,3,6,53.125,62.5,43.75,34.375,71.875
+40000,Fairy-Stockfish NNUE,10000,4,0,0,8,0.0,0.0,0.0,0.0,0.0
+200000,Fairy-Stockfish NNUE,10000,4,2,1,5,31.25,50.0,12.5,12.5,50.0
+320000,Fairy-Stockfish NNUE,10000,4,3,2,3,50.0,75.0,25.0,31.25,68.75
+480000,Fairy-Stockfish NNUE,10000,4,1,1,6,18.75,37.5,0.0,0.0,37.5

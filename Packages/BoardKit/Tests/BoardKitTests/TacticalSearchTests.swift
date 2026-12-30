@@ -38,6 +38,18 @@ final class TacticalSearchTests: XCTestCase {
     // deadline for every search without applying the host's power state.
     private var nominal: PracticeBudget { PracticeBudget(thermalState: .nominal, lowPower: false) }
 
+    func testEarlierDeadlineWinsWithoutExtendingThePracticeBudget() {
+        let past = ContinuousClock.now.advanced(by: .seconds(-10))
+        let future = ContinuousClock.now.advanced(by: .seconds(60))
+        let expired = PracticeBudget(thermalState: .nominal, lowPower: false, start: past)
+        var shortened = TacticalSearch(Trap(canDraw: false), nodes: 100, budget: nominal, deadline: past)
+        var limited = TacticalSearch(Trap(canDraw: false), nodes: 100, budget: expired, deadline: future)
+        var normal = TacticalSearch(Trap(canDraw: false), nodes: 100, budget: nominal, deadline: future)
+        XCTAssertEqual(shortened.choose(), .first)
+        XCTAssertEqual(limited.choose(), .first)
+        XCTAssertEqual(normal.choose(), .defense)
+    }
+
     func testPowerReductionIsAppliedOnce() {
         let lowPower = PracticeBudget(thermalState: .nominal, lowPower: true)
         var search = TacticalSearch(Trap(canDraw: false), nodes: 10, budget: lowPower)
