@@ -13,7 +13,7 @@ extension XiangqiGame {
         case .medium:
             if let network { return tacticalMove(nodes: 1_900, network: network) }
         case .hard: return tacticalMove(nodes: network == nil ? 1_100 : 4_500, network: network)
-        case .expert: return tacticalMove(nodes: network == nil ? 5_500 : 11_000, network: network)
+        case .expert: return tacticalMove(nodes: network == nil ? 5_500 : Self.expertNodes, network: network)
         case .ultimate:
             let nodes = network == nil ? Self.classicalUltimateNodes : Self.ultimateNodes
             return tacticalMove(nodes: nodes, budget: PracticeBudget(timeLimit: Self.ultimateTimeLimit), network: network)
@@ -87,6 +87,7 @@ private extension XiangqiKind {
 }
 
 extension XiangqiGame {
+    static let expertNodes = 18_000
     static let ultimateNodes = 200_000
     static let ultimateTimeLimit: Duration = .milliseconds(2_800)
     private static let classicalUltimateNodes = 40_000

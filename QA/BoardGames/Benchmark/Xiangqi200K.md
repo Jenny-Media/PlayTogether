@@ -2,7 +2,7 @@
 
 December 29, 2026 · iOS and arm64 macOS Release · Swift 6.4.4 · control `b6af6ab`
 
-Ultimate now searches up to 200,000 nodes with a 2.8-second search deadline. Low Power Mode halves both limits. Serious heat divides both by four and critical heat by eight. A missing or damaged network keeps the classical 40K fallback with the new deadline. Easy through Expert and the [CC0 weights](../../../Games/Board/Xiangqi/Weights.md) are unchanged.
+Ultimate now searches up to 200,000 nodes with a 2.8-second search deadline. Low Power Mode halves both limits. Serious heat divides both by four and critical heat by eight. A missing or damaged network keeps the classical 40K fallback with the new deadline. This run used the original 11K Expert and the same [CC0 weights](../../../Games/Board/Xiangqi/Weights.md). See the [Expert follow-up](XiangqiExpert.md) for the current spacing.
 
 ## iPhone 17 Pro Max
 

@@ -155,7 +155,7 @@ final class XiangqiGameTests: XCTestCase {
             }
             // Exercise the effective node limits when power or heat restricts the search.
             let network = try XCTUnwrap(XiangqiNetwork.shared)
-            for nodes in [1_900, 4_500, 11_000, XiangqiGame.ultimateNodes] {
+            for nodes in [1_900, 4_500, XiangqiGame.expertNodes, XiangqiGame.ultimateNodes] {
                 for divisor in [2, 4, 8] {
                     let move = game.tacticalMove(nodes: nodes / divisor, budget: nominal, network: network)
                     XCTAssertEqual(move, defense, "\(trap), \(nodes / divisor) nodes")

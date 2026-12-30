@@ -2,7 +2,7 @@
 
 December 29, 2026 · Swift 6.4.4 · arm64 macOS · Release · control `b800e13`
 
-Easy keeps its beginner rules. Medium, Hard and Expert now share [Ultimate’s offline CC0 evaluator](../../../Games/Board/Xiangqi/Weights.md) at 1,900, 4,500 and 11,000 nodes per move. This calibration used the former 40,000-node Ultimate. See the [subsequent 200K results](Xiangqi200K.md) for the current top step. This reuses the same weights and adds no model file. The default remains Medium. A missing model restores the former policies for each level in the app. Benchmarks that depend on neural evaluation fail before writing scores if the resource is missing.
+This calibration used the former 40,000-node Ultimate. Medium, Hard and Expert shared [its offline CC0 evaluator](../../../Games/Board/Xiangqi/Weights.md) at 1,900, 4,500 and 11,000 nodes per move. Easy kept its beginner rules. See the [200K Ultimate results](Xiangqi200K.md) and [Expert follow-up](XiangqiExpert.md) for the later changes. The default remains Medium. A missing model restores the former policies for each level in the app. Benchmarks that depend on neural evaluation fail before writing scores if the resource is missing.
 
 ## Playing strength
 

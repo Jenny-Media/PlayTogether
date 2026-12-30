@@ -33,6 +33,18 @@ final class XiangqiNetworkTests: XCTestCase {
         XCTAssertEqual(game.computerMove(difficulty: .ultimate, network: nil), classical)
     }
 
+    func testExpertSearchesPastTheFormerBudget() throws {
+        // The extra completed iteration changes the developing move on this opening.
+        let game = try position("7173 2122 6252 2724")
+        let network = try XCTUnwrap(XiangqiNetwork.shared)
+        let former = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 6))
+        let deeper = XiangqiMove(from: .init(row: 9, column: 2), to: .init(row: 7, column: 4))
+        XCTAssertEqual(XiangqiGame.expertNodes, 18_000)
+        XCTAssertEqual(game.tacticalMove(nodes: 11_000, network: network), former)
+        XCTAssertEqual(game.computerMove(difficulty: .expert), deeper)
+        XCTAssertEqual(game.computerMove(difficulty: .expert, network: nil), game.tacticalMove(nodes: 5_500))
+    }
+
     func testNeuralMiddleLevelsMakeDistinctDecisionsAndKeepTheirFallbacks() throws {
         // Full-budget decisions from the same middlegame. All three neural
         // choices differ from one another and from the previous policies.
