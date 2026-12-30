@@ -803,6 +803,14 @@ struct BoardTable: View {
         #endif
     }
 
+    private var showPlayHint: Bool {
+        #if os(visionOS)
+        // The details panel already explains why the computer is paused.
+        if saveFailed && computerTurn { return false }
+        #endif
+        return title != .junqi || computerTurn
+    }
+
     @ViewBuilder private func actions(undoBesideBoard: Bool = false) -> some View {
         if deploying { junqiControls }
         if finished {
@@ -869,7 +877,7 @@ struct BoardTable: View {
             } else if case .go(let match) = position, !computerTurn {
                 Text(goHint(match.board))
                     .font(.callout).foregroundStyle(.secondary)
-            } else if title != .junqi || computerTurn {
+            } else if showPlayHint {
                 Text(computerTurn ? "电脑思考中…" : (title == .gomoku ? "轻点落子，或拖到交叉点后松开" : "轻点棋子再点目标，或直接拖动。"))
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -1245,7 +1253,7 @@ private extension BoardTable {
             if !scoringGo && !finished { moveMenu }
         } status: { windowed in
             if finished { Text("终局", tableName: "Yashi") }
-            else if online && nearby.snapshot?.phase == .paused { Text("棋局暂停", tableName: "Yashi") }
+            else if saveFailed || (online && nearby.snapshot?.phase == .paused) { Text("棋局暂停", tableName: "Yashi") }
             else if !connected { Text("连接中断", tableName: "Yashi") }
             else if online && nearby.pendingAction { Text("正在确认落子…") }
             else if deploying {
