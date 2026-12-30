@@ -162,6 +162,10 @@ struct FamilyTable: View {
     var padDealSize: Int {
         let counts = (priorTable ?? t).counts
         if counts.indices.contains(player.seat), counts[player.seat] <= 5 { return 5 }
+        return openingDealSize
+    }
+
+    private var openingDealSize: Int {
         switch t.variant {
         case .tractor: return 33
         case .guandan, .fiftyK: return 27
@@ -181,15 +185,20 @@ struct FamilyTable: View {
         switch t.stage {
         case .arrange: PadTableLayout.controls + 84
         case .compare: PadTableLayout.controls + 62
-        case .trump: PadTableLayout.controls + 30
+        case .trump: Self.trumpControls
         default: PadTableLayout.controls
         }
     }
 
+    private static let trumpControls = PadTableLayout.controls + 30
+
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
-        if let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
-                                    textSize: textSize, tallHand: [.guandan, .tractor, .fiftyK, .thirteen].contains(t.variant)),
-           !showingResults {
+        let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                 textSize: textSize, tallHand: [.guandan, .tractor, .fiftyK, .thirteen].contains(t.variant))
+        // Keep the same panes from choosing trump through burying the bottom eight.
+        let controls = t.variant == .tractor ? Self.trumpControls : padControls
+        let split = !showingResults && pad?.needsCompactSplit(cards: openingDealSize, controls: controls) == true
+        if let pad, !showingResults, !split {
             let hand = pad.handHeight(cards: padDealSize, controls: padControls)
             let inline = t.counts.indices.contains(player.seat)
             let axis = pad.sideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
@@ -205,12 +214,12 @@ struct FamilyTable: View {
             .frame(maxWidth: .infinity)
             .environment(\.padTable, pad)
         } else {
-            standardLayout(size)
+            standardLayout(size, compactSplit: split)
         }
     }
 
-    private func standardLayout(_ size: CGSize) -> some View {
-        let wide = size.width > 620 && size.width > size.height * 1.12
+    private func standardLayout(_ size: CGSize, compactSplit: Bool) -> some View {
+        let wide = compactSplit || (size.width > 620 && size.width > size.height * 1.12)
         let grouped = !wide && size.width >= 700 && size.height > 900 && !showingResults && textSize <= .xLarge
         let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
         let height: CGFloat = grouped ? (longHand ? 850 : 720) : size.height
@@ -227,7 +236,9 @@ struct FamilyTable: View {
         let axis = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return axis {
             shared(tableWidth: grouped ? 800 : 660, inline: inline)
-                .frame(height: wide || showingResults ? nil : max(148, tableHeight))
+                // Keep 305 pt plus the two 12 pt margins for Tractor's eleven ranks.
+                .frame(width: compactSplit ? min(size.width / 2, size.width - 329) : nil,
+                       height: wide || showingResults ? nil : max(148, tableHeight))
             if !t.finished { personal(inline: inline) }
             else if landing { Color.clear.accessibilityHidden(true) }
         }

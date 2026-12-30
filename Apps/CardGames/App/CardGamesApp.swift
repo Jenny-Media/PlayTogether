@@ -46,10 +46,21 @@ enum CardTestRun {
     static let landlordReply = id != nil && ProcessInfo.processInfo.arguments.contains("--landlord-reply")
     static let tractorReply = id != nil && ProcessInfo.processInfo.arguments.contains("--tractor-reply")
     static let shortPad = id != nil && ProcessInfo.processInfo.arguments.contains("--short-ipad")
+    static let narrowPad = id != nil && ProcessInfo.processInfo.arguments.contains("--narrow-ipad")
     static func tableSize(_ variant: Variant?) -> CGSize? {
         // 375 × 667 phone, excluding the status bar and table toolbar.
         if id != nil && ProcessInfo.processInfo.arguments.contains("--compact-table") {
             return CGSize(width: 375, height: 597)
+        }
+        if narrowPad {
+            switch variant {
+            case .shangyou, .goldenFlower: return CGSize(width: 650, height: 700)
+            case .tractor: return CGSize(width: 800, height: 560)
+            case nil:
+                let width = ProcessInfo.processInfo.arguments.contains("--wider-big-two") ? 900 : 660
+                return CGSize(width: width, height: 520)
+            default: return CGSize(width: 700, height: 560)
+            }
         }
         guard shortPad else { return nil }
         return variant == .shangyou ? CGSize(width: 700, height: 640) : CGSize(width: 1024, height: 580)
@@ -550,6 +561,21 @@ struct CardGamesRoot: View {
     private func newPractice() {
         do {
             #if DEBUG && targetEnvironment(simulator)
+            if CardTestRun.narrowPad, let variant = selected.variant, variant == .guandan || variant == .tractor {
+                begin(try CardMatch(fourPlayerPractice: variant, seed: 128))
+                return
+            }
+            if CardTestRun.narrowPad, selected.variant == .runFast {
+                // Computer 1 has two cards left, with a short table and text-only counts.
+                var deal = try Deal(.runFast, seats: 3, seed: 3)
+                for _ in 0..<18 {
+                    let seat = deal.table.turn
+                    guard let move = deal.view(for: seat).suggestion() else { throw CardError.invalidDeal }
+                    try deal.apply(move, by: seat)
+                }
+                begin(CardMatch(practice: deal))
+                return
+            }
             if CardTestRun.shortPad, selected.variant == .fiftyK {
                 // Retain a pair and its new-lead caption alongside the turn prompt.
                 var deal = try Deal(.fiftyK, seats: 4, seed: 128)

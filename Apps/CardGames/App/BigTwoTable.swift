@@ -98,13 +98,16 @@ private struct BigTwoSurface: View {
     }
 
     @ViewBuilder private func layout(_ size: CGSize) -> some View {
-        if let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
-                                    textSize: textSize, tallHand: true) {
+        let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                 textSize: textSize, tallHand: true)
+        if let pad, !pad.needsCompactSplit(cards: 13, controls: PadTableLayout.bigTwoControls,
+                                           tableHeight: PadTableLayout.bigTwoTable + PadTableLayout.bigTwoInsets) {
             let hand = pad.handHeight(cards: 13, controls: PadTableLayout.bigTwoControls)
             let axis = pad.sideBySide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 16))
             HandScrollView(sizes: $handScroll) {
                 axis {
-                    let area = pad.sideBySide ? size.height - 36 : max(258, size.height - hand - 36)
+                    let available = size.height - PadTableLayout.bigTwoInsets
+                    let area = pad.sideBySide ? available : max(PadTableLayout.bigTwoTable, available - hand)
                     publicArea(size: CGSize(width: pad.tableWidth, height: area), large: true)
                     personalArea(width: pad.width, handLimit: hand - PadTableLayout.bigTwoControls)
                         .frame(width: pad.width)
@@ -115,7 +118,7 @@ private struct BigTwoSurface: View {
             }
             .overlay { dragPreview() }
             .environment(\.padTable, pad)
-        } else if size.width >= 640 && size.width > size.height * 1.18 {
+        } else if pad != nil || (size.width >= 640 && size.width > size.height * 1.18) {
             HStack(spacing: 0) {
                 pane { publicArea(size: $0) }
                 pane(containsHand: true) { personalArea(width: $0.width) }

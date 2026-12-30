@@ -3,6 +3,11 @@ import SwiftUI
 extension Color {
     static let playWarning = Color(red: 1, green: 0.69, blue: 0.62)
     static let tableGold = Color(red: 1, green: 0.87, blue: 0.56)
+
+    static func opponentCount(_ count: Int, active: Bool, normal: Color = .white) -> Color {
+        if (1...2).contains(count) { return .playWarning }
+        return active ? .tableGold : normal
+    }
 }
 
 extension Text {
@@ -197,9 +202,15 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
         .multilineTextAlignment(.center)
     }
 
+    @ScaledMetric(relativeTo: .title3) private var nameWidth: CGFloat = 110
+
     private var padSurface: some View {
         let side = width * 0.245
         let compact = height < 405
+        // A horizontal fan needs 52 pt, two 30 pt margins and a 6 pt gap.
+        // Keep a full line for the name and seat number in crowded columns.
+        let paired = compact && places.left.count > 1
+        let textSeats = height < 200 || (paired && side < 52 + 60 + 6 + nameWidth)
         return TableArea(width: width, minimumHeight: height) {
             VStack(spacing: compact ? 7 : 16) {
                 if !places.top.isEmpty {
@@ -211,13 +222,17 @@ struct CardTable<Seat: View, Center: View, Prompt: View>: View {
                     .environment(\.horizontalSeat, true)
                 }
                 HStack(spacing: 8) {
-                    if !places.left.isEmpty { column(places.left, width: side) }
+                    if !places.left.isEmpty {
+                        column(places.left, width: side).environment(\.shallowTable, textSeats)
+                    }
                     center(places.left.isEmpty ? width - 48 : width - 2 * side - 40)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
-                    if !places.right.isEmpty { column(places.right, width: side) }
+                    if !places.right.isEmpty {
+                        column(places.right, width: side).environment(\.shallowTable, textSeats)
+                    }
                 }
-                .environment(\.horizontalSeat, compact && places.left.count > 1)
+                .environment(\.horizontalSeat, paired && !textSeats)
                 .frame(maxHeight: .infinity)
                 HStack(spacing: 12) {
                     prompt()
@@ -271,7 +286,7 @@ private struct SeatFan: View {
             VStack(spacing: 2) {
                 diamond
                 Text(verbatim: String(count)).font(.system(size: large ? 25 : count > 9 ? 19 : 22, weight: .bold).monospacedDigit())
-                    .foregroundStyle(low ? Color.playWarning : active ? Color.tableGold : .white)
+                    .foregroundStyle(Color.opponentCount(count, active: active))
                     .contentTransition(reduced ? .identity : .numericText())
                 if large {
                     Text(count == 1 ? "card.unit.one" : "card.unit.other")
@@ -346,7 +361,8 @@ struct SeatBadge<Name: View, Status: View>: View {
                 if !fan {
                     if inline { Text(verbatim: "·").accessibilityHidden(true) }
                     Text.cardCount(count).monospacedDigit().font(pad == nil || shallow ? .subheadline.weight(.medium) : .title3)
-                        .foregroundStyle(active && !local ? Color.tableGold : .white.opacity(0.88))
+                        .foregroundStyle(local ? Color.white.opacity(0.88) :
+                            Color.opponentCount(count, active: active, normal: .white.opacity(0.88)))
                         .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.75).layoutPriority(1)
                 }
                 status().font((pad == nil ? Font.footnote : .body).monospacedDigit().weight(.medium))

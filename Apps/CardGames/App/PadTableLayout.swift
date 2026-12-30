@@ -32,6 +32,21 @@ struct PadTableLayout: Equatable {
 
     static let controls: CGFloat = 132
     static let bigTwoControls: CGFloat = 202
+    static let bigTwoTable: CGFloat = 258
+    static let bigTwoInsets: CGFloat = 36
+
+    // The minimum face is 55 pt wide. Include its lift and inter-row spacing.
+    private func minimumHandHeight(rows: CGFloat, controls: CGFloat) -> CGFloat {
+        controls + rows * (55 * 1.4 + 22)
+    }
+
+    /// Use the compact two-pane layout if stacking would make the rack scroll.
+    /// Budget the opening hand so that playing a card never switches panes.
+    func needsCompactSplit(cards: Int, controls: CGFloat = PadTableLayout.controls,
+                           tableHeight: CGFloat = 200) -> Bool {
+        let rows = CGFloat((cards + capacity - 1) / capacity)
+        return !sideBySide && size.height < tableHeight + minimumHandHeight(rows: rows, controls: controls)
+    }
 
     /// Budget for an entire deal, independent of selection and whose turn it is.
     /// Leave enough space for lifts and both the pinned header and the action row.
@@ -44,7 +59,7 @@ struct PadTableLayout: Equatable {
         // Prefer a 90 pt face where the table can spare the height. At the
         // smallest sizes keep the 55 pt minimum plus lift and spacing visible.
         let readable = min(size.height - 270, controls + rows * (90 * 1.4 + 33))
-        let minimum = min(size.height - 200, controls + rows * (55 * 1.4 + 22))
+        let minimum = min(size.height - 200, minimumHandHeight(rows: rows, controls: controls))
         return min(ideal, max(regular, readable, minimum))
     }
 }

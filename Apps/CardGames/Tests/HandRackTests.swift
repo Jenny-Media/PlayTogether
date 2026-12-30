@@ -156,6 +156,49 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    func testCompactSplitUsesTheOpeningRackAndSpaceForActions() throws {
+        func needsSplit(_ width: CGFloat, _ height: CGFloat, cards: Int, bigTwo: Bool = false) throws -> Bool {
+            let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: width, height: height),
+                                                   isPad: true, textSize: .large, tallHand: true))
+            return bigTwo ? pad.needsCompactSplit(cards: cards, controls: PadTableLayout.bigTwoControls,
+                                                   tableHeight: PadTableLayout.bigTwoTable + PadTableLayout.bigTwoInsets)
+                          : pad.needsCompactSplit(cards: cards)
+        }
+        XCTAssertTrue(try needsSplit(660, 520, cards: 13, bigTwo: true))
+        XCTAssertTrue(try needsSplit(900, 520, cards: 13, bigTwo: true))
+        XCTAssertTrue(try needsSplit(700, 560, cards: 27))
+        XCTAssertTrue(try needsSplit(800, 560, cards: 33))
+        XCTAssertFalse(try needsSplit(700, 640, cards: 27))
+        XCTAssertFalse(try needsSplit(960, 520, cards: 33)) // Wide enough for the larger split.
+        XCTAssertFalse(try needsSplit(1032, 1280, cards: 13, bigTwo: true))
+    }
+
+    @MainActor
+    func testNarrowSixPlayerTableShowsDifferentSideNames() throws {
+        let pad = try XCTUnwrap(PadTableLayout(size: CGSize(width: 650, height: 700), isPad: true, textSize: .large))
+        func render(_ name: String) throws -> Data {
+            let table = CardTable(places: TableSeats(count: 6, viewer: 0), width: pad.width,
+                                  height: 320, turn: 0, showLocal: false) { index in
+                SeatBadge(count: 3, active: false, local: false) {
+                    Text(verbatim: index == 1 ? name : "Computer \(index)")
+                } status: { EmptyView() }
+            } center: { _ in Color.clear.frame(height: 40) } prompt: { EmptyView() }
+            let view = table.environment(\.padTable, pad).environment(\.dynamicTypeSize, .large)
+            return try XCTUnwrap(ImageRenderer(content: view).uiImage?.pngData())
+        }
+        // Accessibility labels still contain the names when both visible labels are just "…".
+        XCTAssertNotEqual(try render("2 · Alice"), try render("3 · Daniel"))
+    }
+
+    func testOpponentCountWarnsEvenOnTextOnlySeats() {
+        for count in 1...2 {
+            XCTAssertEqual(Color.opponentCount(count, active: false, normal: .gray), .playWarning)
+            XCTAssertEqual(Color.opponentCount(count, active: true), .playWarning)
+        }
+        XCTAssertEqual(Color.opponentCount(0, active: false, normal: .gray), .gray)
+        XCTAssertEqual(Color.opponentCount(3, active: true), .tableGold)
+    }
+
     func testPadAdaptsToWindowAndKeepsTheViewerAtTheBottom() throws {
         let size = CGSize(width: 1024, height: 1200)
         XCTAssertNil(PadTableLayout(size: size, isPad: false, textSize: .large))
