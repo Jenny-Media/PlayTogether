@@ -1385,12 +1385,29 @@ final class CardFlowTests: XCTestCase {
         #endif
     }
 
-    func testShortPadTablesKeepTurnAndHandUsable() throws {
+    // XCTest can report the new orientation while the iPad is still rotating.
+    // Wait for the control we are about to use to settle before tapping or measuring.
+    private func rotatePad(_ app: XCUIApplication, to orientation: UIDeviceOrientation,
+                           tracking anchor: XCUIElement) async throws {
+        XCUIDevice.shared.orientation = orientation
+        for _ in 0..<10 {
+            let before = anchor.exists ? anchor.frame : .null
+            try await Task.sleep(for: .milliseconds(400))
+            let bounds = app.frame
+            if (bounds.width > bounds.height) == orientation.isLandscape,
+               !before.isEmpty, bounds.contains(before), anchor.exists, anchor.frame == before {
+                return
+            }
+        }
+        XCTFail("iPad layout did not settle after rotation for \(anchor)")
+    }
+
+    func testShortPadTablesKeepTurnAndHandUsable() async throws {
         #if DEBUG && targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         let app = launch("en", arguments: ["--ui-test-host", "--short-ipad", "--opening-pair"], hostRun: UUID())
-        XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
+        try await rotatePad(app, to: .landscapeLeft, tracking: app.buttons["card-choose"])
         for (game, count) in [("shangyou", 14), ("fiftyK", 25), ("guandan", 27), ("tractor", 33), ("big-two", 13)] {
             app.buttons["card-choose"].tap()
             XCTAssertTrue(app.buttons["card-picker-close"].waitForExistence(timeout: 5))
@@ -1434,7 +1451,7 @@ final class CardFlowTests: XCTestCase {
     }
 
     /// Rotate a live room and deal, so a restart or lost selection cannot hide a layout bug.
-    func testPadTablesAndWaitingRoomsRotateInPlace() throws {
+    func testPadTablesAndWaitingRoomsRotateInPlace() async throws {
         #if DEBUG && targetEnvironment(simulator)
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         let device = XCUIDevice.shared
@@ -1456,7 +1473,7 @@ final class CardFlowTests: XCTestCase {
             XCTAssertTrue(code.waitForExistence(timeout: 8), game)
             let originalCode = code.label
             for landscape in [false, true] {
-                if landscape { device.orientation = .landscapeLeft }
+                if landscape { try await rotatePad(app, to: .landscapeLeft, tracking: code) }
                 XCTAssertEqual(app.frame.width > app.frame.height, landscape)
                 XCTAssertEqual(code.label, originalCode, game)
                 XCTAssertTrue(app.buttons["card-enlarge-qr"].isHittable, game)
@@ -1477,7 +1494,7 @@ final class CardFlowTests: XCTestCase {
             XCTAssertTrue(app.buttons[action].waitForExistence(timeout: 6), game)
             if game == "landlord" { cards.firstMatch.tap() }
             for landscape in [true, false] {
-                if !landscape { device.orientation = .portrait }
+                if !landscape { try await rotatePad(app, to: .portrait, tracking: local) }
                 XCTAssertEqual(app.frame.width > app.frame.height, landscape)
                 let opponent = app.descendants(matching: .any)[prefix + "-seat-1"]
                 XCTAssertTrue(opponent.exists, game)
