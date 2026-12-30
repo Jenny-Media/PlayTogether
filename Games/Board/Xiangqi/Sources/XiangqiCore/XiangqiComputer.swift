@@ -14,9 +14,7 @@ extension XiangqiGame {
             if let network { return tacticalMove(nodes: 1_900, network: network) }
         case .hard: return tacticalMove(nodes: network == nil ? 1_100 : 4_500, network: network)
         case .expert: return tacticalMove(nodes: network == nil ? 5_500 : Self.expertNodes, network: network)
-        case .ultimate:
-            let nodes = network == nil ? Self.classicalUltimateNodes : Self.ultimateNodes
-            return tacticalMove(nodes: nodes, budget: PracticeBudget(timeLimit: Self.ultimateTimeLimit), network: network)
+        case .ultimate: return ultimateMove(network: network)
         }
 
         guard let side = turn else { return nil }
@@ -89,7 +87,6 @@ private extension XiangqiKind {
 extension XiangqiGame {
     static let expertNodes = 18_000
     static let ultimateNodes = 200_000
-    static let ultimateTimeLimit: Duration = .milliseconds(2_800)
     private static let classicalUltimateNodes = 40_000
 
     /// Benchmarks require the verified model. The app can keep playing with
@@ -103,11 +100,23 @@ extension XiangqiGame {
     }
     #endif
 
+    static func ultimateTimeLimit(for budget: PracticeBudget) -> Duration {
+        .milliseconds(budget.limit(2_800))
+    }
+
+    func ultimateMove(network: XiangqiNetwork?, budget: PracticeBudget = PracticeBudget(),
+                      start: ContinuousClock.Instant = .now) -> XiangqiMove? {
+        let nodes = network == nil ? Self.classicalUltimateNodes : Self.ultimateNodes
+        let deadline = start.advanced(by: Self.ultimateTimeLimit(for: budget))
+        return tacticalMove(nodes: nodes, budget: budget, network: network, deadline: deadline)
+    }
+
     func tacticalMove(
-        nodes: Int, budget: PracticeBudget = PracticeBudget(), network: XiangqiNetwork? = nil
+        nodes: Int, budget: PracticeBudget = PracticeBudget(), network: XiangqiNetwork? = nil,
+        deadline: ContinuousClock.Instant? = nil
     ) -> XiangqiMove? {
         let board = XiangqiAnalysis(game: self, network: network)
-        var search = TacticalSearch(board, nodes: nodes, budget: budget)
+        var search = TacticalSearch(board, nodes: nodes, budget: budget, deadline: deadline)
         return search.choose()
     }
 }

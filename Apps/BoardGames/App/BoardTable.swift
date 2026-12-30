@@ -99,6 +99,7 @@ struct BoardTable: View {
     @State private var chessSelection = ChessSelection()
     @AppStorage private var difficulty: BoardDifficulty
     @Environment(\.practiceHeatLimited) private var heatLimited
+    @State private var xiangqiNetworkAvailable: Bool?
     @Binding private var history: BoardHistory?
     @State private var saveFailed = false
     @State private var retryTurn = 0
@@ -173,6 +174,9 @@ struct BoardTable: View {
         if mode == .computer { return true }
         guard online, nearby.isHost, case .star(let match) = position else { return false }
         return match.computers > 0
+    }
+    private var needsXiangqiHeatCheck: Bool {
+        heatLimited && title == .xiangqi && mode == .computer && difficulty == .medium && !finished
     }
     private var botJob: String? {
         guard !unified, computerTurn, scenePhase == .active, connected, !online || nearby.isHost else { return nil }
@@ -506,6 +510,14 @@ struct BoardTable: View {
             if online && nearby.isHost { Text("离开会结束所有人的棋局。") }
             else { Text("离开后将无法继续这局棋。") }
         }
+        .task(id: needsXiangqiHeatCheck) {
+            // The first lookup verifies and decodes the weights. Keep it off
+            // the main actor, and leave the notice hidden until it succeeds.
+            guard needsXiangqiHeatCheck, xiangqiNetworkAvailable == nil else { return }
+            let available = await Task.detached { XiangqiGame.hasNeuralEvaluator }.value
+            guard !Task.isCancelled else { return }
+            xiangqiNetworkAvailable = available
+        }
         .task(id: botJob) {
             guard let job = botJob, let seat = activeSeat else { return }
             let revision = playRevision
@@ -566,7 +578,8 @@ struct BoardTable: View {
                 Text("操作未生效，请根据当前棋盘重试。").foregroundStyle(.secondary)
             }
             if heatLimited && controlsComputer && connected && !finished && !scoringGo &&
-                !deploying && history == nil && position.reducesSearchWhenHot(at: difficulty) {
+                !deploying && history == nil &&
+                position.reducesSearchWhenHot(at: difficulty, xiangqiNetworkAvailable: xiangqiNetworkAvailable == true) {
                 PracticeHeatNotice()
             } else if title != .junqi {
                 Text(title.name).font(.subheadline.bold()).foregroundStyle(.secondary)

@@ -169,15 +169,20 @@ final class XiangqiGameTests: XCTestCase {
 
     func testUltimateBudgetAndExpiredDeadline() throws {
         XCTAssertEqual(XiangqiGame.ultimateNodes, 200_000)
-        XCTAssertEqual(XiangqiGame.ultimateTimeLimit, .milliseconds(2_800))
-        let expired = PracticeBudget(thermalState: .nominal, lowPower: false,
-                                     timeLimit: XiangqiGame.ultimateTimeLimit,
-                                     start: .now.advanced(by: .milliseconds(-2_801)))
+        for (state, lowPower, divisor) in [(ProcessInfo.ThermalState.nominal, false, 1),
+                                           (.fair, true, 2), (.serious, false, 4), (.critical, true, 8)] {
+            let budget = PracticeBudget(thermalState: state, lowPower: lowPower)
+            XCTAssertEqual(XiangqiGame.ultimateTimeLimit(for: budget), .milliseconds(2_800 / divisor))
+            XCTAssertEqual(budget.limit(XiangqiGame.ultimateNodes), 200_000 / divisor)
+        }
+
         let game = try restoredPosition("7775 2726 9170 2125")
         let network = try XCTUnwrap(XiangqiNetwork.shared)
-        let choice = game.tacticalMove(nodes: XiangqiGame.ultimateNodes, budget: expired, network: network)
-        XCTAssertTrue(expired.shouldStop)
-        XCTAssertEqual(try XCTUnwrap(choice), game.legalMoves.first)
+        let expired = ContinuousClock.now.advanced(by: .milliseconds(-2_801))
+        for model in [network, nil] {
+            let choice = game.ultimateMove(network: model, budget: nominal, start: expired)
+            XCTAssertEqual(try XCTUnwrap(choice), game.legalMoves.first)
+        }
     }
 
     func testUltimateDefendsAgainstMateBeforeExtendingCaptures() throws {

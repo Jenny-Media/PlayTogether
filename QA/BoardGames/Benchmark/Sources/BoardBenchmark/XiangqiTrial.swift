@@ -7,8 +7,10 @@ struct XiangqiTrial {
     static let help = """
     BoardBenchmark xiangqi-cc0 --binary FAIRY --network XIANGQI_NNUE --output NEW_FOLDER
                                [--pairs 32] [--skip 0] [--nodes 1000|40000]
-    BoardBenchmark xiangqi-cc0 report BASE TRIAL [BASE TRIAL ...]
-    BoardBenchmark xiangqi-cc0 timing XIANGQI_NNUE BASE [BASE ...]
+    BoardBenchmark xiangqi-cc0 report [--classical-sha256 HASH] BASE TRIAL [BASE TRIAL ...]
+    BoardBenchmark xiangqi-cc0 timing [--classical-sha256 HASH] XIANGQI_NNUE BASE [BASE ...]
+    The default control is the archived classical build from d570577.
+    For a local rebuild, supply its SHA-256 independently of the result folders.
     CC0 Ultimate plays previous Ultimate and Fairy-Stockfish NNUE (skill 20, default 1000 nodes).
     """
 

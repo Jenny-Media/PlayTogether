@@ -1,4 +1,5 @@
 import XCTest
+@testable import BoardKit
 @_spi(Benchmark) @testable import XiangqiCore
 
 final class XiangqiNetworkTests: XCTestCase {
@@ -26,11 +27,24 @@ final class XiangqiNetworkTests: XCTestCase {
         let oldNeural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 6))
         let neural = XiangqiMove(from: .init(row: 9, column: 7), to: .init(row: 7, column: 8))
         let network = try XCTUnwrap(XiangqiNetwork.shared)
-        XCTAssertEqual(game.tacticalMove(nodes: 40_000, network: network), oldNeural)
-        XCTAssertEqual(game.benchmarkClassicalUltimateMove(), classical)
-        XCTAssertEqual(game.tacticalMove(nodes: 40_000, network: nil), classical)
-        XCTAssertEqual(game.computerMove(difficulty: .ultimate), neural)
-        XCTAssertEqual(game.computerMove(difficulty: .ultimate, network: nil), classical)
+        // Move both time guards out of the way for the exact node-budget
+        // checks. A busy host may end the real search one iteration earlier.
+        let start = ContinuousClock.now.advanced(by: .seconds(90))
+        let budget = PracticeBudget(thermalState: .nominal, lowPower: false, start: start)
+        XCTAssertEqual(game.tacticalMove(nodes: 40_000, budget: budget, network: network), oldNeural)
+        XCTAssertEqual(game.ultimateMove(network: network, budget: budget, start: start), neural)
+        XCTAssertEqual(game.ultimateMove(network: nil, budget: budget, start: start), classical)
+        XCTAssertEqual(game.tacticalMove(nodes: 40_000, budget: budget, network: nil), classical)
+    }
+
+    func testTimedUltimateReturnsLegalMovesWithAndWithoutWeights() throws {
+        let game = try position("7775 2726 9170 2125")
+        let choices = [game.computerMove(difficulty: .ultimate),
+                       game.computerMove(difficulty: .ultimate, network: nil),
+                       game.benchmarkClassicalUltimateMove()]
+        for choice in choices {
+            XCTAssertTrue(game.legalMoves.contains(try XCTUnwrap(choice)))
+        }
     }
 
     func testExpertSearchesPastTheFormerBudget() throws {

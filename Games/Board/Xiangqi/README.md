@@ -81,7 +81,7 @@ breaks ties in row order. Easy never loads the network.
 Medium, Hard, Expert and Ultimate use the shared [tactical search](../../../Packages/BoardKit/Sources/BoardKit/TacticalSearch.swift)
 and [offline CC0 evaluator](Weights.md). They search up to 1,900, 4,500,
 18,000 and 200,000 nodes respectively. Ultimate stops at the node limit
-or a 2.8-second search deadline, whichever comes first. Low Power Mode
+or a 2.8-second search deadline, whichever comes first. On iOS, Low Power Mode
 halves both limits. Serious and critical thermal states reduce both to
 one quarter and one eighth respectively. The clock is checked periodically,
 so returning the move can take slightly longer.

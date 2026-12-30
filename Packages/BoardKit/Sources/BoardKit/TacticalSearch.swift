@@ -21,16 +21,25 @@ public protocol TacticalBoard {
 public struct TacticalSearch<Board: TacticalBoard> {
     private var board: Board
     private let budget: PracticeBudget
+    private let deadline: ContinuousClock.Instant?
     private var remaining: Int
     private var preferred = [Board.Position: Board.Move]()
     private var history = [Board.Move: Int]()
     private var killers = [Int: Board.Move]()
     private let mate = 100_000
 
-    public init(_ board: Board, nodes: Int, budget: PracticeBudget = PracticeBudget()) {
+    /// A game can impose an earlier deadline. The normal practice limits
+    /// and task cancellation always apply, including during reply screening.
+    public init(_ board: Board, nodes: Int, budget: PracticeBudget = PracticeBudget(),
+                deadline: ContinuousClock.Instant? = nil) {
         self.board = board
         self.budget = budget
+        self.deadline = deadline
         remaining = budget.limit(nodes)
+    }
+
+    private var shouldStop: Bool {
+        budget.shouldStop || (deadline.map { ContinuousClock.now >= $0 } ?? false)
     }
 
     public mutating func choose() -> Board.Move? {
@@ -42,7 +51,7 @@ public struct TacticalSearch<Board: TacticalBoard> {
         var draw: Board.Move?
         var candidates = [(move: Board.Move, score: Int, child: Board)]()
         for move in legal {
-            guard remaining > 0, !budget.shouldStop else {
+            guard remaining > 0, !shouldStop else {
                 return Task.isCancelled ? nil : (draw ?? candidates.first?.move ?? move)
             }
             remaining -= 1
@@ -77,7 +86,7 @@ public struct TacticalSearch<Board: TacticalBoard> {
             return Task.isCancelled ? nil : (candidates.first?.move ?? legal.first)
         }
         for depth in 1...10 {
-            guard !budget.shouldStop else { break }
+            guard !shouldStop else { break }
             guard let value = search(depth: depth, ply: 0, alpha: -mate, beta: mate) else { break }
             // At depth one a quiet mating reply can be outside the capture
             // search. Deeper completed iterations already cover every reply.
@@ -101,14 +110,14 @@ public struct TacticalSearch<Board: TacticalBoard> {
 
     private mutating func checkReplies(on child: Board, threats: Set<Board.Move>) -> ReplyStatus {
         if child.result != nil { return .safe } // Only draws are retained.
-        guard remaining > 0, !budget.shouldStop else { return .incomplete }
+        guard remaining > 0, !shouldStop else { return .incomplete }
         var board = child
         var replies = board.moves(capturesOnly: false)
         if !threats.isEmpty {
             replies.sort { threats.contains($0) && !threats.contains($1) }
         }
         for reply in replies {
-            guard remaining > 0, !budget.shouldStop else { return .incomplete }
+            guard remaining > 0, !shouldStop else { return .incomplete }
             remaining -= 1
             board.make(reply)
             let lost = board.result == -1
@@ -121,7 +130,7 @@ public struct TacticalSearch<Board: TacticalBoard> {
     private mutating func search(depth: Int, ply: Int, alpha: Int, beta: Int) -> Int? {
         guard remaining > 0 else { return nil }
         remaining -= 1
-        if remaining.isMultiple(of: 32) && budget.shouldStop { return nil }
+        if remaining.isMultiple(of: 32) && shouldStop { return nil }
         if let result = board.result { return result * (mate - ply) }
         let quiet = depth <= 0 && !board.inCheck
         var best = alpha

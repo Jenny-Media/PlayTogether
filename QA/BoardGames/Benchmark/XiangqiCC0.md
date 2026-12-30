@@ -4,7 +4,7 @@ The app uses the [bundled CC0 network](../../../Games/Board/Xiangqi/Weights.md) 
 
 ## Adoption checks
 
-These results describe the initial adoption at `b800e13`. See the [subsequent recalibration](XiangqiLadder.md) for the current Medium, Hard and Expert.
+These results describe the initial adoption at `b800e13`. See the [initial recalibration](XiangqiLadder.md) and the [Expert follow-up](XiangqiExpert.md) for later settings.
 
 Only **Ultimate** changes. The integrated Release player reproduced all 64 experimental games against Fairy at 1,000 nodes, move for move. The final Mac timing run on the 64 control positions measured 138.61/181.89 ms median/p95 with the previous evaluator and 211.46/243.57 ms with the bundled weights.
 
@@ -67,10 +67,18 @@ The evaluator rebuilds both 512-channel feature sums at each leaf. It uses rank 
 
 ## Reproduce
 
-Keep the native resource bundles next to the executable. Use the local [reference binary and network](External.md). Set `fairy` and `XIANGQI_CC0` to their absolute paths, preserving the network filename. Set `frozen` to the absolute path of the Release BoardBenchmark from the base commit, saved outside the build directory. Run from the repository root in Bash. This example runs batches sequentially. The recorded strength runs used up to eight concurrent processes with one thread per opponent. Run the timing command separately.
+Keep the native resource bundles next to the executable. Use the local [reference binary and network](External.md). Set `fairy` and `XIANGQI_CC0` to their absolute paths, preserving the network filename. Set `frozen` to the absolute path of the Release BoardBenchmark from the classical base commit `d570577`, saved outside the build directory. Run from the repository root in Bash. This example runs batches sequentially. The recorded strength runs used up to eight concurrent processes with one thread per opponent. Run the timing command separately.
+
+The report and timing commands pin the original classical executable to SHA-256 `7a501208b0de16fab325863679253543c4994007ff571c3624f9914c1c173785`. When rebuilding locally, verify the classical source revision and record its executable hash independently before generating results. Supply that hash with `--classical-sha256` immediately after `report` or `timing`. Never derive it from the result folders. The trial and control must use different executables.
 
 ```bash
 set -e
+# The archived build needs no override. For a verified local rebuild,
+# set CLASSICAL_SHA256 to the independently recorded digest.
+control_args=()
+if [[ -n ${CLASSICAL_SHA256:-} ]]; then
+    control_args=(--classical-sha256 "$CLASSICAL_SHA256")
+fi
 qa=QA/BoardGames/Benchmark
 export XIANGQI_CC0
 swift test -c release --package-path Games/Board/Xiangqi
@@ -90,9 +98,9 @@ panel() {
         runs+=("$base" "$trial")
         controls+=("$base")
     done
-    "$bench" xiangqi-cc0 report "${runs[@]}"
+    "$bench" xiangqi-cc0 report "${control_args[@]}" "${runs[@]}"
     if [[ $name == primary ]]; then
-        "$bench" xiangqi-cc0 timing "$XIANGQI_CC0" "${controls[@]}"
+        "$bench" xiangqi-cc0 timing "${control_args[@]}" "$XIANGQI_CC0" "${controls[@]}"
     fi
 }
 panel primary 1000 14336 4

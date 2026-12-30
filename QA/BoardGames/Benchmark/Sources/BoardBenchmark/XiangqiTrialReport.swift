@@ -2,10 +2,25 @@ import Foundation
 @_spi(Benchmark) import XiangqiCore
 
 extension XiangqiTrial {
-    static func report(_ paths: [String]) throws -> String {
+    // Pin the original d570577 Release executable independently of the input
+    // folders. Consistency across those folders alone cannot establish its role.
+    static let archivedClassicalSHA256 = "7a501208b0de16fab325863679253543c4994007ff571c3624f9914c1c173785"
+
+    private static func controlArguments(_ arguments: [String]) throws -> (String, [String]) {
+        guard arguments.first == "--classical-sha256" else {
+            return (archivedClassicalSHA256, arguments)
+        }
+        guard arguments.count >= 2, ExternalReport.validSHA256(arguments[1]) else {
+            throw Failure("Expected a lowercase SHA-256 for the frozen classical build")
+        }
+        return (arguments[1], Array(arguments.dropFirst(2)))
+    }
+
+    static func report(_ arguments: [String]) throws -> String {
+        let (classicalHash, paths) = try controlArguments(arguments)
         guard !paths.isEmpty, paths.count.isMultiple(of: 2) else { throw Failure(help) }
         let bases = stride(from: 0, to: paths.count, by: 2).map { paths[$0] }
-        let controls = try ExternalReport.xiangqiControls(bases)
+        let controls = try ExternalReport.xiangqiControls(bases, classicalSHA256: classicalHash)
         var candidateHash: String?
         var direct = [Pair](), external = [Pair]()
         var candidateTimes: [UInt64] = [], currentTimes: [UInt64] = []
@@ -18,7 +33,7 @@ extension XiangqiTrial {
                   manifest.fairyName == control.name, manifest.fairySHA256 == control.binarySHA256,
                   manifest.networkSHA256 == control.networkSHA256, manifest.nodes == control.nodes,
                   manifest.skill == 20, manifest.threads == 1,
-                  manifest.nativeSHA256.utf8.count == 64, manifest.nativeSHA256.allSatisfy(\.isHexDigit),
+                  ExternalReport.validSHA256(manifest.nativeSHA256), manifest.nativeSHA256 != classicalHash,
                   candidateHash == nil || candidateHash == manifest.nativeSHA256,
                   manifest.replaySHA256 == ExternalOptions.checksum(log)
             else { throw Failure("Mismatched Xiangqi trial or replay digest at \(root.path)") }
@@ -87,10 +102,11 @@ extension XiangqiTrial {
     /// Repeat the first Swift decision in each frozen replay. Both evaluators
     /// see the very same position, alternating which one runs first.
     static func timing(_ arguments: [String]) throws -> String {
-        guard let path = arguments.first else { throw Failure(help) }
+        let (classicalHash, paths) = try controlArguments(arguments)
+        guard let path = paths.first else { throw Failure(help) }
         try requireModel(ExternalOptions.checksum(URL(fileURLWithPath: path)))
-        let directories = Array(arguments.dropFirst())
-        let controls = try ExternalReport.xiangqiControls(directories)
+        let directories = Array(paths.dropFirst())
+        let controls = try ExternalReport.xiangqiControls(directories, classicalSHA256: classicalHash)
         var current: [UInt64] = [], candidate: [UInt64] = []
         for (directory, batch) in zip(directories, controls) {
             let url = URL(fileURLWithPath: directory).appendingPathComponent("replays.jsonl")
