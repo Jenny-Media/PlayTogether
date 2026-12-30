@@ -1,15 +1,23 @@
 import BoardKit
 
 extension XiangqiGame {
-    /// Score legal replies in stable rank/file order. A forced win outranks material.
     public func computerMove(difficulty: BoardDifficulty = .medium) -> XiangqiMove? {
-        guard let side = turn else { return nil }
+        guard turn != nil, !Task.isCancelled else { return nil }
+        return computerMove(difficulty: difficulty, network: difficulty == .easy ? nil : XiangqiNetwork.shared)
+    }
+
+    // Keep the original non-neural ladder available if the resource is missing.
+    func computerMove(difficulty: BoardDifficulty, network: XiangqiNetwork?) -> XiangqiMove? {
         switch difficulty {
-        case .easy, .medium: break
-        case .hard: return tacticalMove(nodes: 1_100)
-        case .expert: return tacticalMove(nodes: 5_500)
-        case .ultimate: return tacticalMove(nodes: 40_000)
+        case .easy: break
+        case .medium:
+            if let network { return tacticalMove(nodes: 1_900, network: network) }
+        case .hard: return tacticalMove(nodes: network == nil ? 1_100 : 4_500, network: network)
+        case .expert: return tacticalMove(nodes: network == nil ? 5_500 : Self.expertNodes, network: network)
+        case .ultimate: return ultimateMove(network: network)
         }
+
+        guard let side = turn else { return nil }
         var best: XiangqiMove?
         var bestScore = Int.min
         for move in legalMoves {
@@ -45,7 +53,7 @@ extension XiangqiGame {
         return best
     }
 
-    // Medium looks for mate and subtracts only the material that a legal
+    // The Medium fallback looks for mate and subtracts only the material that a legal
     // recapture cannot recover. Use the played history for adjudication.
     private func exchangeRisk() -> Int {
         var risk = 0
@@ -77,14 +85,45 @@ private extension XiangqiKind {
 }
 
 extension XiangqiGame {
-    func tacticalMove(nodes: Int, budget: PracticeBudget = PracticeBudget()) -> XiangqiMove? {
-        var search = TacticalSearch(XiangqiAnalysis(game: self), nodes: nodes, budget: budget)
+    static let expertNodes = 18_000
+    static let ultimateNodes = 200_000
+    private static let classicalUltimateNodes = 40_000
+
+    /// Benchmarks require the verified model. The app can keep playing with
+    /// the previous Ultimate evaluator if its resources are damaged.
+    public static var hasNeuralEvaluator: Bool { XiangqiNetwork.shared != nil }
+
+    #if os(macOS)
+    @_spi(Benchmark)
+    public func benchmarkClassicalUltimateMove() -> XiangqiMove? {
+        tacticalMove(nodes: Self.classicalUltimateNodes)
+    }
+    #endif
+
+    static func ultimateTimeLimit(for budget: PracticeBudget) -> Duration {
+        .milliseconds(budget.limit(2_800))
+    }
+
+    func ultimateMove(network: XiangqiNetwork?, budget: PracticeBudget = PracticeBudget(),
+                      start: ContinuousClock.Instant = .now) -> XiangqiMove? {
+        let nodes = network == nil ? Self.classicalUltimateNodes : Self.ultimateNodes
+        let deadline = start.advanced(by: Self.ultimateTimeLimit(for: budget))
+        return tacticalMove(nodes: nodes, budget: budget, network: network, deadline: deadline)
+    }
+
+    func tacticalMove(
+        nodes: Int, budget: PracticeBudget = PracticeBudget(), network: XiangqiNetwork? = nil,
+        deadline: ContinuousClock.Instant? = nil
+    ) -> XiangqiMove? {
+        let board = XiangqiAnalysis(game: self, network: network)
+        var search = TacticalSearch(board, nodes: nodes, budget: budget, deadline: deadline)
         return search.choose()
     }
 }
 
 private struct XiangqiAnalysis: TacticalBoard {
     var game: XiangqiGame
+    let network: XiangqiNetwork?
     var position: XiangqiPosition { game.current }
     var inCheck: Bool { game.inCheck }
     var result: Int? {
@@ -107,6 +146,7 @@ private struct XiangqiAnalysis: TacticalBoard {
 
     var evaluation: Int {
         let board = position
+        if let network { return network.evaluate(board.cells, board.side) }
         var total = 0
         for i in board.cells.indices {
             guard let piece = board.cells[i] else { continue }

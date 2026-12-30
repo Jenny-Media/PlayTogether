@@ -102,13 +102,33 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    func testXiangqiWeightsAreAvailableInTheHostApp() {
+        XCTAssertTrue(XiangqiGame.hasNeuralEvaluator)
+    }
+
     func testHeatNoticeCoversTheLevelsWithReducedSearchBudgets() {
         for title in BoardTitle.allCases {
-            let expected: [BoardDifficulty] = title == .chess || title == .xiangqi
-                ? [.hard, .expert, .ultimate] : [.ultimate]
+            let expected: [BoardDifficulty] = switch title {
+            case .chess: [.hard, .expert, .ultimate]
+            case .xiangqi: [.medium, .hard, .expert, .ultimate]
+            default: [.ultimate]
+            }
             let position = title.newRound().view(for: 0)
-            XCTAssertEqual(BoardDifficulty.allCases.filter { position.reducesSearchWhenHot(at: $0) }, expected)
+            let levels = BoardDifficulty.allCases.filter {
+                position.reducesSearchWhenHot(at: $0, xiangqiNetworkAvailable: true)
+            }
+            XCTAssertEqual(levels, expected)
         }
+    }
+
+    func testXiangqiMediumHeatNoticeRequiresVerifiedWeights() {
+        let position = BoardTitle.xiangqi.newRound().view(for: 0)
+        XCTAssertFalse(position.reducesSearchWhenHot(at: .medium))
+        let fallback = BoardDifficulty.allCases.filter {
+            position.reducesSearchWhenHot(at: $0, xiangqiNetworkAvailable: false)
+        }
+        XCTAssertEqual(fallback, [.hard, .expert, .ultimate])
+        XCTAssertTrue(position.reducesSearchWhenHot(at: .medium, xiangqiNetworkAvailable: true))
     }
 
     func testHeatNoticeTracksGomokuOpeningAndJunqiDeployment() throws {

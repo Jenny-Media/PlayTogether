@@ -132,6 +132,7 @@ struct CardSettings: View {
                 Section("我的昵称") {
                     PlayerNicknameButton(nickname: $nickname, placeholder: Text("牌友"), identifier: "card-nickname", inForm: true)
                 }
+                Section { FeedbackControls() }
                 Section("购买状态") {
                     CardAccessStatus(access: access)
                     RestorePurchases(access: access) { showRestoreResult = true }

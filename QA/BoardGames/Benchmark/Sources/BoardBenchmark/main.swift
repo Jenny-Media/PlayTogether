@@ -11,6 +11,7 @@ struct Options {
                    [--pairs 128] [--skip 0] [--match medium|hard|expert|ultimate] [--output NEW_FOLDER] [--check]
                    [--check-target | --check-progression] [--max-go-gap POINTS]
     BoardBenchmark beginner --help lists the optional learner probes.
+    BoardBenchmark xiangqi-cc0 --help lists the Xiangqi evaluator experiment.
     BoardBenchmark external --help lists the optional local reference opponents.
     Modes: \(Mode.allCases.map(\.rawValue).joined(separator: ", "))
     Each opening is played from both seats. --match selects the higher level.
@@ -88,6 +89,7 @@ struct Options {
 }
 
 func run(_ options: Options) throws -> Bool {
+    if options.games.contains(.xiangqi) { try NativeXiangqiModel.require() }
     if options.games.contains(where: { $0.isGo }) {
         try NativeGoModel.require()
     }
@@ -117,6 +119,17 @@ func run(_ options: Options) throws -> Bool {
 
 let args = Array(CommandLine.arguments.dropFirst())
 do {
+    if args.first == "xiangqi-cc0" {
+        if args.dropFirst() == ["--help"] { print(XiangqiTrial.help); exit(0) }
+        if args.dropFirst().first == "report" {
+            print(try XiangqiTrial.report(Array(args.dropFirst(2))))
+        } else if args.dropFirst().first == "timing" {
+            print(try XiangqiTrial.timing(Array(args.dropFirst(2))))
+        } else {
+            try XiangqiTrial(Array(args.dropFirst())).run()
+        }
+        exit(0)
+    }
     if args.first == "beginner" {
         if args.dropFirst() == ["--help"] { print(BeginnerTrial.help); exit(0) }
         try BeginnerTrial(Array(args.dropFirst())).run()
@@ -141,7 +154,8 @@ do {
     if args == ["--help"] { print(Options.help); exit(0) }
     if try !run(Options(args)) { print("Benchmark check failed."); exit(1) }
 } catch {
-    let help = args.first == "beginner" ? BeginnerTrial.help : args.first == "external" ? ExternalOptions.help : Options.help
+    let help = args.first == "xiangqi-cc0" ? XiangqiTrial.help
+        : args.first == "beginner" ? BeginnerTrial.help : args.first == "external" ? ExternalOptions.help : Options.help
     FileHandle.standardError.write(Data("BoardBenchmark: \(error)\n\(help)\n".utf8))
     exit(2)
 }

@@ -82,6 +82,11 @@ struct CardMatch: RoomGame, Equatable {
     }
     #endif
 
+    init(practice deal: Deal) {
+        humanCount = 1
+        self.deal = deal
+    }
+
     init(practiceSeed: UInt64) {
         humanCount = 1
         board = BigTwoGame(seed: practiceSeed)

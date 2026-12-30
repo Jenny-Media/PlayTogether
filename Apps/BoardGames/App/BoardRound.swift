@@ -231,11 +231,14 @@ extension BoardPayload: RoomGame where G == GomokuMatch, X == XiangqiMatch, S ==
 }
 
 extension BoardPosition {
-    func reducesSearchWhenHot(at level: BoardDifficulty) -> Bool {
+    func reducesSearchWhenHot(at level: BoardDifficulty, xiangqiNetworkAvailable: Bool = false) -> Bool {
         switch self {
         case .gomoku(let view): view.board.usesSearchBudget(at: level)
         case .junqi(let view): view.canUseSearchBudget(at: level)
-        case .chess, .xiangqi: level == .hard || level == .expert || level == .ultimate
+        case .chess: level == .hard || level == .expert || level == .ultimate
+        case .xiangqi:
+            // Without weights, Medium uses an untimed exchange heuristic.
+            level == .medium ? xiangqiNetworkAvailable : level != .easy
         case .star, .go: level == .ultimate
         }
     }

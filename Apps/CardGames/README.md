@@ -144,6 +144,23 @@ In Tractor, confirm the eight cards to bury. Swiping never confirms either
 action. Golden Flower keeps the hand hidden until you look and uses its
 own actions.
 
+## Sound and touch
+
+**Settings** has independent **Sound Effects** and **Haptic Feedback**
+switches for all ten games. Both start on. The sound switch keeps your
+previous Big Two preference. The same controls are in Big Two’s sorting
+menu. Sound effects respect Silent Mode and mix with other audio.
+
+A short shuffle marks a new deal. Sliding across several cards gives
+spaced taps. A confirmed play lands once, with a deeper sound for a bomb.
+Passing has a quieter sound. A light tap marks your turn and a success
+cue marks a win. Opponents’ moves never vibrate your phone. In Big Two,
+Quick Undo cancels a move before its landing sound. Highlights, prompts
+and scores work with both switches off.
+
+The last public play lands before the scores appear. Reduce Motion
+shows the result immediately. Neither setting delays the recorded move.
+
 ## Big Two
 
 [Big Two](../../Games/Card/BigTwo/README.md) deals thirteen cards to each seat.

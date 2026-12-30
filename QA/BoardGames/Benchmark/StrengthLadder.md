@@ -1,6 +1,6 @@
 # Practice strength ladder
 
-See the [first five-level results](StrengthResults.md) for the baseline,
+The [Xiangqi recalibration](XiangqiLadder.md) covers the neural levels and a separate Fairy-Stockfish NNUE reference. See the [first five-level results](StrengthResults.md) for the baseline,
 the three-game rebalance and the follow-up on 19×19 Go. The
 [Go endgame rerun](GoEndgame.md) covers all three sizes after the
 placement filter changed. The [remaining ten modes](PracticeLadder.md)
@@ -31,7 +31,7 @@ and Chinese Checkers still use the [native tests](README.md).
 ## Reproduce a panel
 
 Use Python 3.9+ and the [separately installed references](External.md).
-Keep the native resource bundle next to the executable. From the repo root,
+Keep both `GoCore_GoCore.bundle` and `XiangqiCore_XiangqiCore.bundle` next to the executable. From the repo root,
 with shell paths set as in the individual reference examples, run
 
 ```sh
@@ -45,7 +45,7 @@ python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --jobs
 python3 -B "$qa/ladder.py" "$bench" "$out/before" --skip 14336 --pairs 12 --verify --summary "$out/before.csv"
 ```
 
-These are repeat openings. Save the original executable and its bundle
+These are repeat openings. Save the original executable and its bundles
 before rebuilding. Use a new directory for the candidate. Compare the
 engine and network hashes, settings, offsets, sizes and `batchPairs` across builds.
 The native hash should match the corresponding executable. Weakened UCI

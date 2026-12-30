@@ -9,7 +9,10 @@ let package = Package(
     ],
     dependencies: [.package(path: "../../../Packages/BoardKit")],
     targets: [
-        .target(name: "XiangqiCore", dependencies: ["BoardKit"]),
+        .target(
+            name: "XiangqiCore", dependencies: ["BoardKit"],
+            resources: [.copy("xiangqi-c07e94a5c7cb.nnue")]
+        ),
         .testTarget(name: "XiangqiCoreTests", dependencies: ["XiangqiCore", "BoardKit"]),
     ]
 )
