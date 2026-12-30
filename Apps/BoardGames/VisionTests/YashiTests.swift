@@ -64,133 +64,88 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testStripFollowsBoardBelowItsSilhouetteWithoutRolling() throws {
+    func testStripHingesOnlyAtTheNearEdgeOfEveryBoard() throws {
         for title in BoardTitle.allCases {
             let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
             let rig = FreeBoardRig(geometry: geometry)
-            rig.place(head: matrix_identity_float4x4)
-            let size = SIMD3<Float>(0.4, 0.08, 0)
-            for angle: Float in [-90, -40, 0, 32, 90] {
-                for roll: Float in [0, .pi / 4, .pi] {
-                    let rotation = pitch(angle) * simd_quatf(angle: roll, axis: [0, 0, 1])
-                    let board = Transform(rotation: rotation, translation: [0.1, -0.2, -0.85])
+            for size: SIMD3<Float> in [[0.4,0.08,0], [0.8,0.35,0]] {
+                for angle: Float in [-90, -45, 0] {
+                    let board = Transform(rotation: pitch(angle), translation: [0.1, -0.2, -0.85])
                     let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-                    XCTAssertGreaterThan(strip.translation.x, 0)
-                    XCTAssertGreaterThan(strip.rotation.act([0,1,0]).y, 0)
-                    XCTAssertGreaterThan(dot(normalize(-strip.translation), strip.rotation.act([0,0,1])), 0.999)
-                    let top = strip.translation + strip.rotation.act([0,size.y * strip.scale.y / 2,0])
                     let up = strip.rotation.act([0,1,0])
-                    for x: Float in [-1,1] {
-                        for y: Float in [-1,1] {
-                            let p = SIMD3(x * (geometry.width / 2 + geometry.rim), y * geometry.fullHeight / 2, 0)
-                            let corner = board.translation + board.rotation.act(p)
-                            XCTAssertGreaterThan(dot(normalize(corner), up), dot(normalize(top), up), title.rawValue)
-                        }
+                    let half = up * size.y * strip.scale.y / 2
+                    XCTAssertLessThan((strip.translation + half).y, -geometry.fullHeight / 2 - 0.01, title.rawValue)
+                    XCTAssertGreaterThan((strip.translation - half).z, 0)
+                    XCTAssertEqual(strip.translation.x, 0)
+                    if size.y < 0.1 {
+                        XCTAssertEqual(up.z, angle == -90 ? 0.5 : angle == 0 ? 0 : 0.259, accuracy: 0.002)
                     }
+                    XCTAssertLessThanOrEqual((strip.translation + half).z, 0.0491)
                 }
             }
         }
     }
 
     @MainActor
-    func testStripClearsWoodAfterLeaningAndAtFullZoom() throws {
+    func testStripNeverSwitchesEdgesWhenRolledTranslatedOrTurnedAround() throws {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         let size = SIMD3<Float>(0.4, 0.08, 0)
+        let reference = try XCTUnwrap(rig.stripTransform(board: Transform(), size: size))
+        for angle: Float in [0, 0.6, .pi / 2, .pi] {
+            let roll = simd_quatf(angle: angle, axis: [0,0,1])
+            let yaw = simd_quatf(angle: angle, axis: [0,1,0])
+            let board = Transform(rotation: yaw * roll, translation: [angle, -0.2, -0.7])
+            let local = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+            XCTAssertEqual(local.matrix, reference.matrix)
+            let world = Transform(matrix: board.matrix * local.matrix)
+            XCTAssertGreaterThan(dot(world.rotation.act([1,0,0]), board.rotation.act([1,0,0])), 0.999)
+        }
+    }
+
+    @MainActor
+    func testStripScalesWithBoardAndLimitsExtremeButtonSizes() throws {
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        let size = SIMD3<Float>(0.4, 0.08, 0)
+        let reference = try XCTUnwrap(rig.stripTransform(board: Transform(), size: size))
+        for scale: Float in [0.35, 0.75, 1, 1.2, 2.1] {
+            let board = Transform(scale: .init(repeating: scale))
+            let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+            XCTAssertEqual(strip.scale.x * scale, reference.scale.x * min(1.30, max(0.75, scale)), accuracy: 0.001)
+        }
+        XCTAssertNil(rig.stripTransform(board: Transform(), size: .zero))
+        XCTAssertNil(rig.stripTransform(board: Transform(scale: .zero), size: size))
+    }
+
+    @MainActor
+    func testMeasuredWindowPoseTransfersTiltWidthAndOriginAcrossAllSixGames() throws {
         for title in BoardTitle.allCases {
             let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
             let rig = FreeBoardRig(geometry: geometry)
             rig.place(head: matrix_identity_float4x4)
-            let start = rig.root.transform
-            rig.updateViewpoint([0,0,-0.002])
-            XCTAssertEqual(rig.eye, .zero)
-            for zoom: Float in [1, 2] {
-                var board = start
-                board.scale = SIMD3(repeating: zoom)
-                for lean: Float in [0, 0.20, 0.27, 0] {
-                    let viewer = SIMD3<Float>(0,0,-lean)
-                    rig.updateViewpoint(viewer)
-                    XCTAssertEqual(rig.eye, viewer)
-                    let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-                    let half = geometry.fullHeight * zoom / 2
-                    let near = board.translation.z + half, far = board.translation.z - half
-                    // Check sight lines to both ends of the control strip through
-                    // the full depth of the rails, including the underside.
-                    for edge: Float in [-1, 1] {
-                        let tip = strip.translation + strip.rotation.act([0, edge * strip.scale.y * size.y / 2, 0])
-                        let ray = tip - viewer
-                        for depth: Float in [-geometry.back - 0.005, 0.001] {
-                            let t = (board.translation.y + depth * zoom) / ray.y
-                            if (0...1).contains(t) {
-                                let z = viewer.z + t * ray.z
-                                XCTAssertFalse((far...near).contains(z), "\(title) at \(zoom)×, lean \(lean)")
-                            }
-                        }
-                    }
-                }
-            }
-            XCTAssertEqual(rig.root.transform.matrix, start.matrix)
+            let window = Transform(scale: .init(repeating: 0.38), rotation: pitch(-12), translation: [0.08,0,-1.4])
+            let relative = try XCTUnwrap(rig.windowTransform(window, eye: .zero))
+            let pose = Transform(matrix: rig.root.transform.matrix * relative.matrix)
+            XCTAssertEqual(pose.scale.x * geometry.width, 0.38, accuracy: 0.001)
+            XCTAssertGreaterThan(dot(pose.rotation.act([0,0,1]), window.rotation.act([0,0,1])), 0.999)
+            let offset = window.rotation.inverse.act(pose.translation - window.translation)
+            XCTAssertEqual(offset.x, 0, accuracy: 0.001)
+            XCTAssertEqual(offset.y, 0, accuracy: 0.001)
+            XCTAssertGreaterThan(offset.z, geometry.back * pose.scale.x)
         }
     }
 
     @MainActor
-    func testEnlargedUprightStripStaysBesideBoardAsWearerCrossesCenter() throws {
-        let size = SIMD3<Float>(0.4, 0.08, 0)
-        for title in BoardTitle.allCases {
-            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
-            for (yaw, distance): (Float, Float) in [(30, 0.50), (-30, 0.50), (45, 0.45), (60, 0.69)] {
-                let rig = FreeBoardRig(geometry: geometry)
-                rig.place(head: matrix_identity_float4x4)
-                let board = Transform(scale: .init(repeating: 2),
-                                      rotation: simd_quatf(angle: yaw * .pi / 180, axis: [0,1,0]),
-                                      translation: [0,0,-distance])
-                var previous: SIMD3<Float>?
-                for height: Float in [-0.016, 0.016, -0.016] {
-                    let eye = SIMD3<Float>(0, height, 0)
-                    rig.updateViewpoint(eye)
-                    let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-                    let ray = normalize(strip.translation - eye)
-                    XCTAssertLessThan(ray.z, -0.4, title.rawValue)
-                    XCTAssertGreaterThan(dot(-ray, strip.rotation.act([0,0,1])), 0.999)
-                    if let previous {
-                        XCTAssertLessThan(simd_distance(previous, strip.translation), 0.05, title.rawValue)
-                    }
-                    previous = strip.translation
-                }
-            }
-        }
-    }
-
-    @MainActor
-    func testStripWaitsForAClearEdgeWhenBoardFillsTheView() throws {
+    func testLargeWindowCanLaunchASmallerBoardWithoutCrossingTheViewer() {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         rig.place(head: matrix_identity_float4x4)
-        let size = SIMD3<Float>(0.4, 0.08, 0)
-        var board = Transform(scale: .init(repeating: 2), translation: [0,0,-0.33])
-        XCTAssertNil(rig.stripTransform(board: board, size: size))
-        board.translation.z = -0.8
-        let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-        XCTAssertLessThan(strip.translation.y, 0)
-        XCTAssertLessThan(strip.translation.z, 0)
-    }
-
-    @MainActor
-    func testLostViewpointHidesStripUntilFreshSampleWithoutRepositioning() async throws {
-        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
-        rig.place(head: matrix_identity_float4x4)
-        let board = rig.root.transform
-        let size = SIMD3<Float>(0.4, 0.08, 0)
-        let original = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-        await rig.placeWhenReady { nil }
-        rig.updateViewpoint(nil)
-        XCTAssertNil(rig.eye)
-        XCTAssertNil(rig.stripTransform(board: board, size: size))
-        // Even a sample inside the normal dead band must restore the strip.
-        rig.updateViewpoint([0,0,-0.002])
-        XCTAssertNotNil(rig.stripTransform(board: board, size: size))
-        rig.updateViewpoint([0,0,-0.20])
-        let recovered = try XCTUnwrap(rig.stripTransform(board: board, size: size))
-        XCTAssertLessThan(original.translation.y, board.translation.y)
-        XCTAssertGreaterThan(recovered.translation.y, board.translation.y)
-        XCTAssertEqual(board.matrix, rig.root.transform.matrix)
+        let window = Transform(scale: .init(repeating: 0.85), translation: [0,0,-1.5])
+        XCTAssertNotNil(rig.windowTransform(window, eye: .zero))
+        let close = Transform(scale: window.scale, translation: [0,0,-0.7])
+        XCTAssertNil(rig.windowTransform(close, eye: .zero))
+        // Both ends clear the eye, but the segment crosses the safety sphere.
+        rig.root.position = [0.38,0,-0.40]
+        let opposite = Transform(scale: .init(repeating: 0.46), translation: [-0.42,0,-0.45])
+        XCTAssertNil(rig.windowTransform(opposite, eye: .zero))
     }
 
     @MainActor
@@ -198,7 +153,7 @@ final class YashiTests: XCTestCase {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         rig.place(head: matrix_identity_float4x4)
         rig.root.transform = Transform(translation: [0,0,-0.63])
-        let window = SIMD3<Float>(0,0,-1.5)
+        let window = Transform(scale: .init(repeating: 0.46), translation: [0,0,-1.5])
         XCTAssertNotNil(rig.windowTransform(window, eye: .zero))
         XCTAssertNil(rig.windowTransform(window, eye: nil))
         // The wearer has walked around the upright board to face the window.
@@ -216,11 +171,11 @@ final class YashiTests: XCTestCase {
         rig.root.position.x += 0.1
         rig.root.scale = .init(repeating: 1.2)
         let before = rig.root.transform
-        let relative = try XCTUnwrap(rig.windowTransform([0,0,-1.1], eye: .zero))
+        let relative = try XCTUnwrap(rig.windowTransform(Transform(scale: .init(repeating: 0.46), translation: [0,0,-1.1]), eye: .zero))
         let upright = Transform(matrix: before.matrix * relative.matrix)
-        XCTAssertEqual(upright.translation.z, -1.034, accuracy: 0.001)
+        XCTAssertEqual(upright.translation.z, -1.1 + rig.geometry.back + 0.004, accuracy: 0.001)
         XCTAssertEqual(upright.rotation.act([0,1,0]).y, 1, accuracy: 0.001)
-        XCTAssertNil(rig.windowTransform([0,0,1], eye: .zero))
+        XCTAssertNil(rig.windowTransform(Transform(translation: [0,0,1]), eye: .zero))
         XCTAssertNil(rig.windowTransform(nil, eye: .zero))
         rig.carrier.transform = relative
         XCTAssertNotNil(rig.savedPose)
@@ -1034,6 +989,30 @@ final class YashiTests: XCTestCase {
         await space.present(UUID(), board: frame(inputs), locale: .current, covered: false,
                             detailsChoice: choice) { true } dismiss: {}
         XCTAssertFalse(space.detailsVisible)
+    }
+
+    @MainActor
+    func testWindowWaitsForItsOwnBoardAndRestoresAfterInterruptedOpen() async {
+        let space = FreeBoardSpace(), owner = UUID()
+        let frame = FreeBoardFrame(inputs: .init(position: BoardTitle.go.newRound().view(for: 0)),
+                                   surface: AnyView(EmptyView()))
+        await space.present(owner, board: frame, locale: .current, covered: false, fromWindow: true) {
+            XCTAssertTrue(space.windowVisible)
+            return true
+        } dismiss: { XCTFail() }
+        XCTAssertFalse(space.detailsVisible)
+        space.lifted(UUID(), request: space.reset)
+        space.lifted(owner, request: space.reset + 1)
+        XCTAssertTrue(space.windowVisible)
+        space.lifted(owner, request: space.reset)
+        XCTAssertFalse(space.windowVisible)
+        space.didClose(owner)
+        await space.present(UUID(), board: frame, locale: .current, covered: false, fromWindow: true) {
+            XCTAssertTrue(space.windowVisible)
+            return false
+        } dismiss: { XCTFail() }
+        XCTAssertNil(space.owner)
+        XCTAssertFalse(space.windowVisible)
     }
 
     @MainActor

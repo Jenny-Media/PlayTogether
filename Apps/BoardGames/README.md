@@ -55,15 +55,22 @@ own position. Only moves and existing room messages travel between players.
   Passthrough and Apple environments work in the same mixed space. Other
   apps’ windows return when you leave it. Pinch a walnut edge to move the
   board. The gold inlay lights up on both faces while you hold it. Use both
-  hands to turn, tilt or resize it. The controls remain in the game window.
-  The first time the board is ready, a short tip explains these gestures.
+  hands to turn, tilt or resize it. A glass strip travels with the near edge
+  and tilts up on a horizontal board. Its size follows the board within
+  readable limits. Select **Info** to see players, difficulty and review
+  controls on the same board. Spectators can step through moves and return
+  to live play directly from the strip. The first time the board is ready,
+  a short tip explains these gestures.
   Hover over either board choice to see how it affects other windows.
 - Use the switch in the game controls to change boards while playing or
   watching. The position, turn, pending move and spectator replay cursor
   stay intact. Rematches keep this choice for the current practice session
   or nearby room. Switching leaves the saved default and other devices alone.
   Returning to Free Board at the same table restores your adjustments
-  relative to your current seat and controls, if still within reach.
+  relative to your current seat and window, if still within reach.
+  The board lifts from the window and returns to the same grid, using the
+  current window position, orientation and size. Reduce Motion, missing
+  tracking or an obstructed path near the wearer skip the animated flight.
   Practice rematches reuse the table. A new nearby round starts with
   fresh placement. Reset Position clears the adjustment. Placement stays
   on this device.
@@ -85,13 +92,12 @@ own position. Only moves and existing room messages travel between players.
   while the window is open. Return to Home from practice or use the room
   controls for nearby play. Both orientation commands wait for placement.
   Each player and spectator can move their own board independently.
-- The spatial board stays active at every text size. Results, connection
-  problems and setup can add a scrollable panel alongside it. Free Board
-  also uses this panel for undo and draw requests. Window Board puts these
-  requests below the grid so the intersections stay in place.
-  The round back and review buttons keep their own hit areas. The compact
-  controls limit text scaling to fit, while the detail panel and recent
-  moves sheet use the selected text size.
+- The spatial board stays active at every text size. Free Board expands
+  the attached controls for a required decision, setup, scoring, results or
+  connection recovery. Window Board displays undo and draw requests below
+  the grid so the intersections stay in place. The round back and review
+  buttons keep their own hit areas. The compact controls limit text scaling
+  to fit. Recent moves use the selected text size.
 - Select a piece to see its legal destinations. Looking at a destination
   brightens its marker. Pinch to move or drag to the marked point. The headset
   keeps drag feedback on the board without the automatic touch magnifier.
@@ -150,8 +156,10 @@ Checkers. For a system Home check, press the Digital Crown mid-game and
 resume in each display. Repeat as a spectator while reviewing an earlier
 move. With another app visible, start directly in Window Board and verify
 that the other app stays visible through turns, review and scoring.
-Move, resize and stand the board upright. Switch to Window Board and back.
-Check its placement, then reset it and repeat. Switch boards, start a
+Move, resize and stand the board upright. Check that the strip follows the
+same edge and stays clear of the nearest row. Switch to Window Board, move
+the window and switch back. Check the lift and return with Reduce Motion
+both on and off. Open and close Info, then reset the board and repeat. Switch boards, start a
 rematch and check that the board stays in the
 chosen mode. Return Home and verify a new game uses the saved default.
 During nearby play, keep looking at an intersection while your opponent

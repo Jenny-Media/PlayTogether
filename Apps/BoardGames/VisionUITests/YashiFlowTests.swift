@@ -155,15 +155,16 @@ import XCTest
         ] {
             let app = launch("xiangqi", compact: true, largestText: large, window: false,
                              arguments: ["--practice-view", "-game.language.fixture", language])
-            let toggle = app.buttons["switch-to-window"]
+            let toggle = app.buttons["strip-window"]
             XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            tap("strip-info", in: app)
             let turn = app.staticTexts["xiangqi-turn"]
             XCTAssertTrue(turn.waitForExistence(timeout: 5))
             XCTAssertEqual(turn.label, label)
             // Accessibility still reports the full string when the glyphs are clipped.
             // Check the space available for the single line, allowing font scaling.
             XCTAssertGreaterThan(turn.frame.width, turn.frame.height * (language == "es" ? 6 : 4.5))
-            XCTAssertLessThan(turn.frame.maxX, toggle.frame.minX)
+            XCTAssertFalse(turn.frame.intersects(toggle.frame))
             switchDisplay("window", in: app)
             app.terminate()
         }
@@ -284,12 +285,21 @@ import XCTest
     }
 
     private func switchDisplay(_ destination: String, in app: XCUIApplication) {
-        let toggle = app.buttons["switch-to-" + destination]
+        let returning = destination == "window" && !app.buttons["free-retry"].exists
+        let toggle = app.buttons[returning ? "strip-window" : "switch-to-" + destination]
         XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 15))
         XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        // Querying during the first lift can cache the empty scene for
+        // the rest of the test. Wait outside the accessibility hierarchy,
+        // then check the actual destination button and interact with it.
+        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
+        let placed = destination == "free"
+            ? XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.placed.\(run)") : nil
         toggle.tap()
-        let other = app.buttons[destination == "window" ? "switch-to-free" : "switch-to-window"]
-        XCTAssertTrue(other.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        if let placed { wait(for: [placed], timeout: 15) }
+        let other = app.buttons[destination == "window" ? "switch-to-free" : "strip-window"]
+        XCTAssertTrue(other.waitForExistence(timeout: 15))
+        XCTAssertTrue(other.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         XCTAssertFalse(app.buttons["free-retry"].exists)
     }
 
@@ -308,7 +318,7 @@ import XCTest
         XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
         tap("board-practice", in: app)
         tap("setup-start", in: app)
-        XCTAssertTrue(app.buttons["switch-to-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertTrue(app.buttons["strip-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
         switchDisplay("window", in: app)
         tap("match-leave", in: app)
         XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
@@ -504,7 +514,7 @@ import XCTest
                 tap(action, in: app)
             }
             XCTAssertTrue(app.buttons["gomoku-rematch"].waitForNonExistence(timeout: 5))
-            let toggle = app.buttons[window ? "switch-to-window" : "switch-to-free"]
+            let toggle = app.buttons[window ? "strip-window" : "switch-to-free"]
             XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 15))
             XCTAssertTrue(app.buttons["point-7-7"].waitForExistence(timeout: 12))
             XCTAssertEqual(toggle.label, window ? "切换到窗口棋盘" : "切换到自由棋盘")
@@ -625,6 +635,7 @@ import XCTest
 
     func testWindowSpectatorPreservesCursorAndCantPlay() {
         let app = launch("watch", window: false)
+        tap("strip-info", in: app)
         tap("watch-mark-2", in: app)
         switchDisplay("window", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].firstMatch.waitForExistence(timeout: 6))
@@ -656,6 +667,7 @@ import XCTest
             tap("free-retry", in: app)
             let dismiss = app.buttons["free-test-dismiss"]
             XCTAssertTrue(dismiss.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            if attempt == 0 { tap("strip-info", in: app) }
             XCTAssertEqual(app.staticTexts["xiangqi-turn"].label, "黑方走棋")
             XCTAssertTrue(app.buttons["review-board"].isEnabled)
             XCTAssertFalse(app.buttons["free-retry"].exists)
@@ -681,6 +693,7 @@ import XCTest
         let landing = app.buttons["chess-point-4-4"]
         XCTAssertTrue(landing.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         pawn.press(forDuration: 0.4, thenDragTo: landing, withVelocity: .slow, thenHoldForDuration: 0.3)
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue((landing.value as? String)?.contains("白方兵") == true)
     }
@@ -696,6 +709,7 @@ import XCTest
         XCTAssertTrue(destination.waitForExistence(timeout: 6))
         app.buttons["star-point--4-6"].press(forDuration: 0.4, thenDragTo: destination,
                                            withVelocity: .slow, thenHoldForDuration: 0.3)
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
     }
 
@@ -752,6 +766,7 @@ import XCTest
             default:
                 tap(point, in: app)
             }
+            tap("strip-info", in: app)
             XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6), title)
             tap("match-leave", in: app)
             XCTAssertTrue(app.buttons["board-practice"].waitForExistence(timeout: 8))
@@ -807,6 +822,7 @@ import XCTest
         XCTAssertFalse(knight.isSelected)
         assertUnavailable(chess.buttons["chess-point-5-5"])
         XCTAssertTrue(chess.buttons["chess-point-4-0"].isEnabled)
+        tap("strip-info", in: chess)
         XCTAssertFalse(chess.buttons["review-board"].isEnabled)
         chess.terminate()
 
@@ -816,9 +832,34 @@ import XCTest
         XCTAssertTrue(xiangqi.buttons["xq-point-3-1"].isEnabled)
         XCTAssertFalse(xiangqi.buttons["xq-point-2-1"].isEnabled)
         XCTAssertTrue(xiangqi.buttons["xq-point-0-1"].isEnabled)
+        tap("strip-info", in: xiangqi)
         XCTAssertFalse(xiangqi.buttons["review-board"].isEnabled)
         tap("xq-point-7-1", in: xiangqi)
         XCTAssertFalse(xiangqi.buttons["xq-point-0-1"].isEnabled)
+    }
+
+    func testAttachedStripXiangqi() { checkAttachedStrip("xiangqi") }
+    func testAttachedStripChess() { checkAttachedStrip("chess") }
+    func testAttachedStripGo() { checkAttachedStrip("go") }
+    func testAttachedStripStar() { checkAttachedStrip("star") }
+    func testAttachedStripJunqi() { checkAttachedStrip("junqi") }
+    func testAttachedStripGomoku() { checkAttachedStrip("gomoku") }
+
+    private func checkAttachedStrip(_ title: String) {
+        let app = launch(title + "Tilt", window: true)
+        switchDisplay("free", in: app)
+        XCTAssertFalse(app.buttons["switch-to-window"].exists, title)
+        XCTAssertFalse(app.buttons["match-leave"].exists, title)
+        XCTAssertTrue(app.buttons["yashi-more"].isEnabled, title)
+        XCTAssertEqual(app.buttons.matching(identifier: "strip-window").count, 1, title)
+        tap("strip-info", in: app)
+        XCTAssertTrue(app.buttons["match-leave"].waitForExistence(timeout: 5), title)
+        XCTAssertTrue(app.buttons["review-board"].exists, title)
+        tap("strip-info", in: app)
+        XCTAssertTrue(app.buttons["match-leave"].waitForNonExistence(timeout: 5), title)
+        switchDisplay("window", in: app)
+        XCTAssertTrue(app.buttons["match-leave"].isEnabled, title)
+        XCTAssertFalse(app.buttons["strip-window"].exists, title)
     }
 
     func testStripCanCollapseDetailsAndReturnToWindow() {
@@ -826,23 +867,21 @@ import XCTest
         let info = app.buttons["strip-info"]
         XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 20))
         let level = app.descendants(matching: .any)["match-computer-level"].firstMatch
+        XCTAssertFalse(level.exists)
+        XCTAssertFalse(app.buttons["switch-to-window"].exists)
+        XCTAssertFalse(app.buttons["free-info"].exists)
+        XCTAssertFalse(app.buttons["match-leave"].exists)
+        XCTAssertTrue(app.buttons["yashi-more"].isEnabled)
+        info.tap()
         XCTAssertTrue(level.waitForExistence(timeout: 5))
         XCTAssertEqual(level.value as? String, "进阶")
+        XCTAssertTrue(app.buttons["match-leave"].isEnabled)
         info.tap()
-        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["strip-window"].isEnabled)
-        tap("free-info", in: app)
-        XCTAssertTrue(app.buttons["yashi-more"].waitForExistence(timeout: 5))
-        info.tap()
-        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
-        tap("strip-window", in: app)
-        XCTAssertTrue(app.buttons["switch-to-free"].wait(for: \.isEnabled, toEqual: true, timeout: 12))
+        XCTAssertTrue(level.waitForNonExistence(timeout: 5))
+        switchDisplay("window", in: app)
         XCTAssertEqual(level.value as? String, "进阶")
-        // The full window switch is deliberately hidden after returning
-        // with details collapsed. Wait for the strip instead.
-        tap("switch-to-free", in: app)
-        XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 15))
-        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        switchDisplay("free", in: app)
+        XCTAssertFalse(level.exists)
         info.tap()
         XCTAssertTrue(level.waitForExistence(timeout: 5))
         XCTAssertEqual(level.value as? String, "进阶")
@@ -852,14 +891,13 @@ import XCTest
         let app = launch("starTilt", window: false)
         let info = app.buttons["strip-info"]
         XCTAssertTrue(info.wait(for: \.isEnabled, toEqual: true, timeout: 20))
-        info.tap()
-        XCTAssertTrue(app.buttons["yashi-more"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["match-leave"].exists)
         tap("star-point--4-6", in: app)
         XCTAssertTrue(app.buttons["star-point--4-4"].waitForExistence(timeout: 5))
         XCTAssertTrue(info.isEnabled)
-        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        XCTAssertFalse(app.buttons["match-leave"].exists)
         tap("star-point--4-4", in: app)
-        XCTAssertFalse(app.buttons["yashi-more"].exists)
+        XCTAssertFalse(app.buttons["match-leave"].exists)
     }
 
     func testSpectatorCanUseStripWithFreeBoardAsDefault() {
@@ -874,17 +912,14 @@ import XCTest
         let watch = app.buttons["fixture-watch"]
         XCTAssertTrue(watch.wait(for: \.isHittable, toEqual: true, timeout: 15))
         watch.tap()
-        XCTAssertTrue(app.staticTexts["2 / 2"].firstMatch.waitForExistence(timeout: 20))
-        // The match window appears before the immersive scene. Verify that
-        // the strip is interactive in both states, including after collapse.
-        let placed = app.buttons["switch-to-window"]
-        XCTAssertTrue(placed.wait(for: \.isEnabled, toEqual: true, timeout: 15))
         let previous = app.buttons["strip-previous"].firstMatch
-        XCTAssertTrue(previous.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: true, timeout: 5))
-        let close = app.buttons["free-info"]
-        XCTAssertTrue(close.wait(for: \.isEnabled, toEqual: true, timeout: 12))
-        close.tap()
+        XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: true, timeout: 20))
+        XCTAssertEqual(app.staticTexts["strip-cursor"].label, "2/2")
+        XCTAssertFalse(app.buttons["watch-previous"].exists)
+        XCTAssertFalse(app.buttons["switch-to-window"].exists)
+        tap("strip-info", in: app)
+        XCTAssertTrue(app.buttons["watch-previous"].waitForExistence(timeout: 6))
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["watch-previous"].waitForNonExistence(timeout: 6))
         tap("strip-previous", in: app)
         XCTAssertTrue(app.staticTexts["strip-cursor"].wait(for: \.label, toEqual: "1/2", timeout: 6))
@@ -902,12 +937,12 @@ import XCTest
         XCTAssertFalse(app.buttons["strip-undo"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["match-computer-level"].firstMatch.exists)
         tap("strip-previous", in: app)
-        XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["strip-cursor"].wait(for: \.label, toEqual: "1/2", timeout: 6))
         tap("strip-next", in: app)
-        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["strip-cursor"].wait(for: \.label, toEqual: "2/2", timeout: 6))
         tap("strip-previous", in: app)
         tap("strip-live", in: app)
-        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["strip-cursor"].wait(for: \.label, toEqual: "2/2", timeout: 6))
         tap("strip-previous", in: app)
         tap("strip-window", in: app)
         XCTAssertTrue(app.buttons["switch-to-free"].waitForExistence(timeout: 10))
@@ -916,7 +951,7 @@ import XCTest
     }
 
     func testFreeXiangqiControlsAndMove() {
-        let app = launch("xiangqi", largestText: true, window: false)
+        let app = launch("xiangqiTilt", largestText: true, window: false)
         let soldier = app.buttons["xq-point-6-4"]
         XCTAssertTrue(soldier.waitForExistence(timeout: 18))
         XCTAssertEqual(soldier.label, "红方第 5 路，第 4 横线")
@@ -935,6 +970,7 @@ import XCTest
         tap("free-reset", in: app)
         XCTAssertTrue(target.isEnabled)
         target.tap()
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
         tap("yashi-more", in: app)
         tap("free-lock", in: app)
@@ -952,6 +988,7 @@ import XCTest
         // The adjacent file contains a selectable red cannon.
         assertUnavailable(app.buttons["xq-point-7-6"])
         right.tap()
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
         XCTAssertTrue((right.value as? String)?.contains("红相") == true)
     }
@@ -964,6 +1001,7 @@ import XCTest
         cannon.tap()
         XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         cannon.press(forDuration: 0.45, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.35)
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue((target.value as? String)?.contains("红炮") == true)
     }
@@ -979,6 +1017,7 @@ import XCTest
         cannon.tap()
         XCTAssertTrue(horse.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         horse.tap()
+        tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
         XCTAssertTrue((horse.value as? String)?.contains("红炮") == true)
     }
@@ -1017,6 +1056,7 @@ import XCTest
 
     func testFreeXiangqiSpectatorScrubsWithoutPlaying() {
         let app = launch("watchXiangqi", window: false)
+        tap("strip-info", in: app)
         let point = app.buttons["xq-point-5-4"]
         XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 25))
         XCTAssertFalse(hasPlayablePoint("xq-point-", in: app))
@@ -1048,6 +1088,7 @@ import XCTest
         tap("setup-start", in: app)
         let soldier = app.buttons["xq-point-6-4"]
         XCTAssertTrue(soldier.waitForExistence(timeout: 15))
+        tap("strip-info", in: app)
         tap("move-mode", in: app)
         tap("move-mode-confirm", in: app)
         soldier.tap()
@@ -1072,6 +1113,7 @@ import XCTest
         XCTAssertTrue(tile.waitForExistence(timeout: 15))
         tap("yashi-more", in: app)
         tap("flip-board", in: app)
+        tap("strip-info", in: app)
         let history = app.buttons["review-board"]
         let original = tile.value as? String
         XCTAssertTrue(original?.contains("暗子") == true)
@@ -1119,11 +1161,14 @@ import XCTest
         tap("setup-start", in: app)
         let inspect = app.buttons["yashi-more"]
         XCTAssertTrue(inspect.waitForExistence(timeout: 12))
+        tap("strip-info", in: app)
         let leave = app.buttons["match-leave"], review = app.buttons["review-board"]
         for button in [leave, review] {
-            XCTAssertEqual(button.frame.width, button.frame.height, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(button.frame.width, 60)
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            XCTAssertGreaterThan(button.frame.width, 0)
+            XCTAssertGreaterThan(button.frame.height, 0)
         }
+        XCTAssertFalse(leave.frame.intersects(review.frame))
         XCTAssertFalse(app.buttons["yashi-inspect"].exists)
         tap("yashi-more", in: app)
         tap("free-reset", in: app)
@@ -1191,6 +1236,7 @@ import XCTest
 
     func testWatchingGoOnFreeBoardStaysReadOnlyWhileScrubbing() {
         let app = launch("watch", window: false)
+        tap("strip-info", in: app)
         XCTAssertTrue(app.staticTexts["30 / 30"].waitForExistence(timeout: 25))
         XCTAssertFalse(hasPlayablePoint("go-point-", in: app))
         tap("watch-mark-0", in: app)
@@ -1214,6 +1260,7 @@ import XCTest
 
     func testSpectatorResumesAtSameReplayCursor() {
         let app = launch("watch", canDismiss: true, window: false)
+        tap("strip-info", in: app)
         tap("watch-mark-2", in: app)
         XCTAssertTrue(app.staticTexts["15 / 30"].waitForExistence(timeout: 6))
         tap("free-test-dismiss", in: app)
@@ -1238,8 +1285,6 @@ import XCTest
         XCTAssertTrue(center.isSelected)
         XCTAssertFalse(go.buttons["go-point-5-6"].isSelected)
         XCTAssertEqual(center.frame.midY, frame.midY, accuracy: 1)
-        // The oblique capture fixture places the controls behind the board.
-        // Exercise committing through the window in testPopulatedGoAndConfirmation.
         XCTAssertTrue(center.isEnabled)
         go.terminate()
 
@@ -1254,6 +1299,7 @@ import XCTest
         XCTAssertTrue(star.buttons["star-point--4-4"].waitForExistence(timeout: 5))
         XCTAssertTrue(star.buttons["star-point--4-6"].isSelected)
         tap("star-point--4-4", in: star)
+        tap("strip-info", in: star)
         XCTAssertTrue(star.buttons["review-board"].wait(for: \.isEnabled, toEqual: true, timeout: 6))
     }
 
@@ -1263,6 +1309,7 @@ import XCTest
         XCTAssertTrue(point.waitForExistence(timeout: 18))
         XCTAssertTrue(point.isEnabled)
         XCTAssertTrue(hasPlayablePoint("go-point-", in: app))
+        tap("strip-info", in: app)
         tap("move-mode", in: app)
         tap("move-mode-confirm", in: app)
         let center = point.frame

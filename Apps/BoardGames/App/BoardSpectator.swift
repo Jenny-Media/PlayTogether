@@ -156,16 +156,10 @@ struct BoardSpectator: View {
                     Text(verbatim: snapshot.boardPlayerLabel(at: 1) ?? "—")
                 }
                 rosterButton
-            }.lineLimit(1).yashiPill()
+            }.lineLimit(1)
         } accessory: {
             rosterButton
         } tools: { windowed in
-            if !windowed {
-                Menu { FreeBoardCommands() } label: {
-                    Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
-                }
-                .accessibilityIdentifier("yashi-more")
-            }
             previous
             if position.moveCount > 0 {
                 YashiTimeline(count: position.moveCount, cursor: cursor) { i in
@@ -196,6 +190,15 @@ struct BoardSpectator: View {
                 .tint(Color.jade)
                 .disabled(review == nil).accessibilityIdentifier("strip-live")
             }
+        } more: {
+            if display == .free {
+                Menu { FreeBoardCommands() } label: {
+                    Label { Text("更多", tableName: "Yashi") } icon: { Image(systemName: "ellipsis") }.labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("yashi-more")
+            }
+        } panel: {
+            EmptyView()
         }
         .environment(\.yashiCovered, covered || showRoster)
         .sheet(isPresented: $showRoster) {

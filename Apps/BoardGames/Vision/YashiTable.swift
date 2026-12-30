@@ -100,59 +100,65 @@ extension GroupSession {
     }
 }
 
-/// Mounted separately from the model so turning the board never turns the
-/// controls upside down. A user can bring the full controls back from either
-/// place, including when the board has been moved beyond reach.
+/// One board attachment for play, review and match information. The top
+/// row stays at the rim when additional actions become necessary.
 struct FreeBoardStrip: View {
     let owner: UUID
     let frame: FreeBoardFrame
+    let hintVisible: Bool
     @Environment(FreeBoardSpace.self) private var space
 
     var body: some View {
-        HStack(spacing: 10) {
-            frame.strip
-            Divider().frame(height: 28)
-            Button { space.requestWindow(owner) } label: {
-                Label { BoardDisplay.window.switchLabel } icon: { Image(systemName: BoardDisplay.window.symbol) }
+        let open = space.detailsVisible
+        let action = Text(open ? "收起对局信息" : "显示对局信息", tableName: "Yashi")
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                frame.strip
+                Divider().frame(height: 28)
+                Button { space.requestWindow(owner) } label: {
+                    Label { BoardDisplay.window.switchLabel } icon: { Image(systemName: BoardDisplay.window.symbol) }
+                }
+                .accessibilityIdentifier("strip-window")
+                .help(BoardDisplay.window.explanation)
+                .tint(Color.jade)
+                Button { space.detailsVisible.toggle() } label: {
+                    Label { action } icon: { Image(systemName: open ? "xmark" : "info.circle") }
+                }
+                .accessibilityIdentifier("strip-info")
+                .help(action)
+                .disabled(frame.inputs.needsDetails)
+                frame.more
             }
-            .accessibilityIdentifier("strip-window")
-            .help(BoardDisplay.window.explanation)
-            .tint(Color.jade)
-            FreeBoardInfoButton(strip: true)
+            .labelStyle(.iconOnly)
+            .lineLimit(1)
+            .buttonBorderShape(.circle)
+            .fixedSize()
+            if open {
+                frame.details
+            } else if hintVisible && !space.locked {
+                Label {
+                    Text("捏住棋盘边缘移动，双手可旋转和缩放。", tableName: "Yashi")
+                } icon: { Image(systemName: "chevron.down") }
+                .font(.callout).padding(.horizontal, 12).padding(.bottom, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("free-movement-hint")
+            }
         }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(.black.opacity(0.26), in: .rect(cornerRadius: 44))
+        .glassBackgroundEffect(in: .rect(cornerRadius: 44))
+        .overlay { RoundedRectangle(cornerRadius: 44).strokeBorder(.white.opacity(0.2), lineWidth: 1.25).allowsHitTesting(false) }
         .font(.title3.weight(.medium))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .labelStyle(.iconOnly)
-        .lineLimit(1)
         .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
         .fixedSize()
-        .yashiPill()
         .disabled(space.owner != owner || space.busy || space.returning || !space.positioned || space.covered)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("free-strip")
     }
 }
 
-struct FreeBoardInfoButton: View {
-    var strip = false
-    @Environment(FreeBoardSpace.self) private var space
-
-    var body: some View {
-        let open = space.detailsVisible
-        let action = Text(open ? "收起对局信息" : "显示对局信息", tableName: "Yashi")
-        Button { space.detailsVisible.toggle() } label: {
-            Label { action } icon: {
-                Image(systemName: open && !strip ? "xmark" : open ? "info.circle.fill" : "info.circle")
-            }.labelStyle(.iconOnly)
-        }
-        .accessibilityIdentifier(strip ? "strip-info" : "free-info")
-        .help(action)
-        .disabled(space.busy || space.returning || space.board?.inputs.needsDetails == true)
-    }
-}
-
-struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Status: View, Strip: View>: View {
+struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Status: View, Strip: View, More: View, Panel: View>: View {
     let title: BoardTitle
     let watching: Bool
     let backTitle: LocalizedStringKey
@@ -167,21 +173,14 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
     @ViewBuilder let tools: (Bool) -> Tools
     @ViewBuilder let status: (Bool) -> Status
     @ViewBuilder let strip: () -> Strip
+    @ViewBuilder let more: () -> More
+    @ViewBuilder let panel: () -> Panel
     @Environment(FreeBoardSpace.self) private var space
 
     var body: some View {
-        let frame = FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()), strip: AnyView(strip()))
-        FreeBoardHost(board: frame, display: $display) { showWindow in
-            Group {
-                if space.detailsVisible || freeBoard.needsDetails || !space.opened {
-                    details(showWindow)
-                } else {
-                    FreeBoardInfoButton()
-                        .buttonStyle(YashiRoundButton())
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } windowBoard: { open in
+        let frame = FreeBoardFrame(inputs: freeBoard, surface: AnyView(board()), strip: AnyView(strip()),
+                                   more: AnyView(more()), details: AnyView(details))
+        FreeBoardHost(board: frame, display: $display) { open in
             WindowBoard(inputs: freeBoard, compact: compact, backTitle: backTitle, back: back, open: open) {
                 board()
             } status: {
@@ -191,52 +190,35 @@ struct YashiTable<Board: View, Header: View, Accessory: View, Tools: View, Statu
                 accessory()
             } tools: {
                 tools(true)
+                more()
             }
         } resume: { retry, showWindow in
             resume(retry: retry, showWindow: showWindow)
         }
     }
 
-    private func details(_ showWindow: @escaping () -> Void) -> some View {
+    private var details: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                // Let the mode switch fall back to its short label or icon
-                // before compressing the players and the current turn.
-                header().layoutPriority(1)
+            HStack(spacing: 10) {
+                header()
                 discovery
-                // The same actions stay in More when a narrow window or
-                // long player names leave too little room for shortcuts.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) {
-                        FreeBoardPlacementButtons(shortcuts: true)
-                    }.buttonStyle(YashiRoundButton()).fixedSize()
-                        .disabled(!space.positioned || space.busy)
-                    Color.clear.frame(width: 0, height: 1)
-                }
-                .layoutPriority(-1)
-                BoardDisplayButton(destination: .window, action: showWindow)
-                    .disabled(space.busy || !space.opened || !space.positioned)
             }
-            .font(.title3).frame(height: 78)
+            .frame(height: 70)
+            panel()
             HStack(spacing: 10) {
                 if let level = freeBoard.difficulty {
                     ComputerLevel(level: level)
                         .font(.headline).padding(.horizontal, 8)
                 }
                 tools(false)
-                FreeBoardInfoButton()
             }
-            .foregroundStyle(Color.white, Color.white.opacity(0.91))
             .lineLimit(1).minimumScaleFactor(0.78)
-            .yashiPill()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("yashi-controls")
-            .font(.title3).frame(height: 86)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .tint(.white.opacity(0.16))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .frame(width: 800)
+        .padding(.bottom, 6)
+        .foregroundStyle(Color.white, Color.white.opacity(0.91))
     }
 
     private func resume(retry: @escaping () -> Void, showWindow: @escaping () -> Void) -> some View {
