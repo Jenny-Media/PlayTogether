@@ -844,6 +844,8 @@ final class CardFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             XCUIDevice.shared.hinge?.angle = angle
         }
+        // Launch on the inner display even if the shared simulator was left closed.
+        hinge.angle = .pi
         let app = launch(arguments: ["--opening-pair"])
         app.buttons["card-practice"].tap()
         hinge.angle = .pi / 2
@@ -893,6 +895,8 @@ final class CardFlowTests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             XCUIDevice.shared.hinge?.angle = angle
         }
+        // Folding directly from closed can leave the game on the cover display.
+        hinge.angle = .pi
         let app = launch()
         app.buttons["card-choose"].tap()
         app.buttons["game-landlord"].tap()
