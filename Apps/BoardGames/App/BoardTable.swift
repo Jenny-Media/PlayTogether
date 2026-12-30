@@ -382,13 +382,20 @@ struct BoardTable: View {
         // Additional controls can sit beside it without replacing the board.
         HStack(spacing: 16) {
             spatialPlay
-            if spatialNeedsPanel && display != .free {
-                panel
-                    .padding(22)
-                    .frame(width: 410)
-                    .frame(maxHeight: 680)
-                    .glassBackgroundEffect(in: .rect(cornerRadius: 40))
-                    .accessibilityIdentifier("yashi-details")
+            if windowNeedsPanel {
+                // Keep the source and return grid in the same column. In
+                // immersion the controls themselves live only on the rim.
+                Group {
+                    if display == .free {
+                        Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+                    } else {
+                        panel.padding(22)
+                            .glassBackgroundEffect(in: .rect(cornerRadius: 40))
+                            .accessibilityIdentifier("yashi-details")
+                    }
+                }
+                .frame(width: 410)
+                .frame(maxHeight: 680)
             }
         }
         #else
@@ -1030,12 +1037,16 @@ struct BoardTable: View {
 
 #if os(visionOS)
 private extension BoardTable {
-    var spatialNeedsPanel: Bool {
+    var windowNeedsPanel: Bool {
         // Only the active player has a formation to edit. Keep recovery and
         // error panels available even while another player is setting up.
         (deploying && (!online || activeSeat == viewer)) || finished ||
-        (proposal != nil && display != .window) || saveFailed || moveFailed ||
+        saveFailed || moveFailed ||
         !connected || (online && (nearby.yashiRecovery.needsPanel || nearby.error == .moveRejected))
+    }
+
+    var spatialNeedsPanel: Bool {
+        windowNeedsPanel || (proposal != nil && display != .window)
     }
 
     var canMagnify: Bool {
@@ -1089,6 +1100,7 @@ private extension BoardTable {
                         revision: online ? playRevision : nil,
                         difficulty: controlsComputer ? difficulty : nil,
                         requiresPanel: spatialNeedsPanel || deploying || scoringGo,
+                        saveFailed: saveFailed, moveFailed: moveFailed,
                         recovery: online ? nearby.yashiRecovery : .none,
                         awaitingMove: online && nearby.pendingAction)
     }
@@ -1171,7 +1183,7 @@ private extension BoardTable {
         YashiTable(title: title, watching: false,
                    backTitle: unified ? "房间" : mode == .computer ? "返回首页" : "返回",
                    back: leaveSpatialBoard,
-                   session: online ? nearby : nil, freeBoard: freeBoard, display: $display, compact: !spatialNeedsPanel) {
+                   session: online ? nearby : nil, freeBoard: freeBoard, display: $display, compact: !windowNeedsPanel) {
             spatialSurface
         } header: {
             HStack(spacing: 16) {
@@ -1247,7 +1259,7 @@ private extension BoardTable {
             HStack(spacing: 10) {
                 Group {
                     if finished { Text("终局", tableName: "Yashi") }
-                    else if !connected { Text("棋局暂停", tableName: "Yashi") }
+                    else if !connected || saveFailed { Text("棋局暂停", tableName: "Yashi") }
                     else if online && nearby.pendingAction { Text("正在确认落子…") }
                     else if computerTurn { Text("电脑思考中…") }
                     else if deploying { Text("正在布阵") }

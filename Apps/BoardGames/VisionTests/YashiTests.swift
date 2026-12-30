@@ -117,6 +117,53 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testFullZoomKeepsTheStripInFrontDuringGripReleaseAndRestore() throws {
+        let eye = SIMD3<Float>(0.7, 1.5, -0.4)
+        let head = Transform(translation: eye).matrix
+        let forward = normalize(SIMD3<Float>(-1, 0, -1))
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let rig = FreeBoardRig(geometry: geometry)
+            rig.place(head: head, controls: eye + forward)
+            let original = rig.root.transform
+            let placement = rig.placement
+            func check(_ board: Transform) throws {
+                XCTAssertEqual(board.scale.x, 2, accuracy: 0.001)
+                XCTAssertEqual(board.translation.y, original.translation.y, accuracy: 0.001)
+                for size: SIMD3<Float> in [[0.4,0.08,0], [0.8,0.35,0], [0.8,0.54,0]] {
+                    let strip = try XCTUnwrap(rig.stripTransform(board: board, size: size))
+                    for x in [-size.x / 2, size.x / 2] {
+                        for y in [-size.y / 2, size.y / 2] {
+                            let corner = board.matrix * strip.matrix * SIMD4<Float>(x, y, 0, 1)
+                            let depth = dot(corner - SIMD4(eye, 1), SIMD4(forward, 0))
+                            XCTAssertGreaterThanOrEqual(depth, 0.099, title.rawValue)
+                        }
+                    }
+                }
+            }
+            placement.begin(rig.root, automatic: false)
+            placement.update(rig.root)
+            XCTAssertLessThan(length(placement.content.position), 0.001)
+            rig.root.scale = .init(repeating: 2)
+            let pose = FreeBoardPose(geometry: geometry, origin: original, current: rig.root.transform)
+            placement.update(rig.root)
+            let preview = placement.content.transformMatrix(relativeTo: rig.world)
+            try check(Transform(matrix: preview))
+            placement.release(cancelled: false)
+            placement.end(rig.root)
+            try check(rig.root.transform)
+            XCTAssertLessThan(distance(preview.columns.3, rig.root.transform.matrix.columns.3), 0.001)
+            XCTAssertEqual(placement.content.position, .zero)
+            rig.place(head: head, controls: eye + forward, returning: pose)
+            try check(rig.root.transform)
+            rig.placement.align(rig.root, to: .vertical, animated: false)
+            rig.root.position = original.translation
+            rig.placement.align(rig.root, to: .horizontal, animated: false)
+            try check(rig.root.transform)
+        }
+    }
+
+    @MainActor
     func testMeasuredWindowPoseTransfersTiltWidthAndOriginAcrossAllSixGames() throws {
         for title in BoardTitle.allCases {
             let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)

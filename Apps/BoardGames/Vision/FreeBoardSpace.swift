@@ -210,6 +210,10 @@ struct FreeBoardInputs: Equatable {
     var revision: Int?
     var difficulty: BoardDifficulty?
     var requiresPanel = false
+    // A failed write or move can change the actions inside an already open
+    // panel without advancing the board, revision or player.
+    var saveFailed = false
+    var moveFailed = false
     var recovery = YashiRecovery.none
     var awaitingMove = false
     var reviewing = false
@@ -217,7 +221,7 @@ struct FreeBoardInputs: Equatable {
     // A selected piece alone only needs board highlights. Expose actions
     // that are unavailable on the strip, including a host's discovery retry.
     var needsDetails: Bool {
-        requiresPanel || recovery != .none || pending != nil || focus != .board
+        requiresPanel || saveFailed || moveFailed || recovery != .none || pending != nil || focus != .board
     }
 
     var hasSelection: Bool {

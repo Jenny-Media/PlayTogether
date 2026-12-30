@@ -100,6 +100,19 @@ import XCTest
         XCTAssertFalse(app.buttons["go-point-9-9"].exists)
     }
 
+    func testFreeGoScoringCanRetryFailedComputerSave() {
+        let app = launch("goRetryTilt", window: false)
+        let accept = app.buttons["go-accept"]
+        XCTAssertTrue(accept.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        accept.tap()
+        let retry = app.buttons["retry-practice-turn"]
+        XCTAssertTrue(retry.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertFalse(app.staticTexts["电脑思考中…"].exists)
+        retry.tap()
+        XCTAssertTrue(app.buttons["go-rematch"].waitForExistence(timeout: 10))
+        XCTAssertFalse(retry.exists)
+    }
+
     func testMarkingADeadGoStoneLeavesItsNeighborAlone() {
         let app = launch("goScoringTilt", window: false)
         let marked = app.buttons["go-point-6-4"]
@@ -489,6 +502,22 @@ import XCTest
         XCTAssertFalse(app.buttons["jq-deploy"].exists)
         XCTAssertFalse(app.staticTexts["请布阵"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["yashi-details"].firstMatch.exists)
+    }
+
+    func testDeploymentPanelSurvivesRoundTripWithoutMovingTheWindowBoard() {
+        let app = launch("junqiDeploy", window: true)
+        let deploy = app.buttons["jq-deploy"]
+        XCTAssertTrue(deploy.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        let board = app.descendants(matching: .any)["window-junqi"].firstMatch
+        let start = board.frame
+        XCTAssertGreaterThan(start.width, 0)
+        switchDisplay("free", in: app)
+        XCTAssertTrue(deploy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "jq-deploy").count, 1)
+        switchDisplay("window", in: app)
+        XCTAssertTrue(deploy.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertEqual(board.frame.midX, start.midX, accuracy: 1)
+        XCTAssertEqual(board.frame.width, start.width, accuracy: 1)
     }
 
     func testWindowDeploymentPanelFollowsTheActingPlayer() {
@@ -1368,7 +1397,6 @@ import XCTest
     }
 
     func testHostReplacesSecondPlayerBeforeStarting() {
-        // The Free Board header shows both participants by name.
         let app = launch("lineup", window: false)
         tap("room-players", in: app)
         tap("lineup-member-1", in: app)
@@ -1377,8 +1405,16 @@ import XCTest
         let center = app.buttons["go-point-6-6"]
         XCTAssertTrue(center.waitForExistence(timeout: 12))
         XCTAssertTrue(center.isEnabled)
-        XCTAssertTrue(app.staticTexts["小静"].exists)
-        XCTAssertFalse(app.staticTexts["云舟"].exists)
+        XCTAssertTrue(app.buttons["strip-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        tap("strip-info", in: app)
+        // Each accessible participant label combines stone color and name.
+        let details = app.descendants(matching: .any)["free-strip"].firstMatch
+        func player(_ name: String) -> XCUIElement {
+            details.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        }
+        XCTAssertTrue(player("小静").waitForExistence(timeout: 5))
+        XCTAssertFalse(player("云舟").exists)
+        tap("strip-info", in: app)
         center.tap()
         XCTAssertTrue(center.wait(for: \.isEnabled, toEqual: false, timeout: 5))
     }

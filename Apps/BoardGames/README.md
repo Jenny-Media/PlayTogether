@@ -75,7 +75,10 @@ own position. Only moves and existing room messages travel between players.
   fresh placement. Reset Position clears the adjustment. Placement stays
   on this device.
 - **More → Lay Flat** and **Stand Upright** turn the board in place.
-  Both preserve its center and scale. **Smart Alignment** gently straightens
+  Both preserve its scale. If the rim controls would pass behind the player,
+  the board moves just far enough away to keep them in front. The same
+  adjustment applies during resizing and when restoring a saved position.
+  **Smart Alignment** gently straightens
   the board as you rotate it close to horizontal or vertical. Mint corners
   indicate alignment. Keep rotating to leave it or turn off Smart Alignment
   to keep an exact tilt. Both commands remain available with the assist off.

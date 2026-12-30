@@ -93,6 +93,7 @@ struct FreeBoardPose {
     static let transferDuration = 0.64
     let placement: BoardPlacement
     private var origin: Transform?
+    private var placementEye: SIMD3<Float>?
     private var clearedPose: simd_float4x4?
 
     var savedPose: FreeBoardPose? {
@@ -144,6 +145,10 @@ struct FreeBoardPose {
             rail([r, h, depth], [direction * (w + r) / 2, 0, 0.001 - depth/2])
         }
         finishBack()
+        placement.clearanceOffset = { [weak self] pose in
+            guard let self, let eye = currentEye ?? placementEye else { return .zero }
+            return stripClearance(for: pose, eye: eye)
+        }
         lock(false)
     }
 
@@ -207,8 +212,11 @@ struct FreeBoardPose {
         clearedPose = nil
         let p = head.columns.3
         stripPose = nil
-        let restored = returning?.restored(for: geometry, origin: start, eye: [p.x, p.y, p.z])
+        let eye = SIMD3(p.x, p.y, p.z)
+        placementEye = eye
+        let restored = returning?.restored(for: geometry, origin: start, eye: eye)
         root.transform = restored ?? start
+        if let restored { root.position += stripClearance(for: restored, eye: eye) }
         #if DEBUG && targetEnvironment(simulator)
         // Reproducible oblique view of the real board for the capture harness.
         // Rotate about the eye only in this isolated fixture, never a live game.
@@ -402,6 +410,34 @@ struct FreeBoardPose {
         let gap = 0.012 + 0.025 * level * level
         return Transform(scale: .init(repeating: scale), rotation: hinge,
                          translation: [0, -geometry.fullHeight / 2 - gap - half.y, 0.004 + half.z])
+    }
+
+    // Leave the entire strip in front of the seat, including when the board
+    // is rolled. Reserve space for Info before RealityKit measures it. Move
+    // only on placement or a gesture, never in response to a head movement.
+    func stripClearance(for board: Transform, eye: SIMD3<Float>) -> SIMD3<Float> {
+        var direction = board.translation - eye
+        direction.y = 0
+        guard length_squared(direction) > 0.0001 else { return .zero }
+        direction = normalize(direction)
+        // At full zoom allow for the 800-point details stack including
+        // deployment or scoring. Ramp up the reserve to keep the initial
+        // tabletop still when the player first takes hold of an edge.
+        let zoom = simd_clamp(board.scale.x - 1, 0, 1)
+        let reserve = SIMD3<Float>(0.8, 0.35 + 0.19 * zoom, 0)
+        let clearance = min(0.10, 0.05 * board.scale.x)
+        var offset: Float = 0
+        for size in [reserve, stripSize] {
+            guard let strip = stripTransform(board: board, size: size) else { continue }
+            let transform = board.matrix * strip.matrix
+            // Project the two half-axes to find the closest glass corner.
+            let axis = SIMD4<Float>(direction, 0)
+            let depth = dot(axis, transform.columns.3 - SIMD4(eye, 1))
+            let extent = abs(dot(axis, transform.columns.0)) * size.x / 2
+                + abs(dot(axis, transform.columns.1)) * size.y / 2
+            offset = max(offset, clearance + extent - depth)
+        }
+        return direction * offset
     }
 
     func installStrip(_ attachment: ViewAttachmentEntity) {
