@@ -13,13 +13,13 @@ struct PlayedLayout {
     let width: CGFloat
     let pitch: CGFloat
 
-    init(count: Int, available: CGFloat, compact: Bool) {
+    init(count: Int, available: CGFloat, compact: Bool, large: Bool = false) {
         let room = max(1, available)
         let fan = count <= 3
         let stride: CGFloat = fan ? 0.79 : 0.72
         columns = min(max(1, count), max(1, 1 + Int((room - 30) / (30 * stride))))
         let span = 1 + CGFloat(columns - 1) * stride
-        width = min(compact ? 39 : 67, room / (span + (fan && count > 1 ? 0.2 : 0)))
+        width = min(large ? (compact ? 64 : 106) : (compact ? 39 : 67), room / (span + (fan && count > 1 ? 0.2 : 0)))
         pitch = width * stride
     }
 }
@@ -34,6 +34,7 @@ struct PlayedCards: View {
         try await Task.sleep(for: scoreDelay)
         try Task.checkCancellation()
     }
+    @Environment(\.padTable) private var pad
     let play: TablePlay?
     let places: TableSeats
     let available: CGFloat
@@ -43,7 +44,7 @@ struct PlayedCards: View {
 
     var body: some View {
         let cards = play?.cards ?? []
-        let layout = PlayedLayout(count: cards.count, available: available, compact: compact)
+        let layout = PlayedLayout(count: cards.count, available: available, compact: compact, large: pad != nil)
         let origin = play.map { places.origin(of: $0.seat) } ?? .zero
         let animate = !reduced && phase == .active
         let travel = min(available * 0.46, compact ? 64 : 110)

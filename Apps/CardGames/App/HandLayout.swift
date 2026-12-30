@@ -41,16 +41,17 @@ struct HandLayout: Equatable {
         return max(minimum, 1 + Int((width - 90) / 44))
     }
 
-    init(rows: HandRows, available: CGFloat, heightLimit: CGFloat?, accessibility: Bool) {
+    init(rows: HandRows, available: CGFloat, heightLimit: CGFloat?, accessibility: Bool, pad: PadTableLayout? = nil) {
         let room = max(1, available)
         let count = CGFloat(max(1, rows.rows.count))
         let columns = CGFloat(max(1, rows.rows.map(\.count).max() ?? 0))
-        let normal = min(90, room * 0.186)
+        let normal = pad?.preferredFace ?? min(90, room * 0.186)
         let preferred = accessibility ? min(100, room * 0.32) : normal
-        let limit = heightLimit.map { ($0 / count - 26) / 1.4 } ?? preferred
+        let allowance: CGFloat = pad == nil ? 26 : 33
+        let limit = heightLimit.map { ($0 / count - allowance) / 1.4 } ?? preferred
         width = min(preferred, max(accessibility ? 78 : 55, limit))
         height = width * 1.4
-        lift = min(19, width * 0.27)
+        lift = min(pad == nil ? 19 : 26, width * 0.27)
         step = min(width * 1.1, (room - width) / max(1, columns - 1))
     }
 

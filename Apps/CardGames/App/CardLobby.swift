@@ -37,6 +37,7 @@ struct CardLobby: View {
     @State private var joinFailed = false
     @State private var edit: TableSetup?
     @State private var confirm = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var offered: NearbyService.Advertisement? {
         session.rooms.first(where: { $0.id == invitation })
@@ -51,46 +52,19 @@ struct CardLobby: View {
     var body: some View {
         let labels = CardNickname.labels(for: session.snapshot?.seats ?? [], humanCount: active?.people)
         NavigationStack {
-            NearbyLobby(session: session, nickname: $nickname, invitation: $invitation,
-                        labels: cardLobbyLabel, inviteURL: { URL(string: CardInvite.url(for: $0)) },
-                        parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.listing },
-                        nicknameEditorID: "card-nickname", previewBeforeJoining: true, inviteFirst: true, seatLabels: labels,
-                        host: nil, authorizeStart: authorize, join: join) {
-                if let active {
-                    Section {
-                        if let invitation, refreshed == invitation {
-                            Text("请重新查看房间设置后再加入。").foregroundStyle(.secondary)
-                        }
-                        Label(active.summary, systemImage: "suit.spade.fill").font(.headline)
-                        Text(active.overview).font(.subheadline)
-                        if let snapshot = session.snapshot, let review = snapshot.ruleReview {
-                            if review.seats.contains(snapshot.viewer) {
-                                Text("房主更改了玩法或规则").font(.headline)
-                                CardRuleChanges(setup: active, includeDefaults: true)
-                                Button("确认新规则") { try? session.confirmRules(review.id) }
-                                    .disabled(session.status != .joined)
-                                    .accessibilityIdentifier("card-confirm-rules")
-                            } else {
-                                CardRuleChanges(setup: active)
-                                let names = zip(snapshot.seats, labels).compactMap { seat, label in
-                                    review.seats.contains(seat.id) ? label : nil
-                                }.formatted(.list(type: .and))
-                                Text("等待确认规则 · \(names)").foregroundStyle(.secondary)
-                            }
-                        } else {
-                            CardRuleChanges(setup: active)
-                        }
-                        if session.hostRoom?.canConfigureFixedLobby == true {
-                            Button("更换玩法与人数") { edit = active }
-                                .accessibilityIdentifier("card-edit-room")
-                        }
-                        Button("查看玩法与计分") { rules(active) }.accessibilityIdentifier("card-lobby-rules")
+            GeometryReader { proxy in
+                if let pad = PadTableLayout(size: proxy.size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                            textSize: textSize),
+                   let active, let snapshot = session.snapshot, snapshot.phase == .lobby,
+                   session.status == .hosting || session.status == .joined,
+                   session.error == nil, session.replacementRequests.isEmpty,
+                   !snapshot.seats.contains(where: { $0.status == .disconnected }) {
+                    PadCardLobby(session: session, snapshot: snapshot, setup: active, names: labels, pad: pad,
+                                 authorize: authorize, edit: { edit = active }, rules: { rules(active) }) {
+                        changes(active, labels: labels)
                     }
-                } else if invitation == nil && session.status == .browsing {
-                    Section {
-                        Text("加入和重新连接免费。部分玩法会在结算时亮牌。").font(.footnote)
-                        Button("查看玩法与计分") { rules(preferred.standardRoom) }.accessibilityIdentifier("card-lobby-rules")
-                    }
+                } else {
+                    standardLobby(labels: labels)
                 }
             }
             .navigationTitle(session.snapshot == nil ? "加入房间" : "附近牌局")
@@ -150,6 +124,56 @@ struct CardLobby: View {
         }
         .sheet(item: $edit) { setup in
             CardRoomEditor(session: session, setup: setup)
+        }
+    }
+
+    // Keep the shared recovery UI for offline seats, replacements and network failures.
+    private func standardLobby(labels: [String]) -> some View {
+        NearbyLobby(session: session, nickname: $nickname, invitation: $invitation,
+                    labels: cardLobbyLabel, inviteURL: { URL(string: CardInvite.url(for: $0)) },
+                    parseInvite: CardInvite.id, roomDetails: { $0.cardSetup.listing },
+                    nicknameEditorID: "card-nickname", previewBeforeJoining: true, inviteFirst: true, seatLabels: labels,
+                    host: nil, authorizeStart: authorize, join: join) {
+            if let active {
+                Section {
+                    if let invitation, refreshed == invitation {
+                        Text("请重新查看房间设置后再加入。").foregroundStyle(.secondary)
+                    }
+                    Label(active.summary, systemImage: "suit.spade.fill").font(.headline)
+                    Text(active.overview).font(.subheadline)
+                    changes(active, labels: labels)
+                    if session.hostRoom?.canConfigureFixedLobby == true {
+                        Button("更换玩法与人数") { edit = active }
+                            .accessibilityIdentifier("card-edit-room")
+                    }
+                    Button("查看玩法与计分") { rules(active) }.accessibilityIdentifier("card-lobby-rules")
+                }
+            } else if invitation == nil && session.status == .browsing {
+                Section {
+                    Text("加入和重新连接免费。部分玩法会在结算时亮牌。").font(.footnote)
+                    Button("查看玩法与计分") { rules(preferred.standardRoom) }.accessibilityIdentifier("card-lobby-rules")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func changes(_ active: TableSetup, labels: [String]) -> some View {
+        if let snapshot = session.snapshot, let review = snapshot.ruleReview {
+            if review.seats.contains(snapshot.viewer) {
+                Text("房主更改了玩法或规则").font(.headline)
+                CardRuleChanges(setup: active, includeDefaults: true)
+                Button("确认新规则") { try? session.confirmRules(review.id) }
+                    .disabled(session.status != .joined)
+                    .accessibilityIdentifier("card-confirm-rules")
+            } else {
+                CardRuleChanges(setup: active)
+                let names = zip(snapshot.seats, labels).compactMap { seat, label in
+                    review.seats.contains(seat.id) ? label : nil
+                }.formatted(.list(type: .and))
+                Text("等待确认规则 · \(names)").foregroundStyle(.secondary)
+            }
+        } else {
+            CardRuleChanges(setup: active)
         }
     }
 

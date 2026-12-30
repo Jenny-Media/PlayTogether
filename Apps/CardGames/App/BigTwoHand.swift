@@ -37,6 +37,7 @@ struct BigTwoHand: View {
     let view: BigTwoView
     let names: [String]
     let width: CGFloat
+    let heightLimit: CGFloat?
     let canPlay: Bool
     let scrolls: Bool
     @Binding var hand: CardHand<PlayingCard>
@@ -78,7 +79,7 @@ struct BigTwoHand: View {
             }
             .disabled(interaction.isActive)
             HandRack(position: view, cards: hand.cards.map(\.id), width: width,
-                     prefix: "bigtwo", label: { PlayingCard.standardDeck[$0].spoken },
+                     heightLimit: heightLimit, prefix: "bigtwo", label: { PlayingCard.standardDeck[$0].spoken },
                      selection: selectedIDs, interaction: $interaction, canSelect: true, canSwipe: canPlay && !scrolls,
                      accepts: { view.canPlay(cards($0)) }, play: { submit(.play(cards($0))); return true },
                      move: { move(PlayingCard.standardDeck[$0], by: $1) },

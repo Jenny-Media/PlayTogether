@@ -76,6 +76,56 @@ final class HandRackTests: XCTestCase {
         }
     }
 
+    func testPadRackFitsEveryDealInBothOrientations() throws {
+        for size in [CGSize(width: 744, height: 1036), CGSize(width: 1133, height: 650),
+                     CGSize(width: 1032, height: 1280), CGSize(width: 1376, height: 936)] {
+            let pad = try XCTUnwrap(PadTableLayout(size: size, isPad: true, textSize: .large))
+            for count in 1...33 {
+                let ids = Array(0..<count)
+                let rows = HandRows(ids, capacity: pad.capacity)
+                let height = pad.handHeight(cards: count) - PadTableLayout.controls
+                let layout = HandLayout(rows: rows, available: pad.width, heightLimit: height, accessibility: false, pad: pad)
+                let total = (layout.height + layout.lift + 7) * CGFloat(rows.rows.count) - 4
+                XCTAssertLessThanOrEqual(total, height + 0.01, "\(size) · \(count)")
+                XCTAssertGreaterThanOrEqual(layout.step, 44)
+                XCTAssertEqual(rows.rows.flatMap { $0 }, ids)
+                for row in rows.rows {
+                    XCTAssertLessThanOrEqual(layout.width + CGFloat(row.count - 1) * layout.step, pad.width + 0.01)
+                    for (index, id) in row.enumerated() {
+                        let point = CGPoint(x: CGFloat(index) * layout.step + 4, y: layout.lift + 4)
+                        XCTAssertEqual(layout.hit(point, row: row, selected: []), index)
+                        XCTAssertEqual(layout.hit(CGPoint(x: point.x, y: 1), row: row, selected: [id]), index)
+                    }
+                }
+                if count == 17 {
+                    XCTAssertEqual(rows.rows.map(\.count), pad.landscape ? [17] : [9, 8])
+                    XCTAssertGreaterThan(layout.width, 90)
+                }
+                if count == 33 { XCTAssertEqual(rows.rows.count, pad.landscape ? 2 : 3) }
+            }
+        }
+    }
+
+    func testPadAdaptsToWindowAndKeepsTheViewerAtTheBottom() throws {
+        let size = CGSize(width: 1024, height: 1200)
+        XCTAssertNil(PadTableLayout(size: size, isPad: false, textSize: .large))
+        XCTAssertNil(PadTableLayout(size: size, isPad: true, textSize: .accessibility2))
+        XCTAssertNil(PadTableLayout(size: CGSize(width: 480, height: 900), isPad: true, textSize: .large))
+        XCTAssertNil(PadTableLayout(size: CGSize(width: 900, height: 460), isPad: true, textSize: .large))
+        for count in 2...6 {
+            for viewer in 0..<count {
+                let places = TableSeats(count: count, viewer: viewer, flankPair: true)
+                let seats = places.left + places.top + places.right + [places.bottom]
+                XCTAssertEqual(seats.sorted(), Array(0..<count))
+                XCTAssertEqual(places.bottom, viewer)
+                if count == 3 {
+                    XCTAssertEqual(places.origin(of: (viewer + 1) % 3), CGSize(width: 1, height: 0))
+                    XCTAssertEqual(places.origin(of: (viewer + 2) % 3), CGSize(width: -1, height: 0))
+                }
+            }
+        }
+    }
+
     func testPhoneRowsAndExposedIndices() {
         for width: CGFloat in [320, 351, 378, 416] {
             for (count, expected) in [(3, [3]), (5, [5]), (13, [7, 6]), (17, [9, 8]),

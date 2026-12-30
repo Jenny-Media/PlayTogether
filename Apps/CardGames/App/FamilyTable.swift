@@ -157,7 +157,54 @@ struct FamilyTable: View {
         TableSeats(count: t.counts.count, viewer: t.counts.indices.contains(player.seat) ? player.seat : 0)
     }
 
-    private func layout(_ size: CGSize) -> some View {
+    // HandRows preserves row membership as cards leave. Reserve the original
+    // number of rows until the rack itself coalesces the last five cards.
+    private var padDealSize: Int {
+        let counts = (priorTable ?? t).counts
+        if counts.indices.contains(player.seat), counts[player.seat] <= 5 { return 5 }
+        switch t.variant {
+        case .tractor: return 33
+        case .guandan, .fiftyK: return 27
+        case .landlord: return t.landlord == player.seat ? 20 : 17
+        case .runFast: return 16
+        case .shangyou: return 54 / max(1, t.counts.count)
+        case .thirteen: return 13
+        case .redTen: return t.counts.count == 5 ? 10 : 13
+        case .goldenFlower: return 3
+        }
+    }
+
+    private var padControls: CGFloat {
+        switch t.stage {
+        case .arrange: PadTableLayout.controls + 84
+        case .compare: PadTableLayout.controls + 62
+        case .trump: PadTableLayout.controls + 30
+        default: PadTableLayout.controls
+        }
+    }
+
+    @ViewBuilder private func layout(_ size: CGSize) -> some View {
+        if let pad = PadTableLayout(size: size, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                                    textSize: textSize), !showingResults {
+            let hand = pad.handHeight(cards: padDealSize, controls: padControls)
+            let inline = t.counts.indices.contains(player.seat)
+            VStack(spacing: 0) {
+                shared(tableWidth: pad.width, inline: inline, pad: pad)
+                if !t.finished {
+                    personal(inline: inline, pad: pad).frame(height: hand)
+                } else if landing {
+                    Color.clear.frame(height: hand).accessibilityHidden(true)
+                }
+            }
+            .frame(width: pad.width + 28)
+            .frame(maxWidth: .infinity)
+            .environment(\.padTable, pad)
+        } else {
+            standardLayout(size)
+        }
+    }
+
+    private func standardLayout(_ size: CGSize) -> some View {
         let wide = size.width > 620 && size.width > size.height * 1.12
         let grouped = !wide && size.width >= 700 && size.height > 900 && !showingResults && textSize <= .xLarge
         let longHand = [.guandan, .tractor, .fiftyK].contains(t.variant) || arranging
@@ -185,12 +232,12 @@ struct FamilyTable: View {
 
     private func name(_ seat: Int) -> String { names.indices.contains(seat) ? names[seat] : "—" }
 
-    private func shared(tableWidth: CGFloat = 660, inline: Bool = false) -> some View {
+    private func shared(tableWidth: CGFloat = 660, inline: Bool = false, pad: PadTableLayout? = nil) -> some View {
         GeometryReader { pane in
             let pinTurn = (t.variant == .tractor && landing) || t.stage == .trick || (t.variant == .guandan && !showingResults &&
                 (pane.size.height < 300 || textSize > .large))
             VStack(spacing: 0) {
-                tableScroll(tableWidth: tableWidth, inline: inline, pinTurn: pinTurn)
+                tableScroll(tableWidth: tableWidth, inline: inline, pinTurn: pinTurn, pad: pad)
                 if pinTurn {
                     HStack(spacing: 12) {
                         if let opening = t.trick.first {
@@ -235,7 +282,7 @@ struct FamilyTable: View {
             .accessibilityIdentifier("tractor-lead")
     }
 
-    private func tableScroll(tableWidth: CGFloat, inline: Bool, pinTurn: Bool) -> some View {
+    private func tableScroll(tableWidth: CGFloat, inline: Bool, pinTurn: Bool, pad: PadTableLayout?) -> some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 7) {
@@ -255,20 +302,23 @@ struct FamilyTable: View {
                             }
                         }
                     }
-                    tableInfo(priorTable ?? t).font(.subheadline)
+                    tableInfo(priorTable ?? t, large: pad != nil).font(pad == nil ? .subheadline : .headline)
                     if !showingResults {
                         let infoHeight: CGFloat = switch t.variant {
-                        case .landlord, .guandan, .fiftyK, .goldenFlower: 25
+                        case .landlord: pad == nil ? 25 : 52
+                        case .guandan, .fiftyK, .goldenFlower: 25
                         case .tractor: 50
                         default: 0
                         }
-                        let padding: CGFloat = pinTurn ? 10 : 18
-                        let height = max(140, min(510, proxy.size.height - infoHeight - padding - (inline ? 0 : 34)))
-                        CardTable(places: places, width: max(1, min(tableWidth, proxy.size.width - 20)),
+                        let padding: CGFloat = pad == nil ? (pinTurn ? 10 : 18) : 38
+                        let limit = pad == nil ? CGFloat(510) : proxy.size.height
+                        let height = max(140, min(limit, proxy.size.height - infoHeight - padding - (inline ? 0 : 34)))
+                        let positions = TableSeats(count: t.counts.count, viewer: places.bottom, flankPair: pad != nil)
+                        CardTable(places: positions, width: max(1, min(tableWidth, proxy.size.width - 20)),
                                   height: height, turn: t.finished ? nil : t.turn, showLocal: !inline) { seat in
-                            badge(seat)
+                            seatBadge(seat, showRole: pad != nil && seat != places.bottom)
                         } center: { width in
-                            latestPlay(width: width, compact: height < 296)
+                            latestPlay(width: width, compact: height < 296, positions: positions)
                         } prompt: {
                             if !pinTurn { turnPrompt }
                         }
@@ -283,21 +333,24 @@ struct FamilyTable: View {
         }
     }
 
-    private func badge(_ seat: Int) -> some View {
+    private func seatBadge(_ seat: Int, showRole: Bool = false) -> some View {
         SeatBadge(count: t.counts[seat], active: !t.finished && seat == t.turn, local: seat == places.bottom) {
-            seatName(seat)
+            seatName(seat, crown: !showRole)
         } status: {
+            if showRole && seat == t.landlord {
+                Label("地主", systemImage: "crown.fill").foregroundStyle(gold)
+            }
             seatStatus(seat)
         }
         .accessibilityIdentifier("family-seat-\(seat)")
     }
 
-    private func seatName(_ seat: Int) -> some View {
+    private func seatName(_ seat: Int, crown: Bool = true) -> some View {
         HStack(spacing: 3) {
             if t.redHolders?.contains(seat) == true {
                 Image(systemName: "10.circle.fill").foregroundStyle(gold).accessibilityLabel("持有红十")
             }
-            if seat == t.landlord { Image(systemName: "crown.fill").foregroundStyle(gold).accessibilityLabel("地主") }
+            if crown && seat == t.landlord { Image(systemName: "crown.fill").foregroundStyle(gold).accessibilityLabel("地主") }
             if [.guandan, .tractor, .fiftyK].contains(t.variant) {
                 TeamMark(seat: seat)
             }
@@ -321,11 +374,28 @@ struct FamilyTable: View {
         }
     }
 
-    @ViewBuilder private func tableInfo(_ t: ChineseCards.Table) -> some View {
+    @ViewBuilder private func tableInfo(_ t: ChineseCards.Table, large: Bool) -> some View {
         if t.variant == .landlord {
             if let landlord = t.landlord {
-                Text(verbatim: "♛ \(name(landlord))  ·  \(labels(t.bottom))  ·  ×\(t.stake)")
+                if large {
+                    HStack(spacing: 8) {
+                        Text("地主底牌")
+                        ForEach(t.bottom, id: \.self) { id in
+                            Text(verbatim: label(id))
+                                .font(.title3.bold())
+                                .foregroundStyle((faces.indices.contains(id) ? faces[id].suit.isRed : id == 53)
+                                                 ? Color(red: 0.73, green: 0.08, blue: 0.16) : .black)
+                                .padding(.horizontal, 8).frame(minHeight: 34)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        Text(verbatim: "×\(t.stake)").foregroundStyle(gold)
+                    }
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: GameLanguage.text("地主") + " \(name(landlord)), \(spokenCards(t.bottom)), ×\(t.stake)"))
+                } else {
+                    Text(verbatim: "♛ \(name(landlord))  ·  \(labels(t.bottom))  ·  ×\(t.stake)")
+                        .accessibilityLabel(Text(verbatim: GameLanguage.text("地主") + " \(name(landlord)), \(spokenCards(t.bottom)), ×\(t.stake)"))
+                }
             } else {
                 Text("叫分")
                 ForEach(t.bids.indices, id: \.self) { i in
@@ -390,12 +460,12 @@ struct FamilyTable: View {
         }
     }
 
-    private func latestPlay(width: CGFloat, compact: Bool) -> some View {
+    private func latestPlay(width: CGFloat, compact: Bool, positions: TableSeats? = nil) -> some View {
         let play = t.publicPlay
         let stale = t.variant == .tractor ? t.trick.isEmpty : t.lead == nil
         return VStack(spacing: 4) {
             PlayedCards(play: play.map { TablePlay(seat: $0.seat, cards: $0.cards) },
-                        places: places, available: max(1, width), compact: compact)
+                        places: positions ?? places, available: max(1, width), compact: compact)
                 .opacity(stale && !t.finished ? 0.55 : 1)
                 .accessibilityHidden(true)
             if let play {
@@ -443,13 +513,13 @@ struct FamilyTable: View {
             .accessibilityLabel(Text(verbatim: "\(name(play.seat)), \(spokenCards(play.cards))"))
     }
 
-    private func personal(inline: Bool = false) -> some View {
+    private func personal(inline: Bool = false, pad: PadTableLayout? = nil) -> some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             VStack(spacing: 0) {
                 if inline {
                     HStack(spacing: 8) {
-                        badge(places.bottom)
+                        seatBadge(places.bottom)
                             .frame(maxWidth: playStage ? width * 0.41 : nil, alignment: .leading)
                         Spacer(minLength: 0)
                         if playStage {
@@ -470,14 +540,15 @@ struct FamilyTable: View {
                         if phase == .active {
                             if player.hand.isEmpty && t.stage == .compare {
                                 HStack {
-                                    ForEach(0..<3, id: \.self) { _ in CardBack(label: "").frame(width: 60, height: 84) }
+                                    let width = pad.map { min($0.preferredFace, max(60, (proxy.size.height - 210) / 1.4)) } ?? 60
+                                    ForEach(0..<3, id: \.self) { _ in CardBack(label: "").frame(width: width, height: width * 1.4) }
                                 }
                             } else {
-                                rack(size: proxy.size)
+                                rack(size: proxy.size, pad: pad)
                             }
                         }
                         if active && arranging && selected.count == 13 && !player.accepts(choice) { Text("后一道不能弱于前一道。") }
-                    }.padding(.horizontal, 12).padding(.vertical, inline ? 6 : 12).frame(maxWidth: 920).frame(maxWidth: .infinity)
+                    }.padding(.horizontal, 12).padding(.vertical, inline ? 6 : 12).frame(maxWidth: pad == nil ? 920 : .infinity).frame(maxWidth: .infinity)
                 }
                 .defaultScrollAnchor(.bottom)
                 .privacySensitive()
@@ -557,12 +628,13 @@ struct FamilyTable: View {
         return kind
     }
 
-    private func rack(size: CGSize) -> some View {
+    private func rack(size: CGSize, pad: PadTableLayout?) -> some View {
         // Keep the engine's suit grouping for tricks and the player's order for arrangements.
         let order = t.stage == .climb || t.stage == .bid ? Array(player.hand.reversed()) : player.hand
         // Reserve the same control space on every turn so the cards keep their size.
-        let limit = size.height - 24 - 64 - (arranging ? 84 : 0) - (hasHandHeader ? 32 : 0)
-        return HandRack(position: player, cards: order, width: min(896, max(1, size.width - 24)),
+        let limit = pad != nil ? size.height - padControls
+            : size.height - 24 - 64 - (arranging ? 84 : 0) - (hasHandHeader ? 32 : 0)
+        return HandRack(position: player, cards: order, width: min(pad?.width ?? 896, max(1, size.width - 24)),
                         heightLimit: limit, prefix: "family", label: spokenCard,
                         selection: Binding(get: { selection }, set: { selection = $0; passHint = false }),
                         interaction: $interaction,
@@ -696,14 +768,17 @@ struct TableActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduced
 
+    @Environment(\.padTable) private var pad
+
     func makeBody(configuration: Configuration) -> some View {
         let highlighted = enabled && primary
+        let width: CGFloat = pad == nil ? (icon ? 46 : primary ? 128 : 96) : (icon ? 88 : primary ? 248 : 184)
         configuration.label
-            .font(.subheadline.bold())
+            .font(pad == nil ? .subheadline.bold() : .headline)
             .multilineTextAlignment(.center)
             .foregroundStyle(highlighted ? Color(red: 0.03, green: 0.17, blue: 0.18) : .white.opacity(enabled ? 1 : 0.55))
             .padding(.horizontal, 5)
-            .frame(minWidth: 44, maxWidth: icon ? 46 : primary ? 128 : 96, minHeight: 46)
+            .frame(minWidth: 44, maxWidth: width, minHeight: pad == nil ? 46 : 56)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
                 if highlighted {

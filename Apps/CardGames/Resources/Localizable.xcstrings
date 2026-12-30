@@ -351,6 +351,57 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "更換玩法與人數" } }
       }
     },
+    "card.unit.one": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "card" } },
+        "es": { "stringUnit": { "state": "translated", "value": "carta" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "张" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "張" } }
+      }
+    },
+    "card.unit.other": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "cards" } },
+        "es": { "stringUnit": { "state": "translated", "value": "cartas" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "张" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "張" } }
+      }
+    },
+    "地主底牌": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Landlord cards" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Cartas del terrateniente" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "地主底牌" } }
+      }
+    },
+    "扫码加入": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Scan to join" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Escanea para unirte" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "掃碼加入" } }
+      }
+    },
+    "房主": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Host" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Anfitrión" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "房主" } }
+      }
+    },
+    "已入座 %lld/%lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld of %lld seated" } },
+        "es": { "stringUnit": { "state": "translated", "value": "%lld de %lld en la mesa" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "已入座 %lld/%lld" } }
+      }
+    },
+    "等待牌友加入": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Waiting for players" } },
+        "es": { "stringUnit": { "state": "translated", "value": "Esperando jugadores" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "等待牌友加入" } }
+      }
+    },
     "card.room.editor.title": {
       "comment": "Short title between the Cancel and Confirm buttons in the room editor.",
       "localizations": {
