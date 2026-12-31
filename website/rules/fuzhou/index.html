@@ -16,6 +16,7 @@
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/rules/fuzhou/gold.css">
+  <link rel="stylesheet" href="/fuzhou.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -57,6 +58,7 @@
     <nav class="rules-outline" aria-label="本页目录">
       <a href="#basics">基本玩法</a>
       <a href="#rob-the-gold">抢金图解</a>
+      <a href="#qiang-jin">16 张牌练习</a>
       <a href="#scoring">胡牌与计分</a>
       <a href="#comparison">与 QQ 游戏的差异</a>
       <a href="#examples">牌例</a>
@@ -89,10 +91,47 @@
             </details>
           </div>
         </div>
-        <h3>抢金时庄家优先吗？</h3>
-        <p>在《同桌麻将》里，庄家和闲家都能抢金也都确认时，庄家优先。庄家没抢金，就从庄家的下家起，按逆时针顺序判定。</p>
-        <h3>抢金怎么算分？</h3>
-        <p>抢金加 30 分。假设没有其他加分，每份就是底分 10 加 30，共 40 分，按自摸结算。翻出的这张金牌不另加 2 分。内置玩法有多项特殊加分时，只取最高一项。 <a class="rule-reference" href="#scoring">完整计分规则</a></p>
+        <div id="qiang-jin">
+          <div class="gold-table">
+            <h3>这手牌能抢金吗？</h3>
+            <p>你是闲家。用这 16 张起手牌，试试两种开金结果。<strong>抢金时，手里的金牌也得按原牌面用。</strong></p>
+            <div class="gold-rack" role="img" aria-label="二三四条、六七八条、一对八筒、三张一万、三张九万，另有三筒和四筒。">
+              <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#bamboo"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#characters"/></svg>
+            </div>
+            <div class="gold-rounds">
+              <fieldset data-answer="yes">
+                <legend><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg>翻出二筒</legend>
+                <div class="gold-choices" hidden>
+                  <label><input type="radio" name="d2" value="yes"> 能抢金</label>
+                  <label><input type="radio" name="d2" value="no"> 不能抢金</label>
+                </div>
+                <div role="status">
+                  <p><strong><span class="gold-correct" hidden>答对了！</span><span class="gold-verdict">这手能抢金。</span></strong>二筒和三筒、四筒凑成顺子。这样就有了五组牌，两张八筒正好作将。</p>
+                </div>
+              </fieldset>
+              <fieldset data-answer="no">
+                <legend><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d8"/></svg>翻出八筒</legend>
+                <div class="gold-choices" hidden>
+                  <label><input type="radio" name="d8" value="yes"> 能抢金</label>
+                  <label><input type="radio" name="d8" value="no"> 不能抢金</label>
+                </div>
+                <div role="status">
+                  <p><strong><span class="gold-correct" hidden>答对了！</span><span class="gold-verdict">这手不能抢金。</span></strong>手里的两张八筒都不能当二筒或五筒来凑顺子。翻出的八筒不是你自己摸的，所以也不算三金倒。</p>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+          <div class="gold-dealer">
+            <div>
+              <h3>庄家怎么抢金？</h3>
+              <p>庄家起手有 17 张。如果你比图中多一张九条，开金翻出二筒，就能用九条换进二筒。在《同桌麻将》里，庄家和闲家同时抢金时，庄家优先。庄家没抢金，就从庄家的下家起，按逆时针顺序判定。</p>
+            </div>
+            <div class="gold-swap" aria-hidden="true"><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#b9"/></svg> → <svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg></div>
+          </div>
+          <h3>抢金怎么算分？</h3>
+          <p>抢金按自摸结算。以上面闲家抢到二筒为例，如果没有其他加分，底分 10 分加上抢金 30 分，三家各付 40 分，你一共得 120 分。翻出的二筒不另加 2 分。内置玩法有多项特殊加分时，只取最高一项。 <a class="rule-reference" href="#scoring">完整计分规则</a></p>
+        </div>
       </section>
       <section id="scoring">
         <h2>胡牌与计分</h2>

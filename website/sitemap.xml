@@ -16,9 +16,9 @@
   <url><loc>https://mj.jenny.media/rules/zh-hant/</loc></url>
   <url><loc>https://mj.jenny.media/rules/en/</loc></url>
   <url><loc>https://mj.jenny.media/rules/es/</loc></url>
-  <url><loc>https://mj.jenny.media/rules/fuzhou/</loc></url>
-  <url><loc>https://mj.jenny.media/rules/fuzhou/zh-hant/</loc></url>
-  <url><loc>https://mj.jenny.media/rules/fuzhou/en/</loc></url>
+  <url><loc>https://mj.jenny.media/rules/fuzhou/</loc><lastmod>2026-12-31</lastmod></url>
+  <url><loc>https://mj.jenny.media/rules/fuzhou/zh-hant/</loc><lastmod>2026-12-31</lastmod></url>
+  <url><loc>https://mj.jenny.media/rules/fuzhou/en/</loc><lastmod>2026-12-31</lastmod></url>
   <url><loc>https://mj.jenny.media/rules/fuzhou/es/</loc></url>
   <!-- generated:variants -->
   <url><loc>https://mj.jenny.media/rules/american/</loc></url>

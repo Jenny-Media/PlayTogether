@@ -1,0 +1,122 @@
+.rules-outline { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
+#qiang-jin { overflow-wrap: anywhere; scroll-margin-top: 1.5rem; }
+#qiang-jin h3 { margin-bottom: .4rem; font-size: 1.1rem; }
+#qiang-jin p { line-height: 1.65; }
+#qiang-jin strong { color: var(--text); }
+.gold-table {
+  margin-top: 1.2rem;
+  padding: clamp(1rem, 3.2vw, 1.75rem);
+  background: radial-gradient(ellipse at top, #234436, var(--panel) 80%);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+#qiang-jin .gold-table h3 {
+  color: var(--brass);
+  font: 700 clamp(1.25rem, 2.5vw, 1.5rem)/1.3 var(--display);
+}
+.gold-rack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin: 1.45rem 0;
+}
+.gold-rack svg {
+  flex: 1 1 17rem;
+  min-width: 0;
+  max-width: 24rem;
+  filter: drop-shadow(0 4px 3px #06191280);
+}
+.gold-rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.gold-rounds fieldset {
+  min-inline-size: 0;
+  padding: 1rem;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--deep);
+}
+.gold-rounds legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: .8rem;
+  font-weight: 650;
+  font-size: 1.1rem;
+}
+.gold-rounds legend svg, .gold-swap svg {
+  width: min(2.2rem, 11vw);
+  vertical-align: middle;
+}
+.gold-rounds legend svg { margin-right: .7rem; }
+.gold-rounds [role="status"] { clear: both; }
+/* HTML hides the controls and success message until the quiz can work. */
+@supports selector(:has(*)) {
+  @media screen {
+    .gold-rounds fieldset:not(:has(:checked)) [role="status"] p { display: none; }
+    :is([data-answer="yes"]:has([value="yes"]:checked),
+        [data-answer="no"]:has([value="no"]:checked)) .gold-correct { display: inline; color: var(--brass); }
+    :is([data-answer="yes"]:has([value="yes"]:checked),
+        [data-answer="no"]:has([value="no"]:checked)) .gold-verdict { display: none; }
+    .gold-choices {
+      clear: both;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .55rem;
+    }
+    .gold-rounds [role="status"] p { padding-top: .85rem; }
+  }
+}
+.gold-choices label {
+  /* Let the rendered labels decide when to stack, including browser font overrides. */
+  flex: 1 1 0;
+  min-inline-size: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  padding: .45rem .25rem;
+  min-height: 2.8rem;
+  border-radius: .5rem;
+  background: var(--panel);
+  border: 1px solid #749585;
+  cursor: pointer;
+}
+.gold-choices input { accent-color: var(--brass); margin: 0; width: 1.05rem; height: 1.05rem; flex: none; }
+.gold-choices label:has(:checked) { background: #373627; border-color: currentColor; color: var(--brass); }
+.gold-choices label:has(:focus-visible) { outline: 2px solid var(--brass); outline-offset: 3px; }
+.gold-dealer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .8rem 1.5rem;
+  margin: 1.45rem 0;
+}
+.gold-dealer > div:first-child { flex: 1 1 25rem; }
+.gold-swap { display: flex; align-items: center; gap: .6rem; margin-inline: auto; color: var(--brass); font-size: 1.4rem; }
+#qiang-jin svg { forced-color-adjust: none; }
+/* Give both exercises space for larger text on narrow screens. */
+@media (max-width: 28rem) {
+  .gold-lesson, .gold-hands summary, .gold-table, .gold-rounds fieldset { padding-inline: 3vw; }
+  .gold-hands p { margin-inline: 3vw; }
+  .gold-hands summary img { max-width: 24vw; }
+  .gold-rounds legend svg { margin-right: .4rem; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --canvas: white;
+    --deep: white;
+    --panel: white;
+    --text: black;
+    --muted: black;
+    --brass: black;
+  }
+  .skip-link { display: none; }
+  .gold-lesson, .gold-table, .gold-dealer, .gold-rounds fieldset { break-inside: avoid; background: white; }
+  #qiang-jin svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
