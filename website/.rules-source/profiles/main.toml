@@ -80,7 +80,7 @@ print = "列印計分速查表"
 [hong-kong.en]
 modified = 2026-12-31
 seating_title = "One player short?"
-seating_example = "Host a Hong Kong Classical table in the app. When you start with two friends, an AI player takes the fourth seat. You still play with 13 tiles."
+seating_example = "Choose Hong Kong Classical Mahjong in the app. When you start with two friends, an AI player takes the fourth seat. You still play with 13 tiles."
 name = "Hong Kong Old Style Mahjong"
 summary = "How do you reach three faan in Hong Kong Mahjong? Try a 13-tile hand and compare what each player pays on a discard or a self-draw."
 play = "Four players hold 13 tiles, with the dealer taking an extra tile and discarding first. A regular win is four sets and a pair. A chow uses the preceding player’s discard, while a pung or kong can use a discard from any opponent."
@@ -191,7 +191,7 @@ references = [
 [taiwanese.zh-Hans]
 modified = 2026-12-31
 seating_title = "三个人也能打十六张"
-seating_example = "在《同桌麻将》里选“台湾十六张”，邀请两位朋友入座。开局时，电脑（AI）会自动补上第四个位置，不用改打三人麻将。"
+seating_example = "在《同桌麻将》里选“台湾十六张麻将”，邀请两位朋友入座。开局时，电脑（AI）会自动补上第四个位置，不用改打三人麻将。"
 calculator = "查牌型和台数，算算每家付多少"
 tiles = "认识麻将牌，练习听牌"
 name = "台湾十六张麻将"
@@ -205,7 +205,7 @@ example = "如果按台表算出这笔结算共三台，且无需再加庄家台
 [taiwanese.zh-Hant]
 modified = 2026-12-31
 seating_title = "三缺一也能開桌"
-seating_example = "在《同桌麻將》選「台灣十六張」，邀兩位朋友入座。開局時，電腦（AI）會自動補上第四家，照樣打十六張。"
+seating_example = "在《同桌麻將》選「台灣十六張麻將」，邀兩位朋友入座。開局時，電腦（AI）會自動補上第四家，照樣打十六張。"
 calculator = "查台數，算算每家要付多少"
 tiles = "認識麻將牌，練習聽牌"
 name = "台灣十六張麻將"
@@ -219,7 +219,7 @@ example = "若這筆結算合計三台，沒有其他莊家加台，按賽制算
 [taiwanese.en]
 modified = 2026-12-31
 seating_title = "Only three of you?"
-seating_example = "Choose Taiwanese 16-Tile in the app and invite two friends. When you start, an AI player takes the fourth seat. The 16-tile rules stay the same."
+seating_example = "Choose Taiwanese 16-tile Mahjong in the app and invite two friends. When you start, an AI player takes the fourth seat. The 16-tile rules stay the same."
 calculator = "Look up tai and calculate payments"
 tiles = "Learn the tiles and practice winning draws"
 name = "Taiwanese 16-Tile Mahjong"
