@@ -22,7 +22,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 img, video { display: block; height: auto }
 .wrap { width: min(1140px, 89%); margin: auto }
 header, .cover, footer { color: var(--ivory); background: var(--jade) }
-.mast, .brand, nav, .actions, .download, .heading, footer .wrap, figcaption, figcaption a {
+.mast, .brand, nav, .actions, .heading, footer .wrap, figcaption, figcaption a {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -71,7 +71,7 @@ h1 em { color: var(--gold); font-weight: 400 }
 .lead > p:not(.date) { max-width: 47ch; text-wrap: pretty; color: #d8eae0 }
 .lead > p.intro-text { font-size: clamp(1.18rem, 1.55vw, 1.37rem); margin-bottom: .8rem; color: var(--ivory); max-width: 43ch; text-wrap: pretty }
 .actions { gap: .45rem 1rem; margin-top: 1.9rem; font-size: 1rem; font-weight: 620 }
-.watch, .download {
+.watch, .store {
   display: inline-flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -81,9 +81,10 @@ h1 em { color: var(--gold); font-weight: 400 }
   border-radius: .5rem;
 }
 .watch { color: #163d30; background: var(--gold) }
-.watch:hover, .download:hover { color: #163d30; background: var(--ivory) }
-.watch:focus-visible, .download:focus-visible { outline-color: var(--gold) }
-.download small { font-weight: 500; font-size: .8rem }
+.watch:hover, .store:hover { color: #163d30; background: var(--ivory) }
+.watch:focus-visible, .store:focus-visible { outline-color: var(--gold) }
+.store span { color: var(--gold); font-size: 1rem; line-height: 1 }
+.store:hover span { color: inherit }
 .jump { padding: .7rem 0 }
 .jump:hover { color: var(--gold) }
 .jump span { margin-left: .35rem; color: var(--gold) }
@@ -138,7 +139,35 @@ button {
 }
 button[hidden] { display: none }
 button:hover { background: #81210c }
-.spec { text-align: center; font-size: .83rem; margin-top: 1rem; color: #deebe0; position: relative }
+.spec { text-align: center; margin-top: .6rem; position: relative }
+.download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 44px;
+  gap: .35rem;
+  color: var(--ivory);
+  text-decoration: none;
+  font-size: .85rem;
+  padding: .6rem .2rem;
+}
+.download span { color: #c9e2d7; font-size: .8rem }
+.download:hover { text-decoration: underline }
+.loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: .5rem .95rem;
+  border-radius: .5rem;
+  color: var(--ivory);
+  background: #073e34ed;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  font-size: .94rem;
+}
 details { font-size: .96rem; border-top: 1px solid #ffeac447 }
 summary { color: var(--gold); cursor: pointer; padding-block: 1.05rem; width: fit-content }
 ol { list-style: none; padding: 0 0 1.6rem; max-width: 72ch }
@@ -179,6 +208,10 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   .film { width: 95% }
   .film::before, .film::after { display: none }
 }
+@media (min-width: 741px) and (max-width: 860px) {
+  .actions { column-gap: .7rem; font-size: .94rem }
+  .store, .watch { padding-inline: .82rem; gap: .32rem }
+}
 @media (max-width: 740px) {
   .mast { padding-block: .9rem }
   .intro { grid-template-columns: minmax(0, 1fr); gap: 1.9rem; padding-block: 2.2rem 1.6rem }
@@ -186,14 +219,11 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   :lang(zh) h1 { font-size: clamp(2rem, 12vw, 3.5rem) }
   .date { font-size: .74rem; letter-spacing: .085em }
   .actions { margin-top: 1.15rem; gap: .2rem .7rem; font-size: .94rem }
-  .watch, .download { padding: .75rem .8rem; gap: .35rem }
+  .watch, .store { padding: .75rem .8rem; gap: .35rem }
   .film { width: min(100%, 360px) }
   .heading { padding-block: 2.1rem 1.6rem }
   .chapter { gap: 1.6rem .9rem }
   figcaption { flex-direction: column; align-items: flex-start }
-}
-@media (max-width: 360px) {
-  .watch, .download { padding-inline: .6rem }
 }
 @media (max-width: 570px) {
   .mast { flex-direction: column; justify-content: center; gap: .25rem }
@@ -207,4 +237,15 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   .story { padding: 0 }
   footer .wrap { flex-direction: column; align-items: flex-start }
   footer a:last-child { margin: 0 }
+}
+@media (max-width: 420px) {
+  .actions { column-gap: .56rem }
+  .store, .watch { padding-inline: .68rem; gap: .28rem }
+}
+@media (max-width: 365px) {
+  .store, .watch { font-size: .84rem; padding-inline: .44rem; gap: .15rem }
+}
+@media (max-width: 345px) {
+  .actions { column-gap: .5rem }
+  .store span { display: none }
 }
