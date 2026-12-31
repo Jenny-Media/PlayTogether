@@ -7,6 +7,22 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
+async function checkEnlargedBonus(page) {
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const amount = page.locator('.sg-on-deal b:visible');
+  assert.equal(await amount.innerText(), '12');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    assert.ok(await amount.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = range.getClientRects();
+      const row = el.closest('.sg-on-deal').getBoundingClientRect();
+      return lines.length === 1 && lines[0].left >= row.left - 1 && lines[0].right <= row.right + 1;
+    }), 'both digits fit on one line at ' + width + 'px with double text');
+  }
+}
+
 for (const [prefix, picker, title, seat, offline] of [
   ['en/', 'Singapore Mahjong', /Animal Tiles.*Flowers.*Scoring/, /South.*#2.*#2.*2 tai.*#1/, /without internet.*whether or not/],
   ['', '新加坡麻将', /动物牌.*花牌.*台/, /南家.*2 号.*2 号.*2 台.*1 号/, /不用上网.*有没有连接/],
@@ -101,9 +117,22 @@ for (const [prefix, picker, title, seat, offline] of [
     assert.ok(await prompt.isHidden());
     assert.ok(await exercise.locator('.sg-controls').isHidden());
     assert.deepEqual(await result.locator('b').allTextContents(), ['12', '6', '0']);
+    const ink = page.locator('.sg-rack dt > :last-child, .sg-rack dd, .sg-flowers strong, .sg-exercise b, .sg-exercise [role="status"] p');
+    assert.deepEqual(await ink.evaluateAll(nodes => [...new Set(nodes.map(el => getComputedStyle(el).color))]),
+      ['rgb(0, 0, 0)'], 'print tile labels, counts and scoring explanations in black');
+    for (const panel of ['.sg-rack > div', '.sg-exercise']) {
+      assert.equal(await page.locator(panel).first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
+    }
   });
 
-  test('Singapore timing labels reflow with larger text on mobile WebKit in ' + picker, async t => {
+  test('Singapore opening bonus stays together with enlarged text in ' + picker, async t => {
+    const page = await browser.newPage({baseURL, javaScriptEnabled: false});
+    t.after(() => page.close());
+    await page.goto('/rules/singapore/' + prefix + '#examples');
+    await checkEnlargedBonus(page);
+  });
+
+  test('Singapore timing labels and bonus reflow with larger text on mobile WebKit in ' + picker, async t => {
     const engine = await webkit.launch();
     t.after(() => engine.close());
     const page = await engine.newPage({baseURL, isMobile: true, hasTouch: true, viewport: {width: 460, height: 800}});
@@ -121,18 +150,34 @@ for (const [prefix, picker, title, seat, offline] of [
         el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.innerText));
       assert.deepEqual(clipped, [], 'timing labels fit after resizing to ' + width);
     }
+    await checkEnlargedBonus(page);
+  });
+
+  test('Singapore keeps compact tiles and all three explanations when styles fail in ' + picker, async t => {
+    const page = await browser.newPage({baseURL, javaScriptEnabled: false, viewport: {width: 1280, height: 800}});
+    t.after(() => page.close());
+    for (const pattern of ['**/singapore.css', '**/*.css']) {
+      await page.route(pattern, route => route.abort());
+      await page.goto('/rules/singapore/' + prefix);
+      const icons = page.locator('.sg-rack svg');
+      assert.equal(await icons.count(), 4);
+      assert.ok(await icons.evaluateAll(nodes => nodes.every(el => {
+        const {width, height} = el.getBoundingClientRect();
+        return width > 0 && width <= 48 && height > 0 && height <= 48;
+      })), 'bounded fallback illustrations without ' + pattern);
+      assert.equal(await page.getByRole('radio').count(), 0);
+      assert.equal(await page.getByRole('checkbox').count(), 0);
+      assert.ok(await page.locator('.sg-prompt').isHidden());
+      assert.deepEqual(await page.getByRole('status').locator('b:visible').allTextContents(), ['12', '6', '0']);
+      await page.unroute(pattern);
+    }
   });
 }
 
-test('Singapore retains the three explanations when styles are unavailable', async t => {
+test('Spanish Singapore page retains its original static example', async t => {
   const page = await browser.newPage({baseURL, javaScriptEnabled: false});
   t.after(() => page.close());
-  await page.route('**/*.css', route => route.abort());
-  await page.goto('/rules/singapore/en/');
-  assert.equal(await page.getByRole('radio').count(), 0);
-  assert.equal(await page.getByRole('checkbox').count(), 0);
-  assert.ok(await page.locator('.sg-prompt').isHidden());
-  assert.equal(await page.getByRole('status').locator('div:visible').count(), 3);
   await page.goto('/rules/singapore/es/');
+  assert.match(await page.locator('#examples').innerText(), /el gato y el ratón/);
   assert.equal(await page.locator('.sg-exercise, #nearby, link[href="/singapore.css"]').count(), 0);
 });

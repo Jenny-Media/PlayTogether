@@ -11,7 +11,7 @@ FIELDS = {
 
 def tile(face, art=False):
     if art:
-        face = f'<svg viewBox="0 0 64 72"><use href="#sg-{face}"/></svg>'
+        face = f'<svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-{face}"/></svg>'
     return f'<span aria-hidden="true" class="sg-tile">{face}</span>'
 
 

@@ -50,11 +50,17 @@
 }
 .sg-exercise strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: .65rem;
+  gap: .25rem .65rem;
   color: var(--brass);
 }
-.sg-exercise b { font: bold 2.3rem/1 var(--display); font-variant-numeric: lining-nums; }
+.sg-exercise b {
+  flex: none;
+  white-space: nowrap;
+  font: bold 2.3rem/1 var(--display);
+  font-variant-numeric: lining-nums;
+}
 .sg-exercise p { flex: 1 1 19rem; line-height: 1.55; text-wrap: pretty; }
 
 /* Without :has(), or on paper, show all three explanations without controls. */
@@ -172,6 +178,15 @@
   .sg-animals :checked + label, .sg-when label:has(:checked) { border: 2px solid Highlight; }
 }
 @media print {
+  :root {
+    color-scheme: light;
+    --canvas: white;
+    --deep: white;
+    --panel: white;
+    --text: black;
+    --muted: black;
+    --brass: black;
+  }
   .skip-link { display: none; }
   .sg-rack, .sg-exercise, .sg-flowers { break-inside: avoid; }
   .sg-tile { box-shadow: none; border: 1px solid; }
