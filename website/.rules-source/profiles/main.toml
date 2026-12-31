@@ -6,7 +6,9 @@ references = [
 ]
 
 [hong-kong.zh-Hans]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "三缺一也能开局"
+seating_example = "在《同桌麻将》里选“香港清章麻将”。等两位朋友入座后开局，电脑（AI）会自动补上第四个位置，照常打四人麻将。"
 name = "香港清章麻雀"
 summary = "港式麻将怎么凑够三番？用一手十三张牌试试看，再对照点炮和自摸时各家该付多少分。"
 play = "四人各持 13 张，庄家多拿一张先打。普通牌型为四组加一对。吃顺子只能用上家的弃牌，碰和杠可以用其他三家的弃牌。"
@@ -40,7 +42,9 @@ exceptions = "表中只列普通胡牌的分数。抢杠胡或包赔时，付分
 print = "打印计分速查表"
 
 [hong-kong.zh-Hant]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "三缺一也能開桌"
+seating_example = "在《同桌麻將》選「香港清章麻雀」。等兩位朋友入座後開局，電腦（AI）會自動補上第四家，照樣打四人麻雀。"
 name = "香港清章麻雀"
 summary = "香港麻雀三番起糊點計？用一手十三張牌試下，再對照出銃同自摸各家要畀幾多分。"
 play = "四人各持 13 張，莊家多拿一張先打。通常以四組加一對食糊。上家的棄牌可以上牌湊順子，碰和槓則可以取其他三家的棄牌。"
@@ -74,7 +78,9 @@ exceptions = "呢個表只計一般食糊。搶槓或者包自摸，畀分嘅人
 print = "列印計分速查表"
 
 [hong-kong.en]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "One player short?"
+seating_example = "Choose Hong Kong Classical Mahjong in the app. When you start with two friends, an AI player takes the fourth seat. You still play with 13 tiles."
 name = "Hong Kong Old Style Mahjong"
 summary = "How do you reach three faan in Hong Kong Mahjong? Try a 13-tile hand and compare what each player pays on a discard or a self-draw."
 play = "Four players hold 13 tiles, with the dealer taking an extra tile and discarding first. A regular win is four sets and a pair. A chow uses the preceding player’s discard, while a pung or kong can use a discard from any opponent."
@@ -183,7 +189,9 @@ references = [
 ]
 
 [taiwanese.zh-Hans]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "三个人也能打十六张"
+seating_example = "在《同桌麻将》里选“台湾十六张麻将”，邀请两位朋友入座。开局时，电脑（AI）会自动补上第四个位置，不用改打三人麻将。"
 calculator = "查牌型和台数，算算每家付多少"
 tiles = "认识麻将牌，练习听牌"
 name = "台湾十六张麻将"
@@ -195,7 +203,9 @@ example_title = "底加三台"
 example = "如果按台表算出这笔结算共三台，且无需再加庄家台数，那么是 1,000 + 3 × 200，共 1,600 分。"
 
 [taiwanese.zh-Hant]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "三缺一也能開桌"
+seating_example = "在《同桌麻將》選「台灣十六張麻將」，邀兩位朋友入座。開局時，電腦（AI）會自動補上第四家，照樣打十六張。"
 calculator = "查台數，算算每家要付多少"
 tiles = "認識麻將牌，練習聽牌"
 name = "台灣十六張麻將"
@@ -207,7 +217,9 @@ example_title = "一底三台怎麼算？"
 example = "若這筆結算合計三台，沒有其他莊家加台，按賽制算 1,000 + 3 × 200，就是 1,600 分。"
 
 [taiwanese.en]
-modified = 2026-12-29
+modified = 2026-12-31
+seating_title = "Only three of you?"
+seating_example = "Choose Taiwanese 16-tile Mahjong in the app and invite two friends. When you start, an AI player takes the fourth seat. The 16-tile rules stay the same."
 calculator = "Look up tai and calculate payments"
 tiles = "Learn the tiles and practice winning draws"
 name = "Taiwanese 16-Tile Mahjong"

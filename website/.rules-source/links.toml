@@ -58,10 +58,24 @@ es = "Compara las fichas del sanma japonés y del mahjong malasio para tres (en 
 [hong_kong]
 profiles = ["hong-kong"]
 path = "tools/mahjong-game-night-planner/#hong-kong-three"
-en = "Only three of you? Set up Hong Kong Mahjong with one computer player"
-zh-Hans = "只有三个人？加一位电脑玩家，凑齐四人打港式麻将"
-zh-Hant = "得三個人？加個電腦玩家湊夠四個打香港麻雀"
+en = "Plan for 3 people and 1 AI player"
+zh-Hans = "查看 3 人加 1 位电脑玩家的组局步骤"
+zh-Hant = "查看 3 人加 1 位電腦玩家的開桌步驟"
 es = "¿Son tres? Preparen una mesa de Hong Kong con un jugador virtual (en inglés)"
+
+[taiwanese]
+profiles = ["taiwanese"]
+path = "tools/mahjong-game-night-planner/#taiwanese-three"
+en = "Plan for 3 people and 1 AI player"
+zh-Hans = "查看 3 人加 1 位电脑玩家的组局步骤"
+zh-Hant = "查看 3 人加 1 位電腦玩家的開桌步驟"
+
+[malaysian]
+profiles = ["malaysian-three-player"]
+path = "tools/mahjong-game-night-planner/#two-players"
+en = "Plan for 2 people and 1 AI player"
+zh-Hans = "查看 2 人加 1 位电脑玩家的组局步骤"
+zh-Hant = "查看 2 人加 1 位電腦玩家的開桌步驟"
 
 [nearby]
 profiles = ["australian-western", "ningbo", "guangdong-push-down"]

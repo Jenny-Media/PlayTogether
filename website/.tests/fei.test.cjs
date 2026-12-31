@@ -25,6 +25,26 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
+// The native catalog searches the localized variants in Variants.xcstrings.
+// The public Fei title is useful to readers but is not a picker option.
+test('nearby setup names the searchable app rules while keeping the Fei article title', () => {
+  for (const [locale, hk, tw, kl, title] of [
+    ['en', 'Hong Kong Classical Mahjong', 'Taiwanese 16-tile Mahjong', 'Malaysian Three-Player Mahjong', 'Malaysian Three-Player Mahjong (Fei)'],
+    ['', '香港清章麻将', '台湾十六张麻将', '马来西亚三人麻将（吉隆坡）', '马来西亚三人麻将（飞牌）'],
+    ['zh-hant', '香港清章麻雀', '台灣十六張麻將', '馬來西亞三人麻將（吉隆坡）', '馬來西亞三人麻將（飛牌）']
+  ]) {
+    for (const [slug, pickerName] of [['hong-kong', hk], ['taiwanese', tw], ['malaysian-three-player', kl]]) {
+      const html = fs.readFileSync(path.join(__dirname, '../rules', slug, locale, 'index.html'), 'utf8');
+      const setup = html.match(/id="nearby">[\s\S]*?<p>([^<]+)<\/p>/)?.[1];
+      assert.ok(setup?.includes(pickerName), pickerName);
+      if (slug === 'malaysian-three-player') {
+        assert.ok(html.includes('<h1>' + title + '</h1>'));
+        assert.ok(!setup.includes(title));
+      }
+    }
+  }
+});
+
 for (const [prefix, directory, lang] of [
   ['en/', 'en', 'en'], ['', 'zh', 'zh-CN'], ['zh-hant/', 'tw', 'zh-TW'], ['es/', 'en', 'en']
 ]) {
@@ -45,7 +65,7 @@ for (const [prefix, directory, lang] of [
     assert.equal(await progress.textContent(), '76 / 84');
     assert.equal(await kit.locator('output span').textContent(), '');
     const guides = 'https://jenny.media/' + directory + '/apps/guides/';
-    assert.equal(await page.locator('#basics a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
+    assert.equal(await page.locator('#basics > a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
     await page.goto('/rules/taiwanese/' + prefix);
     assert.deepEqual(await page.locator('#examples a.text-link').evaluateAll(links => links.map(a => [a.href, a.hreflang])), [
       [guides + 'taiwanese-mahjong-scoring/#calculator', lang], [guides + 'mahjong-tiles/', lang]

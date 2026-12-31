@@ -351,6 +351,35 @@ html:lang(zh-Hant) { --display: "Songti TC", "Noto Serif CJK TC", "PMingLiU", se
 .rules-topic dt { font-size: .9rem; font-weight: 650; }
 .rules-topic dd { margin: .2rem 0 0; color: var(--muted); line-height: 1.75; }
 .rules-example p { margin-top: .45rem; }
+.nearby-example { margin-top: 1.15rem; padding-bottom: .65rem; break-inside: avoid; overflow-wrap: anywhere; }
+.nearby-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.nearby-header h3 { font-size: 1.18rem; line-height: 1.35; text-wrap: balance; }
+.nearby-example p { line-height: 1.65; text-wrap: pretty; }
+.nearby-example strong { color: var(--text); }
+.nearby-example .text-link { gap: .4em; }
+.nearby-seats { display: flex; gap: .32em; padding-bottom: .25em; font-size: min(.76rem, 5vw); }
+.nearby-seats span {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 2.4em;
+  border-radius: .36em;
+  background: var(--brass);
+  color: var(--deep);
+  box-shadow: 0 .2em var(--brass-dark);
+  font-weight: 750;
+}
+.nearby-seats .nearby-person { background: var(--text); box-shadow: 0 .2em #719886; }
+.nearby-person::before {
+  content: "";
+  width: 1.2em;
+  height: 1.2em;
+  background: radial-gradient(circle at 50% 26%, var(--panel) 25%, transparent 28%),
+              radial-gradient(ellipse 50% 50% at 50% 106%, var(--panel) 96%, transparent 100%);
+}
+@media (forced-colors: active), print {
+  .nearby-seats { display: none; }
+}
 .rules-sources a, .article .rule-reference, .article-header .rule-reference { color: var(--brass); text-decoration: underline; text-underline-offset: .2em; }
 
 .site-footer {

@@ -180,6 +180,48 @@ test('a stopped language switch can be retried with the same option', async t =>
   assert.equal(await picker.inputValue(), '/support/es/');
 });
 
+for (const [prefix, directory, tag, offline, ai] of [
+  ['en/', 'en', 'en', /without internet.*Keep Wi-Fi on.*whether or not.*connected to a Wi-Fi network/, /start.*AI player takes the (third|fourth) seat/],
+  ['', 'zh', 'zh-CN', /不用上网.*全程开启 Wi-Fi.*有没有连接 Wi-Fi 网络/, /开局.*电脑（AI）.*自动补/],
+  ['zh-hant/', 'tw', 'zh-TW', /不用上網.*全程開著 Wi-Fi.*有沒有連上 Wi-Fi 網路/, /開局.*電腦（AI）.*自動補/]
+]) {
+  test('nearby examples explain AI seats and offline play without JavaScript in ' + tag, async t => {
+    const page = await openPage(t, { javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+    for (const [slug, people, preset] of [
+      ['taiwanese', 3, 'taiwanese-three'],
+      ['hong-kong', 3, 'hong-kong-three'],
+      ['malaysian-three-player', 2, 'two-players']
+    ]) {
+      await page.goto('/rules/' + slug + '/' + prefix + '#nearby');
+      const example = page.locator('#basics #nearby');
+      const seats = example.locator('[aria-hidden="true"].nearby-seats');
+      assert.ok(await example.getByRole('heading', {level: 3}).isVisible());
+      assert.equal(await seats.locator('.nearby-person').count(), people);
+      assert.equal(await seats.innerText(), 'AI');
+      assert.match(await example.locator('p').first().innerText(), ai);
+      assert.match(await example.innerText(), offline);
+      const link = example.getByRole('link');
+      assert.equal(await link.getAttribute('href'),
+        'https://jenny.media/' + directory + '/apps/tools/mahjong-game-night-planner/#' + preset);
+      assert.equal(await link.getAttribute('hreflang'), tag);
+      assert.deepEqual((await link.innerText()).match(/\d+/g), [String(people), '1']);
+      for (const [width, size] of [[1280, '100%'], [320, '200%']]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(value => { document.documentElement.style.fontSize = value; }, size);
+        assert.ok(await example.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.left >= 0 && box.right <= innerWidth &&
+            [el, ...el.querySelectorAll('h3, p, a, .nearby-seats')].every(n => n.scrollWidth <= n.clientWidth + 1);
+        }), slug + ' at ' + width);
+      }
+      await page.emulateMedia({ forcedColors: 'active' });
+      assert.ok(await seats.isHidden());
+      assert.ok(await link.isVisible());
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
+  });
+}
+
 test('each privacy anchor survives a switch to Simplified Chinese', async t => {
   const page = await openPage(t);
   for (const id of ['device', 'nearby', 'host-save', 'purchases', 'deletion', 'site', 'contact']) {

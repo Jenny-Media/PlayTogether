@@ -167,6 +167,10 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
       'malaysian-three-player': ['guides/how-to-play-mahjong-with-three-players/',
         'tools/mahjong-game-night-planner/#three-players', 'guides/play-mahjong-nearby-without-internet/']
     };
+    if (prefix !== 'es/') {
+      expected.taiwanese.unshift('tools/mahjong-game-night-planner/#taiwanese-three');
+      expected['malaysian-three-player'].unshift('tools/mahjong-game-night-planner/#two-players');
+    }
     for (const [dest, slugs] of Object.entries(destinations)) {
       for (const slug of slugs.split(' ')) expected[slug] = [dest];
     }
@@ -181,6 +185,8 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
         assert.equal(label.includes('en inglés'), prefix === 'es/', slug);
       }
       assert.equal(html.includes('id="three-faan"'), slug === 'hong-kong', slug);
+      assert.equal(html.includes('id="nearby"'), prefix !== 'es/' &&
+        ['taiwanese', 'hong-kong', 'malaysian-three-player'].includes(slug), slug);
     }
   });
 }
