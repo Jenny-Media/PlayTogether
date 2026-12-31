@@ -79,7 +79,7 @@ h1 em { color: var(--gold); font-weight: 400 }
 .jump:hover { color: var(--gold) }
 .jump span { margin-left: .35rem; color: var(--gold) }
 .film {
-  width: min(72%, 300px);
+  width: min(78%, 342px);
   justify-self: center;
   position: relative;
   isolation: isolate;
@@ -92,7 +92,7 @@ h1 em { color: var(--gold); font-weight: 400 }
   background: url(/assets/tile-characters.webp) center/contain no-repeat;
   filter: drop-shadow(0 10px 9px #00191188);
   transform: rotate(18deg);
-  right: -13%;
+  right: -8%;
   top: 6%;
   z-index: -1;
 }
@@ -137,7 +137,7 @@ li { display: grid; grid-template-columns: 3.75em 1fr; margin-top: .55rem }
 li span { color: var(--gold); font-variant-numeric: tabular-nums }
 .heading { justify-content: space-between; gap: .8rem; padding-block: 3.5rem 2.1rem; align-items: baseline }
 h2 { font-size: clamp(2.25rem, 3.9vw, 3.35rem) }
-.heading p { font-size: 1rem; color: #455f55 }
+.heading p { max-width: 61ch; font-size: 1rem; color: #455f55 }
 .chapter {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
@@ -157,6 +157,7 @@ h3 { margin: .85rem 0 1.1rem; font-size: clamp(1.8rem, 2.6vw, 2.35rem) }
 .shot:hover img { outline: 2px solid #287158 }
 .chapter:last-child figure { grid-column: span 3; max-width: 650px; justify-self: center }
 figcaption { margin-top: .62rem; font-size: .93rem; font-weight: 600; justify-content: space-between; gap: 0 .45rem }
+figcaption small { display: block; font-size: .8rem; font-weight: 450; color: #455f55 }
 figcaption a { padding-block: .65rem; gap: .25rem; color: #176452; font-size: .82rem }
 figcaption a:hover { text-decoration: underline }
 footer .wrap { padding-block: 2rem; gap: 1rem 2rem; font-size: .97rem }
@@ -166,7 +167,8 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   .story { grid-column: 1/-1; max-width: 67ch; padding: 0 }
   .story p { margin-top: .55rem }
   .intro { padding-block: 2.3rem; gap: 1rem }
-  .film { width: 70% }
+  .film { width: 95% }
+  .film::before, .film::after { display: none }
 }
 @media (max-width: 740px) {
   .mast { padding-block: .9rem }
@@ -176,7 +178,7 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   .date { font-size: .74rem; letter-spacing: .085em }
   .actions { margin-top: 1.15rem; gap: .2rem 1.1rem; font-size: .94rem }
   .download { padding: .8rem .9rem }
-  .film { width: min(72%, 294px) }
+  .film { width: min(100%, 360px) }
   .heading { padding-block: 2.1rem 1.6rem }
   .chapter { gap: 1.6rem .9rem }
   figcaption { flex-direction: column; align-items: flex-start }
@@ -187,7 +189,7 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   .brand { font-size: 1.03rem }
   .brand img { width: 34px }
   .chapter { grid-template-columns: repeat(2,minmax(0,1fr)) }
-  .chapter:not(:nth-of-type(3)) figure:last-child, .chapter:nth-of-type(3) figure:first-of-type { grid-column: 1/-1; justify-self: center; width: calc(50% - .45rem) }
+  .chapter:not(.nearby) figure:last-child, .chapter.nearby figure:first-of-type { grid-column: 1/-1; justify-self: center; width: calc(50% - .45rem) }
   .chapter:last-child figure:last-child { width: 100% }
   .heading p, .story p { font-size: 1rem }
   .story { padding: 0 }
