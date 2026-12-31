@@ -174,6 +174,7 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
     for (const [dest, slugs] of Object.entries(destinations)) {
       for (const slug of slugs.split(' ')) expected[slug] = [dest];
     }
+    if (prefix !== 'es/') expected.singapore.push('guides/play-mahjong-nearby-without-internet/#separate-devices');
     const variants = fs.readdirSync(rules).filter(s => fs.existsSync(path.join(rules, s, 'en/index.html')));
     assert.deepEqual(variants.sort(), Object.keys(expected).sort());
     for (const [slug, dests] of Object.entries(expected)) {
@@ -186,7 +187,7 @@ for (const [prefix, directory, tag, noPay, north] of locales) {
       }
       assert.equal(html.includes('id="three-faan"'), slug === 'hong-kong', slug);
       assert.equal(html.includes('id="nearby"'), prefix !== 'es/' &&
-        ['taiwanese', 'hong-kong', 'malaysian-three-player'].includes(slug), slug);
+        ['taiwanese', 'hong-kong', 'malaysian-three-player', 'singapore'].includes(slug), slug);
     }
   });
 }

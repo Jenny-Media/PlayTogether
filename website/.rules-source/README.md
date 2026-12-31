@@ -19,6 +19,16 @@ hand. East can swap a spare 9 bamboo for 2 dots. Both built-in FuzhouMatch
 presets award 40 per opponent for this example with no other bonuses.
 Keep both explanations available in print and without JavaScript.
 
+### Singapore animal pairs
+
+The three localized lessons in `profiles/world.toml` use `singapore.py` and
+`singapore.svg` for the rack and radio groups. The defaults in the cited
+edition pay 4 points per opponent for a pair in the first 13 tiles or 2
+for a later pair. Keep this payment separate from the winner’s tai.
+All three outcomes must remain readable in print and without CSS.
+The nearby example links to the offline guide because the planner has
+no Singapore preset.
+
 ### Malaysian three-player exercise
 
 The Kuala Lumpur profile in `profiles/world.toml` includes the tile key,

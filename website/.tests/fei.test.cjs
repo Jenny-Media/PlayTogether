@@ -52,6 +52,21 @@ for (const [prefix, directory, lang] of [
     const page = await browser.newPage({ baseURL, viewport: {width: 390, height: 850} });
     t.after(() => page.close());
     await page.goto(root + prefix);
+    if (prefix !== 'es/') {
+      const [title, answer] = {
+        en: [/Fei.*Five Fan/, /pair, chow or pung.*never a kong.*1 fan.*replacement/],
+        zh: [/飞牌.*五番/, /对子、顺子或刻子.*不能用来杠.*1 番.*补一张/],
+        tw: [/飛牌.*五番/, /對子、順子或刻子.*不能拿來槓.*1 番.*補一張/]
+      }[directory];
+      assert.match(await page.title(), title);
+      const intro = await page.locator('.article-header p').first().innerText();
+      assert.match(intro, answer);
+      assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), intro);
+      const jump = page.locator('.rules-outline a[href="#five-fan"]');
+      assert.equal(await jump.innerText(), await page.locator('#five-fan h3').innerText());
+      await jump.click();
+      assert.equal(await page.locator('#five-fan:target').count(), 1);
+    }
     const kit = page.locator('#tile-check');
     const boxes = kit.locator('input');
     const progress = kit.locator('output b');
