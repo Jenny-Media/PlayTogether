@@ -486,10 +486,10 @@ def guide(slug, profile, locale, task):
 
 # The Fuzhou guide is hand-authored, but its card belongs with the other regional games.
 FUZHOU_CARD = {
-    'zh-Hans': {'name': '福州麻将', 'summary': '16 张手牌、补花和金牌。查看计分牌例与 QQ 游戏的规则差异。'},
-    'zh-Hant': {'name': '福州麻將', 'summary': '16 張手牌、補花和金牌。查看計分牌例與 QQ 遊戲的規則差異。'},
-    'en': {'name': 'Fuzhou Mahjong', 'summary': 'Learn the 16-tile game, see how gold tiles work, and compare scoring and play with QQ Game.'},
-    'es': {'name': 'Mahjong de Fuzhou', 'summary': 'Aprende a jugar con 16 fichas, a usar la ficha de oro y a puntuar. Consulta las diferencias con QQ Game.'},
+    'zh-Hans': {'name': '福州麻将', 'summary': '16 张手牌，从补花到抢金。看图分清抢金和金牌当百搭的区别。'},
+    'zh-Hant': {'name': '福州麻將', 'summary': '16 張手牌，從補花到搶金。看圖分清搶金和金牌當百搭的差別。'},
+    'en': {'name': 'Fuzhou Mahjong', 'summary': 'Learn the 16-tile game and try two hands to see when you can Rob the Gold.'},
+    'es': {'name': 'Mahjong de Fuzhou', 'summary': 'Aprende a jugar con 16 fichas y prueba dos manos para ver cuándo se puede ganar con la ficha de oro.'},
 }
 
 
