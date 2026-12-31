@@ -61,22 +61,42 @@
 @media screen {
   @supports selector(:has(input:checked)) {
     .sg-controls[hidden] {
+      container-type: inline-size;
       display: grid;
-      gap: 1rem 1.5rem;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      grid-template-columns: minmax(0, 1fr);
       margin-top: 1rem;
     }
     .sg-controls fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
-    .sg-when { grid-column: 1 / -1; }
     .sg-controls legend { padding: 0 0 .45rem; font-size: .9rem; color: var(--muted); }
     .sg-controls fieldset > div {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
       gap: .6rem;
     }
+    /* Sibling checkboxes let :has() count selections. Each shares a cell with its label. */
+    .sg-animals > div {
+      grid-template-areas: "cat mouse" "chicken centipede";
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @container (min-width: 33rem) {
+      .sg-animals > div {
+        grid-template-areas: "cat mouse chicken centipede";
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @container (max-width: 14rem) {
+      .sg-animals > div {
+        grid-template-areas: "cat" "mouse" "chicken" "centipede";
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    #pick-cat, [for="pick-cat"] { grid-area: cat; }
+    #pick-mouse, [for="pick-mouse"] { grid-area: mouse; }
+    #pick-chicken, [for="pick-chicken"] { grid-area: chicken; }
+    #pick-centipede, [for="pick-centipede"] { grid-area: centipede; }
+    .sg-when > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .sg-controls label {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      display: flex;
       align-items: center;
       gap: .3rem;
       min-height: 2.9rem;
@@ -93,7 +113,16 @@
       accent-color: var(--brass);
       cursor: pointer;
     }
+    .sg-animals input {
+      align-self: center;
+      justify-self: start;
+      margin-left: .5rem;
+      z-index: 1;
+    }
+    .sg-animals label { padding-left: 1.8rem; }
     .sg-controls label > span {
+      flex: 1;
+      min-width: 0;
       display: flex;
       align-items: center;
       flex-direction: column;
@@ -102,44 +131,48 @@
       font-weight: 600;
       line-height: 1.35;
       text-align: center;
-      text-wrap: balance;
     }
     .sg-controls .sg-tile { font-size: min(2.1rem, 8.5vw); }
     .sg-controls label:hover { border-color: var(--brass); }
-    .sg-controls label:has(:checked) {
+    .sg-animals :checked + label, .sg-when label:has(:checked) {
       background: #304236;
       color: var(--brass);
       border-color: var(--brass);
       box-shadow: inset 0 0 0 1px var(--brass);
     }
-    .sg-controls label:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+    .sg-animals :focus-visible + label, .sg-when label:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
     .sg-exercise [role="status"] > div { display: none; }
+    .sg-exercise .sg-prompt { display: var(--prompt, block); margin-top: 1rem; }
+    .sg-exercise:has(.sg-animals :checked ~ :checked):not(:has(.sg-animals :checked ~ :checked ~ :checked)) {
+      --score: flex;
+      --prompt: none;
+    }
     .sg-exercise:has([value="cat"]:checked):has([value="mouse"]:checked),
     .sg-exercise:has([value="chicken"]:checked):has([value="centipede"]:checked) {
-      --matched: flex;
+      --matched: var(--score, none);
       --unmatched: none;
     }
     .sg-exercise:has([value="deal"]:checked) .sg-on-deal,
     .sg-exercise:has([value="later"]:checked) .sg-on-draw { display: var(--matched, none); }
-    .sg-exercise [role="status"] .sg-miss { display: var(--unmatched, flex); }
+    .sg-exercise [role="status"] .sg-miss { display: var(--unmatched, var(--score, none)); }
   }
 }
 @media (max-width: 45rem) {
   .sg-rack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 35rem) {
-  .sg-controls[hidden] { grid-template-columns: minmax(0, 1fr); }
   .sg-controls label > span { gap: .5rem; }
   .sg-controls .sg-tile { font-size: min(1.6rem, 6vw); }
 }
 @media (max-width: 18rem) {
-  .sg-rack, .sg-controls fieldset > div { grid-template-columns: minmax(0, 1fr); }
+  .sg-rack { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
   .sg-tile { forced-color-adjust: none; }
-  .sg-controls label:has(:checked) { border: 2px solid Highlight; }
+  .sg-animals :checked + label, .sg-when label:has(:checked) { border: 2px solid Highlight; }
 }
 @media print {
+  .skip-link { display: none; }
   .sg-rack, .sg-exercise, .sg-flowers { break-inside: avoid; }
   .sg-tile { box-shadow: none; border: 1px solid; }
 }

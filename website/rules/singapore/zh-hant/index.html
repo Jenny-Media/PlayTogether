@@ -143,11 +143,25 @@
         <div class="sg-exercise">
           <h3>你拿到哪兩張？</h3>
           <div class="sg-controls" hidden>
-            <fieldset class="sg-first"><legend>第一張</legend><div><label><input type="radio" name="first" value="cat" checked><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span>貓</span></label><label><input type="radio" name="first" value="chicken"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-chicken"/></svg></span>雞</span></label></div></fieldset>
-            <fieldset class="sg-second"><legend>第二張</legend><div><label><input type="radio" name="second" value="mouse" checked><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span>老鼠</span></label><label><input type="radio" name="second" value="centipede"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-centipede"/></svg></span>蜈蚣</span></label></div></fieldset>
-            <fieldset class="sg-when"><legend>什麼時候湊齊的？</legend><div><label><input type="radio" name="when" value="deal" checked><span>起手就有</span></label><label><input type="radio" name="when" value="later"><span>後來才摸齊</span></label></div></fieldset>
+            <fieldset class="sg-animals">
+              <legend>任選兩張動物牌。想換牌，先取消勾選。</legend>
+              <div>
+                <input type="checkbox" id="pick-cat" value="cat" checked><label for="pick-cat"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span>貓</span></label>
+                <input type="checkbox" id="pick-mouse" value="mouse" checked><label for="pick-mouse"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span>老鼠</span></label>
+                <input type="checkbox" id="pick-chicken" value="chicken"><label for="pick-chicken"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-chicken"/></svg></span>雞</span></label>
+                <input type="checkbox" id="pick-centipede" value="centipede"><label for="pick-centipede"><span><span aria-hidden="true" class="sg-tile"><svg viewBox="0 0 64 72"><use href="#sg-centipede"/></svg></span>蜈蚣</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="sg-when">
+              <legend>什麼時候湊齊的？</legend>
+              <div>
+                <label><input type="radio" name="when" value="deal" checked><span>起手就有</span></label>
+                <label><input type="radio" name="when" value="later"><span>後來才摸齊</span></label>
+              </div>
+            </fieldset>
           </div>
           <div role="status" aria-atomic="true">
+            <p class="sg-prompt" hidden>請選兩張動物牌，查看配對得分。</p>
             <div class="sg-on-deal"><strong>配對得分 <b>12</b></strong><p>起手 13 張就有一對。每家付 4 分，你一共收 12 分。</p></div>
             <div class="sg-on-draw"><strong>配對得分 <b>6</b></strong><p>後來才湊成一對。每家付 2 分，你一共收 6 分。</p></div>
             <div class="sg-miss"><strong>配對得分 <b>0</b></strong><p>這兩張湊不成一對，沒有配對獎分。胡牌時，這兩張動物牌還是各算 1 台。</p></div>

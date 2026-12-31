@@ -3,7 +3,7 @@ from pathlib import Path
 
 FIELDS = {
     'title', 'rack', 'suits', 'honors', 'flowers', 'animals',
-    'cat', 'mouse', 'chicken', 'centipede', 'first', 'second', 'when',
+    'cat', 'mouse', 'chicken', 'centipede', 'choose', 'prompt', 'when',
     'deal', 'later', 'total', 'opening', 'miss', 'question', 'pairs',
     'seat_title', 'winds', 'flower_example',
 }
@@ -44,17 +44,12 @@ def scoring(local):
         </div>"""
 
 
-def choice(local, group, options):
-    labels = []
-    for i, key in enumerate(options):
-        icon = tile(key, True) if group != 'when' else ''
-        checked = ' checked' if i == 0 else ''
-        labels.append(
-            f'<label><input type="radio" name="{group}" value="{key}"{checked}>'
-            f'<span>{icon}{local[key]}</span></label>'
-        )
-    return (f'<fieldset class="sg-{group}"><legend>{local[group]}</legend>'
-            f'<div>{"".join(labels)}</div></fieldset>')
+def animal(local, key):
+    checked = ' checked' if key in ('cat', 'mouse') else ''
+    return (
+        f'<input type="checkbox" id="pick-{key}" value="{key}"{checked}>'
+        f'<label for="pick-{key}"><span>{tile(key, True)}{local[key]}</span></label>'
+    )
 
 
 def exercise(local):
@@ -62,11 +57,25 @@ def exercise(local):
         <div class="sg-exercise">
           <h3>{local['example_title']}</h3>
           <div class="sg-controls" hidden>
-            {choice(local, 'first', ('cat', 'chicken'))}
-            {choice(local, 'second', ('mouse', 'centipede'))}
-            {choice(local, 'when', ('deal', 'later'))}
+            <fieldset class="sg-animals">
+              <legend>{local['choose']}</legend>
+              <div>
+                {animal(local, 'cat')}
+                {animal(local, 'mouse')}
+                {animal(local, 'chicken')}
+                {animal(local, 'centipede')}
+              </div>
+            </fieldset>
+            <fieldset class="sg-when">
+              <legend>{local['when']}</legend>
+              <div>
+                <label><input type="radio" name="when" value="deal" checked><span>{local['deal']}</span></label>
+                <label><input type="radio" name="when" value="later"><span>{local['later']}</span></label>
+              </div>
+            </fieldset>
           </div>
           <div role="status" aria-atomic="true">
+            <p class="sg-prompt" hidden>{local['prompt']}</p>
             <div class="sg-on-deal"><strong>{local['total']} <b>12</b></strong><p>{local['opening']}</p></div>
             <div class="sg-on-draw"><strong>{local['total']} <b>6</b></strong><p>{local['example']}</p></div>
             <div class="sg-miss"><strong>{local['total']} <b>0</b></strong><p>{local['miss']}</p></div>

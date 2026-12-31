@@ -1,7 +1,7 @@
 // Serve website/ as in site.test.cjs. The exercise is native HTML and CSS.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const baseURL = 'http://127.0.0.1:' + (process.env.SITE_PORT || 8000);
 let browser;
 before(async () => { browser = await chromium.launch(); });
@@ -29,18 +29,32 @@ for (const [prefix, picker, title, seat, offline] of [
     assert.match(await nearby.innerText(), offline);
     await page.locator('.rules-outline a[href="#examples"]').click();
     const exercise = page.locator('#examples:target .sg-exercise');
-    assert.equal(await exercise.getByRole('radio').count(), 6);
-    assert.equal(await exercise.getByRole('group').count(), 3);
+    const animals = ['cat', 'mouse', 'chicken', 'centipede'];
+    const choice = key => exercise.locator('[value="' + key + '"]');
+    const selected = exercise.getByRole('checkbox', {checked: true});
+    assert.equal(await exercise.getByRole('checkbox').count(), 4);
+    assert.equal(await exercise.getByRole('radio').count(), 2);
+    assert.equal(await exercise.getByRole('group').count(), 2);
     const result = exercise.getByRole('status').locator('div:visible');
+    const prompt = exercise.getByRole('status').locator('.sg-prompt');
     assert.equal(await result.locator('b').innerText(), '12');
-    await exercise.locator('[value="mouse"]').focus();
+    await choice('deal').focus();
     await page.keyboard.press('ArrowRight');
+    assert.equal(await result.locator('b').innerText(), '6');
+    await choice('mouse').focus();
+    await page.keyboard.press('Space');
+    assert.ok(await prompt.isVisible());
+    assert.equal(await result.count(), 0);
+    await exercise.locator('label[for="pick-chicken"]').click();
     assert.equal(await result.locator('b').innerText(), '0');
-    for (const first of ['cat', 'chicken']) {
-      for (const second of ['mouse', 'centipede']) {
+    for (const [i, first] of animals.entries()) {
+      for (const second of animals.slice(i + 1)) {
+        for (const key of animals) await choice(key).setChecked(key === first || key === second);
+        assert.equal(await selected.count(), 2);
+        assert.ok(await prompt.isHidden());
         for (const when of ['deal', 'later']) {
-          for (const key of [first, second, when]) await exercise.locator('[value="' + key + '"]').check();
-          const match = first === 'cat' ? second === 'mouse' : second === 'centipede';
+          await choice(when).check();
+          const match = (first === 'cat' && second === 'mouse') || (first === 'chicken' && second === 'centipede');
           const perPlayer = match ? (when === 'deal' ? 4 : 2) : 0;
           assert.equal(await result.count(), 1);
           assert.equal(await result.locator('b').innerText(), String(3 * perPlayer));
@@ -49,9 +63,17 @@ for (const [prefix, picker, title, seat, offline] of [
       }
     }
     await page.emulateMedia({forcedColors: 'active'});
-    assert.equal(await exercise.getByRole('radio', {checked: true}).count(), 3);
+    assert.equal(await selected.count(), 2);
+    assert.equal(await exercise.getByRole('radio', {checked: true}).count(), 1);
     assert.equal(await result.locator('b').innerText(), '6');
     await page.emulateMedia({forcedColors: 'none'});
+    for (const count of [3, 4, 0, 1]) {
+      for (const [index, key] of animals.entries()) await choice(key).setChecked(index < count);
+      assert.ok(await prompt.isVisible());
+      assert.equal(await result.count(), 0, 'no score with ' + count + ' animals');
+    }
+    await choice('mouse').check();
+    assert.equal(await result.locator('b').innerText(), '6');
     for (const [width, size] of [[1280, '100%'], [570, '100%'], [390, '100%'], [320, '100%'], [320, '200%']]) {
       await page.setViewportSize({width, height: 844});
       await page.evaluate(s => { document.documentElement.style.fontSize = s; }, size);
@@ -60,17 +82,45 @@ for (const [prefix, picker, title, seat, offline] of [
           .map(el => el.className || el.tagName));
       assert.deepEqual(overflow, [], width + ' at ' + size);
       const collisions = await exercise.locator('label').evaluateAll(labels => labels.filter(label => {
-        const radio = label.querySelector('input').getBoundingClientRect();
+        const control = label.control.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(label.querySelector('span'));
         return Array.from(range.getClientRects()).some(rect =>
-          rect.right > radio.left && rect.left < radio.right && rect.top < radio.bottom && rect.bottom > radio.top);
+          rect.right > control.left && rect.left < control.right && rect.top < control.bottom && rect.bottom > control.top);
       }).map(el => el.innerText));
-      assert.deepEqual(collisions, [], 'radio overlap at ' + width + ' and ' + size);
+      assert.deepEqual(collisions, [], 'control overlap at ' + width + ' and ' + size);
     }
+    await page.setViewportSize({width: 816, height: 1056});
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+    await choice('cat').uncheck();
+    assert.ok(await prompt.isVisible());
+    await page.locator('.skip-link').focus();
+    assert.ok(await page.locator('.skip-link').isVisible());
     await page.emulateMedia({media: 'print', forcedColors: 'none'});
+    assert.ok(await page.locator('.skip-link').isHidden());
+    assert.ok(await prompt.isHidden());
     assert.ok(await exercise.locator('.sg-controls').isHidden());
     assert.deepEqual(await result.locator('b').allTextContents(), ['12', '6', '0']);
+  });
+
+  test('Singapore timing labels reflow with larger text on mobile WebKit in ' + picker, async t => {
+    const engine = await webkit.launch();
+    t.after(() => engine.close());
+    const page = await engine.newPage({baseURL, isMobile: true, hasTouch: true, viewport: {width: 460, height: 800}});
+    await page.goto('/rules/singapore/' + prefix + '#examples');
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = '125%';
+      await document.fonts.ready;
+    });
+    const labels = page.locator('.sg-when label');
+    assert.equal(await labels.count(), 2);
+    for (const width of [460, 410, 390, 320, 460]) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const clipped = await labels.evaluateAll(nodes => nodes.filter(el =>
+        el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.innerText));
+      assert.deepEqual(clipped, [], 'timing labels fit after resizing to ' + width);
+    }
   });
 }
 
@@ -80,6 +130,8 @@ test('Singapore retains the three explanations when styles are unavailable', asy
   await page.route('**/*.css', route => route.abort());
   await page.goto('/rules/singapore/en/');
   assert.equal(await page.getByRole('radio').count(), 0);
+  assert.equal(await page.getByRole('checkbox').count(), 0);
+  assert.ok(await page.locator('.sg-prompt').isHidden());
   assert.equal(await page.getByRole('status').locator('div:visible').count(), 3);
   await page.goto('/rules/singapore/es/');
   assert.equal(await page.locator('.sg-exercise, #nearby, link[href="/singapore.css"]').count(), 0);

@@ -22,7 +22,9 @@ Keep both explanations available in print and without JavaScript.
 ### Singapore animal pairs
 
 The three localized lessons in `profiles/world.toml` use `singapore.py` and
-`singapore.svg` for the rack and radio groups. The defaults in the cited
+`singapore.svg` for the rack and controls. Any two of the four animal checkboxes
+should produce a score for either timing choice. Other selection counts
+show a prompt instead of a score. The defaults in the cited
 edition pay 4 points per opponent for a pair in the first 13 tiles or 2
 for a later pair. Keep this payment separate from the winner’s tai.
 All three outcomes must remain readable in print and without CSS.
