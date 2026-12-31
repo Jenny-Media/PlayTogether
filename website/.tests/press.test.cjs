@@ -2,11 +2,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { existsSync } = require('node:fs');
+const { existsSync, statSync } = require('node:fs');
 const path = require('node:path');
 
 const baseURL = 'http://127.0.0.1:' + (process.env.SITE_PORT || 8000);
 const root = '/press/lunar-new-year-2027/';
+const storeURL = 'https://apps.apple.com/app/id6836200456';
 
 test('the three Lunar New Year pages expose their own originals without JavaScript', async t => {
   const browser = await chromium.launch();
@@ -18,13 +19,21 @@ test('the three Lunar New Year pages expose their own originals without JavaScri
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     const folder = root + 'media/' + lang.toLowerCase() + '/';
     const movie = folder + 'Mahjong-' + lang + '.mp4';
+    const inline = folder + 'watch.mp4';
     const downloads = await page.locator('a[download]').evaluateAll(links => links.map(a => a.pathname));
     const shots = await page.locator('figure > a').evaluateAll(links => links.map(a => a.pathname));
     const ids = ['01', '02', '03', '03a', '03b', '03c', '04', '05', '06', '07', '08', '09', '10'];
     assert.equal(new Set(shots).size, ids.length);
     assert.deepEqual(shots.map(src => path.basename(src).split('-')[0]), ids);
     assert.deepEqual(downloads, [movie, ...shots]);
-    assert.equal(await page.locator('video[controls]').getAttribute('src'), movie);
+    assert.equal(await page.locator('video[controls]').getAttribute('src'), inline);
+    assert.equal(await page.locator('video a').getAttribute('href'), movie);
+    assert.equal(await page.locator('.actions a.store').getAttribute('href'), storeURL);
+    const original = page.locator('.film a[download]');
+    assert.equal(await original.getAttribute('href'), movie);
+    const originalSize = statSync(path.join(__dirname, '..', movie)).size;
+    assert.ok((await original.textContent()).includes('1080p · ' + (originalSize / 1e6).toFixed(1) + ' MB'));
+    assert.ok(statSync(path.join(__dirname, '..', inline)).size < originalSize);
     await page.locator('a.watch').click();
     assert.equal(await page.locator('video[controls]:target').count(), 1);
     const [capture, promo, slogan] = {
@@ -67,11 +76,35 @@ test('Watch starts the inline film from the first phone screen in all three lang
     await page.goto(root + locale);
     const watch = page.locator('.watch');
     assert.ok(await watch.evaluate(a => a.getBoundingClientRect().bottom <= innerHeight));
+    assert.equal(await page.locator('a.store').evaluate(a => a.offsetTop), await watch.evaluate(a => a.offsetTop));
     assert.ok(await page.locator('video').evaluate(v => v.paused));
     await watch.click();
     await page.waitForFunction(() => document.querySelector('video:target')?.currentTime > 0);
     assert.ok(await page.locator('video').evaluate(v =>
-      v.playsInline && !v.paused && Math.abs(v.getBoundingClientRect().top) < 24));
+      v.playsInline && !v.paused && v.videoWidth === 720 && v.videoHeight === 1280 &&
+      v.duration === 30 && Math.abs(v.getBoundingClientRect().top) < 24));
     assert.ok(await page.locator('.player button').isHidden());
+    await page.locator('.loading').waitFor({ state: 'hidden' });
   }
+});
+
+test('a slow start shows feedback until the film advances', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL });
+  page.setDefaultTimeout(6000);
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  await page.route('**/watch.mp4', async route => {
+    await blocked;
+    await route.continue();
+  });
+  await page.goto(root);
+  const status = page.locator('.loading[role=status]');
+  assert.ok(await status.isHidden());
+  await page.locator('.watch').click();
+  await status.waitFor({ state: 'visible' });
+  release();
+  await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1);
+  await status.waitFor({ state: 'hidden' });
 });
