@@ -10,7 +10,9 @@ Run `python3 website/.rules-source/build.py` from the repository root to generat
 
 ### Fuzhou opening exercise
 
-The three `#qiang-jin` sections in `rules/fuzhou/` are hand-authored.
+Keep the four-language `#rob-the-gold` lesson linked from the press kit.
+The hand-authored `#qiang-jin` exercise follows it in English and both
+Chinese editions of `rules/fuzhou/`.
 Keep the rack in `assets/fuzhou-tiles.svg` and its translated descriptions
 in sync. South waits on 2 or 5 dots. Revealing 8 dots cannot complete the
 hand. East can swap a spare 9 bamboo for 2 dots. Both built-in FuzhouMatch

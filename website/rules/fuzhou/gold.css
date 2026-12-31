@@ -1,0 +1,53 @@
+#rob-the-gold > h3 { font-size: 1.08rem; margin: 1.2rem 0 .3rem }
+.gold-lesson {
+  margin-block: 1.3rem;
+  padding: clamp(1rem, 3vw, 1.45rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at top left, #244637, var(--panel) 78%);
+}
+.gold-question { display: flex; align-items: center; gap: 1.2rem }
+.gold-question h3 { color: var(--brass); font: 650 1.25rem/1.35 var(--display); margin: 0 0 .35rem }
+.gold-lesson img { width: 3rem; border-radius: 9%; box-shadow: 0 4px 7px #071c1599 }
+.gold-question > img {
+  width: 3.7rem;
+  flex: none;
+  margin: .35rem;
+  outline: 2px solid var(--brass);
+  outline-offset: 4px;
+}
+.gold-hands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  margin-top: 1.1rem;
+  gap: .85rem;
+}
+.gold-hands details {
+  border-radius: .7rem;
+  border: 1px solid #506c5a;
+  background: var(--deep);
+  overflow-wrap: anywhere;
+}
+.gold-hands summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .85rem;
+  padding: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.gold-hands summary::-webkit-details-marker { display: none }
+.gold-hands summary::after { content: "+"; font-size: 1.4rem; color: var(--brass) }
+.gold-hands details[open] summary::after { content: "−" }
+.gold-hands summary span { display: flex; gap: .2rem }
+.gold-hands summary:hover { color: var(--brass) }
+.gold-hands summary:focus-visible { outline: 2px solid var(--brass); outline-offset: -3px; border-radius: inherit }
+.gold-hands p { margin: 0 1rem 1rem }
+@media (max-width: 28rem) {
+  .gold-question { display: block }
+  .gold-question > img { margin-bottom: 1.1rem }
+  .gold-hands summary { grid-template-columns: 1fr auto; gap: .45rem; padding: .85rem }
+  .gold-hands summary span { grid-column: 1 / -1 }
+}

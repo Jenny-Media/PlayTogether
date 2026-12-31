@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>福州麻將規則 | 同桌麻將</title>
-  <meta name="description" content="從補花、開金學起。用同一手牌試試看，翻出二筒或八筒能不能搶金？看莊家怎麼換牌、搶金怎麼算分，再比較同桌麻將和 QQ 遊戲的規則。">
+  <title>福州麻將規則與搶金圖解 | 同桌麻將</title>
+  <meta name="description" content="福州麻將怎麼搶金？用二筒看懂開金時怎麼胡牌、莊家和閒家誰優先、搶金怎麼算分，以及搶金和金牌當百搭的差別。">
   <meta name="theme-color" content="#101d17">
   <link rel="canonical" href="https://mj.jenny.media/rules/fuzhou/zh-hant/">
   <link rel="alternate" hreflang="zh-Hans" href="https://mj.jenny.media/rules/fuzhou/">
@@ -15,6 +15,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/fuzhou/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/rules/fuzhou/gold.css">
   <link rel="stylesheet" href="/fuzhou.css">
   <script async src="/analytics.js"></script>
 </head>
@@ -56,7 +57,8 @@
     </div>
     <nav class="rules-outline" aria-label="本頁目錄">
       <a href="#basics">基本玩法</a>
-      <a href="#qiang-jin">搶金牌例</a>
+      <a href="#rob-the-gold">搶金圖解</a>
+      <a href="#qiang-jin">16 張牌練習</a>
       <a href="#scoring">胡牌與計分</a>
       <a href="#comparison">與 QQ 遊戲的差異</a>
       <a href="#examples">牌例</a>
@@ -70,48 +72,66 @@
         <p>可以吃上家打出的牌組成順子，也可以碰或槓其他牌友打出的牌。手上的金牌不能用來吃、碰或槓，按原牌面也不行。吃、碰後直接出牌，槓後先補牌再打。胡牌優先於碰槓，碰槓優先於吃。多人要胡同一張牌時，金雀優先，同等條件下，從出牌者的下家起按出牌順序判定。</p>
         <p><a class="text-link" hreflang="zh-TW" href="https://jenny.media/tw/apps/guides/mahjong-tiles/#dictionary">理牌前先認識風牌、三元牌和花牌 <span aria-hidden="true">↗</span></a></p>
       </section>
-      <section id="qiang-jin">
+      <section id="rob-the-gold">
         <h2>福州麻將怎麼搶金？</h2>
-        <p>開金時，如果翻出的數牌剛好能讓你湊齊五組牌和一對將，就能搶金。<strong>搶金時，每張金牌都得照牌面用</strong>，連你手上的金牌也一樣。</p>
-        <div class="gold-table">
-          <h3>這手牌能搶金嗎？</h3>
-          <p>你是閒家。用這 16 張起手牌，試試看兩種開金結果。</p>
-          <div class="gold-rack" role="img" aria-label="二三四條、六七八條、一對八筒、三張一萬、三張九萬，還有三筒和四筒。">
-            <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#bamboo"/></svg>
-            <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#characters"/></svg>
+        <p>開局翻出一張數牌作金，如果用它就能湊齊五組牌和一對將牌，就可以搶金。這時所有金牌都要照原本的花色和點數來用。莊家要換出一張手牌，閒家直接拿翻出的牌。</p>
+        <div class="gold-lesson">
+          <div class="gold-question">
+            <img src="/rules/fuzhou/tiles/circles-2.png" width="192" height="268" alt="" loading="lazy">
+            <div><h3>翻出二筒，哪一手能搶金？</h3><p>假設你是閒家。這道練習裡，已經湊好的四組牌和一對將牌都不拆。點開下面兩手牌，看看哪兩張能和二筒湊成最後一組順子。</p></div>
           </div>
-          <div class="gold-rounds">
-            <fieldset data-answer="yes">
-              <legend><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg>翻出二筒</legend>
-              <div class="gold-choices">
-                <label><input type="radio" name="d2" value="yes"> 能搶金</label>
-                <label><input type="radio" name="d2" value="no"> 不能搶金</label>
-              </div>
-              <div role="status">
-                <p><strong><span class="gold-correct">答對了！</span><span class="gold-verdict">這手能搶金。</span></strong>二筒和三筒、四筒湊成順子。這樣就有五組牌，兩張八筒剛好當將。</p>
-              </div>
-            </fieldset>
-            <fieldset data-answer="no">
-              <legend><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d8"/></svg>翻出八筒</legend>
-              <div class="gold-choices">
-                <label><input type="radio" name="d8" value="yes"> 能搶金</label>
-                <label><input type="radio" name="d8" value="no"> 不能搶金</label>
-              </div>
-              <div role="status">
-                <p><strong><span class="gold-correct">答對了！</span><span class="gold-verdict">這手不能搶金。</span></strong>手上的兩張八筒都不能當二筒或五筒來湊順子。翻出的八筒不是你自己摸進來的，所以也不算三金倒。</p>
-              </div>
-            </fieldset>
+          <div class="gold-hands">
+            <details>
+              <summary><span><img src="/rules/fuzhou/tiles/circles-3.png" width="192" height="268" alt="" loading="lazy"><img src="/rules/fuzhou/tiles/circles-4.png" width="192" height="268" alt="" loading="lazy"></span>手上有三筒、四筒</summary>
+              <p>能搶金。二筒照牌面使用，正好和三筒、四筒湊成順子，起手就能胡。</p>
+            </details>
+            <details>
+              <summary><span><img src="/rules/fuzhou/tiles/characters-6.png" width="192" height="268" alt="" loading="lazy"><img src="/rules/fuzhou/tiles/characters-8.png" width="192" height="268" alt="" loading="lazy"></span>手上有六萬、八萬</summary>
+              <p>不能搶金。這裡缺七萬。搶金階段結束後，手上的另一張二筒才能在胡牌時當七萬用。</p>
+            </details>
           </div>
         </div>
-        <div class="gold-dealer">
-          <div>
-            <h3>莊家怎麼搶金？</h3>
-            <p>莊家起手有 17 張。如果你比圖中多一張九條，開金時翻出二筒，就能把九條換成二筒。好幾家同時搶金時，《同桌麻將》從莊家開始，依逆時針順序判定。</p>
+        <div id="qiang-jin">
+          <div class="gold-table">
+            <h3>這手牌能搶金嗎？</h3>
+            <p>你是閒家。用這 16 張起手牌，試試看兩種開金結果。<strong>搶金時，手上的金牌也要照原本的牌面用。</strong></p>
+            <div class="gold-rack" role="img" aria-label="二三四條、六七八條、一對八筒、三張一萬、三張九萬，還有三筒和四筒。">
+              <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#bamboo"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#characters"/></svg>
+            </div>
+            <div class="gold-rounds">
+              <fieldset data-answer="yes">
+                <legend><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg>翻出二筒</legend>
+                <div class="gold-choices" hidden>
+                  <label><input type="radio" name="d2" value="yes"> 能搶金</label>
+                  <label><input type="radio" name="d2" value="no"> 不能搶金</label>
+                </div>
+                <div role="status">
+                  <p><strong><span class="gold-correct" hidden>答對了！</span><span class="gold-verdict">這手能搶金。</span></strong>二筒和三筒、四筒湊成順子。這樣就有五組牌，兩張八筒剛好當將。</p>
+                </div>
+              </fieldset>
+              <fieldset data-answer="no">
+                <legend><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d8"/></svg>翻出八筒</legend>
+                <div class="gold-choices" hidden>
+                  <label><input type="radio" name="d8" value="yes"> 能搶金</label>
+                  <label><input type="radio" name="d8" value="no"> 不能搶金</label>
+                </div>
+                <div role="status">
+                  <p><strong><span class="gold-correct" hidden>答對了！</span><span class="gold-verdict">這手不能搶金。</span></strong>手上的兩張八筒都不能當二筒或五筒來湊順子。翻出的八筒不是你自己摸進來的，所以也不算三金倒。</p>
+                </div>
+              </fieldset>
+            </div>
           </div>
-          <div class="gold-swap" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#b9"/></svg> → <svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg></div>
+          <div class="gold-dealer">
+            <div>
+              <h3>莊家怎麼搶金？</h3>
+              <p>莊家起手有 17 張。如果你比圖中多一張九條，開金時翻出二筒，就能把九條換成二筒。在《同桌麻將》裡，莊家和閒家同時搶金時，莊家優先。莊家沒搶金，就從莊家的下家起，依逆時針順序判定。</p>
+            </div>
+            <div class="gold-swap" aria-hidden="true"><svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#b9"/></svg> → <svg aria-hidden="true" width="40" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg></div>
+          </div>
+          <h3>搶金怎麼算分？</h3>
+          <p>搶金按自摸結算。以上面閒家搶到二筒為例，如果沒有其他加分，底分 10 分加上搶金 30 分，三家各付 40 分，你總共拿到 120 分。翻出的二筒不另外加 2 分。內建玩法有多項特殊加分時，只取最高一項。 <a class="rule-reference" href="#scoring">完整計分規則</a></p>
         </div>
-        <h3>搶金怎麼算分？</h3>
-        <p>以上面閒家搶到二筒為例。沒有花牌，也沒有其他加分，底分 10 分加上搶金 30 分，三家各付 40 分，你總共拿到 120 分。翻出的二筒不另外加 2 分。</p>
       </section>
       <section id="scoring">
         <h2>胡牌與計分</h2>

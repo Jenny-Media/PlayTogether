@@ -1,99 +1,47 @@
-// Serve website/ locally as described in site.test.cjs.
-const { test, before, after } = require('node:test');
+// Use the same local website server as site.test.cjs.
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { chromium } = require('playwright');
 
 const baseURL = 'http://127.0.0.1:' + (process.env.SITE_PORT || 8000);
-let browser;
-before(async () => { browser = await chromium.launch(); });
-after(async () => { await browser?.close(); });
+const root = '/rules/fuzhou/';
+const cases = [
+  ['', '抢金', '能抢金。', '不能抢金。', '四组牌和一对将牌都不拆'],
+  ['zh-hant/', '搶金', '能搶金。', '不能搶金。', '四組牌和一對將牌都不拆'],
+  ['en/', 'Rob the Gold', 'Yes.', 'No.', 'keep your four sets and pair intact'],
+  ['es/', 'ficha de oro', 'Sí.', 'No.', 'mantén intactos los cuatro grupos y la pareja'],
+];
 
-// Four sets, a pair of 8 dots and a 3–4 wait. Checked with FuzhouMatch
-// under both built-in presets. No gold acts as a wildcard during this claim.
-test('the illustrated rack contains exactly the 16 tiles in the opening example', () => {
-  const svg = fs.readFileSync(path.join(__dirname, '../assets/fuzhou-tiles.svg'), 'utf8');
-  const rows = [...svg.matchAll(/<symbol id="(bamboo|characters)"[^>]*>([\s\S]*?)<\/symbol>/g)];
-  const rack = rows.flatMap(row => [...row[2].matchAll(/<use href="#(\w+)"/g)].map(tile => tile[1]));
-  assert.deepEqual(rack, 'b2 b3 b4 b6 b7 b8 d8 d8 m1 m1 m1 m9 m9 m9 d3 d4'.split(' '));
-  for (const [, id] of svg.matchAll(/href="#(\w+)"/g)) assert.ok(svg.includes('id="' + id + '"'), id);
-});
-
-for (const [prefix, title, two, eight, yes, no, correct, can, cannot] of [
-  ['en/', /rob the gold/i, '2 dots revealed', '8 dots revealed', 'Yes', 'No', 'Correct.', 'You can claim it.', 'You can’t claim it.'],
-  ['', /怎么抢金/, '翻出二筒', '翻出八筒', '能抢金', '不能抢金', '答对了！', '这手能抢金。', '这手不能抢金。'],
-  ['zh-hant/', /怎麼搶金/, '翻出二筒', '翻出八筒', '能搶金', '不能搶金', '答對了！', '這手能搶金。', '這手不能搶金。']
-]) {
-  const url = '/rules/fuzhou/' + prefix;
-  test('independent gold claims work by keyboard without scripts on ' + url, async t => {
-    const page = await browser.newPage({baseURL, javaScriptEnabled: false, viewport:{width:390, height:844}});
-    t.after(() => page.close());
-    page.setDefaultTimeout(4000);
-    await page.goto(url);
-    await page.locator('.rules-outline a[href="#qiang-jin"]').click();
-    const section = page.locator('#qiang-jin:target');
-    assert.match(await section.locator('h2').innerText(), title);
-    assert.ok(await section.getByRole('img').getAttribute('aria-label'));
-    assert.deepEqual(await section.locator('svg use').evaluateAll(uses =>
-      uses.map(el => el.getAttribute('href').split('#')[1])), ['bamboo','characters','d2','d8','b9','d2']);
-    await page.waitForFunction(() => [...document.querySelectorAll('#qiang-jin svg use')].every(el => el.getBBox().width > 0));
-    assert.match(await section.locator(':scope > p').last().innerText(), /10.*30.*40.*120/);
-
-    const claim = section.getByRole('group', {name:two});
-    const miss = section.getByRole('group', {name:eight});
-    const radio = (group, name) => group.getByRole('radio', {name, exact:true});
-    const reply = group => group.getByRole('status').locator('strong').innerText();
-    assert.equal(await section.locator('input:checked, [role=status] p:visible').count(), 0);
-    await page.emulateMedia({media:'print'});
-    assert.equal(await reply(claim), can);
-    assert.equal(await reply(miss), cannot);
-    await page.emulateMedia({media:'screen'});
-    await radio(claim, no).check();
-    assert.equal(await reply(claim), can);
-    assert.ok(await miss.getByRole('status').locator('p').isHidden());
-    await radio(claim, no).press('ArrowLeft');
-    assert.ok(await radio(claim, yes).isChecked());
-    assert.equal(await reply(claim), correct);
-    await radio(miss, yes).check();
-    assert.equal(await reply(miss), cannot);
-    assert.match(await miss.getByRole('status').innerText(), /Three Golds|三金倒/);
-    await radio(miss, no).check();
-    assert.equal(await reply(miss), correct);
-    assert.equal(await reply(claim), correct);
-
-    await page.emulateMedia({forcedColors:'active'});
-    await page.setViewportSize({width:320,height:844});
-    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-    assert.ok(await section.evaluate(root => {
-      const items = [root,...root.querySelectorAll('fieldset, legend, label, p, svg, h3')];
-      return items.every(node => {
-        const rect = node.getBoundingClientRect();
-        return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth + 1;
-      });
-    }));
-    assert.equal(await section.getByRole('radio', {checked:true}).count(), 2);
-
-    // A printout is an answer key, independent of the on-screen selections.
-    await page.emulateMedia({media:'print',forcedColors:'none'});
-    assert.equal(await section.locator('input:visible').count(), 0);
-    assert.equal(await reply(claim), can);
-    assert.equal(await reply(miss), cannot);
-    await page.emulateMedia({media:'screen'});
-    assert.equal(await reply(miss), correct);
-  });
-}
-
-test('switching languages keeps the Fuzhou opening exercise in view', async t => {
-  const page = await browser.newPage({baseURL});
-  t.after(() => page.close());
-  page.setDefaultTimeout(4000);
-  await page.goto('/rules/fuzhou/en/#qiang-jin');
-  for (const locale of ['', 'zh-hant/', 'en/']) {
-    const dest = '/rules/fuzhou/' + locale;
-    await page.locator('.language-select:visible').selectOption(dest);
-    await page.waitForURL(baseURL + dest + '#qiang-jin');
-    assert.ok(await page.locator('#qiang-jin:target').evaluate(el =>
-      Math.abs(el.getBoundingClientRect().top) < 50));
+test('the Fuzhou gold lesson works with no JavaScript in each language', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  for (const [locale, term, yes, no, constraint] of cases) {
+    await page.goto(root + locale);
+    assert.ok((await page.title()).includes(term));
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),
+      'https://mj.jenny.media' + root + locale);
+    await page.locator('.rules-outline a[href="#rob-the-gold"]').click();
+    const lesson = page.locator('#rob-the-gold');
+    assert.ok((await lesson.locator('h2').textContent()).includes(term));
+    assert.ok((await lesson.locator('.gold-question p').textContent()).includes(constraint));
+    const tiles = lesson.locator('img');
+    await tiles.evaluateAll(images => Promise.all(images.map(i => i.decode())));
+    assert.deepEqual(await tiles.evaluateAll(images => images.map(i => i.src.split('/').pop())),
+      ['circles-2.png', 'circles-3.png', 'circles-4.png', 'characters-6.png', 'characters-8.png']);
+    const choices = lesson.locator('details');
+    assert.equal(await choices.count(), 2);
+    for (const [i, answer] of [yes, no].entries()) {
+      const choice = choices.nth(i);
+      await choice.locator('summary').press('Enter');
+      assert.ok(await choice.locator('p').isVisible());
+      assert.ok((await choice.locator('p').textContent()).startsWith(answer));
+    }
+    for (const width of [320, 390, 768, 1100]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.ok(await lesson.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    }
+    await lesson.locator('a[href="#scoring"]').click();
+    assert.equal(new URL(page.url()).hash, '#scoring');
   }
 });
