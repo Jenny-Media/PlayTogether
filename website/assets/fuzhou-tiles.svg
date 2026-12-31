@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- A tile is 40 × 58. Each half of the hand is two sets and two dots. -->
+  <defs>
+    <g id="face">
+      <rect width="40" height="58" rx="5" fill="#56967a"/>
+      <rect width="40" height="55" rx="5" fill="#c9ad7e"/>
+      <rect width="40" height="51" rx="5" fill="#fff6df"/>
+    </g>
+    <g id="pip">
+      <circle r="4.25" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <circle r="1.85" fill="currentColor"/>
+    </g>
+    <path id="stick" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M0-5V5M-2-5H2M-2 0H2M-2 5H2"/>
+    <g id="two" color="#12604b"><use href="#stick" x="-7"/><use href="#stick" x="7"/></g>
+    <g id="three" color="#12604b"><use href="#stick" x="-10"/><use href="#stick"/><use href="#stick" x="10"/></g>
+    <g id="b2" color="#12604b"><use href="#face"/><use href="#stick" x="20" y="15"/><use href="#stick" x="20" y="36"/></g>
+    <g id="b3"><use href="#face"/><use href="#stick" x="20" y="15" color="#ad3026"/><use href="#two" x="20" y="36"/></g>
+    <g id="b4"><use href="#face"/><use href="#two" x="20" y="15"/><use href="#two" x="20" y="36"/></g>
+    <g id="b6"><use href="#face"/><use href="#three" x="20" y="15"/><use href="#three" x="20" y="36"/></g>
+    <g id="b7">
+      <use href="#face"/><use href="#stick" color="#ad3026" x="20" y="10"/>
+      <use href="#three" x="20" y="25"/><use href="#three" x="20" y="40"/>
+    </g>
+    <g id="b8">
+      <use href="#face"/><use href="#three" x="20" y="10"/>
+      <use href="#two" x="20" y="25"/><use href="#three" x="20" y="40"/>
+    </g>
+    <g id="wan">
+      <use href="#face"/>
+      <text x="20" y="45" text-anchor="middle" font-family="Songti SC, serif" font-size="21" font-weight="bold" fill="#ad3026">萬</text>
+    </g>
+    <g id="m1"><use href="#wan"/><path d="M9 15H31" stroke="#182931" stroke-width="3"/></g>
+    <g id="m9"><use href="#wan"/><path d="M17 5Q17 19 10 23 M9 11H25L23 20Q23 24 30 21L31 17" stroke="#182931" stroke-linejoin="round" fill="none" stroke-width="2.7"/></g>
+    <g id="d3">
+      <use href="#face"/>
+      <use href="#pip" x="10" y="11" color="#175d47"/><use href="#pip" x="20" y="25" color="#ae2a22"/><use href="#pip" x="30" y="39" color="#224c80"/>
+    </g>
+    <g id="d4">
+      <use href="#face"/>
+      <use href="#pip" x="11" y="14" color="#224c80"/><use href="#pip" x="29" y="14" color="#175d47"/>
+      <use href="#pip" x="11" y="37" color="#175d47"/><use href="#pip" x="29" y="37" color="#224c80"/>
+    </g>
+    <g id="pair"><use href="#pip" x="12"/><use href="#pip" x="28"/></g>
+  </defs>
+  <symbol id="d2" viewBox="0 0 40 58">
+    <use href="#face"/>
+    <use href="#pip" x="20" y="14" color="#224c80"/><use href="#pip" x="20" y="37" color="#175d47"/>
+  </symbol>
+  <symbol id="d8" viewBox="0 0 40 58">
+    <use href="#face"/>
+    <use href="#pair" y="8" color="#224c80"/><use href="#pair" y="19.5" color="#224c80"/>
+    <use href="#pair" y="31" color="#224c80"/><use href="#pair" y="42.5" color="#224c80"/>
+  </symbol>
+  <symbol id="b9" viewBox="0 0 40 58">
+    <use href="#face"/><use href="#three" x="20" y="10"/><use href="#three" x="20" y="25"/><use href="#three" x="20" y="40"/>
+  </symbol>
+  <symbol id="bamboo" viewBox="0 0 354 58">
+    <use href="#b2"/><use href="#b3" x="42"/><use href="#b4" x="84"/>
+    <use href="#b6" x="136"/><use href="#b7" x="178"/><use href="#b8" x="220"/>
+    <use href="#d8" x="272" width="40" height="58"/><use href="#d8" x="314" width="40" height="58"/>
+  </symbol>
+  <symbol id="characters" viewBox="0 0 354 58">
+    <use href="#m1"/><use href="#m1" x="42"/><use href="#m1" x="84"/>
+    <use href="#m9" x="136"/><use href="#m9" x="178"/><use href="#m9" x="220"/>
+    <use href="#d3" x="272"/><use href="#d4" x="314"/>
+  </symbol>
+</svg>

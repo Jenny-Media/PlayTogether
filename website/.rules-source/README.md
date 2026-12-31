@@ -8,6 +8,15 @@ A profile can include a `[slug.walkthrough]` table with a list of `{ title, text
 
 Run `python3 website/.rules-source/build.py` from the repository root to generate the guides, localized directory cards, and sitemap entries. Run the same command with `--check` to detect stale output. Python 3.11 or later is required for authoring. The site still serves static HTML. Keep locale directory names and the Fuzhou slug reserved. If you retire or rename a slug, remove its generated pages after choosing how to handle existing links. Both generation and check mode report retired pages left under `website/rules/`.
 
+### Fuzhou opening exercise
+
+The three `#qiang-jin` sections in `rules/fuzhou/` are hand-authored.
+Keep the rack in `assets/fuzhou-tiles.svg` and its translated descriptions
+in sync. South waits on 2 or 5 dots. Revealing 8 dots cannot complete the
+hand. East can swap a spare 9 bamboo for 2 dots. Both built-in FuzhouMatch
+presets award 40 per opponent for this example with no other bonuses.
+Keep both explanations available in print and without JavaScript.
+
 ### Malaysian three-player exercise
 
 The Kuala Lumpur profile in `profiles/world.toml` includes the tile key,

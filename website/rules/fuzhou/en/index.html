@@ -5,7 +5,7 @@
   <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fuzhou Mahjong Rules | Mahjong · Play Together</title>
-  <meta name="description" content="Learn how to play Fuzhou Mahjong, work through sample hands, and compare the app’s Fuzhou rules with QQ Game.">
+  <meta name="description" content="Learn Fuzhou Mahjong with a 16-tile hand. Try two Rob the Gold scenarios, see what the dealer swaps and how to score the win, then compare the rules with QQ Game.">
   <meta name="theme-color" content="#101d17">
   <link rel="canonical" href="https://mj.jenny.media/rules/fuzhou/en/">
   <link rel="alternate" hreflang="zh-Hans" href="https://mj.jenny.media/rules/fuzhou/">
@@ -15,6 +15,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/fuzhou/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/fuzhou.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -55,6 +56,7 @@
     </div>
     <nav class="rules-outline" aria-label="On this page">
       <a href="#basics">How to play</a>
+      <a href="#qiang-jin">Rob the Gold</a>
       <a href="#scoring">Winning and scoring</a>
       <a href="#comparison">Differences from QQ Game</a>
       <a href="#examples">Worked examples</a>
@@ -67,6 +69,49 @@
         <p>After replacing the opening flowers, turn over a tile to set the gold for the hand. Once the opening claims are resolved, tiles of that kind are wild when you win. Nobody can claim a discarded gold tile, and the player who discarded it can only win by self-draw for the rest of that hand. If a tile revealed while choosing the gold is an ineligible flower, the dealer keeps it as a flower and turns over the next tile. A house rule that allows winds or dragons as gold reveals the indicator before replacing the opening flowers, so matching honors stay in the players’ hands. If a wind or dragon becomes the gold, play goes straight to the dealer’s first turn.</p>
         <p>You can chow the preceding player’s discard to make a sequence, or claim any opponent’s discard for a pung or kong. You cannot use a gold tile from your hand when calling a chow or pung or declaring any kong, even at face value. After calling chow or pung, discard without drawing. After a kong, take a replacement tile before discarding. Winning claims come first, then pung and kong claims, then chow. When several players claim a win on the same discard, Gold Pair wins take priority. The closest player after the discarder in turn order wins ties.</p>
         <p><a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/mahjong-tiles/#dictionary">Identify the winds, dragons, flowers and seasons before sorting your tiles <span aria-hidden="true">↗</span></a></p>
+      </section>
+      <section id="qiang-jin">
+        <h2>How do you rob the gold in Fuzhou Mahjong?</h2>
+        <p>When the gold is revealed, you can claim the numbered tile if it completes five sets and a pair. <strong>Every gold tile counts at face value</strong> during this opening claim, even the ones already in your hand.</p>
+        <div class="gold-table">
+          <h3>Can you claim the gold?</h3>
+          <p>You’re sitting South. East deals. Try both reveals with the same 16 tiles.</p>
+          <div class="gold-rack" role="img" aria-label="2–3–4 and 6–7–8 bamboo, a pair of 8 dots, triplets of 1 and 9 characters, and 3 and 4 dots.">
+            <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#bamboo"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 354 58"><use href="/assets/fuzhou-tiles.svg#characters"/></svg>
+          </div>
+          <div class="gold-rounds">
+            <fieldset data-answer="yes">
+              <legend><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg>2 dots revealed</legend>
+              <div class="gold-choices">
+                <label><input type="radio" name="d2" value="yes"> Yes</label>
+                <label><input type="radio" name="d2" value="no"> No</label>
+              </div>
+              <div role="status">
+                <p><strong><span class="gold-correct">Correct.</span><span class="gold-verdict">You can claim it.</span></strong> The 2 completes the 2–3–4 sequence in dots. That gives you five sets and a pair of eights.</p>
+              </div>
+            </fieldset>
+            <fieldset data-answer="no">
+              <legend><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d8"/></svg>8 dots revealed</legend>
+              <div class="gold-choices">
+                <label><input type="radio" name="d8" value="yes"> Yes</label>
+                <label><input type="radio" name="d8" value="no"> No</label>
+              </div>
+              <div role="status">
+                <p><strong><span class="gold-correct">Correct.</span><span class="gold-verdict">You can’t claim it.</span></strong> Neither 8 in your hand can stand in for the 2 or 5 you need. The revealed 8 doesn’t count as your own draw for Three Golds.</p>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+        <div class="gold-dealer">
+          <div>
+            <h3>What if you’re the dealer?</h3>
+            <p>Start with the same hand and add the 9 of bamboo as your 17th tile. Swap it for the revealed 2 of dots to win. If several players claim the gold, the app gives the dealer priority, then checks counterclockwise.</p>
+          </div>
+          <div class="gold-swap" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#b9"/></svg> → <svg aria-hidden="true" viewBox="0 0 40 58"><use href="/assets/fuzhou-tiles.svg#d2"/></svg></div>
+        </div>
+        <h3>How much is the win worth?</h3>
+        <p>Suppose you claim the 2 of dots as South with no flowers or other bonuses. Each opponent pays 10 base points plus 30 for Rob the Gold. That’s 40 each, or 120 in total. The revealed tile doesn’t earn the usual 2 points for a gold tile in your hand.</p>
       </section>
       <section id="scoring">
         <h2>Winning and scoring</h2>
