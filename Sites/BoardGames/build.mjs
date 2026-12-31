@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, copyFileSync, cpSync } from 'node:fs'
+import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import zh from './copy/zh-Hans.mjs'
 import tw from './copy/zh-Hant.mjs'
@@ -161,7 +161,15 @@ mkdirSync('public/assets', {recursive:true})
 for(const item of ['icon.png','site.css','home.css','home.js']){
   copyFileSync('assets/'+item, 'public/assets/'+item)
 }
-cpSync('assets/home', 'public/assets/home', { recursive: true })
+// Read each source on every build, even when public/ still contains an older copy.
+const localizedArt = ['ipad.webp', 'iphone.webp', 'nearby.webp', 'nearby.mp4', 'vision.webp', 'vision.mp4']
+const homeAssets = [
+  'hero.webp',
+  ...boards.map(key => key + '.webp'),
+  ...locales.flatMap(t => localizedArt.map(item => t.lang + '-' + item))
+]
+mkdirSync('public/assets/home', { recursive: true })
+for (const file of homeAssets) copyFileSync('assets/home/' + file, 'public/assets/home/' + file)
 for (const t of locales) for (const film of ['nearby', 'vision']) {
   writeFileSync(`public/assets/home/${t.lang}-${film}.vtt`, captions(t, film))
 }

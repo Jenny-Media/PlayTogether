@@ -46,7 +46,7 @@ function prepareFilm(dialog) {
     })
   }
   return () => {
-    if (!video.hasAttribute('src')) {
+    if (!video.hasAttribute('src') || video.error) {
       video.poster = video.dataset.poster
       video.src = video.dataset.url
     }

@@ -10,7 +10,7 @@ export default {
     get: 'Get the app', available: 'Look for Board Games on the App Store when it launches.', watch: 'Watch demo', close: 'Close',
     chapters: 'Choose a scene', transcript: 'Read the transcript', nearTitle: 'Start a game in three steps.',
     steps: [
-      ['Create a room', 'Turn on Wi-Fi on each device. One person hosts. You don’t need to join a network.'],
+      ['Create a room', 'Turn on Wi-Fi on each device. One player with full access hosts. You don’t need to join a network.'],
       ['Invite friends', 'Choose a nearby room or scan the host’s QR code on iPhone or iPad.'],
       ['Start playing', 'The host picks a game and players. After a round, switch games in the same room.']
     ],
@@ -26,7 +26,7 @@ export default {
     spaceTitle: 'Bring the board closer.', space: 'Start in a window, then switch to Free Board. Pinch the edge to move it. Use both hands to rotate or resize it.',
     practice: 'Practice against the computer', solo: 'Play a round on your own.', allowance: 'All six games have five levels. Start five free computer games each day across the collection. Resuming a game doesn’t count.',
     start: 'Ways to play', free: 'Join a room for free', join: 'Join friends and reconnect for free. On iPhone and iPad you can also share a screen and take turns.',
-    price: 'Lifetime access for US$4.99', unlock: 'Host rooms and practice without limits. Eligible players can try it free for 14 days. No automatic renewal. Local App Store prices apply.',
+    price: 'Lifetime access for US$4.99', unlock: 'Host rooms and practice without limits. Eligible players can try it free for 14 days. No automatic renewal. Go online to start the trial, purchase or restore access. Local App Store prices apply.',
     nearby: {
       title: 'Nearby play', watch: 'See how to join', note: 'Screenshots show both sides of one position. The game boxes illustrate switching games.',
       shots: [

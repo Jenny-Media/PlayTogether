@@ -92,7 +92,7 @@ h2 + p, h3 + p { margin-top: .84rem }
 .practice { background: #eceddf }
 .pricing { align-items: start }
 .pricing .actions, .pricing .eyebrow, .pricing .fallback { grid-column: 1/-1; margin: 0 }
-.has-dialogs .fallback { display: none }
+.has-dialogs .pricing:not(:target) .fallback { display: none }
 footer { margin: 0; background: transparent }
 
 body:has(dialog[open]) { overflow: hidden }

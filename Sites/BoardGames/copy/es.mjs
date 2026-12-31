@@ -10,7 +10,7 @@ export default {
     get: 'Obtener la app', available: 'Podrás descargar la app en el App Store cuando se publique.', watch: 'Ver vídeo', close: 'Cerrar',
     chapters: 'Elegir escena', transcript: 'Leer la transcripción', nearTitle: 'Empieza en tres pasos.',
     steps: [
-      ['Crea una sala', 'Activa el wifi en cada dispositivo. Una persona crea la sala. No hace falta conectarse a una red.'],
+      ['Crea una sala', 'Activa el wifi en cada dispositivo. Quien tenga acceso completo crea la sala. No hace falta conectarse a una red.'],
       ['Invita a tus amigos', 'Elige una sala cercana o escanea el código QR del anfitrión con un iPhone o iPad.'],
       ['Empieza a jugar', 'El anfitrión elige el juego y los jugadores. Al terminar, cambia de juego sin salir de la sala.']
     ],
@@ -26,7 +26,7 @@ export default {
     spaceTitle: 'Acerca el tablero.', space: 'Empieza en una ventana y cambia al tablero libre. Pellizca el borde para moverlo. Usa las dos manos para girarlo o cambiar su tamaño.',
     practice: 'Practica contra la computadora', solo: 'También puedes jugar a solas.', allowance: 'Los seis juegos tienen cinco niveles. Puedes empezar gratis cinco partidas al día en total. Reanudar una partida no cuenta.',
     start: 'Formas de jugar', free: 'Únete gratis a una sala', join: 'Unirte a tus amigos y volver a conectarte es gratis. En iPhone y iPad también puedes jugar por turnos en una pantalla.',
-    price: 'Acceso permanente por 4,99 USD', unlock: 'Crea salas y practica sin límites. Si cumples los requisitos, prueba la app completa 14 días gratis. Sin renovación automática. Consulta el precio local en el App Store.',
+    price: 'Acceso permanente por 4,99 USD', unlock: 'Crea salas y practica sin límites. Si cumples los requisitos, prueba la app completa 14 días gratis. Sin renovación automática. Necesitas internet para iniciar la prueba, comprar o restaurar compras. Consulta el precio local en el App Store.',
     nearby: {
       title: 'Partidas cercanas', watch: 'Cómo unirte', note: 'Dos capturas muestran la misma partida. Las cajas ilustran el cambio de juego.',
       shots: [

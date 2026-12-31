@@ -23,6 +23,16 @@ export function verify(origin, paths, email) {
   const sitemap = readFileSync('public/sitemap.xml', 'utf8')
   assert.equal(pages.size, 16)
   let links = 0
+  for (const name of ['site.css', 'home.css']) {
+    const stylesheet = '/assets/' + name
+    const css = readFileSync('public' + stylesheet, 'utf8')
+    for (const [, ref] of css.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/g)) {
+      const url = new URL(ref, origin + stylesheet)
+      assert.equal(url.origin, origin)
+      assert(existsSync('public' + url.pathname), ref)
+      links++
+    }
+  }
   for (const [lang, locale] of languages) {
     for (const section of ['', 'rules/', 'support/', 'privacy/']) {
       const path = '/' + section + locale
