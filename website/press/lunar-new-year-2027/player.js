@@ -9,6 +9,11 @@ function useControls() {
   if (document.activeElement === play) video.focus();
 }
 video.addEventListener('play', useControls);
-play.addEventListener('click', () => {
+function startPlayback() {
   video.play().catch(useControls);
+}
+play.addEventListener('click', startPlayback);
+document.querySelector('.watch').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  startPlayback();
 });

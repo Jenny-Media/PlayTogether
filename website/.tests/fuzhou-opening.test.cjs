@@ -123,10 +123,13 @@ test('switching languages keeps the Fuzhou opening exercise in view', async t =>
   t.after(() => page.close());
   page.setDefaultTimeout(4000);
   await page.goto('/rules/fuzhou/en/#qiang-jin');
-  for (const locale of ['', 'zh-hant/', 'en/']) {
+  for (const locale of ['', 'zh-hant/', 'es/', 'en/']) {
     const dest = '/rules/fuzhou/' + locale;
     await page.locator('.language-select:visible').selectOption(dest);
     await page.waitForURL(baseURL + dest + '#qiang-jin');
+    if (locale === 'es/') {
+      assert.equal(await page.locator('#rob-the-gold h2#qiang-jin:target').count(), 1);
+    }
     assert.ok(await page.locator('#qiang-jin:target').evaluate(el =>
       Math.abs(el.getBoundingClientRect().top) < 50));
   }

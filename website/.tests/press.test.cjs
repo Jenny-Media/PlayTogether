@@ -25,6 +25,8 @@ test('the three Lunar New Year pages expose their own originals without JavaScri
     assert.deepEqual(shots.map(src => path.basename(src).split('-')[0]), ids);
     assert.deepEqual(downloads, [movie, ...shots]);
     assert.equal(await page.locator('video[controls]').getAttribute('src'), movie);
+    await page.locator('a.watch').click();
+    assert.equal(await page.locator('video[controls]:target').count(), 1);
     const [capture, promo, slogan] = {
       'en-US': ['Simulator capture', 'Promotional image', 'Play together offline.'],
       'zh-Hans': ['模拟器截图', '宣传图', '不用联网，也能同桌。'],
@@ -40,7 +42,12 @@ test('the three Lunar New Year pages expose their own originals without JavaScri
       ['0:00.0', '0:03.8', '0:06.8', '0:09.8', '0:13.8', '0:19.2', '0:23.6']);
     assert.ok((await transcript.nth(1).textContent()).includes(slogan));
     assert.match(await transcript.nth(1).textContent(), /Nearby game replay|附近对局回放|附近對局重播/);
-    assert.match(await transcript.nth(3).textContent(), /Rob the Gold|抢金|搶金/);
+    if (lang === 'en-US') {
+      assert.match(await transcript.nth(2).textContent(), /I teach Grandma Taiwanese 16-tile\.  Choose from 27 rulesets\./);
+      assert.match(await transcript.nth(3).textContent(), /The 2 stays a 2\. It completes 2–3–4\./);
+    } else {
+      assert.match(await transcript.nth(3).textContent(), /抢金|搶金/);
+    }
     assert.match(await transcript.nth(4).textContent(), /1–2–3|一二三万|一二三萬/);
     const previews = await page.locator('figure img[alt]').evaluateAll(images => images.map(i => i.getAttribute('src')));
     assert.equal(previews.length, ids.length);
@@ -48,5 +55,23 @@ test('the three Lunar New Year pages expose their own originals without JavaScri
       assert.ok(file.startsWith(folder), file);
       assert.ok(existsSync(path.join(__dirname, '..', file)), file);
     }
+  }
+});
+
+test('Watch starts the inline film from the first phone screen in all three languages', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, viewport: { width: 375, height: 667 } });
+  page.setDefaultTimeout(6000);
+  for (const locale of ['', 'zh-hans/', 'zh-hant/']) {
+    await page.goto(root + locale);
+    const watch = page.locator('.watch');
+    assert.ok(await watch.evaluate(a => a.getBoundingClientRect().bottom <= innerHeight));
+    assert.ok(await page.locator('video').evaluate(v => v.paused));
+    await watch.click();
+    await page.waitForFunction(() => document.querySelector('video:target')?.currentTime > 0);
+    assert.ok(await page.locator('video').evaluate(v =>
+      v.playsInline && !v.paused && Math.abs(v.getBoundingClientRect().top) < 24));
+    assert.ok(await page.locator('.player button').isHidden());
   }
 });
