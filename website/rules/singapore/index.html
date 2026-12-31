@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>新加坡麻将 | 麻将规则</title>
-  <meta name="description" content="十三张手牌，另加猫、鼠等四张动物牌。">
+  <title>新加坡麻将怎么玩？动物牌、花牌和算台方法</title>
+  <meta name="description" content="新加坡麻将也叫新加坡麻雀。猫配老鼠，鸡配蜈蚣，凑成一对就能马上收分。两张都是起手牌，能多收多少分？">
   <meta name="theme-color" content="#101d17">
   <link rel="canonical" href="https://mj.jenny.media/rules/singapore/">
   <link rel="alternate" hreflang="zh-Hans" href="https://mj.jenny.media/rules/singapore/">
@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/singapore/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/singapore.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -52,35 +53,128 @@
     <div class="article-header">
       <a class="rules-back" href="/rules/"><span aria-hidden="true">←</span> 麻将规则</a>
       <h1>新加坡麻将</h1>
-      <p>十三张手牌，另加猫、鼠等四张动物牌。</p>
+      <p>新加坡麻将也叫新加坡麻雀。猫配老鼠，鸡配蜈蚣，凑成一对就能马上收分。两张都是起手牌，能多收多少分？</p>
       <p>此玩法可在同桌麻将 1.6 中游玩。下列版本供线下牌局参考，细节以游戏内说明为准。 <a class="rule-reference" href="#sources">参考版本</a> · SingaporeMahjong.com · Rules for Singapore Mahjong</p>
     </div>
     <nav class="rules-outline" aria-label="本页目录">
       <a href="#basics">基本玩法</a>
       <a href="#scoring">胡牌与计分</a>
       <a href="#comparison">开局前先确认</a>
-      <a href="#examples">牌例</a>
+      <a href="#examples">动物牌怎么配对？</a>
+      <a href="#nearby">只有三个人能玩吗？</a>
       <a href="#sources">参考资料</a>
     </nav>
     <article class="article rules-article">
       <section id="basics">
         <h2>基本玩法</h2>
-        <p>四人用含花、季节、动物牌的 148 张牌。摸到花牌、季节牌或动物牌时亮出并补牌。标准胡牌要四组一对。</p>
+        <p>四个人打，每人起手 13 张。摸到花牌、季节牌或动物牌，先亮出来，再从牌墙末尾补一张。普通胡牌需要四组牌和一对将。</p>
+        <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="sg-cat" viewBox="0 0 64 72">
+      <path fill="#14594e" d="M10 13Q9 5 15 9L26 17Q32 15 38 17L50 8Q55 5 54 14L52 32C64 50 49 65 32 65S0 50 12 32Z"/>
+      <path fill="#eb9941" d="m15 15 8 7-7 5zm34 0-8 7 7 5z"/>
+      <path fill="#fdf4db" d="M13 40Q18 22 32 39Q46 22 51 40C56 54 44 60 32 60S8 54 13 40"/>
+      <g stroke="#153c36" stroke-width="2.6" fill="none" stroke-linecap="round">
+        <path d="M17 42q4-5 8 0m14 0q4-5 8 0M32 49v3q-3 4-6 1m6-1q3 4 6 1M15 48 4 46m11 6-10 3m44-7 11-2m-11 6 10 3"/>
+      </g>
+      <path fill="#b94331" d="M28 46h8l-4 5z"/>
+      <path d="M26 21l2 7m4-8v9m6-8-2 7" stroke="#f8df9f" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sg-mouse" viewBox="0 0 64 72">
+      <path fill="none" stroke="#a3413c" stroke-width="3" stroke-linecap="round" d="M44 49C60 51 66 24 54 18Q46 15 48 24"/>
+      <path fill="#204d68" d="M6 48Q11 40 22 32C28 24 39 21 46 34Q58 60 32 58Q12 57 6 48"/>
+      <circle cx="22" cy="27" r="12" fill="#204d68"/><circle cx="22" cy="27" r="7.5" fill="#e48c74"/>
+      <path fill="#fff3d0" d="M11 50q18 5 29-6 3 11-10 12-12 0-19-6"/>
+      <circle cx="19" cy="42" r="3.6" fill="#fffaea"/><circle cx="18" cy="42" r="2"/>
+      <circle cx="6" cy="48" r="3" fill="#ae3629"/>
+      <path d="M23 57l-4 4m21-5-6 5" stroke="#a63b31" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sg-chicken" viewBox="0 0 64 72">
+      <path d="M25 50v12l-5 2m17-14v12l-5 2" stroke="#b26013" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+      <path fill="#14594e" d="M30 40Q35 10 58 23Q45 26 43 33Q53 26 62 31Q51 34 49 41Q55 37 61 40Q48 55 29 46"/>
+      <path fill="#ba3727" d="M12 20C6 8 14 6 16 11Q16 1 22 9Q30 3 27 16L23 24 14 36Q8 36 13 24Z"/>
+      <path fill="#df8921" d="M11 23Q12 12 22 15Q30 16 30 30L50 38Q47 57 28 56Q9 55 15 31L3 26Z"/>
+      <path fill="#af3326" d="M21 35Q31 29 45 42Q27 55 21 35"/>
+      <path d="M26 38q4 5 11 4" fill="none" stroke="#f9dc8d" stroke-width="2"/>
+      <circle cx="18" cy="21" r="2.3" fill="#182d28"/>
+    </symbol>
+    <symbol id="sg-centipede" viewBox="0 0 64 72">
+      <g fill="none" stroke="#14594e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M31 18Q29 7 21 5m17 14Q41 9 50 10M27 23l-9-7-5 1m10 12-12-5-4 3m14 9-12-2-3 4m19 4-11 3-2 5m20-5-10 8v5m17-9-7 10 1 5M43 26l7-5 5 2m-17 8 11-1 5 4m-16 3 15 1 3 5m-12 0 11 3 2 5m-11-1 7 6-1 4M42 56l1 9"/>
+        <path d="M33 20C7 41 52 40 40 57" stroke-width="11"/>
+        <path d="M33 20C7 41 52 40 40 57" stroke="#f7c86e" stroke-width="9" stroke-dasharray="2 4"/>
+      </g>
+      <circle cx="34" cy="19" r="8" fill="#b73725"/><path d="M31 16v3m6-3v3" stroke="#ffefd4" stroke-width="2.5"/>
+    </symbol>
+    <symbol id="sg-dots" viewBox="0 0 64 72">
+      <g stroke-width="5" fill="none"><circle cx="16" cy="18" r="10" stroke="#175f53"/><circle cx="32" cy="36" r="10" stroke="#b33428"/><circle cx="48" cy="54" r="10" stroke="#1a4b70"/></g>
+    </symbol>
+    <symbol id="sg-bamboo" viewBox="0 0 64 72">
+      <path stroke="#185942" stroke-width="10" stroke-linecap="round" d="M18 13v46m28-46v46"/>
+      <path stroke="#e5b449" stroke-width="4" d="M11 26h14m14 0h14M11 46h14m14 0h14"/>
+    </symbol>
+  </defs>
+</svg>
+        <h3 class="sg-heading">148 张牌里有什么？</h3>
+        <dl class="sg-rack">
+          <div><dt><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-dots"/></svg></span><span aria-hidden="true" class="sg-tile">萬</span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-bamboo"/></svg></span><span>万、筒、条</span></dt><dd>× 108</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile">東</span><span aria-hidden="true" class="sg-tile">中</span><span>风牌和三元牌</span></dt><dd>× 28</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile">梅</span><span aria-hidden="true" class="sg-tile">春</span><span>花牌和季节牌</span></dt><dd>× 8</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span><span>动物牌</span></dt><dd>× 4</dd></div>
+        </dl>
         <p><a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/guides/mahjong-tiles/#dictionary">认一认梅兰竹菊和春夏秋冬 <span aria-hidden="true">↗</span></a></p>
       </section>
       <section id="scoring">
         <h2>胡牌与计分</h2>
-        <p>依番表确认起胡番数，再算牌型和奖金。配好一对动物还可能即时得分，不必等到胡牌。</p>
+        <p>按这套规则，默认 1 台起胡，5 台封顶。胡牌时，每张动物牌算 1 台。配成一对时马上收的分另算，就算最后没胡也能拿到。</p>
+        <div class="rules-example sg-flowers">
+          <h3>哪几张花牌能加台？</h3>
+          <p><strong>1 号配东，2 号配南，3 号配西，4 号配北。</strong></p>
+          <p>看自己的座位。比如你坐南家，2 号花牌和 2 号季节牌各算 1 台，两张都有就算 2 台。1 号花牌是东家的正花，南家拿到不加台。</p>
+        </div>
       </section>
       <section id="comparison">
         <h2>开局前先确认</h2>
-        <p>确认最低番、封顶、花牌和动物对的支付。本版网站把起胡默认设为一番，也列出可变更的选项。</p>
+        <p>各家玩法可能不同。开局前先说好几台起胡、几台封顶，以及花牌和动物牌配对时每家付多少分。下面用的是默认分值。</p>
       </section>
       <section id="examples">
-        <h2>牌例</h2>
-        <div class="rules-example">
-          <h3>后来才配齐猫和鼠</h3>
-          <p>你在摸打中先亮猫、再摸到鼠，按本版默认设定，每家付给你 2 分。这笔动物奖不用等你胡牌。</p>
+        <h2>动物牌怎么配对？</h2>
+        <p>猫和老鼠是一对，鸡和蜈蚣是一对。起手就有一对，另外三家付的分数是后来才配对的两倍。</p>
+        <div class="sg-exercise">
+          <h3>你拿到了哪两张？</h3>
+          <div class="sg-controls" hidden>
+            <fieldset class="sg-animals">
+              <legend>任选两张动物牌。想换牌，先取消勾选。</legend>
+              <div>
+                <input type="checkbox" id="pick-cat" value="cat" checked><label for="pick-cat"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span>猫</span></label>
+                <input type="checkbox" id="pick-mouse" value="mouse" checked><label for="pick-mouse"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span>老鼠</span></label>
+                <input type="checkbox" id="pick-chicken" value="chicken"><label for="pick-chicken"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-chicken"/></svg></span>鸡</span></label>
+                <input type="checkbox" id="pick-centipede" value="centipede"><label for="pick-centipede"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-centipede"/></svg></span>蜈蚣</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="sg-when">
+              <legend>什么时候拿齐的？</legend>
+              <div>
+                <label><input type="radio" name="when" value="deal" checked><span>起手就有</span></label>
+                <label><input type="radio" name="when" value="later"><span>后来才摸齐</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <div role="status" aria-atomic="true">
+            <p class="sg-prompt" hidden>请选两张动物牌，查看配对得分。</p>
+            <div class="sg-on-deal"><strong>配对得分 <b>12</b></strong><p>起手 13 张里就有一对。每家付 4 分，你一共收 12 分。</p></div>
+            <div class="sg-on-draw"><strong>配对得分 <b>6</b></strong><p>后来才配成一对。每家付 2 分，你一共收 6 分。</p></div>
+            <div class="sg-miss"><strong>配对得分 <b>0</b></strong><p>这两张配不成一对，暂时收不到配对分。胡牌时，这两张动物牌仍然各算 1 台。</p></div>
+          </div>
+        </div>
+        <div class="rules-example nearby-example" id="nearby">
+          <div class="nearby-header">
+            <h3>只有三个人能玩吗？</h3>
+            <div class="nearby-seats" aria-hidden="true"><span class="nearby-person"></span><span class="nearby-person"></span><span class="nearby-person"></span><span>AI</span></div>
+          </div>
+          <p>在《同桌麻将》里选“新加坡麻将”。等两位朋友都入座后再开局，电脑（AI）会自动补上第四个位置。</p>
+          <p><strong>面对面打牌不用上网。</strong>每台 iPhone 或 iPad 都要全程开启 Wi-Fi，无论有没有连接 Wi-Fi 网络都能玩。</p>
+          <p><a class="text-link" hreflang="zh-CN" href="https://jenny.media/zh/apps/guides/play-mahjong-nearby-without-internet/#separate-devices">各用自己的 iPhone 或 iPad，怎么加入同一桌？ <span aria-hidden="true">↗</span></a></p>
         </div>
       </section>
       <section id="sources">

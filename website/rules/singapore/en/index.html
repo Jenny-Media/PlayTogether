@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Singapore Mahjong | Mahjong Rules</title>
-  <meta name="description" content="A 13-tile game with four animal tiles alongside flowers and seasons.">
+  <title>Singapore Mahjong Rules | Animal Tiles, Flowers and Scoring</title>
+  <meta name="description" content="The cat pairs with the mouse, and the chicken pairs with the centipede. Both pairs pay immediately. How much more do you collect if you start with a pair?">
   <meta name="theme-color" content="#101d17">
   <link rel="canonical" href="https://mj.jenny.media/rules/singapore/en/">
   <link rel="alternate" hreflang="zh-Hans" href="https://mj.jenny.media/rules/singapore/">
@@ -16,6 +16,7 @@
   <link rel="alternate" hreflang="x-default" href="https://mj.jenny.media/rules/singapore/">
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/singapore.css">
   <script async src="/analytics.js"></script>
 </head>
 <body>
@@ -52,35 +53,128 @@
     <div class="article-header">
       <a class="rules-back" href="/rules/en/"><span aria-hidden="true">←</span> Mahjong Rules</a>
       <h1>Singapore Mahjong</h1>
-      <p>A 13-tile game with four animal tiles alongside flowers and seasons.</p>
+      <p>The cat pairs with the mouse, and the chicken pairs with the centipede. Both pairs pay immediately. How much more do you collect if you start with a pair?</p>
       <p>You can play this variant in Mahjong · Play Together 1.6. The guide covers the reference edition below. See Rule Details for the app’s rules. <a class="rule-reference" href="#sources">Reference edition</a> · SingaporeMahjong.com · Rules for Singapore Mahjong</p>
     </div>
     <nav class="rules-outline" aria-label="On this page">
       <a href="#basics">How to play</a>
       <a href="#scoring">Winning and scoring</a>
       <a href="#comparison">What to agree before play</a>
-      <a href="#examples">Worked examples</a>
+      <a href="#examples">Which animal tiles go together?</a>
+      <a href="#nearby">Only three of you?</a>
       <a href="#sources">References</a>
     </nav>
     <article class="article rules-article">
       <section id="basics">
         <h2>How to play</h2>
-        <p>Four players use 148 tiles. Reveal flowers, seasons, and animals as bonus tiles and take replacement draws. A standard winning hand uses four sets and a pair.</p>
+        <p>Four players start with 13 tiles each. Reveal any flowers, seasons and animals, then draw a replacement for each from the end of the wall. A standard win takes four sets and a pair.</p>
+        <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="sg-cat" viewBox="0 0 64 72">
+      <path fill="#14594e" d="M10 13Q9 5 15 9L26 17Q32 15 38 17L50 8Q55 5 54 14L52 32C64 50 49 65 32 65S0 50 12 32Z"/>
+      <path fill="#eb9941" d="m15 15 8 7-7 5zm34 0-8 7 7 5z"/>
+      <path fill="#fdf4db" d="M13 40Q18 22 32 39Q46 22 51 40C56 54 44 60 32 60S8 54 13 40"/>
+      <g stroke="#153c36" stroke-width="2.6" fill="none" stroke-linecap="round">
+        <path d="M17 42q4-5 8 0m14 0q4-5 8 0M32 49v3q-3 4-6 1m6-1q3 4 6 1M15 48 4 46m11 6-10 3m44-7 11-2m-11 6 10 3"/>
+      </g>
+      <path fill="#b94331" d="M28 46h8l-4 5z"/>
+      <path d="M26 21l2 7m4-8v9m6-8-2 7" stroke="#f8df9f" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sg-mouse" viewBox="0 0 64 72">
+      <path fill="none" stroke="#a3413c" stroke-width="3" stroke-linecap="round" d="M44 49C60 51 66 24 54 18Q46 15 48 24"/>
+      <path fill="#204d68" d="M6 48Q11 40 22 32C28 24 39 21 46 34Q58 60 32 58Q12 57 6 48"/>
+      <circle cx="22" cy="27" r="12" fill="#204d68"/><circle cx="22" cy="27" r="7.5" fill="#e48c74"/>
+      <path fill="#fff3d0" d="M11 50q18 5 29-6 3 11-10 12-12 0-19-6"/>
+      <circle cx="19" cy="42" r="3.6" fill="#fffaea"/><circle cx="18" cy="42" r="2"/>
+      <circle cx="6" cy="48" r="3" fill="#ae3629"/>
+      <path d="M23 57l-4 4m21-5-6 5" stroke="#a63b31" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="sg-chicken" viewBox="0 0 64 72">
+      <path d="M25 50v12l-5 2m17-14v12l-5 2" stroke="#b26013" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+      <path fill="#14594e" d="M30 40Q35 10 58 23Q45 26 43 33Q53 26 62 31Q51 34 49 41Q55 37 61 40Q48 55 29 46"/>
+      <path fill="#ba3727" d="M12 20C6 8 14 6 16 11Q16 1 22 9Q30 3 27 16L23 24 14 36Q8 36 13 24Z"/>
+      <path fill="#df8921" d="M11 23Q12 12 22 15Q30 16 30 30L50 38Q47 57 28 56Q9 55 15 31L3 26Z"/>
+      <path fill="#af3326" d="M21 35Q31 29 45 42Q27 55 21 35"/>
+      <path d="M26 38q4 5 11 4" fill="none" stroke="#f9dc8d" stroke-width="2"/>
+      <circle cx="18" cy="21" r="2.3" fill="#182d28"/>
+    </symbol>
+    <symbol id="sg-centipede" viewBox="0 0 64 72">
+      <g fill="none" stroke="#14594e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M31 18Q29 7 21 5m17 14Q41 9 50 10M27 23l-9-7-5 1m10 12-12-5-4 3m14 9-12-2-3 4m19 4-11 3-2 5m20-5-10 8v5m17-9-7 10 1 5M43 26l7-5 5 2m-17 8 11-1 5 4m-16 3 15 1 3 5m-12 0 11 3 2 5m-11-1 7 6-1 4M42 56l1 9"/>
+        <path d="M33 20C7 41 52 40 40 57" stroke-width="11"/>
+        <path d="M33 20C7 41 52 40 40 57" stroke="#f7c86e" stroke-width="9" stroke-dasharray="2 4"/>
+      </g>
+      <circle cx="34" cy="19" r="8" fill="#b73725"/><path d="M31 16v3m6-3v3" stroke="#ffefd4" stroke-width="2.5"/>
+    </symbol>
+    <symbol id="sg-dots" viewBox="0 0 64 72">
+      <g stroke-width="5" fill="none"><circle cx="16" cy="18" r="10" stroke="#175f53"/><circle cx="32" cy="36" r="10" stroke="#b33428"/><circle cx="48" cy="54" r="10" stroke="#1a4b70"/></g>
+    </symbol>
+    <symbol id="sg-bamboo" viewBox="0 0 64 72">
+      <path stroke="#185942" stroke-width="10" stroke-linecap="round" d="M18 13v46m28-46v46"/>
+      <path stroke="#e5b449" stroke-width="4" d="M11 26h14m14 0h14M11 46h14m14 0h14"/>
+    </symbol>
+  </defs>
+</svg>
+        <h3 class="sg-heading">What’s in a 148-tile set?</h3>
+        <dl class="sg-rack">
+          <div><dt><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-dots"/></svg></span><span aria-hidden="true" class="sg-tile">萬</span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-bamboo"/></svg></span><span>Three suits</span></dt><dd>× 108</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile">東</span><span aria-hidden="true" class="sg-tile">中</span><span>Winds and dragons</span></dt><dd>× 28</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile">梅</span><span aria-hidden="true" class="sg-tile">春</span><span>Flowers and seasons</span></dt><dd>× 8</dd></div>
+          <div><dt><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span><span>Animals</span></dt><dd>× 4</dd></div>
+        </dl>
         <p><a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/mahjong-tiles/#dictionary">Recognize the four flowers and four seasons <span aria-hidden="true">↗</span></a></p>
       </section>
       <section id="scoring">
         <h2>Winning and scoring</h2>
-        <p>Check the minimum fan and score eligible patterns. A matching animal pair can also earn an immediate payment. Those points are separate from winning the hand.</p>
+        <p>The default minimum to win is 1 tai (fan), with a cap of 5 tai. Each animal is worth 1 tai when you win. You also collect a separate payment as soon as you match two animals, even if someone else wins the hand.</p>
+        <div class="rules-example sg-flowers">
+          <h3>Which flowers count for your seat?</h3>
+          <p><strong>1 East · 2 South · 3 West · 4 North</strong></p>
+          <p>Say you’re South. Flower #2 and season #2 are each worth 1 tai to you, for a total of 2 tai. Flower #1 belongs to East, so it adds nothing to your score.</p>
+        </div>
       </section>
       <section id="comparison">
         <h2>What to agree before play</h2>
-        <p>Confirm the fan minimum, cap, and bonus payments. The cited game has a one-fan default and lets the table change some bonus values.</p>
+        <p>Agree on the minimum, the cap and how much each player pays for matching flowers or animals. The example below uses the default payments in the cited rules.</p>
       </section>
       <section id="examples">
-        <h2>Worked examples</h2>
-        <div class="rules-example">
-          <h3>Find the cat and the mouse during play</h3>
-          <p>You reveal the cat, then draw and reveal the mouse later in the hand. Under the default schedule, each opponent pays you two points for the pair even if you do not win.</p>
+        <h2>Which animal tiles go together?</h2>
+        <p>Match the cat with the mouse or the chicken with the centipede. A pair in your opening hand pays twice as much as a pair completed later.</p>
+        <div class="sg-exercise">
+          <h3>Which two animals did you get?</h3>
+          <div class="sg-controls" hidden>
+            <fieldset class="sg-animals">
+              <legend>Choose any two animals. Uncheck a tile to swap it.</legend>
+              <div>
+                <input type="checkbox" id="pick-cat" value="cat" checked><label for="pick-cat"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-cat"/></svg></span>Cat</span></label>
+                <input type="checkbox" id="pick-mouse" value="mouse" checked><label for="pick-mouse"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-mouse"/></svg></span>Mouse</span></label>
+                <input type="checkbox" id="pick-chicken" value="chicken"><label for="pick-chicken"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-chicken"/></svg></span>Chicken</span></label>
+                <input type="checkbox" id="pick-centipede" value="centipede"><label for="pick-centipede"><span><span aria-hidden="true" class="sg-tile"><svg width="32" height="36" viewBox="0 0 64 72"><use href="#sg-centipede"/></svg></span>Centipede</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="sg-when">
+              <legend>When did you get both?</legend>
+              <div>
+                <label><input type="radio" name="when" value="deal" checked><span>In my first 13</span></label>
+                <label><input type="radio" name="when" value="later"><span>Later in play</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <div role="status" aria-atomic="true">
+            <p class="sg-prompt" hidden>Select exactly two animals to see the pair bonus.</p>
+            <div class="sg-on-deal"><strong>Pair bonus <b>12</b></strong><p>You started with a pair in your first 13 tiles. Collect 4 points from each opponent for a total of 12.</p></div>
+            <div class="sg-on-draw"><strong>Pair bonus <b>6</b></strong><p>You completed the pair later. Each opponent pays 2 points, so you collect 6.</p></div>
+            <div class="sg-miss"><strong>Pair bonus <b>0</b></strong><p>These two animals don’t match. You collect no pair bonus, but each animal still counts for 1 tai if you win.</p></div>
+          </div>
+        </div>
+        <div class="rules-example nearby-example" id="nearby">
+          <div class="nearby-header">
+            <h3>Only three of you?</h3>
+            <div class="nearby-seats" aria-hidden="true"><span class="nearby-person"></span><span class="nearby-person"></span><span class="nearby-person"></span><span>AI</span></div>
+          </div>
+          <p>Choose Singapore Mahjong in the app. Wait for both friends to join, then start the game. An AI player takes the fourth seat.</p>
+          <p><strong>Play nearby without internet.</strong> Keep Wi-Fi on for the whole game, whether or not your iPhone or iPad is connected to a Wi-Fi network.</p>
+          <p><a class="text-link" hreflang="en" href="https://jenny.media/en/apps/guides/play-mahjong-nearby-without-internet/#separate-devices">Join the same table on separate iPhones or iPads <span aria-hidden="true">↗</span></a></p>
         </div>
       </section>
       <section id="sources">

@@ -1,0 +1,193 @@
+/* Face artwork is decorative. Each choice and group also has a text label. */
+.sg-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 1.55em;
+  aspect-ratio: 4 / 5;
+  border-radius: .24em;
+  background: linear-gradient(#fffdf2, #f3e9ce);
+  box-shadow: 0 .09em #dec9a1, 0 .21em #257063, 0 .3em .3em #09161170;
+  color: #ab3928;
+  font: bold min(1.5rem, 5vw)/1 var(--display);
+}
+.sg-tile svg { width: 90%; height: 90%; }
+.sg-heading { margin-top: 1.25rem; font-size: 1.1rem; }
+.sg-rack {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .7rem;
+  margin: .85rem 0;
+}
+.sg-rack > div {
+  text-align: center;
+  padding: 1rem .25rem .75rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.sg-rack dt { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+.sg-rack dt > :last-child { width: 100%; font-size: .92rem; margin-top: .55rem; }
+.sg-rack dd { margin: 0; font-weight: bold; color: var(--brass); }
+.sg-flowers strong { color: var(--brass); }
+.sg-exercise {
+  background: var(--panel);
+  margin-block: 1rem;
+  padding: clamp(.9rem, 3vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.sg-exercise h3 { font-size: 1.2rem; }
+.sg-exercise [role="status"] > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem 1.35rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.sg-exercise strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .65rem;
+  color: var(--brass);
+}
+.sg-exercise b {
+  flex: none;
+  white-space: nowrap;
+  font: bold 2.3rem/1 var(--display);
+  font-variant-numeric: lining-nums;
+}
+.sg-exercise p { flex: 1 1 19rem; line-height: 1.55; text-wrap: pretty; }
+
+/* Without :has(), or on paper, show all three explanations without controls. */
+@media screen {
+  @supports selector(:has(input:checked)) {
+    .sg-controls[hidden] {
+      container-type: inline-size;
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 1rem;
+    }
+    .sg-controls fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+    .sg-controls legend { padding: 0 0 .45rem; font-size: .9rem; color: var(--muted); }
+    .sg-controls fieldset > div {
+      display: grid;
+      gap: .6rem;
+    }
+    /* Sibling checkboxes let :has() count selections. Each shares a cell with its label. */
+    .sg-animals > div {
+      grid-template-areas: "cat mouse" "chicken centipede";
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @container (min-width: 33rem) {
+      .sg-animals > div {
+        grid-template-areas: "cat mouse chicken centipede";
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @container (max-width: 14rem) {
+      .sg-animals > div {
+        grid-template-areas: "cat" "mouse" "chicken" "centipede";
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    #pick-cat, [for="pick-cat"] { grid-area: cat; }
+    #pick-mouse, [for="pick-mouse"] { grid-area: mouse; }
+    #pick-chicken, [for="pick-chicken"] { grid-area: chicken; }
+    #pick-centipede, [for="pick-centipede"] { grid-area: centipede; }
+    .sg-when > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+    .sg-controls label {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      min-height: 2.9rem;
+      padding: .65rem .5rem;
+      border: 1px solid #6a8375;
+      border-radius: .7rem;
+      background: var(--deep);
+      cursor: pointer;
+    }
+    .sg-controls input {
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      accent-color: var(--brass);
+      cursor: pointer;
+    }
+    .sg-animals input {
+      align-self: center;
+      justify-self: start;
+      margin-left: .5rem;
+      z-index: 1;
+    }
+    .sg-animals label { padding-left: 1.8rem; }
+    .sg-controls label > span {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      gap: .7rem;
+      font-size: .95rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .sg-controls .sg-tile { font-size: min(2.1rem, 8.5vw); }
+    .sg-controls label:hover { border-color: var(--brass); }
+    .sg-animals :checked + label, .sg-when label:has(:checked) {
+      background: #304236;
+      color: var(--brass);
+      border-color: var(--brass);
+      box-shadow: inset 0 0 0 1px var(--brass);
+    }
+    .sg-animals :focus-visible + label, .sg-when label:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+    .sg-exercise [role="status"] > div { display: none; }
+    .sg-exercise .sg-prompt { display: var(--prompt, block); margin-top: 1rem; }
+    .sg-exercise:has(.sg-animals :checked ~ :checked):not(:has(.sg-animals :checked ~ :checked ~ :checked)) {
+      --score: flex;
+      --prompt: none;
+    }
+    .sg-exercise:has([value="cat"]:checked):has([value="mouse"]:checked),
+    .sg-exercise:has([value="chicken"]:checked):has([value="centipede"]:checked) {
+      --matched: var(--score, none);
+      --unmatched: none;
+    }
+    .sg-exercise:has([value="deal"]:checked) .sg-on-deal,
+    .sg-exercise:has([value="later"]:checked) .sg-on-draw { display: var(--matched, none); }
+    .sg-exercise [role="status"] .sg-miss { display: var(--unmatched, var(--score, none)); }
+  }
+}
+@media (max-width: 45rem) {
+  .sg-rack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 35rem) {
+  .sg-controls label > span { gap: .5rem; }
+  .sg-controls .sg-tile { font-size: min(1.6rem, 6vw); }
+}
+@media (max-width: 18rem) {
+  .sg-rack { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .sg-tile { forced-color-adjust: none; }
+  .sg-animals :checked + label, .sg-when label:has(:checked) { border: 2px solid Highlight; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --canvas: white;
+    --deep: white;
+    --panel: white;
+    --text: black;
+    --muted: black;
+    --brass: black;
+  }
+  .skip-link { display: none; }
+  .sg-rack, .sg-exercise, .sg-flowers { break-inside: avoid; }
+  .sg-tile { box-shadow: none; border: 1px solid; }
+}
