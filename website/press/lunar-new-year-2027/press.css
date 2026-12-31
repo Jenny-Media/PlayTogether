@@ -70,10 +70,19 @@ h1 em { color: var(--gold); font-weight: 400 }
 :lang(zh) em { font-style: normal; font-weight: 650 }
 .lead > p:not(.date) { max-width: 47ch; text-wrap: pretty; color: #d8eae0 }
 .lead > p.intro-text { font-size: clamp(1.18rem, 1.55vw, 1.37rem); margin-bottom: .8rem; color: var(--ivory); max-width: 43ch; text-wrap: pretty }
-.actions { gap: .85rem 1.6rem; margin-top: 1.9rem; font-size: 1rem; font-weight: 620 }
-.download { gap: .55rem; color: #163d30; background: var(--gold); padding: .82rem 1.23rem; border-radius: .5rem }
-.download:hover { background: var(--ivory) }
-.download:focus-visible { outline-color: var(--gold) }
+.actions { gap: .45rem 1rem; margin-top: 1.9rem; font-size: 1rem; font-weight: 620 }
+.watch, .download {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: .45rem;
+  padding: .78rem 1.05rem;
+  border: 1px solid var(--gold);
+  border-radius: .5rem;
+}
+.watch { color: #163d30; background: var(--gold) }
+.watch:hover, .download:hover { color: #163d30; background: var(--ivory) }
+.watch:focus-visible, .download:focus-visible { outline-color: var(--gold) }
 .download small { font-weight: 500; font-size: .8rem }
 .jump { padding: .7rem 0 }
 .jump:hover { color: var(--gold) }
@@ -110,7 +119,7 @@ h1 em { color: var(--gold); font-weight: 400 }
   border: 1px solid #ffe6b973;
   box-shadow: 0 18px 44px #00181370;
 }
-video { width: 100%; aspect-ratio: 9/16 }
+video { width: 100%; aspect-ratio: 9/16; scroll-margin-top: .75rem }
 button {
   position: absolute;
   left: 50%;
@@ -176,12 +185,15 @@ footer a:last-child { margin-left: auto; color: var(--gold) }
   h1 { font-size: clamp(2rem, 9.7vw, 3.6rem); margin-block: 1rem }
   :lang(zh) h1 { font-size: clamp(2rem, 12vw, 3.5rem) }
   .date { font-size: .74rem; letter-spacing: .085em }
-  .actions { margin-top: 1.15rem; gap: .2rem 1.1rem; font-size: .94rem }
-  .download { padding: .8rem .9rem }
+  .actions { margin-top: 1.15rem; gap: .2rem .7rem; font-size: .94rem }
+  .watch, .download { padding: .75rem .8rem; gap: .35rem }
   .film { width: min(100%, 360px) }
   .heading { padding-block: 2.1rem 1.6rem }
   .chapter { gap: 1.6rem .9rem }
   figcaption { flex-direction: column; align-items: flex-start }
+}
+@media (max-width: 360px) {
+  .watch, .download { padding-inline: .6rem }
 }
 @media (max-width: 570px) {
   .mast { flex-direction: column; justify-content: center; gap: .25rem }
