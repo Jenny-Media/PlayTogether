@@ -45,7 +45,7 @@ for (const [prefix, directory, lang] of [
     assert.equal(await progress.textContent(), '76 / 84');
     assert.equal(await kit.locator('output span').textContent(), '');
     const guides = 'https://jenny.media/' + directory + '/apps/guides/';
-    assert.equal(await page.locator('#basics a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
+    assert.equal(await page.locator('#basics > a.text-link').getAttribute('href'), guides + 'how-to-play-mahjong-with-three-players/');
     await page.goto('/rules/taiwanese/' + prefix);
     assert.deepEqual(await page.locator('#examples a.text-link').evaluateAll(links => links.map(a => [a.href, a.hreflang])), [
       [guides + 'taiwanese-mahjong-scoring/#calculator', lang], [guides + 'mahjong-tiles/', lang]

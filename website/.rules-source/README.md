@@ -16,6 +16,8 @@ Keep the existing `#examples` anchor. The two outcomes are present in HTML
 so the exercise works without JavaScript and both explanations print.
 Spanish labels identify English links until Jenny Media has Spanish guides.
 The planner opens with Malaysian rules for three players by default.
+The two-person example in How to play links to the same rules with one AI.
+The full three-person setup remains available after the Fei exercise.
 
 Set an edition's optional `modified` field to a TOML calendar date when its
 main content changes. Only recorded dates appear in the generated sitemap.
@@ -66,8 +68,15 @@ Chinese and Traditional Chinese URLs. Mark English destinations in Spanish.
 | Hong Kong Classical | Set up three people plus one computer player |
 | Australian Western, Ningbo, Guangdong Push Down | Join a nearby game on separate devices |
 | Fuzhou | Identify bonus tiles in the four hand-written pages |
-| Malaysian three-player, Taiwanese | Retain the existing custom exercises and guide links |
+| Malaysian three-player | Set up two people plus one computer player, then check the 84 tiles |
+| Taiwanese | Set up three people plus one computer player, then explore scoring and tiles |
 | American, Wright-Patterson | Keep these reference-only pages free of app setup prompts |
+
+In English, Simplified Chinese and Traditional Chinese, the three tables
+supported by the planner have a nearby play example in `#basics`. Keep
+`seating_title` and `seating_example` in the profile, the matching preset
+and link label in `links.toml`, and the shared Wi-Fi explanation in `COPY`.
+Count the host in `NEARBY_PEOPLE`. Spanish keeps its existing links.
 
 Run the website tests after adding a profile. The inventory in
 `.tests/hong-kong.test.cjs` checks the chosen destination or deliberate
