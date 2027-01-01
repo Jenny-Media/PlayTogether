@@ -584,11 +584,17 @@ import XCTest
         XCTAssertTrue(app.buttons["point-7-7"].isHittable)
     }
 
-    func testNearbyRematchKeepsWindowAfterLeavingFreeBoard() {
+    private func startNearbyFreeBoard() -> XCUIApplication {
         let app = launch("lineup", window: false)
-        for action in ["room-players", "lineup-member-1", "lineup-member-2", "lineup-start"] {
+        for action in ["room-players", "lineup-member-1", "lineup-member-2"] {
             tap(action, in: app)
         }
+        enterFreeBoard(app) { tap("lineup-start", in: app) }
+        return app
+    }
+
+    func testNearbyRematchKeepsWindowAfterLeavingFreeBoard() {
+        let app = startNearbyFreeBoard()
         switchDisplay("window", in: app)
         for action in ["yashi-more", "go-resign", "confirm-resign", "go-rematch"] {
             tap(action, in: app)
@@ -1464,15 +1470,10 @@ import XCTest
     }
 
     func testHostReplacesSecondPlayerBeforeStarting() {
-        let app = launch("lineup", window: false)
-        tap("room-players", in: app)
-        tap("lineup-member-1", in: app)
-        tap("lineup-member-2", in: app)
-        tap("lineup-start", in: app)
+        let app = startNearbyFreeBoard()
         let center = app.buttons["go-point-6-6"]
         XCTAssertTrue(center.waitForExistence(timeout: 12))
         XCTAssertTrue(center.isEnabled)
-        XCTAssertTrue(app.buttons["strip-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
         tap("strip-info", in: app)
         // Each accessible participant label combines stone color and name.
         let details = app.descendants(matching: .any)["free-strip"].firstMatch
