@@ -65,29 +65,42 @@ def build(output, captures):
     changed = sorted(k for k in refs.keys() | current.keys() if refs.get(k) != current.get(k))
     rows = []
     drift = []
-    for game in CASES:
-        name = NAMES[game]
-        views = []
-        for prefix, label in VIEWS.items():
-            file = f"{prefix}-{game}.jpg"
-            base = REFERENCES / file
-            shot = captures / file if captures else base
+    missing = []
+    lost = []
+
+    def figure(name, file, label):
+        base = REFERENCES / file
+        shot = captures / file if captures else base
+        lost_reference = not base.is_file() and f"Artwork/Casework/References/{file}" in refs
+        if lost_reference:
+            lost.append(file)
+            label += " · Approved reference missing"
+        if not shot.is_file():
             if captures:
+                missing.append(file)
+            message = "Capture missing" if captures else ("Comparison unavailable" if lost_reference else "Reference pending")
+            preview = f'<div class="pending">{message}</div>'
+        else:
+            if captures and base.is_file():
                 delta = change_fraction(base, shot)
                 label += f" · {delta:.1%} changed"
                 if delta > 0.01:
                     drift.append(file)
-            views.append(f"<figure>{frame(shot, name + ' ' + label)}<figcaption>{label}</figcaption></figure>")
+            elif captures and not lost_reference:
+                label += " · First capture, awaiting approval"
+            preview = frame(shot, name + " " + label)
+        return f"<figure>{preview}<figcaption>{label}</figcaption></figure>"
+
+    for game in CASES:
+        name = NAMES[game]
+        views = [figure(name, f"{prefix}-{game}.jpg", label) for prefix, label in VIEWS.items()]
         pieces = "".join(frame(image(key), key) for key in ART[game] if key != "GoKaya")
         detail = ""
         if game == "junqi":
             detail = '<div class="extra">'
             for file, caption in [("teams.jpg", "四国军棋 · iOS, 360 pt"),
                                   ("spatial-teams.jpg", "四国军棋 · visionOS")]:
-                shot = (captures or REFERENCES) / file
-                detail += f"<figure>{frame(shot, caption)}<figcaption>{caption}</figcaption></figure>"
-                if captures and change_fraction(REFERENCES / file, shot) > 0.01:
-                    drift.append(file)
+                detail += figure(name, file, caption)
             detail += ('<p>Two viewpoints on the same deployment. Orange sees blue’s ranks. '
                        'Red sees green’s. Opposing ranks stay hidden.</p></div>')
         rows.append(f'<section id="{game}"><h2>{name}</h2><p>{NOTES[game]}</p><div class="grid">{"".join(views)}</div>'
@@ -107,6 +120,7 @@ section{{scroll-margin-top:56px;border-top:1px solid #bfc7ba;padding:12px 0 30px
 figure{{margin:0;text-align:center;font-weight:550;font-size:14px}}
 figure button{{display:block;border:none;padding:0;width:100%;background:none;cursor:zoom-in}}
 figure img{{width:100%;display:block;border-radius:12px;object-fit:contain}}
+.pending{{display:grid;place-items:center;aspect-ratio:1;border:1px dashed #82968e;border-radius:12px}}
 .grid figure{{display:flex;flex-direction:column;justify-content:center}}
 figcaption{{margin-top:8px}}
 dialog{{border:none;border-radius:18px;background:#f7f5ee;color:inherit;text-align:center;padding:16px;cursor:zoom-out}}
@@ -120,6 +134,8 @@ dialog::backdrop{{background:#102620c9}}
 </style><body><strong>同桌棋院 &nbsp; / &nbsp; ARTWORK REVIEW</strong><h1>From the case to the board</h1>
 <p>{status} The strip below each row shows the current exported pieces before live markings.</p>
 <nav>{links}</nav>{"".join(rows)}{ZOOM}</body></html>""")
+    require(not lost, "Missing approved references: " + ", ".join(lost))
+    require(not missing, "Missing native captures: " + ", ".join(missing))
     require(not drift, "Review native changes above 1% of pixels: " + ", ".join(drift))
 
 

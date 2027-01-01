@@ -317,7 +317,10 @@ def fingerprint():
 
 
 def check_references():
-    for name in ["teams", "spatial-teams"] + [f"{device}-{game}" for device in ("phone", "ipad", "home", "window", "vision") for game in CASES]:
+    names = ["teams", "spatial-teams"] + [f"{device}-{game}" for device in ("phone", "ipad", "home", "window", "vision") for game in CASES]
+    missing = [f"{name}.jpg" for name in names if not (ROOT / "References" / f"{name}.jpg").is_file()]
+    require(not missing, "Native references need review before recording: " + ", ".join(missing))
+    for name in names:
         with Image.open(ROOT / "References" / f"{name}.jpg") as shot:
             require(max(shot.size) == 640 and min(shot.size) >= 390, f"{name}: check framing")
             require(ImageStat.Stat(shot.convert("L")).stddev[0] > 15, f"{name}: blank capture")

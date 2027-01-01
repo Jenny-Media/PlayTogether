@@ -115,6 +115,23 @@ def inspect_backs(frames):
     return low, index, [i for i, v in scores_on_return if v < JUNQI_INK], faded
 
 
+def inspect_stationary(frames):
+    """The center of the blocked Xiangqi lift must contain wood in both poses.
+
+    A single cut changes the projection, but it must not drop the board.
+    The reproduced missing mesh left just the live labels over the gray room.
+    """
+    scores = []
+    for frame in frames:
+        if len(frame) != SAMPLES * 3:
+            raise ValueError("Incomplete Xiangqi frame")
+        channels = zip(frame[::3], frame[1::3], frame[2::3], strict=True)
+        scores.append(sum(r - b >= 63 and g - b > 22 and g >= 110 for r, g, b in channels))
+    if len(scores) < 3:
+        raise ValueError("Need at least three Xiangqi frames")
+    return min(scores), [i for i, score in enumerate(scores) if score < SAMPLES // 2]
+
+
 def inspect_ranks(frames):
     lowest = (float("inf"), 0)
     for index, frame in enumerate(frames):
@@ -170,6 +187,8 @@ if __name__ == "__main__":
                         help="also inspect the six-player opening from testAttachedStripStar")
     parser.add_argument("--junqi-opening", type=Path,
                         help="also inspect tile backs returning to the window in testAttachedStripJunqi")
+    parser.add_argument("--stationary-xiangqi", type=Path,
+                        help="inspect the centered blocked lift in testBlockedXiangqiLiftPlacesOnePlayableBoard")
     args = parser.parse_args()
     flagged = False
     for clip in args.clips:
@@ -191,5 +210,10 @@ if __name__ == "__main__":
         print(f"Junqi return: least ink {pixels} at frame {index}, frames below {JUNQI_INK}: {missing}")
         print(f"Junqi bodies: frames below {JUNQI_BODIES}: {faded}")
         flagged |= bool(missing or faded)
+    if args.stationary_xiangqi:
+        wood, missing = scan(args.stationary_xiangqi, "crop=iw/6:ih/4,scale=64:64,format=rgb24",
+                             SAMPLES * 3, inspect_stationary)
+        print(f"Stationary Xiangqi: least wood {wood}/{SAMPLES}, frames missing board: {missing}")
+        flagged |= bool(missing)
     if flagged:
-        raise SystemExit("Inspect peaks ≥ 7, chess detail < 6 or missing pieces and symbols and nearby frames.")
+        raise SystemExit("Inspect flagged frames for abrupt changes or missing artwork.")

@@ -234,9 +234,9 @@ final class YashiTests: XCTestCase {
     func testChessCannotSpendItsOpaqueFramesWhileWarmingTheSculptures() {
         let start = ContinuousClock.now
         let reveal = BoardReveal(firstFrame: 6, enabledAt: start)
-        XCTAssertFalse(reveal.canShowSculptures(frame: 45, now: start + .milliseconds(120)))
-        XCTAssertFalse(reveal.canShowSculptures(frame: 8, now: start + .milliseconds(300)))
-        XCTAssertTrue(reveal.canShowSculptures(frame: 48, now: start + .milliseconds(200)))
+        XCTAssertFalse(reveal.modelsReady(frame: 45, now: start + .milliseconds(120)))
+        XCTAssertFalse(reveal.modelsReady(frame: 8, now: start + .milliseconds(300)))
+        XCTAssertTrue(reveal.modelsReady(frame: 48, now: start + .milliseconds(200)))
         XCTAssertFalse(reveal.ready(frame: 50, now: start + .seconds(1), opaqueSince: 48))
         XCTAssertFalse(reveal.ready(frame: 54, now: start + .milliseconds(260), opaqueSince: 48))
         XCTAssertTrue(reveal.ready(frame: 54, now: start + .milliseconds(280), opaqueSince: 48))
@@ -371,6 +371,46 @@ final class YashiTests: XCTestCase {
         rig.root.position = [0.38,0,-0.40]
         let opposite = Transform(scale: .init(repeating: 0.46), translation: [-0.42,0,-0.45])
         XCTAssertNil(rig.windowTransform(opposite, eye: .zero))
+    }
+
+    @MainActor
+    func testStationaryHandoffRetainsWindowUntilTheBoardIsOpaque() async {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        rig.carrier.isEnabled = false
+        var windowVisible = true
+        let success = await rig.revealInPlace {
+            XCTAssertTrue(windowVisible)
+            XCTAssertTrue(rig.carrier.isEnabled)
+            XCTAssertEqual(rig.carrier.components[OpacityComponent.self]?.opacity, 0.001)
+            await Task.yield()
+            XCTAssertTrue(windowVisible)
+            return true
+        } retireWindow: {
+            XCTAssertTrue(rig.carrier.isEnabled)
+            XCTAssertNil(rig.carrier.components[OpacityComponent.self])
+            windowVisible = false
+        }
+        XCTAssertTrue(success)
+        XCTAssertFalse(windowVisible)
+    }
+
+    @MainActor
+    func testStationaryHandoffAbortsWithoutHidingTheWindow() async {
+        let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
+        for cancelled in [false, true] {
+            let swap = Task { @MainActor in
+                await rig.revealInPlace {
+                    if cancelled { withUnsafeCurrentTask { $0?.cancel() } }
+                    return cancelled // Either cancelled after readiness or timed out.
+                } retireWindow: {
+                    XCTFail("The original board must remain visible")
+                }
+            }
+            let success = await swap.value
+            XCTAssertFalse(success)
+            XCTAssertFalse(rig.carrier.isEnabled)
+            XCTAssertNil(rig.carrier.components[OpacityComponent.self])
+        }
     }
 
     @MainActor

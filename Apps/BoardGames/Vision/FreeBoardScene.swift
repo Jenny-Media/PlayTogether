@@ -116,7 +116,7 @@ struct BoardReveal {
     // During scene activation the mesh pass can briefly drop behind the
     // window while its shadows remain in front. Warm the set within the
     // existing reveal interval, then require three fully opaque frames.
-    func canShowSculptures(frame: UInt64, now: ContinuousClock.Instant) -> Bool {
+    func modelsReady(frame: UInt64, now: ContinuousClock.Instant) -> Bool {
         frame >= firstFrame + 3 && now >= enabledAt + .milliseconds(200)
     }
 
@@ -540,6 +540,12 @@ struct BoardReveal {
     /// Allow the system reveal to settle. Never accumulate failures against
     /// one frozen eye pose. Only retire the source after a safe current sample.
     func prepareLift(window: () -> Transform?) async -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // Exercise a rejected flight without moving the shared simulator's camera.
+        if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--blocked-lift") {
+            return false
+        }
+        #endif
         let deadline = ContinuousClock.now + .milliseconds(800)
         var firstFrame: UInt64?
         var reveal: BoardReveal?
@@ -559,7 +565,7 @@ struct BoardReveal {
                 if firstFrame == nil { firstFrame = sceneFrame }
                 if let reveal {
                     if warmSculptures, opaqueSince == nil {
-                        if reveal.canShowSculptures(frame: sceneFrame, now: .now) {
+                        if reveal.modelsReady(frame: sceneFrame, now: .now) {
                             carrier.components.remove(OpacityComponent.self)
                             opaqueSince = sceneFrame
                         }
@@ -640,34 +646,30 @@ struct BoardReveal {
         return savedPose?.restored(for: geometry, origin: origin, eye: eye) != nil
     }
 
-    func revealInPlace(retireWindow: () -> Bool) async -> Bool {
-        guard canRevealInPlace else { return false }
+    // The stationary board and window can be far apart. Warm the hidden
+    // destination, then swap them without a fade or a suspension in between.
+    func revealInPlace(whenReady: () async -> Bool, retireWindow: () -> Void) async -> Bool {
         carrier.transform = Transform()
-        carrier.components.set(OpacityComponent(opacity: 0))
+        // A zero opacity can skip the mesh pass. Live labels would then
+        // appear several frames before the wood and pieces.
+        carrier.components.set(OpacityComponent(opacity: 0.001))
         carrier.isEnabled = true
-        defer { carrier.components.remove(OpacityComponent.self) }
-        // Keep the window until the renderer has ticked with the actual
-        // carrier enabled, even for an unsafe route that requires a fade.
-        guard await waitForFrames(2), canRevealInPlace, retireWindow() else {
+        guard await whenReady(), !Task.isCancelled else {
             carrier.isEnabled = false
+            carrier.components.remove(OpacityComponent.self)
             return false
         }
-        let limit = ContinuousClock.now + .seconds(1)
-        var opacity: Float = 0
-        var last = CACurrentMediaTime()
-        while !Task.isCancelled, ContinuousClock.now < limit {
-            let before = sceneFrame
-            await waitForFrames(1)
-            guard canRevealInPlace, !Task.isCancelled else { break }
-            guard sceneFrame != before else { continue }
-            let now = CACurrentMediaTime()
-            opacity = min(1, opacity + min(0.12, Float(now - last) / 0.26))
-            carrier.components.set(OpacityComponent(opacity: opacity))
-            if opacity == 1 { return true }
-            last = now
+        carrier.components.remove(OpacityComponent.self)
+        retireWindow()
+        return true
+    }
+
+    func waitForStationaryBoard() async -> Bool {
+        let reveal = BoardReveal(firstFrame: sceneFrame, enabledAt: .now)
+        while !reveal.modelsReady(frame: sceneFrame, now: .now) {
+            guard await waitForFrames(1), canRevealInPlace else { return false }
         }
-        carrier.isEnabled = false
-        return false
+        return true
     }
 
     func sceneDidUpdate() {
@@ -1002,9 +1004,10 @@ private struct FreeBoardView: View {
                         // For example, a saved 2× board can be comfortable
                         // when stationary but unsafe to swing past the viewer.
                         finished = await rig.revealInPlace {
-                            guard window() != nil else { return false }
+                            guard await rig.waitForStationaryBoard() else { return false }
+                            return window() != nil && rig.canRevealInPlace
+                        } retireWindow: {
                             space.lifted(owner, request: request)
-                            return true
                         }
                     }
                     guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }

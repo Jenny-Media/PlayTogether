@@ -912,6 +912,21 @@ import XCTest
         XCTAssertFalse(app.buttons["switch-to-free"].exists)
     }
 
+    func testBlockedXiangqiLiftPlacesOnePlayableBoard() {
+        let app = launch("xiangqiTilt", window: true, arguments: ["--blocked-lift"])
+        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
+        let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
+        lift.isInverted = true
+        switchDisplay("free", in: app)
+        wait(for: [lift], timeout: 0.3)
+        XCTAssertFalse(app.buttons["switch-to-free"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "strip-window").count, 1)
+        tap("xq-point-7-1", in: app)
+        XCTAssertTrue(app.buttons["xq-point-3-1"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        switchDisplay("window", in: app)
+        XCTAssertFalse(app.buttons["strip-window"].exists)
+    }
+
     func testAttachedStripXiangqi() { checkAttachedStrip("xiangqi") }
     func testAttachedStripChess() { checkAttachedStrip("chess") }
     func testAttachedStripGo() { checkAttachedStrip("go") }

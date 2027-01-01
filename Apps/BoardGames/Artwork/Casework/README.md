@@ -186,6 +186,11 @@ The comparison reports a framing mismatch or more than 1% changed pixels
 at a tolerance of 32 per color channel. Review the actual board, markings,
 selected moves and concealed positions, even when the check passes. If the
 camera moved, recapture before comparing. Keep raw captures outside Git.
+Before a new view has an approved reference, the gallery shows a pending
+cell or labels the supplied first capture for review. A missing requested
+capture still fails comparison after the gallery is written. The gallery
+never records approvals. The separate verifier requires every reference
+and an exact match to the reviewed fingerprints.
 
 ### Checking the mode switch
 
@@ -214,6 +219,13 @@ tile bodies. Use the opening position without flips
 and include the full return in the second half. Frame indices start at zero.
 Other cameras, positions and crops need separate calibration. Check the
 source timestamps too. A recording gap may hide a brief interruption.
+
+For the stationary fallback, record the centered 16:9
+`testBlockedXiangqiLiftPlacesOnePlayableBoard` fixture. Pass a separate
+clip from one second before switching to three seconds after the tap as
+`--stationary-xiangqi /path/to/Stationary.mp4`. The check measures the
+wood visible in both poses to catch frames that show only floating labels.
+Keep this clip outside the six regular round trips.
 
 The check looks for a sudden change in the center of the
 board that reverses on the next frame, such as the unprinted slab briefly

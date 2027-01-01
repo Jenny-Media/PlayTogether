@@ -1,5 +1,6 @@
 """Mutation tests for failures a successful Blender export cannot catch."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -11,6 +12,15 @@ import transition_check as motion
 
 
 class ArtworkTests(TestCase):
+    def test_stationary_cut_catches_several_frames_without_the_board(self):
+        face = bytes([221, 167, 96]) * motion.SAMPLES
+        placed = bytes([155, 116, 69]) * motion.SAMPLES
+        room = bytes([145, 141, 136]) * motion.SAMPLES
+        self.assertEqual(motion.inspect_stationary([face, face, placed])[1], [])
+        self.assertEqual(motion.inspect_stationary([face, room, room, room, placed])[1], [1, 2, 3])
+        with self.assertRaises(ValueError):
+            motion.inspect_stationary([face, room[:-1], placed])
+
     def test_detects_a_single_unprinted_frame_and_ignores_a_smooth_fade(self):
         grid = bytes([80, 200]) * (motion.SAMPLES // 2)
         bare = bytes([200]) * motion.SAMPLES
@@ -182,3 +192,62 @@ class ArtworkTests(TestCase):
         image = verify.image
         self.assertEqual(gallery.change_fraction(image("AtelierBlock0"), image("AtelierBlock0")), 0)
         self.assertGreater(gallery.change_fraction(image("AtelierBlock0"), image("AtelierBlock1")), 0.5)
+
+    def test_unapproved_window_is_reviewable_but_never_recorded(self):
+        import gallery
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            refs, shots, out = root / "References", root / "fresh", root / "gallery"
+            refs.mkdir()
+            shots.mkdir()
+            existing = gallery.REFERENCES / "phone-go.jpg"
+            (refs / "phone-go.jpg").write_bytes(existing.read_bytes())
+            (shots / "phone-go.jpg").write_bytes(existing.read_bytes())
+            (shots / "window-go.jpg").write_bytes(existing.read_bytes())
+            with (patch.object(gallery, "LOCK", root / "not-yet-recorded.json"),
+                  patch.object(gallery, "REFERENCES", refs), patch.object(gallery, "CASES", ["go"]),
+                  patch.object(gallery, "VIEWS", {"phone": "Phone", "window": "Window"})):
+                gallery.build(out, None)
+                self.assertIn("Reference pending", (out / "index.html").read_text())
+                gallery.build(out, shots)
+                page = (out / "index.html").read_text()
+                self.assertIn("Window · First capture, awaiting approval", page)
+                self.assertIn("Phone · 0.0% changed", page)
+                self.assertEqual(page.count("data:image/jpeg;base64,"), 2)
+                self.assertFalse((refs / "window-go.jpg").exists())
+                with patch.object(verify, "ROOT", root), self.assertRaisesRegex(ValueError, "window-go.jpg"):
+                    verify.check_references()
+
+    def test_missing_approved_image_cannot_pass_as_a_first_capture(self):
+        import gallery
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            refs, shots, out = root / "References", root / "fresh", root / "gallery"
+            refs.mkdir()
+            shots.mkdir()
+            Image.new("RGB", (640, 640), "black").save(shots / "phone-go.jpg")
+            with (patch.object(gallery, "REFERENCES", refs), patch.object(gallery, "CASES", ["go"]),
+                  patch.object(gallery, "VIEWS", {"phone": "Phone"})):
+                for source in (None, shots):
+                    with self.subTest(source=source), self.assertRaisesRegex(ValueError, "Missing approved.*phone-go.jpg"):
+                        gallery.build(out, source)
+                    page = (out / "index.html").read_text()
+                    self.assertIn("Approved reference missing", page)
+                    self.assertNotIn("First capture", page)
+
+    def test_gallery_reports_missing_capture_and_drift_after_writing_review(self):
+        import gallery
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            shots, out = root / "fresh", root / "gallery"
+            shots.mkdir()
+            with (patch.object(gallery, "CASES", ["go"]),
+                  patch.object(gallery, "VIEWS", {"phone": "Phone"})):
+                with self.assertRaisesRegex(ValueError, "Missing native captures.*phone-go.jpg"):
+                    gallery.build(out, shots)
+                self.assertIn("Capture missing", (out / "index.html").read_text())
+                with Image.open(gallery.REFERENCES / "phone-go.jpg") as original:
+                    Image.new("RGB", original.size, "black").save(shots / "phone-go.jpg")
+                with self.assertRaisesRegex(ValueError, "above 1%.*phone-go.jpg"):
+                    gallery.build(out, shots)
+                self.assertIn("% changed", (out / "index.html").read_text())
