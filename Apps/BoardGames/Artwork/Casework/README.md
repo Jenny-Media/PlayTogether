@@ -225,6 +225,12 @@ For the stationary fallback, record the centered 16:9
 clip from one second before switching to three seconds after the tap as
 `--stationary-xiangqi /path/to/Stationary.mp4`. The check measures the
 wood visible in both poses to catch frames that show only floating labels.
+It also locates the change of pose from the width of the light wood playing
+surface and checks the front edge from the first detected tabletop frame.
+Include both poses and end before returning to the window. An edge alert
+can occur even when the printed grid and pieces stay visible. Inspect the
+flagged frames and their timestamps to distinguish a late edge from a
+later interruption.
 Keep this clip outside the six regular round trips.
 
 The check looks for a sudden change in the center of the

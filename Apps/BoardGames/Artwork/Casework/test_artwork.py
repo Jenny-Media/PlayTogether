@@ -12,6 +12,21 @@ import transition_check as motion
 
 
 class ArtworkTests(TestCase):
+    def test_stationary_edge_includes_first_tabletop_frame_and_later_drops(self):
+        window = bytes([176]) * (256 * 90 * 3)
+        face = bytes([221, 167, 96]) * (256 * 25)
+        solid = face + bytes([64]) * (len(window) - len(face))
+        thin = face + window[len(face):]
+        self.assertEqual(motion.inspect_stationary_edge([window, solid, solid]), (1, []))
+        self.assertEqual(motion.inspect_stationary_edge([window, thin, solid]), (1, [1]))
+        self.assertEqual(motion.inspect_stationary_edge([window, solid, thin, thin]), (1, [2, 3]))
+        self.assertEqual(motion.inspect_stationary_edge([window, thin, thin]), (1, [1, 2]))
+        # A later outage of the whole set must not restart pose detection.
+        self.assertEqual(motion.inspect_stationary_edge([window, solid, window, solid]), (1, [2]))
+        for short in ([], [window] * 3, [solid] * 3, [window, window, solid], [window, solid[:-1]]):
+            with self.assertRaises(ValueError):
+                motion.inspect_stationary_edge(short)
+
     def test_stationary_cut_catches_several_frames_without_the_board(self):
         face = bytes([221, 167, 96]) * motion.SAMPLES
         placed = bytes([155, 116, 69]) * motion.SAMPLES

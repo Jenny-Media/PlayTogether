@@ -115,6 +115,11 @@ def inspect_backs(frames):
     return low, index, [i for i, v in scores_on_return if v < JUNQI_INK], faded
 
 
+def wood_pixels(rgb):
+    channels = zip(rgb[::3], rgb[1::3], rgb[2::3], strict=True)
+    return sum(r - b >= 63 and g - b > 22 and g >= 110 for r, g, b in channels)
+
+
 def inspect_stationary(frames):
     """The center of the blocked Xiangqi lift must contain wood in both poses.
 
@@ -125,11 +130,42 @@ def inspect_stationary(frames):
     for frame in frames:
         if len(frame) != SAMPLES * 3:
             raise ValueError("Incomplete Xiangqi frame")
-        channels = zip(frame[::3], frame[1::3], frame[2::3], strict=True)
-        scores.append(sum(r - b >= 63 and g - b > 22 and g >= 110 for r, g, b in channels))
+        scores.append(wood_pixels(frame))
     if len(scores) < 3:
         raise ValueError("Need at least three Xiangqi frames")
     return min(scores), [i for i, score in enumerate(scores) if score < SAMPLES // 2]
+
+
+def inspect_stationary_edge(frames):
+    """Detect the change of pose from the playing surface, independently of the rim.
+
+    In eight centered clips, light wood filled under 39% of this band in the
+    window and over 85% on the tabletop. About 24% of the front band had a
+    dark green channel on thin frames, versus over 71% with the rail present.
+    """
+    stride = 256 * 3
+    first = None
+    thin = []
+    count = 0
+    for count, frame in enumerate(frames, start=1):
+        if len(frame) != stride * 90:
+            raise ValueError("Incomplete Xiangqi edge frame")
+        if first is None:
+            if wood_pixels(frame[:25*stride]) < 256 * 25 * 0.60:
+                continue
+            first = count - 1
+        green = frame[58*stride+1:80*stride:3]
+        if sum(v < 100 for v in green) < len(green) * 0.50:
+            thin.append(count - 1)
+    if first is None or first == 0 or count - first < 2:
+        raise ValueError("Expected a window followed by a stationary Xiangqi board")
+    return first, thin
+
+
+def check_stationary_edge(path):
+    # At 1920×1080 the crop starts at (448, 730) and spans 1024×180.
+    return scan(path, "crop=ih*128/135:ih/6:(iw-ow)/2:ih*73/108,scale=256:90,format=rgb24",
+                256 * 90 * 3, inspect_stationary_edge)
 
 
 def inspect_ranks(frames):
@@ -214,6 +250,8 @@ if __name__ == "__main__":
         wood, missing = scan(args.stationary_xiangqi, "crop=iw/6:ih/4,scale=64:64,format=rgb24",
                              SAMPLES * 3, inspect_stationary)
         print(f"Stationary Xiangqi: least wood {wood}/{SAMPLES}, frames missing board: {missing}")
-        flagged |= bool(missing)
+        first, thin = check_stationary_edge(args.stationary_xiangqi)
+        print(f"First detected tabletop frame: {first}, thin front edge: {thin}")
+        flagged |= bool(missing or thin)
     if flagged:
         raise SystemExit("Inspect flagged frames for abrupt changes or missing artwork.")
