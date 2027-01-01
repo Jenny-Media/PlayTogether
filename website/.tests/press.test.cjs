@@ -108,3 +108,105 @@ test('a slow start shows feedback until the film advances', async t => {
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1);
   await status.waitFor({ state: 'hidden' });
 });
+
+test('upcoming lessons compare authentic, localized game states even without scripts', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  page.setDefaultTimeout(5000);
+  for (const [locale, lang, menu, title] of [
+    ['', 'en-us', 'More', 'How does your family play?'],
+    ['zh-hans/', 'zh-hans', '更多', '你家麻将怎么打？'],
+    ['zh-hant/', 'zh-hant', '更多選項', '你們家麻將怎麼打？'],
+  ]) {
+    await page.goto(root + locale);
+    await page.locator('a[href="#lessons"]').click();
+    assert.equal(await page.locator('#lessons:target').count(), 1);
+    assert.equal(await page.locator('.film-label').innerText(), {
+      'en-us': 'Released gameplay',
+      'zh-hans': '已上线版本的玩法演示',
+      'zh-hant': '已上架版本的玩法示範',
+    }[lang]);
+    const entry = await page.locator('#lessons .invitation').innerText();
+    assert.ok(entry.includes(menu) && entry.includes(title));
+    for (const [name, choices] of [
+      ['gold', ['win', 'gap']], ['deal', ['taiwan', 'hong-kong']], ['chow', ['sichuan', 'chow']],
+    ]) {
+      const group = page.locator('fieldset').filter({ has: page.locator('input[name="' + name + '"]') });
+      assert.equal(await group.locator('legend').count(), 1);
+      const selected = group.locator('input:checked');
+      for (const choice of [...choices, choices[0]]) {
+        await group.locator('label[for="pick-' + choice + '"]').click();
+        assert.equal(await selected.getAttribute('id'), 'pick-' + choice);
+        const outcome = group.locator('.outcome:visible');
+        const file = root + 'media/' + lang + '/preview/' + choice + '.webp';
+        assert.equal(await outcome.locator('a').getAttribute('href'), file);
+        assert.equal(await outcome.locator('img').getAttribute('src'), file);
+        assert.ok(await outcome.locator('img').getAttribute('alt'));
+        assert.ok(await outcome.locator('p').textContent());
+        assert.ok(existsSync(path.join(__dirname, '..', file)));
+      }
+    }
+  }
+});
+
+test('alternate screenshots load near their lesson and explain slow or unavailable images', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  for (const locale of ['', 'zh-hans/', 'zh-hant/']) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(6000);
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const alternate = '**/preview/hong-kong.webp';
+    await page.route(alternate, async route => {
+      await held;
+      await route.continue();
+    });
+    await page.route('**/preview/chow.webp', route => route.abort());
+    await page.goto(root + locale);
+    const section = page.locator('#lessons');
+    try {
+      const requested = page.waitForRequest(alternate);
+      await page.locator('#pick-taiwan + label').scrollIntoViewIfNeeded();
+      await requested;
+      assert.ok(await page.locator('#pick-taiwan').isChecked());
+      await page.locator('#pick-hong-kong + label').click();
+      const pending = section.locator('.outcome:visible .preview-status').filter({
+        hasText: await section.getAttribute('data-loading'),
+      });
+      await page.locator('.comparison').nth(1).locator('.preview-status:visible').waitFor();
+      assert.ok(await pending.count());
+    } finally {
+      release();
+    }
+    const shot = section.locator('a[href$="/preview/hong-kong.webp"]');
+    await shot.locator('.preview-status').waitFor({ state: 'detached' });
+    assert.ok(await shot.locator('img').evaluate(img => img.naturalWidth > 0));
+    await page.locator('#pick-chow + label').click();
+    const error = section.locator('a[href$="/preview/chow.webp"] .preview-status');
+    await error.filter({ hasText: await section.getAttribute('data-unavailable') }).waitFor();
+    await page.locator('#pick-sichuan + label').click();
+    assert.ok(await error.isHidden());
+    await page.close();
+  }
+});
+
+test('keyboard focus remains distinct from the selected lesson in forced colors', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ baseURL, forcedColors: 'active' });
+  for (const locale of ['', 'zh-hans/', 'zh-hant/']) {
+    await page.goto(root + locale);
+    await page.locator('a[href="#lessons"]').press('Enter');
+    await page.keyboard.press('Tab');
+    const label = page.locator('#pick-win:focus-visible + label');
+    assert.ok(await label.isVisible());
+    assert.ok(await label.evaluate(el => {
+      const inner = getComputedStyle(el);
+      const outer = getComputedStyle(el, '::after');
+      return parseFloat(inner.outlineOffset) < 0 && parseFloat(outer.top) < 0 &&
+        parseFloat(outer.borderTopWidth) > 0 && outer.content !== 'none';
+    }));
+  }
+});
