@@ -918,6 +918,36 @@ import XCTest
         XCTAssertFalse(app.buttons["switch-to-free"].exists)
     }
 
+    func testRepeatedXiangqiSwitchesKeepOnePlayableBoard() throws {
+        let app = launch("xiangqiTilt", window: true)
+        let run = try XCTUnwrap(app.launchEnvironment["BOARD_HOST_TEST"])
+        let turn = app.staticTexts["xiangqi-turn"]
+        XCTAssertTrue(turn.waitForExistence(timeout: 15))
+        XCTAssertEqual(turn.label, "红方走棋")
+        // Keep the same match alive. Relaunching the app between round trips
+        // cannot detect stale attachments or a lost window anchor on re-entry.
+        for pass in 1...3 {
+            let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
+            switchDisplay("free", in: app)
+            wait(for: [lift], timeout: 3)
+            XCTAssertEqual(app.buttons.matching(identifier: "strip-window").count, 1, "Entry \(pass)")
+            XCTAssertFalse(app.buttons["switch-to-free"].exists)
+            if pass == 3 {
+                tap("xq-point-6-4", in: app)
+                let target = app.buttons["xq-point-5-4"]
+                XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+                target.tap()
+            }
+            let land = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.landed.\(run)")
+            switchDisplay("window", in: app)
+            wait(for: [land], timeout: 3)
+            XCTAssertEqual(app.buttons.matching(identifier: "switch-to-free").count, 1, "Return \(pass)")
+            XCTAssertFalse(app.buttons["strip-window"].exists)
+            XCTAssertTrue(turn.wait(for: \.label, toEqual: pass == 3 ? "黑方走棋" : "红方走棋", timeout: 5))
+        }
+        XCTAssertTrue(app.buttons["review-board"].isEnabled)
+    }
+
     func testBlockedXiangqiLiftPlacesOnePlayableBoard() {
         let app = launch("xiangqiTilt", window: true, arguments: ["--blocked-lift"])
         let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""

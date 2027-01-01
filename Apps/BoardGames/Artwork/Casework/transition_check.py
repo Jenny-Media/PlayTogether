@@ -120,6 +120,65 @@ def wood_pixels(rgb):
     return sum(r - b >= 63 and g - b > 22 and g >= 110 for r, g, b in channels)
 
 
+def lost_front_edge(frame, reference):
+    """Both sides of the front rail should stay dark while the board is flat.
+
+    In the six centered tabletop fixtures the front edge falls between
+    rows 48 and 60 of the 64-square crop. Sample both ends, away from
+    the moving controls. One or two dropped frames can leave the whole
+    playing surface intact, changing the overall brightness very little.
+    """
+    for row in range(48, 61):
+        for x in (2, 56):
+            start = row * 64 + x
+            base = sum(reference[start:start + 6])
+            # Missing depth exposed the room at both ends, at least 73
+            # levels brighter than settled wood in the affected recordings.
+            if base >= 85 * 6 or sum(frame[start:start + 6]) - base < 55 * 6:
+                break
+        else:
+            return True
+    return False
+
+
+def inspect_stationary_switch(frames, *, round_trip):
+    """A stationary switch should always resemble one of its two full poses.
+
+    A blank board or floating labels can persist for several frames. The
+    single-frame excursion check cannot distinguish that from a genuine cut.
+    Use this take's own settled poses, never a new reference image.
+    """
+    frames = list(frames)
+    if len(frames) < 3 or any(len(frame) != SAMPLES for frame in frames):
+        raise ValueError("Need a complete stationary switch")
+
+    def difference(a, b):
+        return sum(abs(x - y) for x, y in zip(a, b, strict=True))
+
+    window = frames[0]
+    tabletop = frames[len(frames) // 2] if round_trip else frames[-1]
+    span = difference(window, tabletop)
+    if span < 10 * SAMPLES:
+        raise ValueError("Expected distinct window and tabletop poses")
+    if round_trip and difference(window, frames[-1]) * 2 >= span:
+        raise ValueError("Expected window, tabletop at midpoint, then window")
+    # There must be exactly one tabletop interval. A brief return to
+    # the intact window would pass the per-frame similarity check alone.
+    bad, tables, windows = [], [], []
+    for i, frame in enumerate(frames):
+        w, t = difference(window, frame), difference(tabletop, frame)
+        if 2 * min(w, t) >= span:
+            bad.append(i)
+        elif t < w:
+            tables.append(i)
+            if lost_front_edge(frame, tabletop):
+                bad.append(i)
+        else:
+            windows.append(i)
+    bad.extend(i for i in windows if tables[0] < i < tables[-1])
+    return sorted(bad)
+
+
 def inspect_stationary(frames):
     """The center of the blocked Xiangqi lift must contain wood in both poses.
 
@@ -217,6 +276,11 @@ def check_clip(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clips", type=Path, nargs="+")
+    stationary = parser.add_mutually_exclusive_group()
+    stationary.add_argument("--reduce-motion", action="store_true",
+                            help="check both stationary cuts in each fixed-camera round trip")
+    stationary.add_argument("--stationary-entry", action="store_true",
+                            help="check the stationary fallback from window to tabletop, before returning")
     parser.add_argument("--chess-opening", type=Path,
                         help="also inspect the centered 16:9 chess opening from testAttachedStripChess")
     parser.add_argument("--star-opening", type=Path,
@@ -231,6 +295,11 @@ if __name__ == "__main__":
         count, peak, index = check_clip(clip)
         print(f"{clip.name}: {count} frames, peak {peak:.2f} at frame {index}")
         flagged |= peak >= REVIEW
+        if args.reduce_motion or args.stationary_entry:
+            missing = scan(clip, "crop=iw/2:ih*20/27,scale=64:64,format=gray",
+                           SAMPLES, lambda frames: inspect_stationary_switch(frames, round_trip=args.reduce_motion))
+            print(f"{clip.name} incomplete or out-of-order frames: {missing}")
+            flagged |= bool(missing)
     if args.chess_opening:
         detail, index = check_opening(args.chess_opening)
         # Reproduced shadows-only frames scored 3.1–4.8. Real positions,

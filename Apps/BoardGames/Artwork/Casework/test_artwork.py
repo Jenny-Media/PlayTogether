@@ -12,6 +12,40 @@ import transition_check as motion
 
 
 class ArtworkTests(TestCase):
+    def test_reduced_motion_detects_two_frames_with_a_missing_front_edge(self):
+        window, table = [bytes([v]) * motion.SAMPLES for v in (160, 46)]
+        missing = bytearray(table)
+        left = 54 * 64 + 2
+        missing[left:left + 6] = bytes([162]) * 6
+        # A highlight on one side is not a missing rail.
+        self.assertFalse(motion.lost_front_edge(missing, table))
+        right = 54 * 64 + 56
+        missing[right:right + 6] = bytes([165]) * 6
+        self.assertEqual(motion.inspect_stationary_switch(
+            [window, table, missing, missing, table, table, table, table, window], round_trip=True), [2, 3])
+        self.assertEqual(motion.inspect_stationary_switch(
+            [window, window, window, missing, missing, table], round_trip=False), [3, 4])
+
+    def test_stationary_fallback_can_start_after_the_midpoint(self):
+        window, table = [bytes([v]) * motion.SAMPLES for v in (160, 46)]
+        delayed = [window] * 8 + [table] * 3
+        self.assertEqual(motion.inspect_stationary_switch(delayed, round_trip=False), [])
+        self.assertEqual(motion.inspect_stationary_switch(delayed + [window, table], round_trip=False), [11])
+        with self.assertRaises(ValueError):
+            motion.inspect_stationary_switch(delayed, round_trip=True)
+
+    def test_reduce_motion_checks_multiple_bad_frames_in_either_direction(self):
+        window, table, gap = [bytes([v]) * motion.SAMPLES for v in (75, 180, 0)]
+        labels = bytes([70, 190]) * (motion.SAMPLES // 2)
+        self.assertEqual(motion.inspect_stationary_switch([window, table, window], round_trip=True), [])
+        self.assertEqual(motion.inspect_stationary_switch(
+            [window, labels, labels, table, table, table, gap, gap, window], round_trip=True), [1, 2, 6, 7])
+        self.assertEqual(motion.inspect_stationary_switch(
+            [window] * 2 + [table] * 4 + [window] * 2 + [table] * 2 + [window], round_trip=True), [6, 7])
+        for invalid in ([], [window] * 3, [window, table, table], [window, table[:-1], window]):
+            with self.assertRaises(ValueError):
+                motion.inspect_stationary_switch(invalid, round_trip=True)
+
     def test_stationary_edge_includes_first_tabletop_frame_and_later_drops(self):
         window = bytes([176]) * (256 * 90 * 3)
         face = bytes([221, 167, 96]) * (256 * 25)

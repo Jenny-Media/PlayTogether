@@ -233,6 +233,22 @@ flagged frames and their timestamps to distinguish a late edge from a
 later interruption.
 Keep this clip outside the six regular round trips.
 
+For any of the six games, use `python transition_check.py --stationary-entry /path/to/entry/*.mp4`
+to check a rejected flight. Start with the window visible and end on the
+settled tabletop before switching back. A return can animate even if the
+outbound flight was unsafe, so check that motion separately.
+
+For Reduce Motion, use `python transition_check.py --reduce-motion /path/to/reduced/*.mp4`.
+Keep the camera centered at 16:9 and the position unchanged. Trim each
+round trip so its first and last frames show the window, with the settled
+tabletop at the midpoint. The check flags frames at least half the distance
+between those two views from both of them. This catches sustained gaps,
+including floating labels that retain some board color. It also checks
+for a window flashing back during the tabletop interval and compares
+the two ends of the front rail against the settled view. Inspect flagged
+frames and check individual pieces separately. Never use this option
+on animated flights, where intermediate frames are expected.
+
 The check looks for a sudden change in the center of the
 board that reverses on the next frame, such as the unprinted slab briefly
 showing through. Inspect the reported frame and its two neighbours if a

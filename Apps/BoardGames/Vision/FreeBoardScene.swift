@@ -105,6 +105,17 @@ struct BoardFlight {
 }
 
 
+/// Only a fresh placement or reset has no window to retire. Reduce Motion
+/// still needs the physical set to be ready before the window disappears.
+enum FreeBoardEntry {
+    case direct, stationary, animated
+
+    init(placed: Bool, fromWindow: Bool, reduceMotion: Bool) {
+        if placed || !fromWindow { self = .direct }
+        else { self = reduceMotion ? .stationary : .animated }
+    }
+}
+
 /// Scene updates can arrive in a burst before the compositor has shown
 /// the immersive content. Charge the reveal interval only while the actual
 /// registered model is enabled, never against loading or hidden frames.
@@ -120,8 +131,13 @@ struct BoardReveal {
         frame >= firstFrame + 3 && now >= enabledAt + .milliseconds(200)
     }
 
-    func ready(frame: UInt64, now: ContinuousClock.Instant, opaqueSince: UInt64? = nil) -> Bool {
-        frame >= (opaqueSince ?? firstFrame) + 3 && now >= enabledAt + .milliseconds(280)
+    func ready(frame: UInt64, now: ContinuousClock.Instant, opaqueSince: UInt64? = nil,
+               stationary: Bool = false) -> Bool {
+        // A cut exposes the entire tabletop immediately. Keep the window
+        // through the late mesh refresh (~450 ms in the six-game recordings)
+        // that normally happens during flight. Frame count alone can race it.
+        let minimum: Duration = stationary ? .milliseconds(535) : .milliseconds(280)
+        return frame >= (opaqueSince ?? firstFrame) + 3 && now >= enabledAt + minimum
     }
 }
 
@@ -539,7 +555,7 @@ struct BoardReveal {
 
     /// Allow the system reveal to settle. Never accumulate failures against
     /// one frozen eye pose. Only retire the source after a safe current sample.
-    func prepareLift(window: () -> Transform?) async -> Bool {
+    func prepareLift(window: () -> Transform?, stationary: Bool) async -> Bool {
         #if DEBUG && targetEnvironment(simulator)
         // Exercise a rejected flight without moving the shared simulator's camera.
         if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--blocked-lift") {
@@ -569,7 +585,8 @@ struct BoardReveal {
                             carrier.components.remove(OpacityComponent.self)
                             opaqueSince = sceneFrame
                         }
-                    } else if reveal.ready(frame: sceneFrame, now: .now, opaqueSince: opaqueSince) {
+                    } else if reveal.ready(frame: sceneFrame, now: .now, opaqueSince: opaqueSince,
+                                           stationary: stationary) {
                         return true
                     }
                 } else if let firstFrame, sceneFrame >= firstFrame + 3 {
@@ -591,6 +608,9 @@ struct BoardReveal {
                     carrier.isEnabled = false
                     reveal = nil
                 }
+                // A stationary switch needs no swept path. With a valid
+                // eye sample, use the safe endpoint instead of retrying.
+                if stationary, eye != nil { return false }
                 firstFrame = nil
             }
             try? await Task.sleep(for: .milliseconds(12))
@@ -641,6 +661,15 @@ struct BoardReveal {
         return nil
     }
 
+    // The strip can push a large restored board just beyond the allowed
+    // reach. Correct that once, while hidden, using the original eye sample.
+    // Subsequent movement or tracking loss still cancels an unsafe reveal.
+    func validateStationaryRestore() {
+        guard let origin, let placementEye, let savedPose,
+              savedPose.restored(for: geometry, origin: origin, eye: placementEye) == nil else { return }
+        root.transform = origin
+    }
+
     var canRevealInPlace: Bool {
         guard root.scene != nil, world.isEnabled, let origin, let eye = currentEye else { return false }
         return savedPose?.restored(for: geometry, origin: origin, eye: eye) != nil
@@ -649,24 +678,22 @@ struct BoardReveal {
     // The stationary board and window can be far apart. Warm the hidden
     // destination, then swap them without a fade or a suspension in between.
     func revealInPlace(whenReady: () async -> Bool, retireWindow: () -> Void) async -> Bool {
-        carrier.transform = Transform()
-        // A zero opacity can skip the mesh pass. Live labels would then
-        // appear several frames before the wood and pieces.
-        carrier.components.set(OpacityComponent(opacity: 0.001))
+        // Removing OpacityComponent can leave the opaque mesh one frame
+        // behind the labels. Keep the mesh opaque and warm it below pixel
+        // size for any stationary fallback. The saved root pose is untouched.
+        carrier.transform = Transform(scale: .init(repeating: 0.0002))
         carrier.isEnabled = true
-        guard await whenReady(), !Task.isCancelled else {
-            carrier.isEnabled = false
-            carrier.components.remove(OpacityComponent.self)
-            return false
-        }
-        carrier.components.remove(OpacityComponent.self)
+        let ready = await whenReady() && !Task.isCancelled
+        if !ready { carrier.isEnabled = false }
+        carrier.transform = Transform()
+        guard ready else { return false }
         retireWindow()
         return true
     }
 
     func waitForStationaryBoard() async -> Bool {
         let reveal = BoardReveal(firstFrame: sceneFrame, enabledAt: .now)
-        while !reveal.ready(frame: sceneFrame, now: .now) {
+        while !reveal.ready(frame: sceneFrame, now: .now, stationary: true) {
             guard await waitForFrames(1), canRevealInPlace else { return false }
         }
         return true
@@ -969,7 +996,9 @@ private struct FreeBoardView: View {
                 moving = true
             }
             #endif
-            if !placed && space.enteringFromWindow {
+            let entry = FreeBoardEntry(placed: placed, fromWindow: space.enteringFromWindow,
+                                       reduceMotion: reduceMotion)
+            if entry != .direct {
                 let measured = await rig.waitForSurface(projection)
                 guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
                 guard measured else {
@@ -978,38 +1007,54 @@ private struct FreeBoardView: View {
                     return
                 }
             }
-            let lift = !placed && space.enteringFromWindow && !reduceMotion
-            rig.carrier.isEnabled = !lift
+            rig.carrier.isEnabled = entry == .direct
             await rig.placeWhenReady(controls: { space.windowCenter }, returning: space.returningPose) {
                 await rig.trackedHead()
             }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
-                if lift {
+                if entry != .direct {
                     entering = true
                     defer { entering = false }
-                    let window: () -> Transform? = {
-                        guard owner == space.owner, request == space.reset, !space.covered,
-                              space.opened, space.board != nil else { return nil }
-                        return space.windowPose
+                    if entry == .stationary, space.returningPose != nil {
+                        rig.validateStationaryRestore()
                     }
-                    let ready = await rig.prepareLift(window: window)
+                    let current = {
+                        owner == space.owner && request == space.reset && !space.covered &&
+                        space.opened && space.board != nil
+                    }
+                    let window: () -> Transform? = { current() ? space.windowPose : nil }
+                    // A stationary handoff doesn't need a path to the window.
+                    let canPlace = {
+                        current() && (entry == .stationary || space.windowPose != nil) && rig.canRevealInPlace
+                    }
+                    // Even without motion, prepare the set over its matching
+                    // window so the wood and print are visible together.
+                    let stage = entry == .animated || window() != nil
+                    let ready = stage ? await rig.prepareLift(window: window, stationary: entry == .stationary) : false
                     guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    let cut = ready && entry == .stationary && canPlace() && rig.aligned(with: window())
                     var finished = false
-                    if ready {
+                    if cut {
+                        // Cut to the saved pose in finishTransfer below. No
+                        // suspension or interpolation after releasing the window.
+                        space.lifted(owner, request: request)
+                        finished = true
+                    } else if ready, entry == .animated {
                         space.lifted(owner, request: request)
                         await rig.waitForFrames(3)
                         finished = await rig.fly(toWindow: false, window: window) != nil
-                    } else if !rig.carrier.isEnabled, window() != nil, rig.canRevealInPlace {
-                        // For example, a saved 2× board can be comfortable
-                        // when stationary but unsafe to swing past the viewer.
+                    } else if (entry == .stationary || !rig.carrier.isEnabled), canPlace() {
+                        // A late tracking sample may have enabled the source
+                        // just before the staging deadline. A stationary cut
+                        // can safely restart hidden at the destination.
                         finished = await rig.revealInPlace {
                             guard await rig.waitForStationaryBoard() else { return false }
-                            return window() != nil && rig.canRevealInPlace
+                            return canPlace()
                         } retireWindow: {
                             space.lifted(owner, request: request)
                         }
-                        // Keep the live print mounted while the newly opaque
+                        // Keep the live print mounted while the full-size
                         // set takes over, just as in the animated handoff.
                         if finished { await rig.waitForFrames(3) }
                     }
@@ -1022,6 +1067,12 @@ private struct FreeBoardView: View {
                         return
                     }
                     rig.finishTransfer()
+                    if cut {
+                        // Keep the backup print across the abrupt change in
+                        // projection while the model settles at tabletop size.
+                        await rig.waitForFrames(3)
+                        guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    }
                 }
                 placed = true
                 space.didPosition(owner, request: request, rig: rig)

@@ -231,6 +231,17 @@ final class YashiTests: XCTestCase {
         XCTAssertFalse(retry.ready(frame: 110, now: start + .milliseconds(300)))
     }
 
+    func testStationaryCutKeepsTheWindowThroughTheLateMeshRefresh() {
+        let start = ContinuousClock.now
+        let reveal = BoardReveal(firstFrame: 40, enabledAt: start)
+        XCTAssertTrue(reveal.ready(frame: 60, now: start + .milliseconds(280)))
+        XCTAssertFalse(reveal.ready(frame: 90, now: start + .milliseconds(450), stationary: true))
+        XCTAssertFalse(reveal.ready(frame: 92, now: start + .milliseconds(535), opaqueSince: 90, stationary: true))
+        XCTAssertTrue(reveal.ready(frame: 93, now: start + .milliseconds(535), opaqueSince: 90, stationary: true))
+        let retry = BoardReveal(firstFrame: 100, enabledAt: start + .milliseconds(600))
+        XCTAssertFalse(retry.ready(frame: 120, now: start + .milliseconds(950), stationary: true))
+    }
+
     func testChessCannotSpendItsOpaqueFramesWhileWarmingTheSculptures() {
         let start = ContinuousClock.now
         let reveal = BoardReveal(firstFrame: 6, enabledAt: start)
@@ -373,20 +384,122 @@ final class YashiTests: XCTestCase {
         XCTAssertNil(rig.windowTransform(opposite, eye: .zero))
     }
 
+    func testReduceMotionStillStagesTheBoardWhenLeavingTheWindow() {
+        XCTAssertEqual(FreeBoardEntry(placed: false, fromWindow: true, reduceMotion: true), .stationary)
+        XCTAssertEqual(FreeBoardEntry(placed: false, fromWindow: true, reduceMotion: false), .animated)
+        for reduced in [true, false] {
+            XCTAssertEqual(FreeBoardEntry(placed: false, fromWindow: false, reduceMotion: reduced), .direct)
+            XCTAssertEqual(FreeBoardEntry(placed: true, fromWindow: true, reduceMotion: reduced), .direct)
+        }
+    }
+
     @MainActor
-    func testStationaryHandoffRetainsWindowUntilTheBoardIsOpaque() async {
+    func testStationaryCutKeepsEachGamesTabletopPose() {
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let rig = FreeBoardRig(geometry: geometry)
+            rig.place(head: matrix_identity_float4x4)
+            rig.root.position.x += 0.08
+            let tabletop = rig.root.transform.matrix
+            let window = Transform(scale: .init(repeating: 0.46), translation: [0, 0, -1.1])
+            XCTAssertTrue(rig.stage(window, eye: .zero), "\(title)")
+            XCTAssertNotEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
+            rig.finishTransfer()
+            XCTAssertEqual(rig.root.transform.matrix, tabletop)
+            XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
+            XCTAssertTrue(rig.carrier.isEnabled)
+        }
+    }
+
+    @MainActor
+    func testStationaryRestoreRechecksThePositionAfterMakingRoomForControls() throws {
+        let board = FreeBoardGeometry(title: .xiangqi, aspect: 9.6 / 10.6)
+        let rig = FreeBoardRig(geometry: board)
+        rig.place(head: matrix_identity_float4x4)
+        let start = rig.root.transform
+        var large = start
+        large.scale = .init(repeating: 1.99)
+        large.translation = [0, -0.34, -1.16]
+        let pose = FreeBoardPose(geometry: board, origin: start, current: large)
+        XCTAssertNotNil(pose.restored(for: board, origin: start, eye: .zero))
+        rig.place(head: matrix_identity_float4x4, returning: pose)
+        XCTAssertGreaterThan(length(rig.root.position), 1.25)
+        rig.validateStationaryRestore()
+        XCTAssertLessThan(distance(rig.root.position, start.translation), 0.001)
+
+        var safe = start
+        safe.translation.x += 0.11
+        safe.scale = .init(repeating: 1.18)
+        rig.place(head: matrix_identity_float4x4,
+                  returning: FreeBoardPose(geometry: board, origin: start, current: safe))
+        let adjusted = safe.translation + rig.stripClearance(for: safe, eye: .zero)
+        XCTAssertGreaterThan(distance(adjusted, safe.translation), 0.01)
+        rig.validateStationaryRestore()
+        XCTAssertLessThan(distance(rig.root.position, adjusted), 0.001)
+        XCTAssertEqual(rig.root.scale.x, 1.18, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testStationaryFallbackRestartsAtTheTabletopAfterPartialStaging() async {
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        rig.place(head: matrix_identity_float4x4)
+        let tabletop = rig.root.transform.matrix
+        let window = Transform(scale: .init(repeating: 0.46), translation: [0, 0, -1.1])
+        XCTAssertTrue(rig.stage(window, eye: .zero))
+        rig.carrier.isEnabled = true
+        var retired = false
+        let success = await rig.revealInPlace {
+            XCTAssertEqual(rig.carrier.position, .zero)
+            XCTAssertGreaterThan(rig.carrier.scale.x, 0)
+            XCTAssertLessThan(rig.carrier.scale.x, 0.001)
+            XCTAssertNil(rig.carrier.components[OpacityComponent.self])
+            XCTAssertEqual(rig.root.transform.matrix, tabletop)
+            XCTAssertFalse(retired)
+            return true
+        } retireWindow: {
+            XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
+            retired = true
+        }
+        XCTAssertTrue(success && retired)
+        XCTAssertEqual(rig.root.transform.matrix, tabletop)
+    }
+
+    @MainActor
+    func testFallbackCancellationNeverRetiresTheWindowOrLeaksTheWarmupScale() async {
+        let rig = FreeBoardRig(geometry: .init(title: .chess, aspect: 1))
+        let swap = Task { @MainActor in
+            await rig.revealInPlace {
+                XCTAssertTrue(rig.carrier.isEnabled)
+                XCTAssertLessThan(rig.carrier.scale.x, 0.001)
+                withUnsafeCurrentTask { $0?.cancel() }
+                return true
+            } retireWindow: {
+                XCTFail("A cancelled switch must keep the window")
+            }
+        }
+        let success = await swap.value
+        XCTAssertFalse(success)
+        XCTAssertFalse(rig.carrier.isEnabled)
+        XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
+        XCTAssertNil(rig.carrier.components[OpacityComponent.self])
+    }
+
+    @MainActor
+    func testStationaryHandoffRetainsWindowUntilTheBoardIsFullSize() async {
         let rig = FreeBoardRig(geometry: .init(title: .xiangqi, aspect: 9.6/10.6))
         rig.carrier.isEnabled = false
         var windowVisible = true
         let success = await rig.revealInPlace {
             XCTAssertTrue(windowVisible)
             XCTAssertTrue(rig.carrier.isEnabled)
-            XCTAssertEqual(rig.carrier.components[OpacityComponent.self]?.opacity, 0.001)
+            XCTAssertNil(rig.carrier.components[OpacityComponent.self])
+            XCTAssertLessThan(rig.carrier.scale.x, 0.001)
             await Task.yield()
             XCTAssertTrue(windowVisible)
             return true
         } retireWindow: {
             XCTAssertTrue(rig.carrier.isEnabled)
+            XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
             XCTAssertNil(rig.carrier.components[OpacityComponent.self])
             windowVisible = false
         }
@@ -409,6 +522,7 @@ final class YashiTests: XCTestCase {
             let success = await swap.value
             XCTAssertFalse(success)
             XCTAssertFalse(rig.carrier.isEnabled)
+            XCTAssertEqual(rig.carrier.transform.matrix, matrix_identity_float4x4)
             XCTAssertNil(rig.carrier.components[OpacityComponent.self])
         }
     }
