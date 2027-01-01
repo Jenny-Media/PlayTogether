@@ -163,6 +163,14 @@ Simplified Chinese. Keep the isolated host fixture and a fresh test UUID.
 Save the six `YASHI_SCENE=home` views using `YASHI_CASE` set to each lower-case
 game key, as `home-<key>.png`. Capture `YASHI_SCENE=<key>Tilt` as
 `vision-<key>.png`, plus `junqiTeamsTilt` as `vision-junqiTeams.png`.
+Capture each unmodified game key in window mode as `window-<key>.png`.
+Use the same start position, language and orientation in both modes.
+Capture `goScoringTilt` in both modes as `window-goScoring.png` and
+`vision-goScoring.png`. The check inspects the light cross and red fill
+on the marked black stone at the original resolution.
+Keep the original 3840 × 2160 images. The native Xiangqi check samples
+the red general’s ink ring before scaling, including the two arcs at risk
+of occlusion in spatial mode. Check framing first if this fails.
 For each tilt capture, pass `-board.display.test.<UUID> free` as launch
 arguments using the same UUID as `BOARD_HOST_TEST`. With no saved choice
 the app opens in Window Board, which does not apply the spatial tilt.
@@ -178,6 +186,43 @@ The comparison reports a framing mismatch or more than 1% changed pixels
 at a tolerance of 32 per color channel. Review the actual board, markings,
 selected moves and concealed positions, even when the check passes. If the
 camera moved, recapture before comparing. Keep raw captures outside Git.
+
+### Checking the mode switch
+
+Record the six YashiFlowTests/testAttachedStrip… cases on the shared QA
+Vision Pro simulator. Keep one continuous, centered landscape excerpt per
+game from the upright window through the return to it. Exclude app launches
+and exits. Retain the native cadence, including long frame intervals.
+
+```sh
+python transition_check.py /path/to/excerpts/*.mp4 \
+  --chess-opening /path/to/excerpts/Trip-chess.mp4 \
+  --star-opening /path/to/excerpts/Trip-star.mp4 \
+  --junqi-opening /path/to/excerpts/Trip-junqi.mp4
+```
+
+Requires ffmpeg. Use the optional chess flag only for the centered 16:9
+opening from testAttachedStripChess. It samples detail inside the occupied
+ranks to catch frames that retain shadows while the pieces vanish. Use
+the Star flag for the centered six-player testAttachedStripStar opening.
+It measures white symbol coverage across the side camps, including runs
+of consecutive frames in which only the colored marbles remain. It cannot
+prove that each individual shape is correct. The Junqi flag checks the
+second half of a centered testAttachedStripJunqi round trip for disappearing
+gold stars on the green tile backs and the whole trip for loss of dark
+tile bodies. Use the opening position without flips
+and include the full return in the second half. Frame indices start at zero.
+Other cameras, positions and crops need separate calibration. Check the
+source timestamps too. A recording gap may hide a brief interruption.
+
+The check looks for a sudden change in the center of the
+board that reverses on the next frame, such as the unprinted slab briefly
+showing through. Inspect the reported frame and its two neighbours if a
+clip fails. Also inspect both directions for alignment, transparency and
+lost input. A slow fade or multiple bad frames can evade this check.
+
+### Reviewing baselines
+
 For an intentional change, replace only reviewed JPEGs in `References`,
 run `python verify.py --record` and inspect the manifest diff with the assets.
 The record command never runs in CI. It records the supplied files and

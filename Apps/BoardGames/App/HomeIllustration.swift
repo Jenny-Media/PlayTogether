@@ -31,7 +31,6 @@ struct BoardIllustration: View {
     var hero = false
     private let ink = Color(red: 0.09, green: 0.14, blue: 0.18)
     private let ivory = Color(red: 1, green: 0.94, blue: 0.79)
-    private let cinnabar = Color(red: 0.76, green: 0.19, blue: 0.1)
 
     var body: some View {
         Canvas { g, size in
@@ -46,13 +45,10 @@ struct BoardIllustration: View {
             func point(_ x: Int, _ y: Int) -> CGPoint {
                 CGPoint(x: CGFloat(x) * unit, y: CGFloat(y) * unit)
             }
-            func piece(_ p: CGPoint, radius: CGFloat, color: Color) {
+            func piece(_ p: CGPoint, radius: CGFloat, asset: String) {
                 let box = CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius)
-                g.fill(Path(ellipseIn: box.offsetBy(dx: 0, dy: 2)), with: .color(.black.opacity(0.32)))
-                let disc = Path(ellipseIn: box)
-                g.fill(disc, with: .color(color))
-                g.fill(disc, with: .radialGradient(Gradient(colors: [.white.opacity(0.44), .clear, .black.opacity(0.19)]),
-                       center: CGPoint(x: p.x - radius * 0.35, y: p.y - radius * 0.38), startRadius: 0, endRadius: radius * 1.48))
+                g.fill(Path(ellipseIn: box.offsetBy(dx: 0, dy: radius * 0.12)), with: .color(.black.opacity(0.26)))
+                g.draw(Image(asset), in: box)
             }
             switch game {
             case .gomoku, .go, .xiangqi, .junqi:
@@ -71,29 +67,30 @@ struct BoardIllustration: View {
                     g.scaleBy(x: scale, y: scale)
                     for i in [-1, 1] {
                         let x = CGFloat(i) * 22
-                        let r = CGRect(x: x - 16, y: -23, width: 32, height: 46)
-                        g.fill(Path(roundedRect: r.offsetBy(dx: 0, dy: 3), cornerRadius: 5), with: .color(ink))
-                        g.fill(Path(roundedRect: r, cornerRadius: 5), with: .color(i == 1 ? cinnabar : ivory))
-                        let flag = Image(systemName: i == 1 ? "flag.fill" : "star.fill")
-                        g.draw(Text(flag).font(.system(size: 19)).foregroundColor(i == 1 ? ivory : ink), at: CGPoint(x: x, y: 0))
+                        let r = CGRect(x: x - 19, y: -13, width: 38, height: 26)
+                        g.fill(Path(roundedRect: r.offsetBy(dx: 0, dy: 2), cornerRadius: 3), with: .color(ink))
+                        g.draw(Image(i == 1 ? "AtelierBlock1" : "AtelierBlock0"), in: r)
+                        let star = Image(systemName: "star.fill")
+                        g.draw(Text(star).font(.system(size: 13)).foregroundColor(Color(red: 1, green: 0.89, blue: 0.58)),
+                               at: CGPoint(x: x, y: 0))
                     }
                 } else if game == .go {
                     for (x, y) in [(-4, -1), (-3, -1), (-2, -1), (-2, 0), (-1, 0), (0, 0),
                                    (0, -1), (1, -1), (1, -2), (2, -2), (3, -1), (3, 0), (4, 1)] {
-                        piece(point(x, y), radius: unit * 0.48, color: ink)
+                        piece(point(x, y), radius: unit * 0.465, asset: "GoSlate")
                     }
                     for (x, y) in [(-4, 1), (-3, 1), (-2, 1), (-1, 1), (-1, 2), (0, 1),
                                    (1, 1), (1, 0), (2, 0), (2, 1), (2, 2), (3, 1), (4, 0)] {
-                        piece(point(x, y), radius: unit * 0.48, color: .white)
+                        piece(point(x, y), radius: unit * 0.465, asset: "GoShell")
                     }
                     let ring = CGRect(origin: .zero, size: .zero).insetBy(dx: -unit * 0.23, dy: -unit * 0.23)
                     g.stroke(Path(ellipseIn: ring), with: .color(ivory), lineWidth: 1.3)
                 } else if game == .gomoku {
                     for (x, y) in [(-3, -1), (-2, -1), (-1, 0), (0, 1), (1, 2), (1, -1), (2, 0)] {
-                        piece(point(x, y), radius: unit * 0.46, color: ink)
+                        piece(point(x, y), radius: unit * 0.465, asset: "AtelierSlate")
                     }
                     for (x, y) in [(-2, 0), (-1, 1), (0, 0), (1, 0), (1, 1), (2, -1), (3, -1)] {
-                        piece(point(x, y), radius: unit * 0.46, color: .white)
+                        piece(point(x, y), radius: unit * 0.465, asset: "AtelierShellStone")
                     }
                 } else {
                     let width = unit * 4
@@ -121,17 +118,16 @@ struct BoardIllustration: View {
                 g.stroke(lattice, with: .color(.white.opacity(0.14)), lineWidth: 0.7)
                 g.rotate(by: .degrees(-30))
                 g.scaleBy(x: scale, y: scale)
-                let colors: [Color] = [.yellow, .orange, .pink, .purple, .cyan, .mint]
-                for i in colors.indices {
+                // Top to bottom matches the six seats on the live board.
+                for seat in [3, 4, 5, 0, 1, 2] {
                     for row in 0...2 {
                         for col in 0...row {
                             piece(CGPoint(x: (CGFloat(col) - CGFloat(row) / 2) * 9.5, y: -35 + CGFloat(row) * 8.1),
-                                  radius: 4.6, color: colors[i])
+                                  radius: 4.6, asset: "AtelierMarble\(seat)")
                         }
                     }
                     g.rotate(by: .degrees(60))
                 }
-                piece(.zero, radius: 6, color: ivory)
             }
         }
         .background(LinearGradient(colors: [backdrop, backdrop.opacity(0.68)], startPoint: .topLeading,

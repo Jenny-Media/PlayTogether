@@ -39,6 +39,15 @@ private extension XiangqiPoint {
     }
 }
 
+/// The upright window and the spatial board leave the same clearance
+/// for the raised back rank. On touch screens labels fit inside the edge.
+enum XiangqiFace {
+    static let files: CGFloat = 9.6
+    static let rows: CGFloat = 10.6
+    static let band: CGFloat = 0.8
+    static let spatialAspect = files / (rows + 2 * band)
+}
+
 struct XiangqiBoard: View {
     let game: XiangqiGame
     let flipped: Bool
@@ -49,6 +58,9 @@ struct XiangqiBoard: View {
 
     #if os(visionOS)
     @Environment(\.freeBoardOverlay) private var freeBoardOverlay
+    @Environment(\.windowBoard) private var windowFace
+    #else
+    private let windowFace = false
     #endif
     @GestureState private var contact: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -74,15 +86,9 @@ struct XiangqiBoard: View {
             BoardWithLoupe(focus: focus, cell: CGSize(width: grid.step, height: grid.step),
                            valid: drag == nil || target == origin || target.map(destinations.contains) == true) { layer in
                 ZStack {
-                    XiangqiSurface(step: grid.step)
-                        .overlay {
-                            VStack(spacing: 0) {
-                                XiangqiFiles(flipped: flipped, top: true).frame(height: grid.step * 0.4)
-                                Spacer(minLength: 0)
-                                XiangqiFiles(flipped: flipped, top: false).frame(height: grid.step * 0.4)
-                            }
-                        }
-                        .frame(width: grid.frame.width, height: grid.frame.height)
+                    XiangqiSurface(step: grid.step, flipped: flipped, spatial: windowFace)
+                        .frame(width: grid.frame.width, height: grid.frame.height +
+                               (windowFace ? 2 * grid.step * XiangqiFace.band : 0))
                         .position(x: grid.frame.midX, y: grid.frame.midY)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
@@ -408,6 +414,10 @@ struct XiangqiToken: View {
             if !inscriptionOnly { disk }
             #else
             disk
+            // Tint only the flattened PNG. A second surface coincident with
+            // the RealityKit disk can occlude parts of its fine ink ring.
+            Circle().fill(Color(red: 1, green: 0.87, blue: 0.62).opacity(0.20))
+                .frame(width: diameter * 0.86, height: diameter * 0.86)
             #endif
             XiangqiInscription(glyph: piece.glyph, red: piece.side == .red, diameter: diameter)
         }
@@ -451,6 +461,8 @@ struct XiangqiFiles: View {
 
 struct XiangqiSurface: View {
     let step: CGFloat
+    let flipped: Bool
+    let spatial: Bool
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: step * 0.42, style: .continuous)
@@ -485,7 +497,15 @@ struct XiangqiSurface: View {
                 edge.strokeBorder(LinearGradient(colors: [.white.opacity(0.62), .brown.opacity(0.64)],
                                                  startPoint: .top, endPoint: .bottom), lineWidth: step * 0.052)
             }
-            .shadow(color: .brown.opacity(0.17), radius: step * 0.16, y: step * 0.075)
+            .overlay {
+                let band = step * (spatial ? XiangqiFace.band : 0.40)
+                VStack(spacing: 0) {
+                    XiangqiFiles(flipped: flipped, top: true, spatial: spatial).frame(height: band)
+                    Spacer(minLength: 0)
+                    XiangqiFiles(flipped: flipped, top: false, spatial: spatial).frame(height: band)
+                }
+            }
+            .background { BoardRim(corner: step * 0.42) }
     }
 
     private var lines: Path {

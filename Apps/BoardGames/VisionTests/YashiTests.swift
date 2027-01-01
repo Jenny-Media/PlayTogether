@@ -42,6 +42,15 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningEmptyGamePublishesAValidProjection() {
+        let projection = FreePieceProjection()
+        XCTAssertFalse(projection.published)
+        projection.publish([])
+        XCTAssertTrue(projection.published)
+        XCTAssertTrue(projection.pieces.isEmpty)
+    }
+
+    @MainActor
     func testNumberedFaceExtendsOnlyTheXiangqiWood() {
         for title in BoardTitle.allCases {
             let board = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
@@ -52,6 +61,7 @@ final class YashiTests: XCTestCase {
             XCTAssertEqual(board.size.width, 960, accuracy: 0.01)
             XCTAssertEqual(board.size.height, 1060, accuracy: 0.01)
             XCTAssertEqual(board.faceHeight, 1220, accuracy: 0.01)
+            XCTAssertEqual(board.size.width / board.faceHeight, XiangqiFace.spatialAspect, accuracy: 0.0001)
             let grid = BoardGrid(rows: 10, columns: 9, style: .intersections, size: board.size)
             // The ray to the nearest stroke in the far margin clears a
             // back-rank disk at the default seat, including its raised lip.
@@ -164,20 +174,188 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
-    func testMeasuredWindowPoseTransfersTiltWidthAndOriginAcrossAllSixGames() throws {
+    func testPrintedFaceReactsOnlyToTheBoardPattern() throws {
+        let locale = Locale(identifier: "zh-Hans")
+        for title in BoardTitle.allCases {
+            var round = title.newRound()
+            let first = FreeBoardInputs(position: round.view(for: 0))
+            let pattern = FreeFacePattern(first, locale: locale)
+            let rig = FreeBoardRig(geometry: .init(title: title, aspect: first.position.boardAspect))
+            XCTAssertTrue(rig.printFace(first, locale: locale), title.rawValue)
+            let move = try XCTUnwrap(round.computerMove(difficulty: .easy))
+            try round.apply(move, by: 0)
+            var next = FreeBoardInputs(position: round.view(for: 0))
+            XCTAssertEqual(pattern, FreeFacePattern(next, locale: locale), title.rawValue)
+            next.flipped.toggle()
+            XCTAssertNotEqual(pattern, FreeFacePattern(next, locale: locale))
+        }
+    }
+
+    @MainActor
+    func testMagnificationKeepsTheSameWindowField() {
+        for title in [BoardTitle.go, .gomoku] {
+            var inputs = FreeBoardInputs(position: title.newRound(goSize: .nineteen).view(for: 0))
+            let size = CGSize(width: 720, height: 660)
+            let base = BoardWindowLayout(size: size, inputs: inputs)
+            for focus in [YashiFocus.picking, .detail(3)] {
+                inputs.focus = focus
+                let zoom = BoardWindowLayout(size: size, inputs: inputs)
+                XCTAssertEqual(base.boardWidth, zoom.boardWidth)
+                XCTAssertEqual(base.rail, zoom.rail)
+            }
+        }
+    }
+
+    @MainActor
+    func testUnmeasuredSurfaceCannotTakeTheWindow() async {
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        let projection = FreePieceProjection()
+        XCTAssertFalse(projection.published)
+        projection.publish([])
+        XCTAssertTrue(projection.published, "Empty intersections still describe a valid board")
+        let ready = await rig.waitForSurface(projection, timeout: .milliseconds(10))
+        XCTAssertFalse(ready, "Missing attachments must keep the window visible")
+        rig.carrier.position = [0, 1, 0]
+        XCTAssertFalse(rig.stage(nil, eye: nil))
+        rig.finishTransfer()
+        XCTAssertEqual(rig.carrier.position, .zero, "Tracking loss resets the staged pose")
+    }
+
+    func testWindowWaitsForTheEnabledModelToDraw() {
+        let start = ContinuousClock.now
+        let reveal = BoardReveal(firstFrame: 99, enabledAt: start)
+        XCTAssertFalse(reveal.ready(frame: 110, now: start + .milliseconds(20)))
+        XCTAssertFalse(reveal.ready(frame: 101, now: start + .seconds(1)))
+        XCTAssertTrue(reveal.ready(frame: 102, now: start + .milliseconds(280)))
+        let retry = BoardReveal(firstFrame: 102, enabledAt: start + .milliseconds(285))
+        XCTAssertFalse(retry.ready(frame: 110, now: start + .milliseconds(300)))
+    }
+
+    func testChessCannotSpendItsOpaqueFramesWhileWarmingTheSculptures() {
+        let start = ContinuousClock.now
+        let reveal = BoardReveal(firstFrame: 6, enabledAt: start)
+        XCTAssertFalse(reveal.canShowSculptures(frame: 45, now: start + .milliseconds(120)))
+        XCTAssertFalse(reveal.canShowSculptures(frame: 8, now: start + .milliseconds(300)))
+        XCTAssertTrue(reveal.canShowSculptures(frame: 48, now: start + .milliseconds(200)))
+        XCTAssertFalse(reveal.ready(frame: 50, now: start + .seconds(1), opaqueSince: 48))
+        XCTAssertFalse(reveal.ready(frame: 54, now: start + .milliseconds(260), opaqueSince: 48))
+        XCTAssertTrue(reveal.ready(frame: 54, now: start + .milliseconds(280), opaqueSince: 48))
+    }
+
+    func testDelayedFramesDoNotConsumeTheFlight() {
+        let near = Transform(translation: [0, -0.3, -0.55])
+        let far = Transform(scale: .init(repeating: 1.6),
+                            rotation: .init(angle: .pi / 2, axis: [1,0,0]), translation: [0, 0, -1.55])
+        for (a, b) in [(near, far), (far, near)] {
+            var motion = BoardFlight(start: a, end: b)
+            var previous = a
+            for index in 0..<100 {
+                let next = motion.advance(by: index.isMultiple(of: 4) ? 0.28 : 1.0 / 90)
+                XCTAssertLessThan(distance(next.translation, previous.translation), 0.09)
+                XCTAssertLessThan(abs(next.scale.x - previous.scale.x), 0.05)
+                XCTAssertLessThan(abs((next.rotation * previous.rotation.inverse).angle), 0.14)
+                previous = next
+                if index == 15 { XCTAssertFalse(motion.complete) }
+            }
+            XCTAssertTrue(motion.complete)
+            XCTAssertEqual(previous.matrix, b.matrix)
+        }
+    }
+
+    func testPerspectiveKeepsTheProjectedScaleCenteredAtHalfTime() {
+        let far = Transform(translation: [0, 0, -1.4])
+        let near = Transform(translation: [0, 0, -0.7])
+        for (a,b) in [(far, near), (near, far)] {
+            var flight = BoardFlight(start: a, end: b, distanceRatio: a.translation.z / b.translation.z)
+            var pose = a
+            for _ in 0..<32 { pose = flight.advance(by: 0.01) }
+            let expected = (1 / a.translation.z + 1 / b.translation.z) / 2
+            XCTAssertEqual(1 / pose.translation.z, expected, accuracy: 0.001)
+        }
+    }
+
+    @MainActor
+    func testLiftCanRecoverAChangedViewWithoutAcceptingAnUnsafePath() {
+        for title in BoardTitle.allCases {
+            let rig = FreeBoardRig(geometry: .init(title: title, aspect: title.newRound().view(for: 0).boardAspect))
+            rig.place(head: matrix_identity_float4x4)
+            let original = rig.root.transform.matrix
+            var source = Transform(scale: .init(repeating: 0.46), translation: [0,0,-1.1])
+            XCTAssertTrue(rig.stage(source, eye: .zero))
+            XCTAssertFalse(rig.stage(source, eye: nil))
+            rig.world.isEnabled = false
+            XCTAssertFalse(rig.stage(source, eye: .zero))
+            rig.world.isEnabled = true
+            let shifted = SIMD3<Float>(0.07,0,0)
+            source.translation.x += 0.01
+            XCTAssertFalse(rig.aligned(with: source, eye: shifted))
+            XCTAssertTrue(rig.stage(source, eye: shifted))
+            XCTAssertTrue(rig.aligned(with: source, eye: shifted))
+            let staged = rig.carrier.transform.matrix
+            XCTAssertTrue(rig.stagedPathIsSafe(eye: shifted))
+            XCTAssertTrue(rig.remainingPathIsSafe(to: Transform(), eye: shifted))
+            XCTAssertFalse(rig.remainingPathIsSafe(to: Transform(), eye: rig.root.position))
+            XCTAssertFalse(rig.remainingPathIsSafe(to: Transform(), eye: [0, -0.16, -0.25]))
+            XCTAssertFalse(rig.stagedPathIsSafe(eye: [0,0,-0.75]))
+            XCTAssertEqual(rig.carrier.transform.matrix, staged)
+            XCTAssertFalse(rig.stage(source, eye: [0,0,-0.75]))
+            XCTAssertEqual(rig.root.transform.matrix, original)
+        }
+    }
+
+    @MainActor
+    func testMeasuredWindowPosePreservesGridProjectionAcrossAllSixGames() throws {
         for title in BoardTitle.allCases {
             let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
             let rig = FreeBoardRig(geometry: geometry)
             rig.place(head: matrix_identity_float4x4)
+            let aspect = geometry.size.width / geometry.faceHeight
+            for size in [CGSize(width: 720, height: 660), CGSize(width: 1220, height: 1180)] {
+                let padded = Float(geometry.size.width + 2 * geometry.railPoints)
+                XCTAssertEqual(geometry.gridWidth / padded, geometry.unit, accuracy: 1e-8)
+                let layout = BoardWindowLayout(size: size, aspect: aspect, rim: CGFloat(geometry.rim / geometry.width))
+                XCTAssertLessThanOrEqual(layout.boardWidth + 2 * layout.rail, size.width - 39.99)
+                XCTAssertLessThanOrEqual(layout.boardWidth / aspect + 2 * layout.rail, layout.height + 0.01)
+                XCTAssertEqual(layout.rail / layout.boardWidth, CGFloat(geometry.rim / geometry.width), accuracy: 0.0001)
+            }
             let window = Transform(scale: .init(repeating: 0.38), rotation: pitch(-12), translation: [0.08,0,-1.4])
             let relative = try XCTUnwrap(rig.windowTransform(window, eye: .zero))
             let pose = Transform(matrix: rig.root.transform.matrix * relative.matrix)
-            XCTAssertEqual(pose.scale.x * geometry.width, 0.38, accuracy: 0.001)
-            XCTAssertGreaterThan(dot(pose.rotation.act([0,0,1]), window.rotation.act([0,0,1])), 0.999)
-            let offset = window.rotation.inverse.act(pose.translation - window.translation)
-            XCTAssertEqual(offset.x, 0, accuracy: 0.001)
-            XCTAssertEqual(offset.y, 0, accuracy: 0.001)
-            XCTAssertGreaterThan(offset.z, geometry.back * pose.scale.x)
+            let normal = window.rotation.act([0,0,1])
+            XCTAssertGreaterThan(dot(pose.rotation.act([0,0,1]), normal), 0.999)
+            let rear = pose.translation - normal * ((geometry.back + FreeBoardRig.footDepth) * pose.scale.x)
+            XCTAssertEqual(dot(rear - window.translation, normal), FreeBoardRig.windowClearance, accuracy: 0.0001)
+            for eye: SIMD3<Float> in [.zero, [-0.14, 0.09, 0.04]] {
+                let transform = try XCTUnwrap(rig.windowTransform(window, eye: eye))
+                let staged = Transform(matrix: rig.root.transform.matrix * transform.matrix)
+                for x: Float in [-0.5, 0, 0.5] {
+                    for y: Float in [-0.5, 0, 0.5] {
+                        let local = SIMD3(geometry.width * x, geometry.width * y / Float(geometry.aspect), 0)
+                        let source = window.translation + window.rotation.act(local * (window.scale.x / geometry.width))
+                        let point = local + SIMD3(0, 0, geometry.gridHeight)
+                        let target = staged.translation + staged.rotation.act(point * staged.scale.x)
+                        XCTAssertLessThan(length(normalize(source - eye) - normalize(target - eye)), 0.0001,
+                                          "Projection moved for \(title) at \(x), \(y)")
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testHandoffRejectsStaleEyeAndUnfinishedMotionEvenIfWindowHasNotMoved() throws {
+        for title in BoardTitle.allCases {
+            let geometry = FreeBoardGeometry(title: title, aspect: title.newRound().view(for: 0).boardAspect)
+            let rig = FreeBoardRig(geometry: geometry)
+            rig.place(head: matrix_identity_float4x4)
+            let window = Transform(scale: .init(repeating: 0.46), translation: [0, 0, -1.1])
+            rig.carrier.transform = try XCTUnwrap(rig.windowTransform(window, eye: .zero))
+            XCTAssertTrue(rig.aligned(with: window, eye: .zero))
+            XCTAssertTrue(rig.aligned(with: window, eye: [0.001, 0, 0]))
+            XCTAssertFalse(rig.aligned(with: window, eye: [0.1, 0, 0]))
+            XCTAssertFalse(rig.aligned(with: window, eye: nil))
+            rig.carrier.position.x += 0.02
+            XCTAssertFalse(rig.aligned(with: window, eye: .zero))
         }
     }
 
@@ -220,7 +398,8 @@ final class YashiTests: XCTestCase {
         let before = rig.root.transform
         let relative = try XCTUnwrap(rig.windowTransform(Transform(scale: .init(repeating: 0.46), translation: [0,0,-1.1]), eye: .zero))
         let upright = Transform(matrix: before.matrix * relative.matrix)
-        XCTAssertEqual(upright.translation.z, -1.1 + rig.geometry.back + 0.004, accuracy: 0.001)
+        let rear = upright.translation.z - (rig.geometry.back + FreeBoardRig.footDepth) * upright.scale.z
+        XCTAssertEqual(rear, -1.1 + FreeBoardRig.windowClearance, accuracy: 0.0001)
         XCTAssertEqual(upright.rotation.act([0,1,0]).y, 1, accuracy: 0.001)
         XCTAssertNil(rig.windowTransform(Transform(translation: [0,0,1]), eye: .zero))
         XCTAssertNil(rig.windowTransform(nil, eye: .zero))
@@ -423,7 +602,11 @@ final class YashiTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(bounds.min.y, -0.225 - 1e-6, title.rawValue)
             XCTAssertLessThanOrEqual(bounds.max.z, 0.255, title.rawValue)
             XCTAssertGreaterThanOrEqual(bounds.min.z, 0.046, title.rawValue)
-            if title != .gomoku { XCTAssertNotNil(YashiTokenIcon.icons[title]) }
+        }
+        XCTAssertNotNil(YashiTokenIcon.bowl)
+        let icons = ["XiangqiPair", "AtelierLightN", "AtelierBlock0", "AtelierBlock1", "AtelierSlate"]
+        for key in icons + (0..<6).map({ "AtelierMarble" + String($0) }) {
+            XCTAssertNotNil(UIImage(named: key), key)
         }
     }
 
@@ -675,6 +858,81 @@ final class YashiTests: XCTestCase {
             XCTAssertTrue(game.play(.move(from: 53, to: 48), by: 0))
             XCTAssertTrue(game.play(.move(from: 6, to: 11), by: 1))
             check(game, 48, 53, extraReach: 0)
+        }
+    }
+
+    @MainActor
+    func testEachCampSealFitsTheWalnutAndClearsThePlayingHolesAtEverySeat() {
+        let size = FreeBoardGeometry(title: .star, aspect: 0.875).size
+        for rotation in 0..<6 {
+            let grid = StarBoard(size: size, clockwiseSteps: rotation)
+            let face = StarSurface(grid: grid, orientation: rotation, game: StarGame(), showsCampNumbers: true)
+            for camp in 0..<6 {
+                let center = face.marker(camp, size: size)
+                let clearance = min(center.x, size.width - center.x, center.y, size.height - center.y)
+                XCTAssertGreaterThan(clearance, grid.step * 0.60, "Seal radius is 0.47 cells")
+                var nearest = CGFloat.infinity
+                var neighbor = CGFloat.infinity
+                for hole in StarPoint.all {
+                    let point = grid.center(hole)
+                    let d = hypot(center.x - point.x, center.y - point.y)
+                    XCTAssertGreaterThan(d, grid.step)
+                    if let owner = StarGame.camp(at: hole) {
+                        if owner == camp { nearest = min(nearest, d) }
+                        else { neighbor = min(neighbor, d) }
+                    }
+                }
+                XCTAssertLessThan(nearest + grid.step * 0.15, neighbor, "Seal must identify its own camp")
+
+            }
+        }
+    }
+
+    @MainActor
+    func testMarbleSymbolsFollowEverySeatRotationAndRaisedPiece() throws {
+        let geometry = FreeBoardGeometry(title: .star, aspect: 0.875)
+        let plane = geometry.playHeight / geometry.unit
+        XCTAssertEqual(try XCTUnwrap(YashiMarbleInk.materials).count, 6)
+        for n in StarGame.supportedSeatCounts {
+            let game = try XCTUnwrap(StarGame(seatCount: n))
+            let origin = try XCTUnwrap(StarPoint.all.first { game.piece(at: $0) == game.turn })
+            for rotation in 0..<6 {
+                let grid = StarBoard(size: geometry.size, clockwiseSteps: rotation)
+                let pieces = YashiPositions.star(game, grid: grid, path: [origin])
+                let stamps = YashiMarbleInk.transforms(pieces, in: geometry.size, planeHeight: plane)
+                let window = YashiMarbleInk.transforms(pieces, in: geometry.size, planeHeight: 0)
+                XCTAssertEqual(window.count, n)
+                for (seat, placements) in stamps {
+                    let upright = try XCTUnwrap(window[seat])
+                    XCTAssertEqual(upright.count, placements.count)
+                    for (a, b) in zip(upright, placements) {
+                        XCTAssertEqual(a.translation.x, b.translation.x)
+                        XCTAssertEqual(a.translation.y, b.translation.y)
+                        XCTAssertEqual(a.translation.z + plane, b.translation.z, accuracy: 0.0001)
+                    }
+                }
+                XCTAssertEqual(stamps.count, n)
+                for (seat, placements) in stamps {
+                    XCTAssertEqual(placements.count, 10)
+                    for stamp in placements {
+                        let center = CGPoint(x: CGFloat(stamp.translation.x) + geometry.size.width / 2,
+                                             y: geometry.size.height / 2 - CGFloat(stamp.translation.y))
+                        let point = try XCTUnwrap(grid.hitTest(center))
+                        XCTAssertEqual(game.piece(at: point), seat)
+                        let height = plane + Float(grid.step * (point == origin ? 0.81 : 0.70))
+                        XCTAssertEqual(stamp.translation.z, height, accuracy: 0.0001)
+                    }
+                }
+                if rotation == 0 {
+                    let models = YashiMarbleInk.batches(pieces, in: geometry.size, planeHeight: plane)
+                    XCTAssertEqual(models.count, n)
+                    for model in models {
+                        XCTAssertNil(model.components[InputTargetComponent.self])
+                        XCTAssertNil(model.components[CollisionComponent.self])
+                        XCTAssertTrue(model.components[MeshInstancesComponent.self] != nil || model.children.count == 10)
+                    }
+                }
+            }
         }
     }
 
@@ -1039,6 +1297,44 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testNoMotionOrMissingTrackingCannotShowTwoUnalignedBoards() async {
+        for animated in [true, false] {
+            let space = FreeBoardSpace(), owner = UUID()
+            let board = FreeBoardFrame(inputs: .init(position: BoardTitle.go.newRound().view(for: 0)),
+                                       surface: AnyView(EmptyView()))
+            await space.present(owner, board: board, locale: .current, covered: false) { true } dismiss: {}
+            space.didPosition(owner, request: space.reset)
+            XCTAssertFalse(space.suppressTabletop)
+            let didReturn = await space.prepareReturn(owner, animated: animated)
+            XCTAssertTrue(didReturn)
+            XCTAssertTrue(space.windowVisible && space.suppressTabletop)
+            space.didClose(owner)
+            XCTAssertFalse(space.suppressTabletop)
+        }
+    }
+
+    @MainActor
+    func testHandoffChecksLiveWindowBeforeDissolving() async {
+        let source = Transform(scale: .init(repeating: 0.6), translation: [0, 1.5, -1])
+        var live = source
+        live.translation.x += 0.001
+        XCTAssertTrue(FreeBoardSpace.registered(source, with: live))
+        live.translation.x += 0.18
+        XCTAssertFalse(FreeBoardSpace.registered(source, with: live))
+        live = source
+        live.scale *= 1.05
+        XCTAssertFalse(FreeBoardSpace.registered(source, with: live))
+        live = source
+        live.rotation = simd_quatf(angle: 0.1, axis: [0, 0, 1])
+        XCTAssertFalse(FreeBoardSpace.registered(source, with: live))
+        XCTAssertFalse(FreeBoardSpace.registered(source, with: nil))
+        let detached = FreeBoardSpace()
+        let rig = FreeBoardRig(geometry: .init(title: .go, aspect: 1))
+        let stable = await detached.staysRegistered(source, rig: rig, for: FreeBoardSpace.fade)
+        XCTAssertFalse(stable)
+    }
+
+    @MainActor
     func testWindowWaitsForItsOwnBoardAndRestoresAfterInterruptedOpen() async {
         let space = FreeBoardSpace(), owner = UUID()
         let frame = FreeBoardFrame(inputs: .init(position: BoardTitle.go.newRound().view(for: 0)),
@@ -1053,6 +1349,12 @@ final class YashiTests: XCTestCase {
         XCTAssertTrue(space.windowVisible)
         space.lifted(owner, request: space.reset)
         XCTAssertFalse(space.windowVisible)
+        XCTAssertTrue(space.keepsWindowMounted(owner))
+        XCTAssertFalse(space.keepsWindowMounted(UUID()))
+        space.didPosition(owner, request: space.reset)
+        XCTAssertFalse(space.keepsWindowMounted(owner))
+        space.resetPosition()
+        XCTAssertFalse(space.keepsWindowMounted(owner))
         space.didClose(owner)
         await space.present(UUID(), board: frame, locale: .current, covered: false, fromWindow: true) {
             XCTAssertTrue(space.windowVisible)
@@ -1340,20 +1642,40 @@ final class YashiTests: XCTestCase {
         }
     }
 
-    func testJunqiInscriptionsUseTheChosenScriptBeforeAbbreviating() {
-        let traditional = Locale(identifier: "zh-Hant")
-        let ranks = JunqiRank.allCases
-        XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: traditional) },
-                       ["軍旗", "地雷", "炸彈", "工兵", "排長", "連長", "營長", "團長", "旅長", "師長", "軍長", "司令"])
-        XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: traditional) }.joined(),
-                       "旗雷炸工排連營團旅師軍司")
-        for identifier in ["zh-Hans", "en", "es"] {
-            let locale = Locale(identifier: identifier)
-            XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: locale) },
-                           ["军旗", "地雷", "炸弹", "工兵", "排长", "连长", "营长", "团长", "旅长", "师长", "军长", "司令"])
-            XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: locale) }.joined(),
-                           "旗雷炸工排连营团旅师军司")
+    @MainActor
+    func testWindowFlipBackPrintTracksOnlyStationaryConcealedTiles() throws {
+        XCTAssertNotNil(YashiBackInk.material)
+        let geometry = FreeBoardGeometry(title: .junqi, aspect: 0.76)
+        var game = JunqiGame(variant: .flip, startingSeat: 0)
+        let view = game.view(for: 0)
+        let display = JunqiDisplay(view: view, canAct: true)
+        let points = view.board.points.filter { display.canReveal($0) }
+        XCTAssertEqual(points.count, 50)
+        let held = try XCTUnwrap(points.first)
+        let queued = try XCTUnwrap(points.last)
+        for rotation in [0, 2] {
+            let grid = JunqiGrid(board: view.board, size: geometry.size, rotation: rotation)
+            let free = YashiPositions.junqi(display, grid: grid)
+            XCTAssertNil(YashiBackInk.batch(free, in: geometry.size))
+            let resting = YashiPositions.junqi(display, grid: grid, stampBacks: true)
+            let marks = YashiBackInk.transforms(resting, in: geometry.size)
+            XCTAssertEqual(marks.count, 50)
+            XCTAssertNotNil(YashiBackInk.batch(resting, in: geometry.size))
+            for (point, mark) in zip(points, marks) {
+                let center = grid.center(point)
+                XCTAssertEqual(mark.translation.x, Float(center.x - geometry.size.width / 2), accuracy: 0.001)
+                XCTAssertEqual(mark.translation.y, Float(geometry.size.height / 2 - center.y), accuracy: 0.001)
+                XCTAssertEqual(mark.translation.z, Float(grid.height * 0.21), accuracy: 0.001)
+            }
+            let moving = YashiPositions.junqi(display, grid: grid, stampBacks: true, held: held, queued: queued)
+            XCTAssertEqual(moving.filter { !$0.printedBack }.map(\.center), [grid.center(held), grid.center(queued)])
         }
+        XCTAssertTrue(game.play(.flip(held), by: 0))
+        let grid = JunqiGrid(board: view.board, size: geometry.size, rotation: 0)
+        let turned = JunqiDisplay(view: game.view(for: nil))
+        let pieces = YashiPositions.junqi(turned, grid: grid, stampBacks: true)
+        XCTAssertEqual(YashiBackInk.transforms(pieces, in: geometry.size).count, 49)
+        XCTAssertFalse(try XCTUnwrap(pieces.first { $0.center == grid.center(held) }).printedBack)
     }
 
     func testHiddenRanksNeverChangeTheSpatialModel() throws {
@@ -1369,6 +1691,8 @@ final class YashiTests: XCTestCase {
                 let grid = JunqiGrid(board: board, size: size, rotation: rotation)
                 let publicTiles = YashiPositions.junqi(JunqiDisplay(view: spectator), grid: grid)
                 XCTAssertFalse(publicTiles.isEmpty)
+                XCTAssertEqual(publicTiles, YashiPositions.junqi(JunqiDisplay(view: spectator), grid: grid,
+                                                                  stampBacks: true))
                 for seat in 0..<variant.seatCount {
                     let own = JunqiDisplay(view: game.view(for: seat))
                     XCTAssertEqual(YashiPositions.junqi(own, grid: grid), publicTiles)

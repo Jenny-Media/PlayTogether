@@ -11,7 +11,8 @@ from verify import ART, CASES, LOCK, ROOT, fingerprint, image, require
 
 NAMES = {"junqi": "军棋", "xiangqi": "中国象棋", "star": "跳棋",
          "gomoku": "五子棋", "chess": "国际象棋", "go": "围棋"}
-VIEWS = {"home": "Vision Pro · Home", "vision": "Vision Pro · Play", "phone": "iPhone", "ipad": "iPad"}
+VIEWS = {"home": "Vision Pro · Home", "window": "Vision Pro · Window", "vision": "Vision Pro · Free",
+         "phone": "iPhone", "ipad": "iPad"}
 REFERENCES = ROOT / "References"
 NOTES = {
     "junqi": "Red and blue trays match the first two seats. Face-down pieces share one neutral back.",
@@ -102,7 +103,7 @@ def build(output, captures):
 h1{{font:500 clamp(32px,5vw,60px) Georgia,serif;margin:10px 0}}h2{{margin:12px 0}}a{{color:inherit;text-decoration:none}}
 nav{{position:sticky;top:0;background:#f7f5ee;padding:14px 0;display:flex;gap:18px;overflow:auto;white-space:nowrap}}
 section{{scroll-margin-top:56px;border-top:1px solid #bfc7ba;padding:12px 0 30px}}
-.grid{{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}}
+.grid{{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}}
 figure{{margin:0;text-align:center;font-weight:550;font-size:14px}}
 figure button{{display:block;border:none;padding:0;width:100%;background:none;cursor:zoom-in}}
 figure img{{width:100%;display:block;border-radius:12px;object-fit:contain}}

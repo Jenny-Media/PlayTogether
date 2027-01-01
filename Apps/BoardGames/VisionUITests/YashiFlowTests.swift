@@ -297,19 +297,23 @@ import XCTest
         XCTAssertFalse(app.sliders.firstMatch.exists)
     }
 
+    // Let the simulator finish opening the immersive scene before querying
+    // its accessibility tree. Still require the real controls to be hittable.
+    private func enterFreeBoard(_ app: XCUIApplication, action: () -> Void) {
+        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
+        let placed = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.placed.\(run)")
+        action()
+        wait(for: [placed], timeout: 15)
+        XCTAssertTrue(app.buttons["strip-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
+    }
+
     private func switchDisplay(_ destination: String, in app: XCUIApplication) {
         let returning = destination == "window" && !app.buttons["free-retry"].exists
         let toggle = app.buttons[returning ? "strip-window" : "switch-to-" + destination]
         XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 15))
         XCTAssertTrue(toggle.wait(for: \.isEnabled, toEqual: true, timeout: 10))
-        // Querying during the first lift can cache the empty scene for
-        // the rest of the test. Wait outside the accessibility hierarchy,
-        // then check the actual destination button and interact with it.
-        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
-        let placed = destination == "free"
-            ? XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.placed.\(run)") : nil
-        toggle.tap()
-        if let placed { wait(for: [placed], timeout: 15) }
+        if destination == "free" { enterFreeBoard(app) { toggle.tap() } }
+        else { toggle.tap() }
         let other = app.buttons[destination == "window" ? "switch-to-free" : "strip-window"]
         XCTAssertTrue(other.waitForExistence(timeout: 15))
         XCTAssertTrue(other.wait(for: \.isEnabled, toEqual: true, timeout: 10))
@@ -317,7 +321,7 @@ import XCTest
     }
 
     func testHomeChoicePersistsAndInGameSwitchIsTemporary() {
-        let app = launch("home", compact: true, largestText: true)
+        let app = launch("homeTilt", compact: true, largestText: true)
         let window = app.buttons["start-display-window"]
         let free = app.buttons["start-display-free"]
         XCTAssertTrue(window.wait(for: \.isSelected, toEqual: true, timeout: 8))
@@ -330,8 +334,7 @@ import XCTest
         app.launch()
         XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
         tap("board-practice", in: app)
-        tap("setup-start", in: app)
-        XCTAssertTrue(app.buttons["strip-window"].wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        enterFreeBoard(app) { tap("setup-start", in: app) }
         switchDisplay("window", in: app)
         tap("match-leave", in: app)
         XCTAssertTrue(free.wait(for: \.isSelected, toEqual: true, timeout: 8))
@@ -405,6 +408,16 @@ import XCTest
                 XCTAssertTrue(undo.isHittable && draw.isHittable, scene)
                 XCTAssertFalse(undo.frame.intersects(draw.frame), scene)
             }
+            // Replay must keep the same set and return to the original turn.
+            review.tap()
+            tap("replay-previous", in: app)
+            let next = app.buttons["replay-next"]
+            XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 4), scene)
+            next.tap()
+            XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: false, timeout: 4), scene)
+            tap("close-replay", in: app)
+            XCTAssertTrue(review.waitForExistence(timeout: 5), scene)
+            XCTAssertTrue(review.isEnabled, scene)
             app.terminate()
         }
     }
@@ -536,8 +549,10 @@ import XCTest
 
     func testDisplayChoiceSurvivesPracticeRematchInBothDirections() {
         for window in [false, true] {
-            let app = launch(window: window)
-            for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+            let app = launch("homeTilt", window: window)
+            for action in ["choose-gomoku", "board-practice"] { tap(action, in: app) }
+            if window { tap("setup-start", in: app) }
+            else { enterFreeBoard(app) { tap("setup-start", in: app) } }
             switchDisplay(window ? "free" : "window", in: app)
             for action in ["yashi-more", "gomoku-resign", "confirm-resign", "gomoku-rematch"] {
                 tap(action, in: app)
@@ -552,8 +567,9 @@ import XCTest
     }
 
     func testRematchFromGameSetupKeepsTheCurrentBoard() {
-        let app = launch(window: false)
-        for action in ["choose-gomoku", "board-practice", "setup-start"] { tap(action, in: app) }
+        let app = launch("homeTilt", window: false)
+        for action in ["choose-gomoku", "board-practice"] { tap(action, in: app) }
+        enterFreeBoard(app) { tap("setup-start", in: app) }
         switchDisplay("window", in: app)
         for action in ["yashi-more", "gomoku-resign", "confirm-resign", "change-game"] {
             tap(action, in: app)
@@ -660,6 +676,26 @@ import XCTest
         switchDisplay("window", in: app)
         XCTAssertEqual(app.staticTexts["xiangqi-turn"].label, "黑方走棋")
         XCTAssertTrue(app.buttons["review-board"].isEnabled)
+    }
+
+    // Xiangqi and Go also have multi-turn notation and scoring tests below.
+    func testOtherSpectatorsScrubBetweenWindowAndFreeWithoutGainingInput() {
+        for (scene, prefix) in [("gomoku", "point-"), ("chess", "chess-point-"),
+                                ("star", "star-point-"), ("junqi", "jq-point-")] {
+            let app = launch("watch-" + scene + "Tilt", window: true)
+            XCTAssertTrue(app.staticTexts["1 / 1"].firstMatch.waitForExistence(timeout: 15), scene)
+            XCTAssertFalse(hasPlayablePoint(prefix, in: app), scene)
+            tap("watch-previous", in: app)
+            switchDisplay("free", in: app)
+            tap("strip-info", in: app)
+            XCTAssertTrue(app.staticTexts["0 / 1"].firstMatch.waitForExistence(timeout: 6), scene)
+            XCTAssertFalse(hasPlayablePoint(prefix, in: app), scene)
+            tap("watch-live", in: app)
+            switchDisplay("window", in: app)
+            XCTAssertTrue(app.staticTexts["1 / 1"].firstMatch.waitForExistence(timeout: 6), scene)
+            XCTAssertFalse(hasPlayablePoint(prefix, in: app), scene)
+            app.terminate()
+        }
     }
 
     func testWindowSpectatorPreservesCursorAndCantPlay() {
@@ -867,6 +903,15 @@ import XCTest
         XCTAssertFalse(xiangqi.buttons["xq-point-0-1"].isEnabled)
     }
 
+    func testFirstXiangqiLiftUsesNaturalPlacement() {
+        let app = launch("xiangqi", window: true, arguments: ["--practice-view"])
+        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
+        let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
+        enterFreeBoard(app) { tap("switch-to-free", in: app) }
+        wait(for: [lift], timeout: 3)
+        XCTAssertFalse(app.buttons["switch-to-free"].exists)
+    }
+
     func testAttachedStripXiangqi() { checkAttachedStrip("xiangqi") }
     func testAttachedStripChess() { checkAttachedStrip("chess") }
     func testAttachedStripGo() { checkAttachedStrip("go") }
@@ -876,7 +921,12 @@ import XCTest
 
     private func checkAttachedStrip(_ title: String) {
         let app = launch(title + "Tilt", window: true)
+        // A direct fallback also shows all the controls. On the centered
+        // fixture, require both flights to have actually finished.
+        let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
+        let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
         switchDisplay("free", in: app)
+        wait(for: [lift], timeout: 3)
         XCTAssertFalse(app.buttons["switch-to-window"].exists, title)
         XCTAssertFalse(app.buttons["match-leave"].exists, title)
         XCTAssertTrue(app.buttons["yashi-more"].isEnabled, title)
@@ -886,7 +936,9 @@ import XCTest
         XCTAssertTrue(app.buttons["review-board"].exists, title)
         tap("strip-info", in: app)
         XCTAssertTrue(app.buttons["match-leave"].waitForNonExistence(timeout: 5), title)
+        let land = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.landed.\(run)")
         switchDisplay("window", in: app)
+        wait(for: [land], timeout: 3)
         XCTAssertTrue(app.buttons["match-leave"].isEnabled, title)
         XCTAssertFalse(app.buttons["strip-window"].exists, title)
     }

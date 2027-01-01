@@ -258,13 +258,16 @@ struct StarMark {
         }
     }
 
+    func symbol(_ diameter: CGFloat) -> some View {
+        Image(systemName: icon).resizable().scaledToFit()
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.44), radius: max(0.6, diameter * 0.055))
+            .frame(width: diameter * 0.53, height: diameter * 0.53)
+    }
+
     func marble(_ diameter: CGFloat) -> some View {
         Image("AtelierMarble\(seat)").resizable().interpolation(.high)
-            .overlay {
-                Image(systemName: icon).resizable().scaledToFit()
-                    .foregroundStyle(.white).shadow(color: .black.opacity(0.28), radius: 1)
-                    .frame(width: diameter * 0.53, height: diameter * 0.53)
-            }
+            .overlay { symbol(diameter) }
             .frame(width: diameter, height: diameter)
             .shadow(color: .black.opacity(0.36), radius: diameter * 0.07, x: diameter * 0.02, y: diameter * 0.08)
     }
@@ -349,12 +352,22 @@ private struct StarCell {
                     }
                     .frame(width: step * 0.60, height: step * 0.60)
             }
-            if selected {
-                Circle().strokeBorder(.white, lineWidth: step * 0.10)
-                Circle().strokeBorder(StarInk.focus, lineWidth: step * 0.065)
-            }
-            if last.first == point || last.last == point {
-                Circle().strokeBorder(StarInk.previous, lineWidth: step * 0.063)
+            if selected || last.first == point || last.last == point {
+                ZStack {
+                    if selected {
+                        Circle().strokeBorder(.white, lineWidth: step * 0.10)
+                        Circle().strokeBorder(StarInk.focus, lineWidth: step * 0.065)
+                    } else {
+                        Circle().strokeBorder(StarInk.previous, lineWidth: step * 0.063)
+                    }
+                }
+                #if os(visionOS)
+                // At tabletop angles a raised marble covers the landing
+                // circle. Center the ring on its body, retaining the empty
+                // source and route on the wood.
+                .offset(z: layer == .lens || owner == nil ? 0
+                        : step * (0.38 + (first ? YashiPiece.lift : 0)))
+                #endif
             }
         }
         .frame(width: step, height: step)
@@ -437,7 +450,7 @@ struct StarSurface: View {
                                                      startPoint: .top, endPoint: .bottom), lineWidth: step * 0.10)
                 }
             }
-            .shadow(color: .brown.opacity(0.20), radius: step * 0.26, y: step * 0.16)
+            .background { BoardRim(corner: step * 0.61) }
     }
 
     private var connections: Path {
@@ -465,13 +478,20 @@ struct StarSurface: View {
     }
 
     /// Place each seal in the open wood just beside its camp's second row.
-    private func marker(_ camp: Int, size: CGSize) -> CGPoint {
-        let angle = CGFloat(camp + orientation % 6) * .pi / 3
+    func marker(_ camp: Int, size: CGSize) -> CGPoint {
         #if os(visionOS)
-        // Leave clearance for the raised marbles at the rear of a tilted board.
-        let x = 2.86 * cos(angle) - 5.35 * sin(angle)
-        let y = 2.86 * sin(angle) + 5.35 * cos(angle)
+        // Raised marbles obscure more of the rear camps when viewed over
+        // the near edge. Keep each seal in open wood for every seat.
+        let (x, y): (CGFloat, CGFloat) = switch ((camp + orientation) % 6 + 6) % 6 {
+        case 0: (2.44, 5.69)
+        case 1: (-4.50, 5.46)
+        case 2: (-5.70, -0.45)
+        case 3: (-2.60, -6.02)
+        case 4: (4.54, -5.98)
+        default: (5.88, 0.17)
+        }
         #else
+        let angle = CGFloat(camp + orientation % 6) * .pi / 3
         let x = 2.2 * cos(angle) - 5.35 * sin(angle)
         let y = 2.2 * sin(angle) + 5.35 * cos(angle)
         #endif

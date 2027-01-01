@@ -102,6 +102,23 @@ final class BoardIdleTimerTests: XCTestCase {
 }
 
 final class BoardRoundTests: XCTestCase {
+    @MainActor
+    func testJunqiInscriptionsUseTheChosenScriptBeforeAbbreviating() {
+        let traditional = Locale(identifier: "zh-Hant")
+        let ranks = JunqiRank.allCases
+        XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: traditional) },
+                       ["軍旗", "地雷", "炸彈", "工兵", "排長", "連長", "營長", "團長", "旅長", "師長", "軍長", "司令"])
+        XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: traditional) }.joined(),
+                       "旗雷炸工排連營團旅師軍司")
+        for identifier in ["zh-Hans", "en", "es"] {
+            let locale = Locale(identifier: identifier)
+            XCTAssertEqual(ranks.map { $0.tileInscription(compact: false, locale: locale) },
+                           ["军旗", "地雷", "炸弹", "工兵", "排长", "连长", "营长", "团长", "旅长", "师长", "军长", "司令"])
+            XCTAssertEqual(ranks.map { $0.tileInscription(compact: true, locale: locale) }.joined(),
+                           "旗雷炸工排连营团旅师军司")
+        }
+    }
+
     func testXiangqiWeightsAreAvailableInTheHostApp() {
         XCTAssertTrue(XiangqiGame.hasNeuralEvaluator)
     }
@@ -448,7 +465,11 @@ final class BoardRoundTests: XCTestCase {
                     let slots = BoardTableLayout(size: size, aspect: aspect, online: online)
                     XCTAssertGreaterThan(slots.header, 80)
                     XCTAssertLessThanOrEqual(slots.board * aspect, size.width + 0.01)
-                    XCTAssertGreaterThanOrEqual(size.height - slots.board - slots.header - 16, 110)
+                    let available = size.height - slots.board - slots.header - 16
+                    XCTAssertGreaterThanOrEqual(available - slots.actionInset, 110)
+                    XCTAssertEqual(slots.actionInset, min(14, max(0, available - min(174, size.height * 0.25))), accuracy: 0.001)
+                    if size.width == 700 && aspect == 1 { XCTAssertEqual(slots.actionInset, 14) }
+                    if size.width == 288 { XCTAssertEqual(slots.actionInset, 0, accuracy: 0.001) }
                 }
             }
         }

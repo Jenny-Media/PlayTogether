@@ -155,6 +155,7 @@ final class GomokuFlowTests: XCTestCase {
 
     func testPlayingSetArtworkAndBoardTargets() throws {
         try requireHostFixture()
+        unfoldForArtworkCapture()
         let app = launch(setup: false, standardText: true, host: true)
         for (title, point) in [("xiangqi", "xq-point-9-0"), ("chess", "chess-point-7-0"),
                                ("star", "star-point--4-6"), ("junqi", "jq-point-30"),
@@ -1062,6 +1063,33 @@ final class GomokuFlowTests: XCTestCase {
 }
 
 extension XCTestCase {
+    // A shared Duo can be left in Book posture. Capture the open comparison
+    // independently of the preceding fold test, then restore the prior hinge.
+    @MainActor func unfoldForArtworkCapture() {
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        if #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
+            let previous = hinge.angle
+            addTeardownBlock { @MainActor in self.setArtworkHinge(previous) }
+            setArtworkHinge(.pi)
+        }
+        #endif
+    }
+
+    // Setting the angle starts an animation. Wait for it in both directions
+    // so the next test never records an intermediate angle as its starting state.
+    @MainActor private func setArtworkHinge(_ angle: CGFloat) {
+        #if targetEnvironment(simulator) && canImport(XCUIAutomation, _version: 25511)
+        if #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge {
+            hinge.angle = angle
+            let deadline = ContinuousClock.now + .seconds(4)
+            while abs(hinge.angle - angle) > 0.01, ContinuousClock.now < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            }
+            XCTAssertEqual(hinge.angle, angle, accuracy: 0.01)
+        }
+        #endif
+    }
+
     func requireSimulatedHeat() throws {
         #if !DEBUG || !targetEnvironment(simulator)
         throw XCTSkip("Simulated heat requires a Debug simulator build.")

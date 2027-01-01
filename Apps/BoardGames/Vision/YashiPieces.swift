@@ -20,6 +20,7 @@ struct YashiPiece: Equatable {
     let size: CGSize
     var raised: Bool
     var ghost: Bool
+    var printedBack = false
 
     init(_ kind: Kind, _ center: CGPoint, _ unit: CGFloat, height: CGFloat? = nil,
          raised: Bool = false, ghost: Bool = false) {
@@ -310,12 +311,20 @@ struct YashiPiece: Equatable {
 extension EnvironmentValues {
     // A magnifier, moving tile or drag proxy still needs its complete face.
     @Entry var yashiInscriptionOnly = false
+    @Entry var yashiPrintedBack = false
 }
 
 /// A RealityView attachment is its own hosting hierarchy. Report piece
 /// positions directly instead of relying on a preference crossing that boundary.
 @MainActor @Observable final class FreePieceProjection {
-    var pieces = [YashiPiece]()
+    private(set) var published = false
+    private(set) var pieces = [YashiPiece]()
+
+    func publish(_ snapshot: [YashiPiece]) {
+        // An empty board (for example the first move in Go) is ready too.
+        if pieces != snapshot { pieces = snapshot }
+        if !published { published = true }
+    }
 }
 
 extension EnvironmentValues {
@@ -334,17 +343,52 @@ struct YashiRelief: View {
         if let projection {
             Color.clear
                 .onChange(of: pieces, initial: true) {
-                    if projection.pieces != pieces { projection.pieces = pieces }
+                    projection.publish(pieces)
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
         } else { windowModels }
+    }
+
+    // A direct return (Reduce Motion, lost tracking or an unsafe path)
+    // may reveal the window before RealityKit mounts. Use the normal flat
+    // artwork and the same public piece data as the model layer. Inscriptions
+    // and move indicators stay in their live SwiftUI layer above this one.
+    @ViewBuilder private func placeholder(_ piece: YashiPiece) -> some View {
+        switch piece.kind {
+        case .stone(let black):
+            let name = goban ? (black ? "GoSlate" : "GoShell") : (black ? "AtelierSlate" : "AtelierShellStone")
+            Image(name).resizable().scaleEffect(0.93)
+        case .disk:
+            Image("AtelierPearDisk").resizable().scaleEffect(XiangqiInk.diameter)
+        case .marble(let seat):
+            if outline == .star, YashiMarbleInk.materials != nil {
+                StarMark.forSeat(seat).marble(piece.size.width * 0.77)
+            } else {
+                Image("AtelierMarble\(seat)").resizable().scaleEffect(0.77)
+            }
+        case .tile(let seat):
+            if piece.printedBack {
+                JunqiBackArtwork().scaleEffect(piece.size.height / JunqiBackArtwork.grid.height)
+            } else {
+                Image(seat.map { "AtelierBlock\($0)" } ?? "AtelierConcealed").resizable()
+            }
+        case .chess(let chess):
+            ChessToken(piece: chess)
+        case .chessMedallion:
+            // Overhead chess already draws the full profile in its own layer.
+            EmptyView()
+        }
     }
 
     private var windowModels: some View {
         GeometryReader { proxy in
             YashiContactShadows(pieces: pieces)
             RealityView { content in
-                let layer = await YashiModelLayer.atelierLayer(goban: goban)
+                // Keep the symbols in the same render pass as their marbles.
+                // The system can reveal the window before its SwiftUI overlay.
+                let layer = await YashiModelLayer.atelierLayer(
+                    goban: goban, marblePlane: outline == .star ? 0 : nil
+                )
                 content.add(layer)
                 content.add(YashiCraft.windowLight())
             } update: { content in
@@ -357,17 +401,12 @@ struct YashiRelief: View {
                 layer.scale = .init(repeating: Float(metrics.convert(CGFloat(1), to: .meters)))
                 layer.display(pieces, in: size, margin: margin, outline: outline)
             } placeholder: {
-                // Keep a restored position legible while the model library loads.
-                if goban {
-                    ForEach(pieces.indices, id: \.self) { i in
-                        let piece = pieces[i]
-                        if case .stone(let black) = piece.kind {
-                            Image(black ? "GoSlate" : "GoShell").resizable()
-                                .frame(width: piece.size.width * 0.93, height: piece.size.width * 0.93)
-                                .opacity(piece.ghost ? 0.48 : 1)
-                                .position(piece.center)
-                        }
-                    }
+                ForEach(pieces.indices, id: \.self) { i in
+                    let piece = pieces[i]
+                    placeholder(piece)
+                        .frame(width: piece.size.width, height: piece.size.height)
+                        .opacity(piece.ghost ? 0.48 : 1)
+                        .position(piece.center)
                 }
             }
         }
@@ -376,11 +415,97 @@ struct YashiRelief: View {
     }
 }
 
+/// Keep the white seat symbols with the marbles. The live input attachment
+/// can briefly lose its texture when the compositor adjusts its resolution.
+@MainActor enum YashiMarbleInk {
+    static let height: CGFloat = 0.70
+    private static let plane = MeshResource.generatePlane(width: 0.77, height: 0.77)
+    private struct Stamp: View {
+        let seat: Int
+        var body: some View {
+            StarMark.forSeat(seat).symbol(96).frame(width: 96, height: 96)
+        }
+    }
+
+    // Share only immutable artwork. Keep the SwiftUI symbols on texture failure.
+    static let materials: [UnlitMaterial]? = {
+        var inks = [UnlitMaterial]()
+        for seat in 0..<6 {
+            guard let ink = YashiCraft.printMaterial(Stamp(seat: seat)) else { return nil }
+            inks.append(ink)
+        }
+        return inks
+    }()
+
+    static func transforms(_ pieces: [YashiPiece], in size: CGSize, planeHeight: Float) -> [Int: [Transform]] {
+        var grouped = [Int: [Transform]]()
+        for piece in pieces {
+            guard case .marble(let seat) = piece.kind else { continue }
+            var center = piece.position(in: size)
+            let elevation = height + (piece.raised ? YashiPiece.lift : 0)
+            center.z = planeHeight + Float(elevation * piece.size.height)
+            grouped[seat, default: []].append(Transform(scale: .init(repeating: Float(piece.size.width)),
+                                                       rotation: .init(angle: 0, axis: [0,0,1]), translation: center))
+        }
+        return grouped
+    }
+
+    static func batches(_ pieces: [YashiPiece], in size: CGSize, planeHeight: Float) -> [Entity] {
+        guard let materials else { return [] }
+        return transforms(pieces, in: size, planeHeight: planeHeight).compactMap { seat, stamps in
+            guard materials.indices.contains(seat) else { return nil }
+            let model = ModelEntity(mesh: plane, materials: [materials[seat]])
+            return YashiCraft.instances(of: model, at: stamps)
+        }
+    }
+}
+
+extension YashiCraft {
+    @MainActor static func printMaterial(_ artwork: some View) -> UnlitMaterial? {
+        let renderer = ImageRenderer(content: artwork)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let map = try? TextureResource(image: image, options: .init(semantic: .color)) else { return nil }
+        var ink = UnlitMaterial(applyPostProcessToneMap: false)
+        ink.color = .init(tint: .white, texture: .init(map))
+        ink.blending = .transparent(opacity: 1.0)
+        return ink
+    }
+}
+
+/// Only public, stationary Flip backs get a shared gold print. SwiftUI
+/// retains team marks, questions, ranks and the complete animated tile.
+@MainActor enum YashiBackInk {
+    static let material = YashiCraft.printMaterial(JunqiBackArtwork(inkOnly: true))
+    private static let plane = MeshResource.generatePlane(width: 1, height: 1)
+
+    static func transforms(_ pieces: [YashiPiece], in size: CGSize) -> [Transform] {
+        pieces.compactMap { item in
+            guard item.kind == .tile(nil), item.printedBack else { return nil }
+            var stamp = Transform()
+            stamp.scale = [Float(item.size.width), Float(item.size.height), 1]
+            stamp.translation = item.position(in: size)
+            stamp.translation.z = Float(item.size.height * 0.21)
+            return stamp
+        }
+    }
+
+    static func batch(_ pieces: [YashiPiece], in size: CGSize) -> Entity? {
+        let marks = transforms(pieces, in: size)
+        guard !marks.isEmpty, let material else { return nil }
+        return YashiCraft.instances(of: ModelEntity(mesh: plane, materials: [material]), at: marks)
+    }
+}
+
 @MainActor final class YashiModelLayer: Entity {
     private var kit: YashiAtelier?
 
-    static func atelierLayer(goban: Bool = false) async -> YashiModelLayer {
+    private var marblePlane: Float?
+    private var marbleMarks = [Entity]()
+
+    static func atelierLayer(goban: Bool = false, marblePlane: Float? = nil) async -> YashiModelLayer {
         let layer = YashiModelLayer()
+        layer.marblePlane = marblePlane
         layer.kit = await (goban ? YashiAtelier.go : YashiAtelier.shared).value
         if let light = layer.kit?.light {
             var studio = ImageBasedLightComponent(source: .single(light), intensityExponent: 0.82)
@@ -403,6 +528,8 @@ struct YashiRelief: View {
     private var slab: Entity?
     private var cut: YashiOutline?
     private var dense: [Bool: Entity] = [:]
+    private var backs: Entity?
+    private var backInk: Entity?
     private var lastSize: CGSize = .zero
     private var lastMargin: CGFloat = 0
     private var lastExtraHeight: CGFloat = 0
@@ -438,12 +565,33 @@ struct YashiRelief: View {
             slab?.scale = [Float(size.width + margin * 2), Float(size.height + margin * 2 + extraHeight),
                           Float((min(size.width, size.height) + 2 * margin) * 0.096) / (outline == nil ? 1.192 : 1.10)]
         }
+        if let marblePlane {
+            for mark in marbleMarks { mark.removeFromParent() }
+            marbleMarks = YashiMarbleInk.batches(pieces, in: size, planeHeight: marblePlane)
+            for mark in marbleMarks { addChild(mark) }
+        }
         for model in dense.values { model.removeFromParent() }
         dense.removeAll(keepingCapacity: true)
         var groups = [Bool: [Transform]]()
+        // Keep the concealed bodies together during the handoff. A window
+        // can otherwise show a partial set while individual models arrive.
+        backs?.removeFromParent()
+        backInk?.removeFromParent()
+        backs = nil
+        backInk = nil
+        let hasBacks = pieces.contains { $0.printedBack }
+        let covered = hasBacks ? studioPiece(.tile(nil)) : nil
+        var tiles = [Transform]()
         var remaining = previous
         previous.removeAll(keepingCapacity: true)
         for item in pieces {
+            if covered != nil, item.kind == .tile(nil), !item.ghost {
+                var tile = Transform()
+                tile.scale = [Float(item.size.width), Float(item.size.height), Float(item.size.height)]
+                tile.translation = item.position(in: size)
+                tiles.append(tile)
+                continue
+            }
             if pieces.count >= 12, !item.ghost, case .stone(let black) = item.kind {
                 let scale = SIMD3<Float>(repeating: Float(item.size.width))
                 groups[black, default: []].append(Transform(scale: scale, rotation: .init(angle: 0, axis: [0,0,1]),
@@ -470,6 +618,14 @@ struct YashiRelief: View {
             previous[key] = (item, model)
         }
         remaining.values.forEach { $0.1.removeFromParent() }
+        if let covered, !tiles.isEmpty {
+            backs = YashiCraft.instances(of: covered, at: tiles)
+            if let backs { addChild(backs) }
+        }
+        if hasBacks {
+            backInk = YashiBackInk.batch(pieces, in: size)
+            if let backInk { addChild(backInk) }
+        }
         for (black, transforms) in groups {
             let model = YashiCraft.pebbles(black: black, stones: transforms,
                                            authored: studioPiece(.stone(black: black)))

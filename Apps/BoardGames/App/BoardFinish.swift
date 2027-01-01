@@ -14,6 +14,40 @@ enum BoardTimber {
     }
 }
 
+/// The free board already has physical grip rails. For flat presentations
+/// draw a narrow cut of the same walnut behind the edge, outside the grid.
+/// A background never changes cell positions, input areas or layout.
+struct BoardRim: View {
+    let corner: CGFloat
+    // The visionOS window reserves the full graspable rail instead of
+    // shrinking the playfield for a second, decorative lip inside it.
+    var rail: CGFloat?
+    #if os(visionOS)
+    private var show: Bool { rail != nil }
+    #else
+    private let show = true
+    #endif
+
+    var body: some View {
+        if show {
+            GeometryReader { proxy in
+                let width = min(proxy.size.width, proxy.size.height)
+                let lip = rail ?? min(7, width * 0.012)
+                let shape = RoundedRectangle(cornerRadius: rail == nil ? corner + lip : corner, style: .continuous)
+                Image(uiImage: BoardTimber.walnut).resizable()
+                    .clipShape(shape)
+                    .overlay {
+                        shape.strokeBorder(.linearGradient(colors: [.white.opacity(0.38), .black.opacity(0.42)],
+                                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    }
+                    .padding(-lip)
+                    .shadow(color: .black.opacity(0.19), radius: min(5, lip * 0.65), y: min(4, lip * 0.55))
+            }
+            .accessibilityHidden(true).allowsHitTesting(false)
+        }
+    }
+}
+
 struct YashiGrain: View {
     let radius: CGFloat
     var body: some View {

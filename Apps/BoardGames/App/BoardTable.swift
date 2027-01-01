@@ -367,6 +367,7 @@ struct BoardTable: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                         }
+                        .padding(.top, slots.actionInset)
                     }
                     .frame(width: width, height: size.height, alignment: .top)
                     .frame(maxWidth: .infinity)

@@ -333,46 +333,58 @@ private struct YashiRail: View {
     }
 }
 
-/// Only the small rail emblems use the approved atlas. The open case has
-/// independent meshes, illumination and binocular depth.
+/// Use the orthographic passes of the playable pieces on the rail too.
+/// Only the miniature Go bowl needs a separate illustration.
 struct YashiTokenIcon: View {
     let game: BoardTitle
-    static let icons: [BoardTitle: UIImage] = {
-        guard let image = YashiCraft.image("CaseIcons")?.cgImage else { return [:] }
-        let rects: [BoardTitle: CGRect] = [
-            .go: CGRect(x: 538, y: 102, width: 456, height: 391),
-            .star: CGRect(x: 1032, y: 128, width: 454, height: 318),
-            .chess: CGRect(x: 585, y: 506, width: 325, height: 456),
-            .junqi: CGRect(x: 998, y: 583, width: 527, height: 338),
-        ]
-        var icons = rects.compactMapValues { rect in image.cropping(to: rect).map { UIImage(cgImage: $0) } }
-        icons[.xiangqi] = UIImage(named: "XiangqiPair")
-        return icons
-    }()
+    static let bowl = YashiCraft.image("CaseIcons")?.cgImage?
+        .cropping(to: CGRect(x: 538, y: 102, width: 456, height: 391)).map { UIImage(cgImage: $0) }
 
     var body: some View {
-        if game == .gomoku {
+        switch game {
+        case .go:
+            if let bowl = Self.bowl { Image(uiImage: bowl).resizable().scaledToFit() }
+            else { Image("GoShell").resizable().scaledToFit() }
+        case .xiangqi:
+            Image("XiangqiPair").resizable().scaledToFit()
+        case .chess:
+            Image("AtelierLightN").resizable().scaledToFit()
+        case .star:
+            VStack(spacing: 1) {
+                ForEach(0..<2) { row in
+                    HStack(spacing: 1) {
+                        ForEach(0..<3) { column in
+                            Image("AtelierMarble\(YashiCase.marbleTrays[3 * row + column])").resizable().scaledToFit()
+                        }
+                    }
+                }
+            }
+            .aspectRatio(1.5, contentMode: .fit)
+        case .junqi:
+            GeometryReader { proxy in
+                let h = proxy.size.height
+                ForEach([-1, 1], id: \.self) { i in
+                    Image(i == 1 ? "AtelierBlock1" : "AtelierBlock0").resizable()
+                        .frame(width: h * 0.90, height: h * 0.58)
+                        .overlay {
+                            Image(systemName: "star.fill").font(.system(size: h * 0.29))
+                                .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.58))
+                        }
+                        .rotationEffect(.degrees(Double(i) * 15))
+                        .position(x: proxy.size.width / 2 + CGFloat(i) * h * 0.37, y: h * 0.50)
+                }
+            }
+        case .gomoku:
             GeometryReader { proxy in
                 let height = proxy.size.height
                 ForEach(0..<5, id: \.self) { i in
                     let d = height * (0.441 - CGFloat(i) * 0.025)
-                    Ellipse()
-                        .fill(
-                            .radialGradient(
-                                colors: [.gray, .black, Color(white: 0.15)], center: UnitPoint(x: 0.39, y: 0.25),
-                                startRadius: 0, endRadius: d * 0.59)
-                        )
-                        .frame(width: d, height: d * 0.70)
-                        .overlay { Ellipse().strokeBorder(.white.opacity(0.26), lineWidth: 1) }
-                        .position(
-                            x: proxy.size.width / 2 + CGFloat(i - 2) * height * 0.29,
-                            y: height * (0.81 - CGFloat(i) * 0.157))
+                    Image("AtelierSlate").resizable()
+                        .frame(width: d, height: d * 0.76)
+                        .position(x: proxy.size.width / 2 + CGFloat(i - 2) * height * 0.29,
+                                  y: height * (0.81 - CGFloat(i) * 0.157))
                 }
             }
-        } else if let image = Self.icons[game] {
-            Image(uiImage: image).resizable().scaledToFit()
-        } else {
-            Image(systemName: "square.grid.3x3")
         }
     }
 }

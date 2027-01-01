@@ -22,9 +22,10 @@ struct BoardRecentMoves: View {
     let through: Int
     var starOrientation = 0
     var flipped = false
+    var compact = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             Text("最近落子").font(.subheadline.bold()).foregroundStyle(.secondary)
             ForEach(0..<3, id: \.self) { offset in
                 let index = max(0, through - 3) + offset
@@ -41,7 +42,7 @@ struct BoardRecentMoves: View {
                 .font(.subheadline.monospacedDigit())
             }
         }
-        .padding(12)
+        .padding(compact ? 8 : 12)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
         .accessibilityIdentifier("recent-moves")
     }
@@ -225,7 +226,8 @@ struct BoardSpectator: View {
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 12))
                 layout {
                     board
-                    controls(tabletop: false)
+                    controls(tabletop: false, compactWidth: !wide && proxy.size.width < 600
+                                 ? proxy.size.width : nil)
                         .frame(maxWidth: wide ? 380 : .infinity, maxHeight: wide ? .infinity : proxy.size.height * 0.46)
                 }
                 .padding(12)
@@ -298,7 +300,7 @@ struct BoardSpectator: View {
         }
     }
 
-    private func controls(tabletop: Bool) -> some View {
+    private func controls(tabletop: Bool, compactWidth: CGFloat? = nil) -> some View {
         VStack(spacing: 10) {
             HStack {
                 Button(action: exit) { Label("房间", systemImage: "chevron.left") }
@@ -324,28 +326,42 @@ struct BoardSpectator: View {
                             Text(snapshot.pauseMessage)
                         }
                         NearbyReconnectControls(session: session, labels: boardLobbyLabel)
-                        let layout = tabletop ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 12))
-                        layout {
-                            VStack(spacing: 6) {
-                                if finished {
-                                    snapshot.roundResult.font(.headline)
-                                } else if session.status == .joined || session.status == .hosting {
-                                    #if os(visionOS)
-                                    watchState.font(.headline)
-                                    #else
-                                    Text(review == nil ? "实时观战" : "回看").font(.headline)
-                                    #endif
+                        let roster = VStack(spacing: 6) {
+                            if finished {
+                                snapshot.roundResult.font(.headline)
+                            } else if session.status == .joined || session.status == .hosting {
+                                #if os(visionOS)
+                                watchState.font(.headline)
+                                #else
+                                Text(review == nil ? "实时观战" : "回看").font(.headline)
+                                #endif
+                            }
+                            ForEach(0..<(snapshot.game?.membersBySeat.count ?? 0), id: \.self) { seat in
+                                HStack {
+                                    Image(systemName: "play.fill")
+                                        .opacity(!finished && review == nil && seat == position.activeSeat ? 1 : 0)
+                                    side(seat)
+                                    Text(verbatim: snapshot.boardPlayerLabel(at: seat) ?? "—")
                                 }
-                                ForEach(0..<(snapshot.game?.membersBySeat.count ?? 0), id: \.self) { seat in
-                                    HStack {
-                                        Image(systemName: "play.fill")
-                                            .opacity(!finished && review == nil && seat == position.activeSeat ? 1 : 0)
-                                        side(seat)
-                                        Text(verbatim: snapshot.boardPlayerLabel(at: seat) ?? "—")
-                                    }
+                            }
+                        }.frame(maxWidth: .infinity)
+                        let moves = BoardRecentMoves(position: position, through: cursor, compact: compactWidth != nil)
+                        if tabletop {
+                            HStack(spacing: 20) { roster; moves }
+                        } else if let compactWidth {
+                            // Keep room actions visible below the timeline on phones.
+                            // Long names, translated moves and large text can stack.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 12) {
+                                    roster.fixedSize(horizontal: true, vertical: false)
+                                    // Offer the route its two-line alternative before
+                                    // stacking the entire roster above it.
+                                    moves.frame(maxWidth: compactWidth * 0.62)
                                 }
-                            }.frame(maxWidth: .infinity)
-                            BoardRecentMoves(position: position, through: cursor)
+                                VStack(spacing: 12) { roster; moves }
+                            }
+                        } else {
+                            VStack(spacing: 12) { roster; moves }
                         }
                     }
                     if !finished && !session.isHost { UnifiedRoundActions(session: session, access: access, presentation: roundUI) }

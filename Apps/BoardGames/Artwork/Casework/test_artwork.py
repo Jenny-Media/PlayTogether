@@ -7,9 +7,75 @@ from PIL import Image
 
 import playing_sets as sets
 import verify
+import transition_check as motion
 
 
 class ArtworkTests(TestCase):
+    def test_detects_a_single_unprinted_frame_and_ignores_a_smooth_fade(self):
+        grid = bytes([80, 200]) * (motion.SAMPLES // 2)
+        bare = bytes([200]) * motion.SAMPLES
+        count, peak, index = motion.inspect([grid, grid, bare, grid, grid])
+        self.assertEqual((count, index), (5, 2))
+        self.assertGreater(peak, motion.REVIEW)
+        fade = [bytes([v, 200]) * (motion.SAMPLES // 2) for v in range(80, 201, 20)]
+        self.assertEqual(motion.inspect(fade)[1], 0)
+
+    def test_chess_grid_alone_does_not_pass_as_an_opening_lineup(self):
+        board = bytearray(256 * 256)
+        for y in range(256):
+            for x in range(256):
+                board[y * 256 + x] = 235 if (x // 32 + y // 32) % 2 else 130
+        self.assertLess(motion.rank_detail(board), motion.OPENING_DETAIL)
+        for row in (0, 32):
+            for column in range(0, 256, 32):
+                for y in range(row + 5, row + 27):
+                    start = y * 256 + column + 10
+                    board[start:start + 12] = bytes([25]) * 12
+        self.assertGreater(motion.rank_detail(board), motion.OPENING_DETAIL)
+
+    def test_symbol_loss_survives_two_missing_frames_and_a_dim_transition(self):
+        size = 250 * 115
+        wood = bytes((239, 192, 117))
+        marble = bytes((48, 85, 211))
+        field = wood * (size - 2400) + marble * 2400
+        # The numbered camps remain bright when the separate symbol layer vanishes.
+        camps = bytes((255, 255, 255)) * 178
+        missing = camps + field[len(camps):]
+        def marked(level):
+            stamps = bytes((level, level, level)) * 650
+            return camps + stamps + field[len(camps) + len(stamps):]
+
+        opening, dim = marked(249), marked(185)
+        self.assertEqual(motion.inspect_symbols([opening, dim, opening])[2], [])
+        self.assertEqual(motion.inspect_symbols([opening, dim, missing, missing, opening]), (178, 2, [2, 3]))
+
+    def test_junqi_return_checks_gold_stars_instead_of_bright_wood(self):
+        bare = (bytes([50]) * 100 + bytes([205]) * 60) * 200
+        marked = bytearray(bare)
+        for row in range(200):
+            marked[row * 160 + 30] = 210
+        self.assertEqual(motion.inspect_backs([bare, marked, marked, bare, marked, marked]),
+                         (0, 3, [3], []))
+        faded = bytes([163]) * len(bare)
+        self.assertEqual(motion.inspect_backs([faded, faded, marked, marked])[2:], ([], [0, 1]))
+
+    def test_opening_checks_reject_missing_and_truncated_frames(self):
+        for scanner in (motion.inspect_symbols, motion.inspect_ranks, motion.inspect_backs):
+            with self.assertRaisesRegex(ValueError, "No frames"):
+                scanner([])
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                scanner([bytes(16)])
+
+    def test_moving_tile_is_not_a_flash(self):
+        # A bright tile travels from the first column to the third.
+        self.assertEqual(motion.excursion(b"\xff\x00\x00", b"\x00\xff\x00", b"\x00\x00\xff"), 0)
+
+    def test_rejects_incomplete_transition_input(self):
+        with self.assertRaisesRegex(ValueError, "at least three"):
+            motion.inspect([])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            motion.inspect([bytes(motion.SAMPLES - 1)])
+
     def test_rejects_faint_orange_rank_and_symbol(self):
         for name in ("AtelierBlock3", "AtelierMarble3"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "contrast"):
@@ -91,6 +157,25 @@ class ArtworkTests(TestCase):
                 return data + b"// revised " if path == verify.BOARD / source else data
             with self.subTest(source=source), patch.object(Path, "read_bytes", changed):
                 self.assertNotEqual(verify.fingerprint(), before)
+
+    def test_rejects_partial_spatial_stamp_even_with_a_readable_glyph(self):
+        from captures import check_general_ring
+        ink, wood = (151, 38, 16), (245, 191, 124)
+        check_general_ring(lambda point: ink)
+        with self.assertRaisesRegex(ValueError, "ring visible"):
+            check_general_ring(lambda p: wood if p[0] > 1960 and abs(p[1] - 1366) < 9 else ink)
+        with self.assertRaisesRegex(ValueError, "ring visible"):
+            check_general_ring(lambda p: (39, 35, 34))
+
+    def test_dead_stone_needs_both_contrast_layers(self):
+        from captures import check_dead_mark
+        red, slate, white = (173, 31, 25), (51, 46, 41), (255, 255, 255)
+        for mode, y in (("window", 1392), ("vision", 1104)):
+            with self.subTest(mode=mode):
+                check_dead_mark(lambda p: white if abs(abs(p[0]-1920) - abs(p[1]-y)) < 3 else red, mode)
+                for color in (slate, red, white):
+                    with self.assertRaisesRegex(ValueError, "missing scoring mark"):
+                        check_dead_mark(lambda p: color, mode)
 
     def test_native_image_drift(self):
         import gallery

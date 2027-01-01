@@ -57,6 +57,7 @@ struct ChessSurface: View {
         }
         .frame(width: step * 8.64, height: step * 8.64)
         .clipShape(edge)
+        .background { BoardRim(corner: step * 0.30) }
         .overlay { edge.strokeBorder(.white.opacity(0.15), lineWidth: step * 0.045) }
     }
 }

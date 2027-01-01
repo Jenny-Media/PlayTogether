@@ -61,9 +61,7 @@ struct JunqiSurface: View {
             if grid.board.columns == 5 { YashiGrain(radius: unit * 0.42) }
             else {
                 YashiCarving(outline: .cross)
-                    #if !os(visionOS)
                     .background { Image(uiImage: BoardTimber.walnut).resizable().clipShape(border) }
-                    #endif
             }
         }
         return wood
@@ -103,16 +101,12 @@ struct JunqiSurface: View {
                         }
                     }
                 }
-                #if !os(visionOS)
                 .clipShape(border)
-                #endif
             }
-            #if !os(visionOS)
             .overlay {
                 border.strokeBorder(LinearGradient(colors: [.white.opacity(0.77), .brown.opacity(0.72)],
                                                    startPoint: .top, endPoint: .bottom), lineWidth: unit * 0.08)
             }
-            #endif
-            .shadow(color: .brown.opacity(0.22), radius: unit * 0.22, y: unit * 0.14)
+            .background { BoardRim(corner: unit * 0.42) }
     }
 }

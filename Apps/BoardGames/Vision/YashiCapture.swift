@@ -37,8 +37,17 @@ struct YashiCapture: View {
     @State private var closed = false
     @State private var scoringAccess: BoardAccess?
 
+    // Keep the live Home flow for tests that need to look down at the
+    // attached strip. The same Tilt fixture is used for direct game launches.
+    private var home: Bool { frame == "home" || frame == "homeTilt" }
     private var watchingXiangqi: Bool { frame == "watchXiangqi" || frame == "watchXiangqiTilt" }
-    private var watching: Bool { frame == "watch" || watchingXiangqi }
+    private var watchedGame: BoardTitle? {
+        if watchingXiangqi { return .xiangqi }
+        if frame == "watch" || frame == "watchTilt" { return .go }
+        guard frame.hasPrefix("watch-") else { return nil }
+        return BoardTitle(rawValue: frame.dropFirst(6).replacingOccurrences(of: "Tilt", with: ""))
+    }
+    private var watching: Bool { watchedGame != nil }
     private var deploymentRoom: Bool { frame == "junqiWaiting" || frame == "junqiDeploy" }
     private var armyTeams: Bool { frame == "junqiTeamsTilt" }
     private var title: BoardTitle {
@@ -85,14 +94,14 @@ struct YashiCapture: View {
 
     var body: some View {
         Group {
-            if frame == "home", BoardAccess.isolatedHostFixture,
+            if home, BoardAccess.isolatedHostFixture,
                ProcessInfo.processInfo.arguments.contains("--sample-save"), !show {
                 ProgressView().task {
                     let game = ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)) ?? .go
                     _ = access.beginRound(game.newRound(players: 2, computers: 1))
                     show = true
                 }
-            } else if closed || frame == "home" {
+            } else if closed || home {
                 let compact = ProcessInfo.processInfo.arguments.contains("--compact")
                 BoardGamesRoot(access: access, preview: ProcessInfo.processInfo.environment["YASHI_CASE"].flatMap(BoardTitle.init(rawValue:)))
                     .frame(width: compact ? 960 : nil, height: compact ? 660 : nil)
@@ -152,7 +161,7 @@ struct YashiCapture: View {
     }
 
     private var compactBoard: Bool {
-        !closed && frame != "home" && ProcessInfo.processInfo.arguments.contains("--compact")
+        !closed && !home && ProcessInfo.processInfo.arguments.contains("--compact")
     }
 
     private func waitFor(_ ready: () -> Bool) async throws {
@@ -165,7 +174,7 @@ struct YashiCapture: View {
 
     private func seatRoom(start: Bool) async throws {
         let rules = deploymentRoom ? GroupSetup(.junqi, variant: .hidden)
-            : GroupSetup(watchingXiangqi ? .xiangqi : .go, goSize: .thirteen)
+            : GroupSetup(watchedGame ?? .go, goSize: .thirteen)
         try host.host(.gathering(rules.round, host: "青禾"), name: "青禾", advertise: false)
         try await waitFor { other.discoverLoopback(host) }
         guard let ad = other.rooms.first else { throw NearbyRoomError.unavailable }
@@ -193,7 +202,18 @@ struct YashiCapture: View {
         try guest.join(ad, name: "小静", token: UUID())
         try await waitFor { guest.status == .joined }
         guard start else { return }
-        if watchingXiangqi {
+        if rules.title != .go && rules.title != .xiangqi {
+            // Use the live host to choose a legal opening even with shuffled
+            // ranks. The observer gets only the public projection over loopback.
+            try await waitFor { host.snapshot?.canAct == true }
+            guard let move = host.hostRoom?.game.round.computerMove(difficulty: .easy) else {
+                throw NearbyRoomError.unavailable
+            }
+            try host.submitBoardMove(move)
+            try await waitFor { guest.snapshot?.game?.spectator?.moveCount == 1 }
+            return
+        }
+        if rules.title == .xiangqi {
             for (i, row) in [6, 3].enumerated() {
                 let player = i == 0 ? host : other
                 try await waitFor { player.snapshot?.canAct == true && player.snapshot?.game?.position?.moveCount == i }

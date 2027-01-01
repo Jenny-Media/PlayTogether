@@ -55,12 +55,16 @@ struct BoardMoveDraft<Context: Equatable> {
 struct BoardTableLayout {
     let header: CGFloat
     let board: CGFloat
+    let actionInset: CGFloat
 
     init(size: CGSize, aspect: CGFloat, online: Bool, compactTitle: Bool = false) {
         let height = max(0, size.height)
         header = min(online ? 156 : (compactTitle ? 86 : 116), height * (online ? 0.24 : 0.20))
         let footer = min(174, height * 0.25)
         board = max(0, min(size.width / aspect, height - header - footer - 16))
+        // Clear the projecting walnut rim and shadow when the board is
+        // width-limited. Never take space from controls or the playfield.
+        actionInset = min(14, max(0, height - header - board - footer - 16))
     }
 }
 

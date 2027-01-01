@@ -1061,6 +1061,65 @@ final class UnifiedRoomTests: XCTestCase {
     }
 
 
+    #if os(iOS) && DEBUG && targetEnvironment(simulator)
+    /// Capture the public board with its native playback controls, independently
+    /// of the seat-specific positions and the immersive visionOS fixture.
+    @MainActor
+    func testAllSixLiveSpectatorBoardsStayReadOnly() async throws {
+        let suite = "WatchViews-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = BoardAccess(defaults: defaults, keychainService: nil)
+        for title in BoardTitle.allCases {
+            let setup = GroupSetup(title, goSize: .thirteen)
+            let host = GroupSession.forGroups(), player = GroupSession.forGroups(), guest = GroupSession.forGroups()
+            defer { guest.leave(); player.leave(); host.leave() }
+            try host.host(.gathering(setup.round, host: "青禾"), name: "青禾", advertise: false)
+            try await until { host.localAdvertisement != nil }
+            let ad = try XCTUnwrap(host.localAdvertisement)
+            try player.join(ad, name: "云舟", token: UUID())
+            try await until { player.status == .joined }
+            try guest.join(ad, name: "小静", token: UUID())
+            try await until { guest.status == .joined }
+            try host.startUnified(setup: setup, members: [0, 1], expected: XCTUnwrap(host.hostRoom))
+            try await until { host.snapshot?.canAct == true }
+            let move = try XCTUnwrap(host.hostRoom?.game.round.computerMove(difficulty: .easy))
+            try host.submitBoardMove(move)
+            try await until { guest.snapshot?.game?.spectator?.moveCount == 1 }
+            let board = try XCTUnwrap(guest.snapshot?.game?.spectator)
+            XCTAssertEqual(board.title, title)
+            // A secondary test window does not inherit the foreground
+            // phase from the app. Wait for a real active scene and pass
+            // that phase to the hosting controller for this public view.
+            try await until { UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive } }
+            let view = BoardSpectator(session: guest, access: access, position: board, exit: {})
+                .environment(\.scenePhase, .active)
+            let shot = try await capture(view, name: "watching-\(title.rawValue)")
+            try checkVisibleBoard(shot, title: title)
+            XCTAssertNil(guest.snapshot?.game?.position)
+            XCTAssertEqual(guest.snapshot?.canAct, false)
+            XCTAssertEqual(guest.snapshot?.game?.spectator?.moveCount, 1)
+        }
+    }
+    // A privacy-hidden board is blank even when the playback controls
+    // and live room state are correct. Look for the timber shared by all
+    // six public boards without baking exact lighting into the assertion.
+    private func checkVisibleBoard(_ image: UIImage, title: BoardTitle) throws {
+        let source = try XCTUnwrap(image.cgImage)
+        var rgba = [UInt8](repeating: 0, count: 64 * 64 * 4)
+        try rgba.withUnsafeMutableBytes { pixels in
+            let context = try XCTUnwrap(CGContext(data: pixels.baseAddress, width: 64, height: 64,
+                bitsPerComponent: 8, bytesPerRow: 64 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(source, in: CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        let wood = stride(from: 0, to: rgba.count, by: 4).filter { i in
+            Int(rgba[i]) - Int(rgba[i + 2]) > 40 && rgba[i] > rgba[i + 1]
+        }
+        XCTAssertGreaterThan(wood.count, 120, "Missing spectator board for \(title)")
+    }
+    #endif
+
     /// Capture real room views and verify that presenting the editor cannot start a new round.
     @MainActor
     func testPrivateDraftKeepsTheSameResultOnGuestAndWaitingScreens() async throws {
@@ -1133,8 +1192,8 @@ final class UnifiedRoomTests: XCTestCase {
         XCTAssertEqual(playing.snapshot?.game?.position?.moveCount, 1)
     }
 
-    @MainActor
-    private func capture(_ view: some View, name: String) async throws {
+    @MainActor @discardableResult
+    private func capture(_ view: some View, name: String) async throws -> UIImage {
         #if os(visionOS)
         // The spectator's immersive scene can still be closing when the
         // next room snapshot starts. Capture only the app's active window.
@@ -1171,6 +1230,7 @@ final class UnifiedRoomTests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+        return image
     }
 
     @MainActor
