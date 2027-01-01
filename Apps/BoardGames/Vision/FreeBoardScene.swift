@@ -666,7 +666,7 @@ struct BoardReveal {
 
     func waitForStationaryBoard() async -> Bool {
         let reveal = BoardReveal(firstFrame: sceneFrame, enabledAt: .now)
-        while !reveal.modelsReady(frame: sceneFrame, now: .now) {
+        while !reveal.ready(frame: sceneFrame, now: .now) {
             guard await waitForFrames(1), canRevealInPlace else { return false }
         }
         return true
@@ -1009,6 +1009,9 @@ private struct FreeBoardView: View {
                         } retireWindow: {
                             space.lifted(owner, request: request)
                         }
+                        // Keep the live print mounted while the newly opaque
+                        // set takes over, just as in the animated handoff.
+                        if finished { await rig.waitForFrames(3) }
                     }
                     guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
                     if !finished {
