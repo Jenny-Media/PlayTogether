@@ -151,13 +151,29 @@ struct BoardWindowSizing: ViewModifier {
 
 /// Share the exact layout between the upright surface and its invisible
 /// reference. A window can move or resize while an immersive space is open.
-struct BoardWindowLayout {
-    let height, width, boardWidth: CGFloat
+extension FreeBoardInputs {
+    var windowAspect: CGFloat {
+        guard focus == .board else { return 1 }
+        return position.title == .xiangqi ? XiangqiFace.spatialAspect : position.boardAspect
+    }
+}
 
-    init(size: CGSize, aspect: CGFloat) {
+struct BoardWindowLayout {
+    let height, width, boardWidth, rail: CGFloat
+
+    init(size: CGSize, inputs: FreeBoardInputs) {
+        let board = FreeBoardGeometry(title: inputs.position.title, aspect: inputs.position.boardAspect)
+        self.init(size: size, aspect: inputs.windowAspect, rim: CGFloat(board.rim / board.width))
+    }
+
+    // The measured window origin covers the playable face only. Surround
+    // that face with the same perimeter that the player grabs in space.
+    init(size: CGSize, aspect: CGFloat, rim: CGFloat) {
         height = max(0, size.height - 184)
-        width = min(size.width, max(720, height * aspect + 40))
-        boardWidth = max(0, min(width - 40, height * aspect))
+        let maxFace = height / (1 / aspect + 2 * rim)
+        width = min(size.width, max(720, maxFace * (1 + 2 * rim) + 40))
+        boardWidth = max(0, min((width - 40) / (1 + 2 * rim), maxFace))
+        rail = boardWidth * rim
     }
 }
 
@@ -168,8 +184,7 @@ struct BoardWindowReference: View {
 
     var body: some View {
         GeometryReader { bounds in
-            let aspect = inputs.focus == .board ? inputs.position.boardAspect : 1
-            let layout = BoardWindowLayout(size: bounds.size, aspect: aspect)
+            let layout = BoardWindowLayout(size: bounds.size, inputs: inputs)
             // The anchor's basis vectors each span one board width. Read
             // them in immersive space to include the system's window scale.
             let width = Float(layout.boardWidth / pointsPerMeter)
@@ -206,8 +221,8 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
 
     var body: some View {
         GeometryReader { bounds in
-            let aspect = inputs.focus == .board ? inputs.position.boardAspect : 1
-            let layout = BoardWindowLayout(size: bounds.size, aspect: aspect)
+            let aspect = inputs.windowAspect
+            let layout = BoardWindowLayout(size: bounds.size, inputs: inputs)
             let (height, width, boardWidth) = (layout.height, layout.width, layout.boardWidth)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -256,6 +271,11 @@ struct WindowBoard<Board: View, Status: View, Accessory: View, Tools: View>: Vie
                 board()
                     .environment(\.windowBoard, true)
                     .frame(width: boardWidth, height: boardWidth / aspect)
+                    .background {
+                        if layout.rail > 0 {
+                            BoardRim(corner: layout.rail * 0.16, rail: layout.rail)
+                        }
+                    }
                     .frame(height: height)
                     .disabled(covered || phase != .active)
                     .allowsHitTesting(!covered && phase == .active)

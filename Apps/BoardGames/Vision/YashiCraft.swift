@@ -179,23 +179,26 @@ import SwiftUI
     /// Fixed bowl clusters and dense ranks share one stone mesh per color.
     /// Fall back to individual models if instance data cannot be allocated.
     static func pebbles(black: Bool, stones: [Transform], authored: ModelEntity? = nil) -> Entity {
-        let model = authored ?? pebble(black: black)
-        do {
-            let data = try LowLevelInstanceData(instanceCount: stones.count)
+        instances(of: authored ?? pebble(black: black), at: stones)
+    }
+
+    static func instances(of model: ModelEntity, at transforms: [Transform]) -> Entity {
+        if let mesh = model.model?.mesh, let data = try? LowLevelInstanceData(instanceCount: transforms.count) {
             data.withMutableTransforms { matrices in
-                for i in stones.indices { matrices[i] = stones[i].matrix }
+                for i in transforms.indices { matrices[i] = transforms[i].matrix }
             }
-            model.components.set(try MeshInstancesComponent(mesh: model.model?.mesh ?? stone, instances: data))
-            return model
-        } catch {
-            let group = Entity()
-            for transform in stones {
-                let chip = model.clone(recursive: false)
-                chip.transform = transform
-                group.addChild(chip)
+            if let instances = try? MeshInstancesComponent(mesh: mesh, instances: data) {
+                model.components.set(instances)
+                return model
             }
-            return group
         }
+        let group = Entity()
+        for transform in transforms {
+            let chip = model.clone(recursive: false)
+            chip.transform = transform
+            group.addChild(chip)
+        }
+        return group
     }
 }
 

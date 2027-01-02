@@ -13,11 +13,46 @@ struct GoWood: View {
     }
 }
 
+/// The cross should remain visible on both shell and slate, even when
+/// a spatial highlight darkens the translucent stone during scoring.
+struct GoDeadMark: View {
+    let step: CGFloat
+
+    var body: some View {
+        #if os(visionOS)
+        // Keep the rim, fill and cross in one plane above the relief. Nested
+        // symbol/background layers can fall behind a translucent 3D stone.
+        Canvas { context, size in
+            let d = size.width
+            let bounds = CGRect(origin: .zero, size: size)
+            context.fill(Path(ellipseIn: bounds), with: .color(.white))
+            context.fill(Path(ellipseIn: bounds.insetBy(dx: d * 0.06, dy: d * 0.06)),
+                         with: .color(Color(red: 0.68, green: 0.12, blue: 0.10)))
+            var cross = Path()
+            for x in [0.32, 0.68] as [CGFloat] {
+                cross.move(to: CGPoint(x: x * d, y: 0.32 * d))
+                cross.addLine(to: CGPoint(x: (1 - x) * d, y: 0.68 * d))
+            }
+            context.stroke(cross, with: .color(.white), style: StrokeStyle(lineWidth: 0.1 * d, lineCap: .round))
+        }
+        .frame(width: step * 0.69, height: step * 0.69)
+        .accessibilityHidden(true).allowsHitTesting(false)
+        #else
+        Image(systemName: "xmark.circle.fill")
+            .font(.system(size: step * 0.64, weight: .bold))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, Color(red: 0.68, green: 0.12, blue: 0.10))
+            .background { Circle().fill(.white).frame(width: step * 0.69, height: step * 0.69) }
+            .accessibilityHidden(true).allowsHitTesting(false)
+        #endif
+    }
+}
+
 struct GoSurface: View {
     let grid: BoardGrid
 
     var body: some View {
-        GoWood().overlay {
+        GoWood().background { BoardRim(corner: grid.step * 0.30) }.overlay {
             Canvas { context, _ in
                 drawIntersections(grid, in: &context, ink: Color(red: 0.24, green: 0.13, blue: 0.055))
             }
@@ -120,7 +155,7 @@ struct GoBoard: View {
         }
         #if os(visionOS)
         .buttonStyle(YashiPointStyle())
-        .offset(z: freeBoardOverlay && game.scoring && game.stones[i] != nil
+        .offset(z: game.scoring && game.stones[i] != nil
                 ? grid.step * YashiPiece.goScoringHeight : 0)
         #else
         .buttonStyle(.plain)
@@ -169,7 +204,7 @@ struct GoBoard: View {
             #if os(visionOS)
             if layer != .lens {
                 YashiRelief(pieces: YashiPositions.go(game, grid: grid, removing: Set(removed),
-                                                         showingDead: freeBoardOverlay), goban: true)
+                                                         showingDead: true), goban: true)
             }
             #endif
             ForEach(game.stones.indices, id: \.self) { i in
@@ -177,16 +212,15 @@ struct GoBoard: View {
                 if let stone = game.stones[i] {
                     GoStone(black: stone == .black, diameter: step * 0.93)
                         #if os(visionOS)
-                        .opacity((!freeBoardOverlay && game.dead.contains(i)) || removed.contains(i) ? 0.28 : (layer == .lens ? 1 : 0))
+                        .opacity(removed.contains(i) ? 0.28 : (layer == .lens ? (game.dead.contains(i) ? 0.28 : 1) : 0))
                         #else
                         .opacity(game.dead.contains(i) || removed.contains(i) ? 0.28 : 1)
                         #endif
                         .position(center)
                     if game.dead.contains(i) {
-                        Image(systemName: "xmark").font(.system(size: step * 0.52, weight: .bold))
-                            .foregroundStyle(.red).position(center)
+                        GoDeadMark(step: step).position(center)
                             #if os(visionOS)
-                            .offset(z: freeBoardOverlay ? step * YashiPiece.goScoringHeight : 0)
+                            .offset(z: layer == .lens ? 0 : step * YashiPiece.goScoringHeight)
                             #endif
                     } else if last == i {
                         Circle().stroke(stone == .black ? Color.white : Color.black, lineWidth: step * 0.07)

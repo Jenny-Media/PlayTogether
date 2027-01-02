@@ -58,10 +58,13 @@ enum YashiPositions {
         }
     }
 
-    static func junqi(_ display: JunqiDisplay, grid: JunqiGrid) -> [YashiPiece] {
+    static func junqi(_ display: JunqiDisplay, grid: JunqiGrid, stampBacks: Bool = false,
+                      held: Int? = nil, queued: Int? = nil) -> [YashiPiece] {
         grid.board.points.compactMap { point in
             guard let piece = display.pieces[point] else { return nil }
-            return YashiPiece(.tile(piece.owner), grid.center(point), grid.width, height: grid.height)
+            var tile = YashiPiece(.tile(piece.owner), grid.center(point), grid.width, height: grid.height)
+            tile.printedBack = stampBacks && piece.owner == nil && held != point && queued != point
+            return tile
         }
     }
 }
@@ -142,15 +145,15 @@ struct YashiMarbleMarks: View {
     let origin: StarPoint?
 
     var body: some View {
-        ForEach(StarPoint.all, id: \.self) { point in
-            if let seat = game.piece(at: point) {
-                Image(systemName: StarMark.forSeat(seat).icon)
-                    .font(.system(size: grid.step * 0.28, weight: .bold))
-                    .foregroundStyle(.white)
-                    .offset(z: grid.step * (0.70 + (origin == point ? YashiPiece.lift : 0)))
-                    .position(grid.center(point))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+        if YashiMarbleInk.materials == nil {
+            ForEach(StarPoint.all, id: \.self) { point in
+                if let seat = game.piece(at: point) {
+                    StarMark.forSeat(seat).symbol(grid.step * 0.77)
+                        .offset(z: grid.step * (YashiMarbleInk.height + (origin == point ? YashiPiece.lift : 0)))
+                        .position(grid.center(point))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
         }
     }

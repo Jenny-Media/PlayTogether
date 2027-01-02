@@ -378,12 +378,13 @@ import SwiftUI
     }
 
     // Verified against playing_sets.py for the USDZ load-failure path.
+    static let marbleTrays = [4, 3, 1, 2, 0, 5]
     static let marbleColors = [0xc42234, 0x134fcd, 0x147453, 0xbd5a09, 0x933ac1, 0x087686]
     static let tileColors = [0xa62b21, 0x1a4984, 0x29604a, 0x98400c, 0x703985, 0x146573]
     static let coveredColor = 0x174533
 
     private func marbles() {
-        let dyes = [4, 3, 1, 2, 0, 5].map { Self.marbleColors[$0] }
+        let dyes = Self.marbleTrays.map { Self.marbleColors[$0] }
         for (i, dye) in dyes.enumerated() {
             let x = Float(i % 3 - 1) * 0.301
             let y: Float = i < 3 ? 0.106 : -0.106

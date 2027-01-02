@@ -185,6 +185,7 @@ final class ChessFlowTests: XCTestCase {
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
         previous.tap()
         XCTAssertTrue(app.buttons["replay-next"].isEnabled)
+        capture("chess-replay")
         app.buttons["close-replay"].tap()
         app.buttons["chess-rematch"].tap()
         XCTAssertTrue(turn.waitForExistence(timeout: 5))

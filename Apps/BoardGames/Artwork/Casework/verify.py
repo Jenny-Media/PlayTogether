@@ -139,6 +139,7 @@ def check_design():
     require(sets.ARMY_TRAYS == (0, 1), "Case must show two-player army seats")
     require(len(set(sets.AGATE)) == len({color for _, color in sets.ENAMEL}) == 6, "Duplicate seat finish")
     source = (VISION / "YashiCase.swift").read_text()
+    require(f"let marbleTrays = {list(sets.MARBLE_TRAYS)}" in source, "Selector and case marble seats differ")
     for key, colors in [("tileColors", [color for _, color in sets.ENAMEL]), ("marbleColors", sets.AGATE)]:
         palette = ", ".join("0x" + value for value in colors)
         require(f"let {key} = [{palette}]" in source, f"Fallback {key} drifted from Blender")
@@ -316,7 +317,10 @@ def fingerprint():
 
 
 def check_references():
-    for name in ["teams", "spatial-teams"] + [f"{device}-{game}" for device in ("phone", "ipad", "home", "vision") for game in CASES]:
+    names = ["teams", "spatial-teams"] + [f"{device}-{game}" for device in ("phone", "ipad", "home", "window", "vision") for game in CASES]
+    missing = [f"{name}.jpg" for name in names if not (ROOT / "References" / f"{name}.jpg").is_file()]
+    require(not missing, "Native references need review before recording: " + ", ".join(missing))
+    for name in names:
         with Image.open(ROOT / "References" / f"{name}.jpg") as shot:
             require(max(shot.size) == 640 and min(shot.size) >= 390, f"{name}: check framing")
             require(ImageStat.Stat(shot.convert("L")).stddev[0] > 15, f"{name}: blank capture")

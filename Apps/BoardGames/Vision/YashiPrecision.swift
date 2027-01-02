@@ -142,14 +142,12 @@ private struct YashiRegionView: View {
                     .accessibilityAddTraits(marked(p) ? .isSelected : [])
                     .overlay {
                         if marked(p) {
-                            Image(systemName: "xmark").font(.system(size: grid.step * 0.5, weight: .bold))
-                                .foregroundStyle(.red)
+                            GoDeadMark(step: grid.step)
                                 .offset(x: center.x - b.midX, y: center.y - b.midY)
-                                .offset(z: free ? 0 : grid.step * 0.31)
                                 .accessibilityHidden(true).allowsHitTesting(false)
                         }
                     }
-                    .offset(z: free && black(p) != nil ? grid.step * YashiPiece.goScoringHeight : 0)
+                    .offset(z: black(p) != nil ? grid.step * YashiPiece.goScoringHeight : 0)
                     .position(x: b.midX, y: b.midY)
                 }
             }

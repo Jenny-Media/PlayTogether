@@ -43,6 +43,11 @@ final class GoFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["go-outcome"].waitForExistence(timeout: 4))
         capture("go-result")
         app.buttons["review-board"].tap()
+        app.tapBoardAction("replay-previous")
+        XCTAssertTrue(app.buttons["replay-next"].isEnabled)
+        app.tapBoardAction("replay-next")
+        XCTAssertFalse(app.buttons["replay-next"].isEnabled)
+        capture("go-replay")
         app.buttons["close-replay"].tap()
         app.buttons["go-rematch"].tap()
         XCTAssertTrue(app.buttons["go-pass"].waitForExistence(timeout: 4))
@@ -89,6 +94,7 @@ final class GoFlowTests: XCTestCase {
 
     /// Identical to the position in the spatial simulator and the Blender reference.
     func testThirteenLineTabletopPosition() {
+        unfoldForArtworkCapture()
         let app = open("13×13")
         let moves = [14,15,27,16,28,29,41,30,42,53,22,37,62,49,76,63,75,89,118,102,132,120,131,145,144,133,68,140,35,154]
         let center = app.buttons["go-point-6-6"]

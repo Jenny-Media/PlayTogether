@@ -4,6 +4,7 @@ This script never selects, launches or changes a simulator.
 
 import argparse
 import json
+import math
 from pathlib import Path
 import subprocess
 import tempfile
@@ -52,6 +53,48 @@ def export(source, dest, size, x, y, span):
                         str(frame), "--out", str(dest)], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_general_ring(pixel):
+    """Inspect the fine red ellipse at native resolution before downsampling.
+
+    At the fixed, tilted simulator camera even a 25-degree break in the
+    inscription affects less than one percent of a thumbnail. Sample across
+    the line width to allow for variation in antialiasing and lighting.
+    """
+    hits = 0
+    for degrees in range(0, 360, 5):
+        angle = math.radians(degrees)
+        for radius in range(90, 111):
+            x = round(1920 + 60 * math.cos(angle) * radius / 100)
+            y = round(1366 + 38 * math.sin(angle) * radius / 100)
+            red, green, _ = pixel((x, y))[:3]
+            if green <= 145 and red > green + 25:
+                hits += 1
+                break
+    require(hits >= 70, f"Xiangqi general's ring visible at {hits}/72 angles. Check clipping or camera drift.")
+
+
+def check_dead_mark(pixel, mode):
+    """Scoring at row 6, file 4. Check actual ink above the translucent stone.
+
+    Accessibility selection survives even if the compositor hides the mark.
+    Count the inner cross separately from the light outside rim.
+    """
+    y = {"window": 1392, "vision": 1104}[mode]
+    # The translucent stone and visionOS lighting tint both colors.
+    # Check channel separation and the neutral center, not pure white.
+    white = red = 0
+    for dy in range(-12, 13):
+        for dx in range(-20, 21):
+            r, g, b = pixel((1920 + dx, y + dy))[:3]
+            if r - g >= 48 and g < 100 and b < 108:
+                red += 1
+            if (abs(dx) <= 5 and abs(dy) <= 3 and min(r, g, b) >= 140
+                    and max(r, g, b) - min(r, g, b) < 20):
+                white += 1
+    require(red > 200 and white > 24,
+            f"Go {mode}: missing scoring mark or cross ({red} red, {white} light pixels)")
+
+
 def prepare(args):
     args.output.mkdir(parents=True, exist_ok=True)
     for i, (device, folder, size) in enumerate([("phone", args.phone, (1206, 2622)),
@@ -64,10 +107,18 @@ def prepare(args):
            args.output / "teams.jpg", (1080, 1080), .5, .5, 1)
     export(args.vision / "vision-junqiTeams.png", args.output / "spatial-teams.jpg",
            (3840, 2160), .5, .55, .60)
+    with Image.open(args.vision / "vision-xiangqi.png") as shot:
+        require(shot.size == (3840, 2160), "Use the standard native 4K simulator capture")
+        check_general_ring(shot.getpixel)
+    for mode in ("window", "vision"):
+        with Image.open(args.vision / f"{mode}-goScoring.png") as shot:
+            require(shot.size == (3840, 2160), "Use the standard native 4K simulator capture")
+            check_dead_mark(shot.getpixel, mode)
     for game in CASES:
         # Leave room for the controls below the longer boards.
         board_y = {"xiangqi": .63, "chess": .61, "star": .59, "junqi": .59}.get(game, .55)
-        for prefix, x, y, span in [("home", .50, .48, .201), ("vision", .50, board_y, .62)]:
+        for prefix, x, y, span in [("home", .50, .48, .201), ("window", .50, .55, .37),
+                                  ("vision", .50, board_y, .62)]:
             source = args.vision / f"{prefix}-{game}.png"
             export(source, args.output / f"{prefix}-{game}.jpg", (3840, 2160), x, y, span)
 

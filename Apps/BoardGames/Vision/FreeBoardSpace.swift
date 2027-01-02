@@ -24,10 +24,21 @@ import XiangqiCore
     private(set) var enteringFromWindow = false
     private(set) var windowVisible = false
     private(set) var returning = false
+    // The aligned tabletop can cover the window until its opaque content
+    // is ready. Never overlap misregistered or reduced-motion boards.
+    private(set) var aligned = false
+    var suppressTabletop: Bool { returning && windowVisible && !aligned }
+
+    // The SwiftUI ink and the RealityView pieces are separate compositor
+    // layers. Keep the outgoing surface mounted while the board moves.
+    func keepsWindowMounted(_ id: UUID) -> Bool {
+        owner == id && (returning || enteringFromWindow || windowRequest == id)
+    }
 
     // Only the rig with a measured, rendered board can release the source.
     func lifted(_ id: UUID, request: Int) {
         guard owner == id, request == reset, !returning else { return }
+        aligned = true
         windowVisible = false
     }
 
@@ -35,21 +46,52 @@ import XiangqiCore
     // the room choice on tap. Only the outgoing owner keeps rendering in 3D.
     func requestWindow(_ id: UUID) {
         guard owner == id, opened, !busy, !returning, windowRequest == nil else { return }
+        mountedWindow = nil
         windowRequest = id
         presentation?.wrappedValue = .window
+    }
+
+    func mountedDestination(_ id: UUID) {
+        if owner == id, windowRequest == id { mountedWindow = id }
     }
 
     func prepareReturn(_ id: UUID, animated: Bool) async -> Bool {
         guard owner == id, !busy, !returning else { return false }
         returning = true
-        if animated, positioned, !covered, let rig,
-           rig.returnToWindow(windowPose) {
-            try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration - Self.fade))
+        aligned = false
+        var destination: Transform?
+        if animated, positioned, let rig {
+            // Mount the hidden destination, including its model layer and
+            // input targets, before spending any of the animation budget.
+            let deadline = ContinuousClock.now + .milliseconds(200)
+            while owner == id, !Task.isCancelled, mountedWindow != id, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            await rig.waitForFrames(3)
+            destination = await rig.fly(toWindow: true) {
+                guard self.owner == id, self.returning, !self.covered, self.opened else { return nil }
+                return self.windowPose
+            }
+            if owner == id, let destination {
+                let live = windowPose
+                aligned = Self.registered(destination, with: live) && rig.aligned(with: live)
+            }
         }
         // Give the destination time to draw even on a no-motion handoff.
         if owner == id, returning, !Task.isCancelled {
             windowVisible = true
-            try? await Task.sleep(for: .seconds(Self.fade))
+            if aligned, let destination, let rig {
+                let stable = await staysRegistered(destination, rig: rig, for: Self.fade)
+                if owner == id, !Task.isCancelled {
+                    // The window has drawn. Retire the entire set together
+                    // before RealityView dismantles its individual entities.
+                    if !stable { aligned = false }
+                    rig.carrier.isEnabled = false
+                    await rig.waitForFrames(3)
+                }
+            } else {
+                try? await Task.sleep(for: .seconds(Self.fade))
+            }
         }
         guard owner == id, returning else { return false }
         if Task.isCancelled {
@@ -86,9 +128,11 @@ import XiangqiCore
         guard owner == id, reset == request else { return }
         self.rig = rig
         windowVisible = false
+        enteringFromWindow = false
         positioned = true
     }
 
+    @ObservationIgnored private var mountedWindow: UUID?
     @ObservationIgnored private weak var rig: FreeBoardRig?
     @ObservationIgnored private var pose: Binding<FreeBoardPose?>?
     @ObservationIgnored private var detailsChoice: Binding<Bool>?
@@ -99,6 +143,34 @@ import XiangqiCore
     @ObservationIgnored private var presentation: Binding<BoardPresentation>?
 
     static let fade = 0.14
+
+    // A remote result or reconnect can open the side panel during flight.
+    // Compare the live window basis before allowing two boards to dissolve.
+    static func registered(_ target: Transform, with live: Transform?) -> Bool {
+        guard let live, target.scale.x > 0 else { return false }
+        let tolerance = target.scale.x * 0.005
+        for x: Float in [-0.5, 0.5] {
+            for y: Float in [-0.65, 0.65] {
+                let corner = SIMD4<Float>(x, y, 0, 1)
+                guard distance(target.matrix * corner, live.matrix * corner) <= tolerance else { return false }
+            }
+        }
+        return true
+    }
+
+    // Stop overlapping as soon as a panel, resize or tracking change
+    // separates the two fields, including during the system reveal.
+    func staysRegistered(_ target: Transform, rig: FreeBoardRig, for seconds: Double) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while !Task.isCancelled {
+            let live = windowPose
+            guard Self.registered(target, with: live), rig.aligned(with: live) else { return false }
+            let now = ContinuousClock.now
+            if now >= deadline { return true }
+            try? await Task.sleep(until: min(deadline, now + .milliseconds(16)), clock: .continuous)
+        }
+        return false
+    }
 
     var windowPose: Transform? {
         guard let matrix = windowOrigin?.transformMatrix(relativeTo: .immersiveSpace) else { return nil }
@@ -118,6 +190,7 @@ import XiangqiCore
         expanded = detailsChoice?.wrappedValue ?? false
         enteringFromWindow = fromWindow
         windowVisible = fromWindow
+        aligned = false
         self.windowOrigin = windowOrigin
         self.presentation = presentation
         self.pose = pose
@@ -179,6 +252,7 @@ import XiangqiCore
         enteringFromWindow = false
         windowVisible = false
         windowRequest = nil
+        mountedWindow = nil
         windowOrigin = nil
         alignment = nil
         board = nil
@@ -300,15 +374,21 @@ struct FreeBoardHost<WindowBoard: View, Resume: View>: View {
                 // Retain just an empty reference point when the board is away.
                 ZStack {
                     Color.clear.allowsHitTesting(false)
-                    if visible || (space.returning && space.owner == id) {
+                    if visible || space.keepsWindowMounted(id) {
                         windowBoard(showFreeBoard)
+                            // Fading the whole window can expose the unprinted slab or
+                            // blend the flat pieces over the moving set for a frame.
+                            // The rig animates the move. Swap the two opaque surfaces.
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                                if size.width > 0, size.height > 0 { space.mountedDestination(id) }
+                            }
                             .opacity(visible ? 1 : 0)
+                            .animation(nil, value: visible)
                             .allowsHitTesting(window)
                             .accessibilityHidden(!window)
-                            .transition(.opacity)
+                            .transition(.identity)
                     }
                 }
-                .animation(reduceMotion ? nil : .easeInOut(duration: FreeBoardSpace.fade), value: visible)
                 .background {
                     BoardWindowReference(origin: windowOrigin, inputs: board.inputs)
                 }
@@ -330,7 +410,7 @@ struct FreeBoardHost<WindowBoard: View, Resume: View>: View {
         }
         .task(id: space.windowRequest) {
             guard space.windowRequest == id, display == .window,
-                  await space.prepareReturn(id, animated: !reduceMotion),
+                  await space.prepareReturn(id, animated: !FreeBoardEntry.reducedMotion(reduceMotion)),
                   !Task.isCancelled else { return }
             space.leave(id) { await dismiss() }
         }

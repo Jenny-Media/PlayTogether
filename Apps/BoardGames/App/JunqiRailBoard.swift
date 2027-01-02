@@ -35,7 +35,11 @@ struct JunqiRailBoard: View {
                         .opacity(freeBoardOverlay ? 0 : 1)
                     #endif
                 #if os(visionOS)
-                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid), outline: board.columns == 5 ? nil : .cross)
+                let stampBacks = !freeBoardOverlay && board.columns == 5 && YashiBackInk.material != nil
+                let held = press.flatMap { holdToFlip && position.canReveal($0.target) ? $0.target : nil }
+                YashiRelief(pieces: YashiPositions.junqi(position, grid: grid, stampBacks: stampBacks,
+                                                         held: held, queued: queuedPoint),
+                            outline: board.columns == 5 ? nil : .cross)
                 #endif
                 ForEach(board.points, id: \.self) { point in
                     let cell = JunqiCell(point: point, state: position, drag: drag, target: target,
@@ -49,6 +53,7 @@ struct JunqiRailBoard: View {
                         .position(grid.center(point))
                         #if os(visionOS)
                         .environment(\.yashiInscriptionOnly, !lifting && queuedPoint != point)
+                        .environment(\.yashiPrintedBack, stampBacks)
                         .offset(z: freeBoardOverlay && cell.piece == nil ? 0 : grid.height * 0.21)
                         #endif
                     if cell.visible {
@@ -439,15 +444,31 @@ private extension JunqiRank {
     }
 }
 
-#if os(visionOS)
 extension JunqiRank {
+    private static let traditional = Bundle.main.url(forResource: "zh-Hant", withExtension: "lproj")
+        .flatMap { Bundle(url: $0) }
+
     func tileInscription(compact: Bool, locale: Locale) -> String {
         // Use only Chinese glyphs on the piece. VoiceOver gets the full
         // localized name separately, including in English and Spanish.
         let text = locale.language.isEquivalent(to: GameLanguage.traditional.locale.language)
-            ? Bundle.main.localizedString(forKey: inscription, value: nil, table: nil, localizations: [locale.language])
+            ? Self.traditional?.localizedString(forKey: inscription, value: nil, table: nil) ?? inscription
             : inscription
         return compact ? abbreviated(text) : text
+    }
+}
+
+#if os(visionOS)
+/// The window stamp and its loading placeholder use the live tile artwork.
+/// No viewer, game or rank is ever supplied to the cached print.
+struct JunqiBackArtwork: View {
+    var inkOnly = false
+    static let grid = JunqiGrid(board: JunqiBoard(variant: .flip), size: CGSize(width: 760, height: 1000), rotation: 0)
+    var body: some View {
+        JunqiTile(piece: JunqiPiece(owner: nil, rank: nil), grid: Self.grid)
+            .frame(width: Self.grid.width, height: Self.grid.height)
+            .environment(\.yashiPrintedBack, false)
+            .environment(\.yashiInscriptionOnly, inkOnly)
     }
 }
 #endif
@@ -455,8 +476,10 @@ extension JunqiRank {
 private struct JunqiTile: View {
     #if os(visionOS)
     @Environment(\.yashiInscriptionOnly) private var inscriptionOnly
-    @Environment(\.locale) private var locale
+    @Environment(\.yashiPrintedBack) private var printedBack
+    private var stationaryPrint: Bool { printedBack && inscriptionOnly && piece.owner == nil }
     #endif
+    @Environment(\.locale) private var locale
     let piece: JunqiPiece
     let grid: JunqiGrid
 
@@ -474,11 +497,7 @@ private struct JunqiTile: View {
             .overlay { rim.inset(by: unit * 0.06).stroke(gold.opacity(0.64), lineWidth: unit * 0.022) }
             .overlay {
                 if let rank = piece.rank {
-                    #if os(visionOS)
                     let text = rank.tileInscription(compact: compact, locale: locale)
-                    #else
-                    let text = compact ? rank.abbreviated(rank.inscription) : rank.inscription
-                    #endif
                     Text(verbatim: text)
                         .font(.system(size: unit * (compact ? 0.54 : 0.55), weight: .bold, design: .serif))
                         .foregroundStyle(.white)
@@ -499,6 +518,11 @@ private struct JunqiTile: View {
             }
             .frame(width: grid.width * 0.88, height: unit * 0.80)
             .shadow(color: .black.opacity(0.42), radius: unit * 0.055, y: unit * 0.06)
+            #if os(visionOS)
+            // Transfer the print immediately. Only the enclosing tilt and offset animate.
+            .opacity(stationaryPrint ? 0 : 1)
+            .animation(nil, value: stationaryPrint)
+            #endif
     }
 
     private var teamSymbol: String {

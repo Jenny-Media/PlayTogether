@@ -18,7 +18,7 @@ struct FreeBoardGeometry: Hashable {
     var unit: Float { width / Float(size.width) }
     // Number the pale face beyond the raised back ranks. Keep the original
     // playable rectangle centered so no coordinate, drag or gaze target moves.
-    var fileBand: CGFloat { title == .xiangqi ? size.width / 9.6 * 0.80 : 0 }
+    var fileBand: CGFloat { title == .xiangqi ? size.width / XiangqiFace.files * XiangqiFace.band : 0 }
     var faceHeight: CGFloat { size.height + 2 * fileBand }
     var height: Float { Float(faceHeight) * unit }
     var rim: Float { 0.025 }
@@ -27,6 +27,8 @@ struct FreeBoardGeometry: Hashable {
     var margin: CGFloat { title == .chess ? size.width * 0.32 / 8.64 : 0 }
     var field: CGSize { CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin) }
     var fullHeight: Float { height + 2 * rim }
+    var railPoints: CGFloat { CGFloat(rim / unit) }
+    var gridWidth: Float { width + 2 * rim }
 
     // Keep taps, previews and empty destinations on the wood at every
     // viewing angle. Separate only enough to avoid depth fighting.
@@ -72,6 +74,83 @@ struct FreeBoardPose {
     }
 }
 
+/// Advance only when RealityKit can render. A delayed first frame must not
+/// spend half of the flight budget while the new scene is being assembled.
+struct BoardFlight {
+    static let duration = 0.64
+    let start: Transform
+    let end: Transform
+    var distanceRatio: Float = 1
+    private(set) var elapsed: TimeInterval = 0
+
+    var complete: Bool { elapsed >= Self.duration }
+
+    mutating func advance(by interval: TimeInterval) -> Transform {
+        if interval.isFinite {
+            elapsed = min(Self.duration, elapsed + min(max(0, interval), 1.0 / 30))
+        }
+        guard !complete else { return end }
+        let progress = Float(elapsed / Self.duration)
+        let turn = progress * progress * (3 - 2 * progress)
+        // The near end of the path looks much faster in perspective. Spend
+        // more time there, without changing either endpoint or the path.
+        let ratio = simd_clamp(distanceRatio, 0.5, 2.0)
+        let t = turn * ratio / (1 - turn + turn * ratio)
+        // Use one fraction for scale and translation. The clearance proof in
+        // windowTransform bounds this entire straight, uniformly scaled path.
+        return Transform(scale: start.scale + (end.scale - start.scale) * t,
+                         rotation: simd_slerp(start.rotation, end.rotation, turn),
+                         translation: start.translation + (end.translation - start.translation) * t)
+    }
+}
+
+
+/// Only a fresh placement or reset has no window to retire. Reduce Motion
+/// still needs the physical set to be ready before the window disappears.
+enum FreeBoardEntry {
+    case direct, stationary, animated
+
+    // Window and immersive scenes must use the same motion policy in UI tests.
+    @MainActor static func reducedMotion(_ system: Bool) -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if BoardAccess.isolatedHostFixture,
+           let value = ProcessInfo.processInfo.environment["BOARD_TEST_REDUCE_MOTION"],
+           let reduced = Bool(value) { return reduced }
+        #endif
+        return system
+    }
+
+    init(placed: Bool, fromWindow: Bool, reduceMotion: Bool) {
+        if placed || !fromWindow { self = .direct }
+        else { self = reduceMotion ? .stationary : .animated }
+    }
+}
+
+/// Scene updates can arrive in a burst before the compositor has shown
+/// the immersive content. Charge the reveal interval only while the actual
+/// registered model is enabled, never against loading or hidden frames.
+struct BoardReveal {
+    let firstFrame: UInt64
+    let enabledAt: ContinuousClock.Instant
+
+    // Chess changes from profile illustrations to standing sculptures.
+    // During scene activation the mesh pass can briefly drop behind the
+    // window while its shadows remain in front. Warm the set within the
+    // existing reveal interval, then require three fully opaque frames.
+    func modelsReady(frame: UInt64, now: ContinuousClock.Instant) -> Bool {
+        frame >= firstFrame + 3 && now >= enabledAt + .milliseconds(200)
+    }
+
+    func ready(frame: UInt64, now: ContinuousClock.Instant, opaqueSince: UInt64? = nil,
+               stationary: Bool = false) -> Bool {
+        // A cut exposes the entire tabletop immediately. Keep the window
+        // through the late mesh refresh (~450 ms in the six-game recordings)
+        // that normally happens during flight. Frame count alone can race it.
+        let minimum: Duration = stationary ? .milliseconds(535) : .milliseconds(280)
+        return frame >= (opaqueSince ?? firstFrame) + 3 && now >= enabledAt + minimum
+    }
+}
+
 /// The mesh, visible grid and touch targets share this single transform.
 /// Coordinates are local to this device, even for a networked game.
 @MainActor final class FreeBoardRig: ObservableObject {
@@ -81,6 +160,56 @@ struct FreeBoardPose {
     let heldEdge = Entity()
     let underside = Entity()
     var models: YashiModelLayer?
+    private var printedFace: ModelEntity?
+
+    // Keep the engraved surface resident on the moving model. A SwiftUI
+    // attachment can briefly lose its backing texture when visionOS changes
+    // resolution mid-flight. Only the changing shadows and input stay live.
+    func printFace(_ inputs: FreeBoardInputs, locale: Locale) -> Bool {
+        let view = FreeBoardFace(inputs: inputs, geometry: geometry)
+            .frame(width: geometry.size.width, height: geometry.faceHeight)
+            .environment(\.locale, locale)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let texture = try? TextureResource(image: image, options: .init(semantic: .color)) else {
+            printedFace?.removeFromParent()
+            printedFace = nil
+            return false
+        }
+        var varnish = UnlitMaterial(applyPostProcessToneMap: false)
+        varnish.color = .init(tint: .white, texture: .init(texture))
+        varnish.opacityThreshold = 0.5
+        let face = ModelEntity(mesh: .generatePlane(width: geometry.width, height: geometry.height),
+                               materials: [varnish])
+        face.position.z = geometry.gridHeight / 2
+        printedFace?.removeFromParent()
+        placement.content.addChild(face)
+        printedFace = face
+        return true
+    }
+
+    private weak var gridEntity: ViewAttachmentEntity?
+    private weak var playEntity: ViewAttachmentEntity?
+
+    func waitForSurface(_ projection: FreePieceProjection, timeout: Duration = .seconds(1.5)) async -> Bool {
+        // RealityView can finish loading before its attachments are measured.
+        // Wait only for the handoff. Never delay an interrupted space indefinitely.
+        let deadline = ContinuousClock.now + timeout
+        while !Task.isCancelled, ContinuousClock.now < deadline {
+            if let gridEntity, let playEntity, projection.published,
+               gridEntity.attachment.bounds.extents.x > 0, playEntity.attachment.bounds.extents.x > 0 {
+                attach(gridEntity, height: geometry.gridHeight)
+                attach(playEntity, height: geometry.playHeight)
+                models?.display(projection.pieces, in: geometry.field, margin: geometry.margin,
+                                extraHeight: 2 * geometry.fileBand)
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        return false
+    }
+
     var subscriptions = [EventSubscription]()
     let world = Entity()
     // Motion belongs to this intermediate node, never the saved gameplay pose.
@@ -89,8 +218,11 @@ struct FreeBoardPose {
     private weak var strip: ViewAttachmentEntity?
     private var stripPose: simd_float4x4?
     private var stripSize = SIMD3<Float>.zero
-    private var transfer: AnimationPlaybackController?
-    static let transferDuration = 0.64
+    private var transfer: BoardFlight?
+    private var lastStep: CFTimeInterval?
+    private var sceneFrame: UInt64 = 0
+    static let footDepth: Float = 0.005
+    static let windowClearance: Float = 0.004
     let placement: BoardPlacement
     private var origin: Transform?
     private var placementEye: SIMD3<Float>?
@@ -114,8 +246,11 @@ struct FreeBoardPose {
         let w = geometry.width, h = geometry.height, r = geometry.rim
         // Only the outside rails redirect gestures. No collision surface on
         // the parent can intercept a piece tap or a drag across the river.
-        let walnut = YashiCraft.finish(UIColor(red: 0.32, green: 0.17, blue: 0.09, alpha: 1),
-                                       roughness: 0.4, wood: true)
+        var walnut = YashiCraft.finish(UIColor(red: 0.32, green: 0.17, blue: 0.09, alpha: 1),
+                                       roughness: 0.46, wood: true)
+        if let map = YashiCraft.walnutMap {
+            walnut.baseColor = .init(tint: .white, texture: .init(map))
+        }
         var hover = HoverEffectComponent.HighlightHoverEffectStyle.default
         hover.strength = 0.24
         let gold = UnlitMaterial(color: .init(red: 1, green: 0.79, blue: 0.38, alpha: 1))
@@ -333,62 +468,302 @@ struct FreeBoardPose {
         let width = window.scale.x
         let normal = window.rotation.act([0,0,1])
         guard (0.12...1.6).contains(width), dot(normal, -delta) > distance * 0.35 else { return nil }
-        // Match the live playing field, including its yaw and pitch. Leave
-        // enough space ahead of the window for the wooden back of the model.
-        let scaleAtWindow = width / geometry.width
-        let depth = geometry.back * scaleAtWindow + 0.004
-        let start = Transform(scale: .init(repeating: scaleAtWindow),
-                              rotation: window.rotation, translation: window.translation + normal * depth)
+        // Project the window's four corners onto a parallel plane just in
+        // front of it. Moving only along the normal would magnify the board
+        // and shift off-axis seats. Scale *and* translate about the eye so
+        // each point of the live grid stays on its original viewing ray.
+        let planeDistance = dot(normal, -delta)
+        let widthScale = width / geometry.width
+        let backToGrid = geometry.back + Self.footDepth + geometry.gridHeight
+        let fraction = (planeDistance - Self.windowClearance) / (planeDistance + widthScale * backToGrid)
+        let scaleAtWindow = widthScale * fraction
+        let gridCenter = eye + delta * fraction
+        let start = Transform(scale: .init(repeating: scaleAtWindow), rotation: window.rotation,
+                              translation: gridCenter - normal * (geometry.gridHeight * scaleAtWindow))
+        guard clearsViewer(from: start, eye: eye) else { return nil }
+        return Transform(matrix: root.transform.matrix.inverse * start.matrix)
+    }
+
+    // Once the window retires, its reference may move (e.g. on a remote
+    // result). Revalidate the visible carrier, never jump to a new source.
+    func stagedPathIsSafe(eye: SIMD3<Float>) -> Bool {
+        guard let origin, root.isEnabled, !placement.holding else { return false }
+        let start = Transform(matrix: root.transform.matrix * carrier.transform.matrix)
+        let direction = origin.rotation.act([0, 1, 0])
+        let delta = start.translation - eye
+        guard dot(direction, delta) > 0.55 * length(delta),
+              dot(root.position - eye, direction) > 0.26,
+              (0.45...2.1).contains(root.scale.x) else { return false }
+        return clearsViewer(from: start, eye: eye)
+    }
+
+    func remainingPathIsSafe(to end: Transform, eye: SIMD3<Float>) -> Bool {
+        let base = root.transform.matrix
+        let current = Transform(matrix: base * carrier.transform.matrix)
+        let target = Transform(matrix: base * end.matrix)
+        return clearsViewer(from: current, to: target, eye: eye)
+    }
+
+    private func clearsViewer(from start: Transform, to destination: Transform? = nil, eye: SIMD3<Float>) -> Bool {
+        let end = destination ?? root.transform
         // Bound the whole rotating board along its path, including pieces.
         // If the viewer moved into the path, switch immediately without motion.
         // The window can be much larger than the tabletop. Interpolate
         // the safety radius along with the scale of the moving board.
         let radius = length(SIMD3(geometry.width / 2 + geometry.rim, geometry.fullHeight / 2,
-                                 max(geometry.back + 0.005, geometry.width * 0.15)))
-        let center = root.position - eye
-        let path = start.translation - root.position
-        let r = radius * root.scale.max() + 0.10
-        let growth = radius * (start.scale.x - root.scale.max())
+                                 max(geometry.back + Self.footDepth, geometry.width * 0.15)))
+        let center = end.translation - eye
+        let path = start.translation - end.translation
+        let r = radius * end.scale.max() + 0.10
+        let growth = radius * (start.scale.max() - end.scale.max())
         // Squared distance minus squared radius is quadratic. Test both
         // endpoints and any interior minimum throughout the eased motion.
         let a = length_squared(path) - growth * growth
         let b = dot(center, path) - r * growth
         let c = length_squared(center) - r * r
-        guard c > 0, a + 2 * b + c > 0 else { return nil }
-        if a > 0, -b > 0, -b < a, c <= b * b / a { return nil }
-        return Transform(matrix: root.transform.matrix.inverse * start.matrix)
-    }
-
-    // Let visionOS finish revealing the new scene with the wooden board
-    // still aligned over its source. Starting the move during the system
-    // fade can hide the first half of the lift.
-    static let revealDuration = 0.28
-
-    func stageLift(from window: Transform?) -> Bool {
-        guard root.scene != nil, let upright = windowTransform(window, eye: currentEye) else { return false }
-        carrier.transform = upright
+        guard c > 0, a + 2 * b + c > 0 else { return false }
+        if a > 0, -b > 0, -b < a, c <= b * b / a { return false }
         return true
     }
 
-    func lift() {
-        transfer = carrier.move(to: Transform(), relativeTo: root, duration: Self.transferDuration,
-                                timingFunction: .easeInOut)
+    func aligned(with window: Transform?) -> Bool {
+        aligned(with: window, eye: currentEye)
     }
 
-    func returnToWindow(_ window: Transform?) -> Bool {
-        guard root.scene != nil, let upright = windowTransform(window, eye: currentEye) else { return false }
-        placement.cancel()
-        transfer?.stop()
-        transfer = carrier.move(to: upright, relativeTo: root, duration: Self.transferDuration,
-                                timingFunction: .easeInOut)
+    // The window can stay put while the viewer leans. Project the actual
+    // face back onto the window plane using the latest tracked eye, including
+    // the offset from the carrier origin to the print on the wood.
+    func aligned(with window: Transform?, eye: SIMD3<Float>?) -> Bool {
+        guard let window, let eye, world.isEnabled, root.isEnabled,
+              window.scale.x > 0, !placement.holding else { return false }
+        let normal = window.rotation.act([0, 0, 1])
+        let depth = dot(normal, eye - window.translation)
+        guard depth > 0 else { return false }
+        let pose = root.transform.matrix * carrier.transform.matrix
+        let halfHeight = geometry.height / (2 * geometry.width)
+        for x: Float in [-0.5, 0.5] {
+            for y in [-halfHeight, halfHeight] {
+                let p = pose * SIMD4(x * geometry.width, y * geometry.width, geometry.gridHeight, 1)
+                let ray = SIMD3(p.x, p.y, p.z) - eye
+                let forward = -dot(normal, ray)
+                guard forward > 0 else { return false }
+                let projected = eye + ray * (depth / forward)
+                let target = window.translation + window.rotation.act(SIMD3(x, y, 0) * window.scale.x)
+                guard distance(projected, target) <= window.scale.x * 0.005 else { return false }
+            }
+        }
         return true
+    }
+
+    // Reproject the staged board using one fresh window/eye pair. Keep
+    // the source visible until tracking and rendering have both settled.
+    func stage(_ window: Transform?, eye: SIMD3<Float>?) -> Bool {
+        guard world.isEnabled, let source = windowTransform(window, eye: eye) else { return false }
+        carrier.transform = source
+        return aligned(with: window, eye: eye)
+    }
+
+    func prepareWindowEntry(_ entry: FreeBoardEntry, restoring: Bool, window: () -> Transform?) async -> Bool {
+        // A reduced-motion cut needs a safe endpoint before staging. For a
+        // regular flight, preserve the zoom unless we actually need a cut.
+        if entry == .stationary, restoring { validateStationaryRestore() }
+        guard entry == .animated || window() != nil else { return false }
+        let ready = await prepareLift(window: window, stationary: entry == .stationary)
+        if !ready, entry == .animated, restoring, !carrier.isEnabled, !Task.isCancelled {
+            validateStationaryRestore()
+        }
+        return ready
+    }
+
+    /// Allow the system reveal to settle. Never accumulate failures against
+    /// one frozen eye pose. Only retire the source after a safe current sample.
+    private func prepareLift(window: () -> Transform?, stationary: Bool) async -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // Exercise a rejected flight without moving the shared simulator's camera.
+        if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--blocked-lift") {
+            return false
+        }
+        #endif
+        let deadline = ContinuousClock.now + .milliseconds(800)
+        var firstFrame: UInt64?
+        var reveal: BoardReveal?
+        let warmSculptures = geometry.title == .chess
+        var opaqueSince: UInt64?
+        defer {
+            if warmSculptures { carrier.components.remove(OpacityComponent.self) }
+        }
+        var lastSample: ContinuousClock.Instant?
+        var previousWindow: Transform?
+        while !Task.isCancelled, ContinuousClock.now < deadline {
+            let eye = currentEye
+            let target = window()
+            if root.scene != nil, stage(target, eye: eye) {
+                lastSample = .now
+                previousWindow = target
+                if firstFrame == nil { firstFrame = sceneFrame }
+                if let reveal {
+                    if warmSculptures, opaqueSince == nil {
+                        if reveal.modelsReady(frame: sceneFrame, now: .now) {
+                            carrier.components.remove(OpacityComponent.self)
+                            opaqueSince = sceneFrame
+                        }
+                    } else if reveal.ready(frame: sceneFrame, now: .now, opaqueSince: opaqueSince,
+                                           stationary: stationary) {
+                        return true
+                    }
+                } else if let firstFrame, sceneFrame >= firstFrame + 3 {
+                    if warmSculptures {
+                        // Keep the render pass active without exposing its first composite.
+                        carrier.components.set(OpacityComponent(opacity: 0.001))
+                        opaqueSince = nil
+                    }
+                    carrier.isEnabled = true
+                    reveal = BoardReveal(firstFrame: sceneFrame, enabledAt: .now)
+                }
+            } else if eye == nil, let target, let lastSample, world.isEnabled,
+                      root.scene != nil, reveal != nil, lastSample + .milliseconds(48) > .now,
+                      let previousWindow, FreeBoardSpace.registered(previousWindow, with: target) {
+                // One dropped tracking sample must not flicker a stationary
+                // model. Never retire the source or advance from stale data.
+            } else {
+                if reveal != nil {
+                    carrier.isEnabled = false
+                    reveal = nil
+                }
+                // A stationary switch needs no swept path. With a valid
+                // eye sample, use the safe endpoint instead of retrying.
+                if stationary, eye != nil { return false }
+                firstFrame = nil
+            }
+            try? await Task.sleep(for: .milliseconds(12))
+        }
+        return false
+    }
+
+    // Give SwiftUI time to mount the destination or retire the source.
+    // An inactive scene must never block returning to a usable window.
+    @discardableResult
+    func waitForFrames(_ count: UInt64, timeout: Duration = .milliseconds(160)) async -> Bool {
+        let goal = sceneFrame + count
+        let deadline = ContinuousClock.now + timeout
+        while !Task.isCancelled, sceneFrame < goal, root.scene != nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        return !Task.isCancelled && root.scene != nil && sceneFrame >= goal
+    }
+
+    /// After hiding the source there is no longer an overlapping pair to
+    /// align. Recheck the *whole* swept path before each direction instead.
+    func fly(toWindow: Bool, window: () -> Transform?) async -> Transform? {
+        let limit = ContinuousClock.now + .milliseconds(160)
+        while !Task.isCancelled, ContinuousClock.now < limit {
+            if root.scene != nil, world.isEnabled, let target = window(), let eye = currentEye,
+               let end = toWindow ? windowTransform(target, eye: eye) : (stagedPathIsSafe(eye: eye) ? Transform() : nil) {
+                if toWindow { placement.cancel() }
+                let start = carrier.transform
+                let near = root.transform.matrix
+                let a = near * SIMD4(start.translation, 1)
+                let b = near * SIMD4(end.translation, 1)
+                let viewer = SIMD4(eye, 1)
+                transfer = BoardFlight(start: start, end: end, distanceRatio: distance(a, viewer) / distance(b, viewer))
+                lastStep = nil
+                await waitForTransfer()
+                guard transfer?.complete == true, !Task.isCancelled else { return nil }
+                #if DEBUG && targetEnvironment(simulator)
+                if BoardAccess.isolatedHostFixture, let run = ProcessInfo.processInfo.environment["BOARD_HOST_TEST"] {
+                    let direction = toWindow ? "landed" : "lifted"
+                    let name = CFNotificationName(rawValue: "media.jenny.BoardGames.\(direction).\(run)" as CFString)
+                    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+                }
+                #endif
+                return target
+            }
+            try? await Task.sleep(for: .milliseconds(12))
+        }
+        return nil
+    }
+
+    // The strip can push a large restored board just beyond the allowed
+    // reach. Correct that once, while hidden, using the original eye sample.
+    // Subsequent movement or tracking loss still cancels an unsafe reveal.
+    func validateStationaryRestore() {
+        guard let origin, let placementEye, let savedPose,
+              savedPose.restored(for: geometry, origin: origin, eye: placementEye) == nil else { return }
+        root.transform = origin
+    }
+
+    var canRevealInPlace: Bool {
+        guard root.scene != nil, world.isEnabled, let origin, let eye = currentEye else { return false }
+        return savedPose?.restored(for: geometry, origin: origin, eye: eye) != nil
+    }
+
+    // The stationary board and window can be far apart. Warm the hidden
+    // destination, then swap them without a fade or a suspension in between.
+    func revealInPlace(whenReady: () async -> Bool, retireWindow: () -> Void) async -> Bool {
+        // Removing OpacityComponent can leave the opaque mesh one frame
+        // behind the labels. Keep the mesh opaque and warm it below pixel
+        // size for any stationary fallback. The saved root pose is untouched.
+        carrier.transform = Transform(scale: .init(repeating: 0.0002))
+        carrier.isEnabled = true
+        let ready = await whenReady() && !Task.isCancelled
+        if !ready { carrier.isEnabled = false }
+        carrier.transform = Transform()
+        guard ready else { return false }
+        retireWindow()
+        return true
+    }
+
+    func waitForStationaryBoard() async -> Bool {
+        let reveal = BoardReveal(firstFrame: sceneFrame, enabledAt: .now)
+        while !reveal.ready(frame: sceneFrame, now: .now, stationary: true) {
+            guard await waitForFrames(1), canRevealInPlace else { return false }
+        }
+        return true
+    }
+
+    func sceneDidUpdate() {
+        sceneFrame &+= 1
+        guard var flight = transfer else {
+            if carrier.isEnabled { updateStrip() }
+            return
+        }
+        guard !flight.complete, world.isEnabled else { return }
+        let now = CACurrentMediaTime()
+        defer { lastStep = now }
+        // Brief tracking gaps pause progress. A wearer leaning into the
+        // remaining swept volume ends the flight back in the live window.
+        guard let previous = lastStep, let eye = currentEye else { return }
+        guard remainingPathIsSafe(to: flight.end, eye: eye) else {
+            transfer = nil
+            carrier.isEnabled = false
+            return
+        }
+        carrier.transform = flight.advance(by: now - previous)
+        transfer = flight
+    }
+
+    private func waitForTransfer() async {
+        let limit = ContinuousClock.now + .seconds(2.5)
+        var stall = ContinuousClock.now + .milliseconds(450)
+        var last = sceneFrame
+        while !Task.isCancelled, transfer?.complete == false, root.scene != nil, world.isEnabled,
+              ContinuousClock.now < limit {
+            if sceneFrame != last {
+                last = sceneFrame
+                stall = ContinuousClock.now + .milliseconds(450)
+            } else if ContinuousClock.now >= stall {
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     func finishTransfer() {
-        transfer?.stop()
         transfer = nil
         carrier.transform = Transform()
+        carrier.isEnabled = true
     }
+
 
     /// Local to placement.content. The top edge of the glass stays just
     /// outside the near rim, including the number bands. As the board lies
@@ -451,10 +826,9 @@ struct FreeBoardPose {
     }
 
     func updateStrip() {
-        guard let strip else { return }
+        guard let strip, root.isEnabled, transfer == nil else { return }
         let pose = placement.content.transformMatrix(relativeTo: world)
         let size = strip.attachment.bounds.extents
-        guard root.isEnabled, transfer == nil else { return }
         if stripPose != pose || stripSize != size {
             guard let transform = stripTransform(board: Transform(matrix: pose), size: size) else {
                 if strip.isEnabled { strip.isEnabled = false }
@@ -468,9 +842,12 @@ struct FreeBoardPose {
     }
 
     func attach(_ entity: ViewAttachmentEntity, height: Float) {
+        if height == geometry.gridHeight { gridEntity = entity }
+        else { playEntity = entity }
         if entity.parent !== placement.content { placement.content.addChild(entity) }
         let width = entity.attachment.bounds.extents.x
-        if width > 0 { entity.scale = .init(repeating: geometry.width / width) }
+        let span = height == geometry.gridHeight ? geometry.gridWidth : geometry.width
+        if width > 0 { entity.scale = .init(repeating: span / width) }
         entity.position.z = height
     }
 }
@@ -508,6 +885,9 @@ private struct FreeBoardView: View {
     }
 
     @State private var projection = FreePieceProjection()
+    // Keep the fallback opt-in. RealityView can snapshot an attachment
+    // before the initial print attempt and retain it until the next tick.
+    @State private var useLiveFace = false
     @State private var moving = false
     @AppStorage(BoardDisplay.key + ".movementHintSeen") private var hintSeen = false
     @State private var hintVisible = false
@@ -520,7 +900,7 @@ private struct FreeBoardView: View {
         let geometry = rig.geometry
         let size = geometry.size
         let pieces = projection.pieces
-        let visible = !space.covered && phase == .active && space.board != nil
+        let visible = !space.covered && phase == .active && space.board != nil && !space.suppressTabletop
         let transferring = !placed || entering || space.returning
         let canHint = placed && visible && space.opened && !space.detailsVisible && !frame.inputs.hasSelection && !moving
         RealityView { content, attachments in
@@ -531,13 +911,16 @@ private struct FreeBoardView: View {
             if let grid = attachments.entity(for: "grid") { rig.attach(grid, height: geometry.gridHeight) }
             if let play = attachments.entity(for: "play") { rig.attach(play, height: geometry.playHeight) }
             if let strip = attachments.entity(for: "strip") { rig.installStrip(strip) }
-            let models = await YashiModelLayer.atelierLayer(goban: geometry.title == .go)
+            let models = await YashiModelLayer.atelierLayer(
+                goban: geometry.title == .go,
+                marblePlane: geometry.title == .star ? geometry.playHeight / geometry.unit : nil
+            )
             models.scale = .init(repeating: geometry.unit)
             rig.models = models
             rig.placement.content.addChild(models)
             rig.subscriptions = [
                 content.subscribe(to: SceneEvents.Update.self) { [weak currentRig = rig] _ in
-                    currentRig?.updateStrip()
+                    currentRig?.sceneDidUpdate()
                 },
                 content.subscribe(to: ManipulationEvents.WillBegin.self, on: rig.root) { event in
                     moving = true
@@ -581,12 +964,31 @@ private struct FreeBoardView: View {
                     .accessibilityHidden(!visible || transferring)
             }
             Attachment(id: "grid") {
-                FreeBoardFace(inputs: frame.inputs, geometry: geometry)
+                Color.clear
                     .frame(width: size.width, height: geometry.faceHeight)
+                    .background {
+                        // SwiftUI and RealityKit can finish revealing a frame
+                        // apart. Keep the matching print on the shadow layer
+                        // until the physical set has taken over completely.
+                        // Chess has an engraved model and complete sculptures.
+                        // An opaque second field in the attachment can appear a
+                        // frame before the models and cover every piece.
+                        if useLiveFace || (geometry.title != .chess && !placed && space.enteringFromWindow) {
+                            FreeBoardFace(inputs: frame.inputs, geometry: geometry)
+                                .background {
+                                    if !placed && space.enteringFromWindow {
+                                        BoardRim(corner: geometry.railPoints * 0.16, rail: geometry.railPoints)
+                                    }
+                                }
+                        }
+                    }
                     .overlay {
+                        // The window already owns the flat chess profiles. A second
+                        // copy in this attachment could flash over the sculptures.
                         YashiContactShadows(pieces: pieces)
                             .frame(width: geometry.field.width, height: geometry.field.height)
                     }
+                    .padding(geometry.railPoints)
                     .environment(\.locale, space.locale)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -604,6 +1006,9 @@ private struct FreeBoardView: View {
                     .environment(\.freeProjection, projection)
             }
         }
+        .onChange(of: FreeFacePattern(frame.inputs, locale: space.locale), initial: true) {
+            useLiveFace = !rig.printFace(frame.inputs, locale: space.locale)
+        }
         .task(id: ready && space.opened ? space.reset : nil) {
             guard ready, space.opened else { return }
             let request = space.reset
@@ -613,22 +1018,79 @@ private struct FreeBoardView: View {
                 moving = true
             }
             #endif
+            let entry = FreeBoardEntry(placed: placed, fromWindow: space.enteringFromWindow,
+                                       reduceMotion: FreeBoardEntry.reducedMotion(reduceMotion))
+            if entry != .direct {
+                let measured = await rig.waitForSurface(projection)
+                guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                guard measured else {
+                    // Leave the current turn visible and allow an immediate retry.
+                    space.requestWindow(owner)
+                    return
+                }
+            }
+            rig.carrier.isEnabled = entry == .direct
             await rig.placeWhenReady(controls: { space.windowCenter }, returning: space.returningPose) {
                 await rig.trackedHead()
             }
             guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
             if rig.root.isEnabled {
-                if !placed, space.enteringFromWindow, !reduceMotion,
-                   rig.stageLift(from: space.windowPose) {
+                if entry != .direct {
                     entering = true
-                    try? await Task.sleep(for: .seconds(FreeBoardRig.revealDuration))
+                    defer { entering = false }
+                    let current = {
+                        owner == space.owner && request == space.reset && !space.covered &&
+                        space.opened && space.board != nil
+                    }
+                    let window: () -> Transform? = { current() ? space.windowPose : nil }
+                    // A stationary handoff doesn't need a path to the window.
+                    let canPlace = {
+                        current() && (entry == .stationary || space.windowPose != nil) && rig.canRevealInPlace
+                    }
+                    // Even without motion, prepare the set over its matching
+                    // window so the wood and print are visible together.
+                    let ready = await rig.prepareWindowEntry(entry, restoring: space.returningPose != nil, window: window)
                     guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
-                    space.lifted(owner, request: request)
-                    rig.lift()
-                    try? await Task.sleep(for: .seconds(FreeBoardRig.transferDuration))
+                    let cut = ready && entry == .stationary && canPlace() && rig.aligned(with: window())
+                    var finished = false
+                    if cut {
+                        // Cut to the saved pose in finishTransfer below. No
+                        // suspension or interpolation after releasing the window.
+                        space.lifted(owner, request: request)
+                        finished = true
+                    } else if ready, entry == .animated {
+                        space.lifted(owner, request: request)
+                        await rig.waitForFrames(3)
+                        finished = await rig.fly(toWindow: false, window: window) != nil
+                    } else if (entry == .stationary || !rig.carrier.isEnabled), canPlace() {
+                        // A late tracking sample may have enabled the source
+                        // just before the staging deadline. A stationary cut
+                        // can safely restart hidden at the destination.
+                        finished = await rig.revealInPlace {
+                            guard await rig.waitForStationaryBoard() else { return false }
+                            return canPlace()
+                        } retireWindow: {
+                            space.lifted(owner, request: request)
+                        }
+                        // Keep the live print mounted while the full-size
+                        // set takes over, just as in the animated handoff.
+                        if finished { await rig.waitForFrames(3) }
+                    }
+                    guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    if !finished {
+                        // Tracking or rendering stopped. Return to the same
+                        // match, never expose the nearby endpoint on timeout.
+                        rig.carrier.isEnabled = false
+                        space.requestWindow(owner)
+                        return
+                    }
                     rig.finishTransfer()
-                    entering = false
-                    guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    if cut {
+                        // Keep the backup print across the abrupt change in
+                        // projection while the model settles at tabletop size.
+                        await rig.waitForFrames(3)
+                        guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
+                    }
                 }
                 placed = true
                 space.didPosition(owner, request: request, rig: rig)
@@ -669,6 +1131,8 @@ private struct FreeBoardView: View {
             moving = false
             rig.stopTracking()
             rig.subscriptions.removeAll()
+            // Never reset a departing board to its near pose in view.
+            rig.world.isEnabled = false
             rig.finishTransfer()
             rig.placement.cancel()
         }
@@ -677,6 +1141,38 @@ private struct FreeBoardView: View {
 
 /// The board surface and empty targets share the playing plane. Only
 /// inscriptions and piece-specific feedback rise above the wood.
+// An immutable description of the printed field. Never include ranks,
+// stone positions, turn indicators or transient gestures in the texture.
+struct FreeFacePattern: Equatable {
+    let title: BoardTitle
+    let flipped: Bool
+    let focus: YashiFocus
+    let rotation: Int
+    let configuration: Int
+    let locale: Locale
+
+    init(_ inputs: FreeBoardInputs, locale: Locale) {
+        self.locale = locale
+        title = inputs.position.title
+        flipped = inputs.flipped
+        focus = inputs.focus
+        switch inputs.position {
+        case .star(let match):
+            rotation = inputs.orientation
+            configuration = match.board.seatCount
+        case .junqi(let view):
+            rotation = view.board.displayRotation(viewer: view.viewer, flipped: inputs.flipped)
+            configuration = view.board.columns
+        case .go(let match):
+            rotation = 0
+            configuration = match.board.size.rawValue
+        default:
+            rotation = 0
+            configuration = 0
+        }
+    }
+}
+
 private struct FreeBoardFace: View {
     let inputs: FreeBoardInputs
     let geometry: FreeBoardGeometry
@@ -685,16 +1181,7 @@ private struct FreeBoardFace: View {
         let size = geometry.size
         switch inputs.position {
         case .xiangqi:
-            XiangqiSurface(step: size.width / 9.6)
-                .overlay {
-                    VStack(spacing: 0) {
-                        XiangqiFiles(flipped: inputs.flipped, top: true, spatial: true)
-                            .frame(height: geometry.fileBand)
-                        Spacer(minLength: 0)
-                        XiangqiFiles(flipped: inputs.flipped, top: false, spatial: true)
-                            .frame(height: geometry.fileBand)
-                    }
-                }
+            XiangqiSurface(step: size.width / XiangqiFace.files, flipped: inputs.flipped, spatial: true)
         case .go(let match): intersections(match.board.size.rawValue, goban: true)
         case .gomoku: intersections(GomokuGame.size, goban: false)
         case .chess:
@@ -707,7 +1194,6 @@ private struct FreeBoardFace: View {
         case .junqi(let view):
             let rotation = view.board.displayRotation(viewer: view.viewer, flipped: inputs.flipped)
             JunqiSurface(grid: JunqiGrid(board: view.board, size: size, rotation: rotation))
-                .background { Image(uiImage: YashiCraft.walnut).resizable() }
         }
     }
 

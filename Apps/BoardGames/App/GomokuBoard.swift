@@ -118,7 +118,7 @@ struct GomokuBoard: View {
                 #endif
             ForEach(game.moves, id: \.self) { point in
                 if let stone = game.stone(at: point) {
-                    Stone(stone: stone, diameter: step * 0.90)
+                    Stone(stone: stone, diameter: step * 0.93)
                         .position(grid.center(point.boardPoint))
                         .transition(.opacity)
                         #if os(visionOS)
@@ -191,7 +191,7 @@ struct WoodSurface: View {
 
     var body: some View {
         let edge = RoundedRectangle(cornerRadius: grid.step * 0.65, style: .continuous)
-        let wood = YashiGrain(radius: grid.step * 0.35)
+        let wood = YashiGrain(radius: grid.step * 0.65)
         return wood.overlay {
             Canvas { context, size in
                 let ink = Color(red: 0.28, green: 0.15, blue: 0.06)
@@ -207,8 +207,8 @@ struct WoodSurface: View {
                 lineWidth: grid.step * 0.11
             )
         }
-        .shadow(color: .brown.opacity(0.22), radius: grid.step * 0.32, y: grid.step * 0.16)
         #endif
+        .background { BoardRim(corner: grid.step * 0.65) }
     }
 }
 
