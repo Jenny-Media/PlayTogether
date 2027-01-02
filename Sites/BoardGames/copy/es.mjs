@@ -28,23 +28,23 @@ export default {
     start: 'Formas de jugar', free: 'Únete gratis a una sala', join: 'Unirte a tus amigos y volver a conectarte es gratis. En iPhone y iPad también puedes jugar por turnos en una pantalla.',
     price: 'Acceso permanente por 4,99 USD', unlock: 'Crea salas y practica sin límites. Si cumples los requisitos, prueba la app completa 14 días gratis. Sin renovación automática. Necesitas internet para iniciar la prueba, comprar o restaurar compras. Consulta el precio local en el App Store.',
     nearby: {
-      title: 'Partidas cercanas', watch: 'Cómo unirte', note: 'Dos capturas muestran la misma partida. Las cajas ilustran el cambio de juego.',
+      title: 'Partidas cercanas', watch: 'Ver una partida cercana', note: 'Grabamos las mismas jugadas en salas de prueba locales de los simuladores de iPhone y iPad. Sincronizamos las dos vistas y los sonidos al editar el vídeo.',
       shots: [
-        ['Jugada', 'Las rojas juegan en el iPhone y las negras en el iPad. Ambas pantallas señalan el mismo soldado negro.', 'Una jugada. Dos pantallas. [Golpe de madera]'],
-        ['Sala', 'Una persona toca Crear sala. Otra toca Unirse a una sala.', 'Crea una sala. Tus amigos se unen. [Dos toques]'],
-        ['Wifi', 'Los dispositivos cercanos pueden jugar sin rúter ni conexión a internet.', 'Activa el wifi. Juega sin internet.'],
-        ['Cambio', 'La caja de ajedrez chino deja paso a la de damas chinas.', 'Cambia de juego. Conserva la sala. [Suenan las canicas]'],
+        ['Jugada', 'Las rojas avanzan un soldado en el iPhone. Las negras responden con un caballo en el iPad.', 'Una jugada. Dos pantallas. [Dos toques]'],
+        ['Sala', 'En Inicio aparecen Crear sala y Unirse a una sala. Entra el segundo jugador.', 'Crea una sala. Tus amigos se unen.'],
+        ['Wifi', 'Las rojas mueven un cañón y las negras avanzan un soldado. Ambos tableros se actualizan.', 'Activa el wifi. Juega sin internet. [Dos toques]'],
+        ['Cambio', 'Los mismos jugadores pasan a las damas chinas y cada uno hace un salto.', 'Cambia de juego. Conserva la sala. [Dos toques]'],
         ['Juegos', 'Ajedrez chino, go, gomoku, damas chinas, ajedrez y junqi.', 'Una mesa. Seis juegos.']
       ]
     },
     vision: {
-      title: 'Jugar en Apple Vision Pro', watch: 'Ver el tablero libre', note: 'Recreación en 3D basada en el simulador. La vista depende del entorno y de la posición del tablero.',
+      title: 'Jugar en Apple Vision Pro', watch: 'Ver el tablero libre', note: 'Grabado en el simulador de visionOS. El tablero y las dos transiciones son de la app. Acortamos las pausas y sincronizamos los sonidos de las jugadas.',
       shots: [
-        ['Ventana', 'El ajedrez chino se abre en una ventana con las rojas más cerca.', 'Empieza en una ventana.'],
-        ['Libre', 'El tablero se inclina. Pellizca el borde para moverlo. Usa ambas manos para girarlo o cambiar su tamaño.', 'Cambia al tablero libre.'],
-        ['Rojas', 'El soldado rojo llega al río. El negro sigue en su sitio.', 'Avanza el rojo. [Golpe de madera]'],
-        ['Negras', 'El soldado negro avanza un paso y queda frente al rojo, al otro lado del río.', 'Responde el negro. [Golpe de madera]'],
-        ['Volver', 'El tablero vuelve a la ventana con las dos jugadas intactas.', 'Vuelve a la ventana y sigue jugando.']
+        ['Ventana', 'La partida de práctica de ajedrez chino se abre en una ventana con las rojas delante.', 'Empieza en una ventana.'],
+        ['Tablero libre', 'El tablero se inclina hacia ti. Los controles quedan justo debajo del borde.', 'Cambia al tablero libre.'],
+        ['Selección', 'Al seleccionar el soldado rojo central, se ilumina su destino.', 'Elige un soldado.'],
+        ['Respuesta', 'El soldado rojo llega al río y la computadora responde con las negras.', 'La computadora responde. [Dos toques]'],
+        ['Volver', 'La partida vuelve a la ventana con las dos jugadas intactas.', 'Vuelve a la ventana y sigue jugando.']
       ]
     }
   },

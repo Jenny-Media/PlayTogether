@@ -28,23 +28,23 @@ export default {
     start: 'Ways to play', free: 'Join a room for free', join: 'Join friends and reconnect for free. On iPhone and iPad you can also share a screen and take turns.',
     price: 'Lifetime access for US$4.99', unlock: 'Host rooms and practice without limits. Eligible players can try it free for 14 days. No automatic renewal. Go online to start the trial, purchase or restore access. Local App Store prices apply.',
     nearby: {
-      title: 'Nearby play', watch: 'See how to join', note: 'Screenshots show both sides of one position. The game boxes illustrate switching games.',
+      title: 'Nearby play', watch: 'Watch nearby play', note: 'We recorded the same moves in separate local test rooms on iPhone and iPad simulators, then synced the views and move sounds.',
       shots: [
-        ['Move', 'Red plays on iPhone and Black on iPad. Both screens highlight the same black soldier.', 'One move. Two screens. [Wooden click]'],
-        ['Room', 'One player taps Create Room. A friend taps Join Room.', 'Create a room. Friends tap Join. [Two taps]'],
-        ['Wi-Fi', 'The devices can play nearby without a router or an internet connection.', 'Wi-Fi on. Play offline.'],
-        ['Switch', 'The Xiangqi set slides away to reveal Chinese Checkers.', 'Change games. Keep the room. [Marble clicks]'],
+        ['Move', 'Red advances a soldier on iPhone. Black replies with a horse on iPad.', 'One move. Two screens. [Two clicks]'],
+        ['Room', 'Home shows Create Room and Join Room. A friend joins the host in the room.', 'Create a room. Friends tap Join.'],
+        ['Wi-Fi', 'Red moves a cannon and Black advances a soldier. Both boards update.', 'Wi-Fi on. Play offline. [Two clicks]'],
+        ['Switch', 'The same players switch to Chinese Checkers and each makes a jump.', 'Change games. Keep the room. [Two clicks]'],
         ['Games', 'Xiangqi, Go, Gomoku, Chinese Checkers, Chess and Junqi.', 'One table. Six games.']
       ]
     },
     vision: {
-      title: 'Play on Apple Vision Pro', watch: 'Watch spatial play', note: '3D illustration based on simulator views. The view depends on your surroundings and board position.',
+      title: 'Play on Apple Vision Pro', watch: 'Watch spatial play', note: 'Recorded in the visionOS simulator. The board and both transitions are from the app. Pauses are shortened and move sounds are synced in the edit.',
       shots: [
-        ['Window', 'A Xiangqi game opens in a window with Red closest to you.', 'Start in a window.'],
-        ['Free Board', 'The board tilts into space. Pinch the edge to move it. Use both hands to rotate or resize it.', 'Switch to Free Board.'],
-        ['Red', 'The red soldier advances to the river. Black hasn’t moved yet.', 'Red advances. [Wooden click]'],
-        ['Black', 'Black’s soldier takes one step forward to face Red across the river.', 'Black replies. [Wooden click]'],
-        ['Return', 'The board returns to the window with both moves intact.', 'Back to the window. Same game.']
+        ['Window', 'A Xiangqi practice game starts in a window with Red closest to you.', 'Start in a window.'],
+        ['Free Board', 'The board tilts toward you. The game controls sit just below its edge.', 'Switch to Free Board.'],
+        ['Select', 'The center red soldier is selected. Its destination lights up.', 'Select a soldier.'],
+        ['Reply', 'Red advances to the river and the computer replies as Black.', 'The computer replies. [Two clicks]'],
+        ['Return', 'The window shows the same board after both moves.', 'Back to the window. Same game.']
       ]
     }
   },

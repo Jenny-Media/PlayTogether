@@ -3,8 +3,8 @@ const games = ['xiangqi', 'go', 'gomoku', 'checkers', 'chess', 'junqi']
 const art = '/assets/home/'
 const time = value => '0:' + String(Math.round(value)).padStart(2, '0')
 const demos = {
-  nearby: { duration: 18, starts: [0, 3.95, 7.96, 11.15, 15.1], stills: [1.62, 5.06, 9.47, 14.05, 16.85] },
-  vision: { duration: 12, starts: [0, 1.89, 4.73, 6.49, 8.56], stills: [.7, 4.32, 5.94, 7.81, 11.46] }
+  nearby: { duration: 18, starts: [0, 3.95, 7.96, 11.15, 15.1], stills: [3.25, 7.32, 10.59, 14.16, 16.85] },
+  vision: { duration: 12, starts: [0, 1.89, 4.73, 6.49, 8.56], stills: [.7, 4.32, 5.94, 8.02, 11.46] }
 }
 const stamp = s => '00:00:' + s.toFixed(3).padStart(6, '0')
 
