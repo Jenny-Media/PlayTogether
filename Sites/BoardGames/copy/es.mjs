@@ -4,7 +4,50 @@ export default {
   nav: ['Inicio', 'Reglas', 'Ayuda', 'Privacidad'], skip: 'Ir al contenido',
   tagline: ['Una mesa.', 'Seis juegos.'],
   intro: 'Comparte una pantalla o activa el wifi para jugar en dispositivos separados. No hace falta conectarse a una red. Hasta seis personas pueden seguir en la sala aunque cambien de juego o de jugadores. Si prefieres practicar a solas, cada juego tiene cinco niveles.',
-  screenshot: 'Los seis juegos y los botones Crear sala y Unirse a una sala en un iPhone',
+  home: {
+    kicker: 'Juega con quienes tienes cerca', lead: ['Comparte pantalla o usa tu dispositivo.', 'Activa el wifi y juega sin internet.'],
+    phone: 'Las rojas en el iPhone', tablet: 'La misma posición desde el lado de las negras en el iPad', sides: 'Rojas en iPhone　·　Negras en iPad',
+    get: 'Obtener la app', available: 'Podrás descargar la app en el App Store cuando se publique.', watch: 'Ver vídeo', close: 'Cerrar',
+    chapters: 'Elegir escena', transcript: 'Leer la transcripción', nearTitle: 'Empieza en tres pasos.',
+    steps: [
+      ['Crea una sala', 'Activa el wifi en cada dispositivo. Quien tenga acceso completo crea la sala. No hace falta conectarse a una red.'],
+      ['Invita a tus amigos', 'Elige una sala cercana o escanea el código QR del anfitrión con un iPhone o iPad.'],
+      ['Empieza a jugar', 'El anfitrión elige el juego y los jugadores. Al terminar, cambia de juego sin salir de la sala.']
+    ],
+    choose: 'Elige un juego', how: 'Cómo jugar · %',
+    games: {
+      xiangqi: ['Ajedrez chino', 'Un duelo a orillas del río.', 'Anticípate a la apertura de tu rival. Jueguen por turnos en una pantalla o cada uno en su dispositivo.'],
+      go: ['Go', 'Cada piedra cuenta.', 'Practica en un tablero de 9 × 9 y reta a un amigo en uno de 19 × 19.'],
+      gomoku: ['Gomoku', 'A una piedra de ganar.', 'Mira las filas, las columnas y las diagonales. ¿Quién verá primero cómo alinear cinco piedras?'],
+      checkers: ['Damas chinas', 'Salta hasta la meta.', 'Juega con hasta seis personas en total. Encadena saltos sobre las fichas de cualquier color.'],
+      chess: ['Ajedrez', 'Jaque al rey.', 'Practica una apertura contra la computadora y juega la partida hasta el final.'],
+      junqi: ['Junqi', 'Protege tu bandera.', 'Observa a tu rival sin revelar tus planes. Juega uno contra uno o en dos equipos de dos.']
+    },
+    spaceTitle: 'Acerca el tablero.', space: 'Empieza en una ventana y cambia al tablero libre. Pellizca el borde para moverlo. Usa las dos manos para girarlo o cambiar su tamaño.',
+    practice: 'Practica contra la computadora', solo: 'También puedes jugar a solas.', allowance: 'Los seis juegos tienen cinco niveles. Puedes empezar gratis cinco partidas al día en total. Reanudar una partida no cuenta.',
+    start: 'Formas de jugar', free: 'Únete gratis a una sala', join: 'Unirte a tus amigos y volver a conectarte es gratis. En iPhone y iPad también puedes jugar por turnos en una pantalla.',
+    price: 'Acceso permanente por 4,99 USD', unlock: 'Crea salas y practica sin límites. Si cumples los requisitos, prueba la app completa 14 días gratis. Sin renovación automática. Necesitas internet para iniciar la prueba, comprar o restaurar compras. Consulta el precio local en el App Store.',
+    nearby: {
+      title: 'Partidas cercanas', watch: 'Ver una partida cercana', note: 'Grabamos las mismas jugadas en salas de prueba locales de los simuladores de iPhone y iPad. Sincronizamos las dos vistas y los sonidos al editar el vídeo.',
+      shots: [
+        ['Jugada', 'Las rojas avanzan un soldado en el iPhone. Las negras responden con un caballo en el iPad.', 'Una jugada. Dos pantallas. [Dos toques]'],
+        ['Sala', 'En Inicio aparecen Crear sala y Unirse a una sala. Entra el segundo jugador.', 'Crea una sala. Tus amigos se unen.'],
+        ['Wifi', 'Las rojas mueven un cañón y las negras avanzan un soldado. Ambos tableros se actualizan.', 'Activa el wifi. Juega sin internet. [Dos toques]'],
+        ['Cambio', 'Los mismos jugadores pasan a las damas chinas y cada uno hace un salto.', 'Cambia de juego. Conserva la sala. [Dos toques]'],
+        ['Juegos', 'Ajedrez chino, go, gomoku, damas chinas, ajedrez y junqi.', 'Una mesa. Seis juegos.']
+      ]
+    },
+    vision: {
+      title: 'Jugar en Apple Vision Pro', watch: 'Ver el tablero libre', note: 'Grabado en el simulador de visionOS. El tablero y las dos transiciones son de la app. Acortamos las pausas y sincronizamos los sonidos de las jugadas.',
+      shots: [
+        ['Ventana', 'La partida de práctica de ajedrez chino se abre en una ventana con las rojas delante.', 'Empieza en una ventana.'],
+        ['Tablero libre', 'El tablero se inclina hacia ti. Los controles quedan justo debajo del borde.', 'Cambia al tablero libre.'],
+        ['Selección', 'Al seleccionar el soldado rojo central, se ilumina su destino.', 'Elige un soldado.'],
+        ['Respuesta', 'El soldado rojo llega al río y la computadora responde con las negras.', 'La computadora responde. [Dos toques]'],
+        ['Volver', 'La partida vuelve a la ventana con las dos jugadas intactas.', 'Vuelve a la ventana y sigue jugando.']
+      ]
+    }
+  },
   games: 'Elige un juego', guide: 'Ver las reglas', help: 'Unirme a una partida', players: 'jugadores',
   accessTitle: '¿Quién necesita la versión completa?',
   access: [

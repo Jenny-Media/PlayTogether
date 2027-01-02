@@ -4,7 +4,50 @@ export default {
   nav: ['Home', 'Rules', 'Support', 'Privacy'], skip: 'Skip to content',
   tagline: ['One table.', 'Six games.'],
   intro: 'Pass one device around or turn on Wi-Fi to play on separate devices. You don’t have to join a network. Up to six friends can stay in the room as you switch games and swap players. Practice solo at five levels in every game.',
-  screenshot: 'The six games and the Create Room and Join Room buttons on an iPhone',
+  home: {
+    kicker: 'Play with friends nearby', lead: ['Share a screen or bring your own.', 'Keep Wi-Fi on. No internet needed.'],
+    phone: 'Red’s Xiangqi board on iPhone', tablet: 'The same position from Black’s side on iPad', sides: 'Red on iPhone　·　Black on iPad',
+    get: 'Get the app', available: 'Look for Board Games on the App Store when it launches.', watch: 'Watch demo', close: 'Close',
+    chapters: 'Choose a scene', transcript: 'Read the transcript', nearTitle: 'Start a game in three steps.',
+    steps: [
+      ['Create a room', 'Turn on Wi-Fi on each device. One player with full access hosts. You don’t need to join a network.'],
+      ['Invite friends', 'Choose a nearby room or scan the host’s QR code on iPhone or iPad.'],
+      ['Start playing', 'The host picks a game and players. After a round, switch games in the same room.']
+    ],
+    choose: 'Pick a game', how: 'How to play %',
+    games: {
+      xiangqi: ['Xiangqi', 'Face off across the river.', 'Read your friend’s opening moves. Play on separate devices or take turns on one.'],
+      go: ['Go', 'Every stone shapes the board.', 'Learn on a 9×9 board, then invite a friend to a full 19×19 game.'],
+      gomoku: ['Gomoku', 'Just one more stone.', 'Look along a row, a column or a diagonal. Who will spot the line of five first?'],
+      checkers: ['Chinese Checkers', 'Find a shortcut home.', 'Play with up to six people. Chain your jumps across the star using any player’s pieces.'],
+      chess: ['Chess', 'Put the king in check.', 'Try an opening against the computer and play it through to the endgame.'],
+      junqi: ['Junqi', 'Protect your flag.', 'Watch where your opponent moves and keep your plans hidden. Play head-to-head or in teams of two.']
+    },
+    spaceTitle: 'Bring the board closer.', space: 'Start in a window, then switch to Free Board. Pinch the edge to move it. Use both hands to rotate or resize it.',
+    practice: 'Practice against the computer', solo: 'Play a round on your own.', allowance: 'All six games have five levels. Start five free computer games each day across the collection. Resuming a game doesn’t count.',
+    start: 'Ways to play', free: 'Join a room for free', join: 'Join friends and reconnect for free. On iPhone and iPad you can also share a screen and take turns.',
+    price: 'Lifetime access for US$4.99', unlock: 'Host rooms and practice without limits. Eligible players can try it free for 14 days. No automatic renewal. Go online to start the trial, purchase or restore access. Local App Store prices apply.',
+    nearby: {
+      title: 'Nearby play', watch: 'Watch nearby play', note: 'We recorded the same moves in separate local test rooms on iPhone and iPad simulators, then synced the views and move sounds.',
+      shots: [
+        ['Move', 'Red advances a soldier on iPhone. Black replies with a horse on iPad.', 'One move. Two screens. [Two clicks]'],
+        ['Room', 'Home shows Create Room and Join Room. A friend joins the host in the room.', 'Create a room. Friends tap Join.'],
+        ['Wi-Fi', 'Red moves a cannon and Black advances a soldier. Both boards update.', 'Wi-Fi on. Play offline. [Two clicks]'],
+        ['Switch', 'The same players switch to Chinese Checkers and each makes a jump.', 'Change games. Keep the room. [Two clicks]'],
+        ['Games', 'Xiangqi, Go, Gomoku, Chinese Checkers, Chess and Junqi.', 'One table. Six games.']
+      ]
+    },
+    vision: {
+      title: 'Play on Apple Vision Pro', watch: 'Watch spatial play', note: 'Recorded in the visionOS simulator. The board and both transitions are from the app. Pauses are shortened and move sounds are synced in the edit.',
+      shots: [
+        ['Window', 'A Xiangqi practice game starts in a window with Red closest to you.', 'Start in a window.'],
+        ['Free Board', 'The board tilts toward you. The game controls sit just below its edge.', 'Switch to Free Board.'],
+        ['Select', 'The center red soldier is selected. Its destination lights up.', 'Select a soldier.'],
+        ['Reply', 'Red advances to the river and the computer replies as Black.', 'The computer replies. [Two clicks]'],
+        ['Return', 'The window shows the same board after both moves.', 'Back to the window. Same game.']
+      ]
+    }
+  },
   games: 'Choose a game', guide: 'Read the rules', help: 'Join a game', players: 'players',
   accessTitle: 'Who needs full access?',
   access: [

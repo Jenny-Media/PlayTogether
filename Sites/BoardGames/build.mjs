@@ -5,6 +5,7 @@ import tw from './copy/zh-Hant.mjs'
 import en from './copy/en.mjs'
 import es from './copy/es.mjs'
 import { scenes } from './scenes.mjs'
+import { home, captions } from './home.mjs'
 import { verify } from './verify.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
@@ -26,7 +27,9 @@ function header(t, page) {
   const logo = `<a class="brand" href="${route(t.lang)}">
       <img width="44" height="44" src="/assets/icon.png" alt="">${t.short}
     </a>`
-  const navigation = pages.slice(1).map((key,i) =>
+  const navigation = !page ? `<a href="#nearby-steps">${t.home.nearby.title}</a>
+      <a href="${route(t.lang,'rules')}" data-panel="guide">${t.nav[1]}</a>
+      <a href="#spatial">Vision Pro ↗</a>` : pages.slice(1).map((key,i) =>
     `<a href="${route(t.lang,key)}"${key===page?' aria-current="page"':''}>${t.nav[i+1]}</a>`).join('')
   const languages = locales.map(l => `<a lang="${l.lang}" hreflang="${l.lang}" href="${route(l.lang,page)}"${l===t?' aria-current="page"':''}>${l.language}</a>`).join('')
   return `<a href="#main" class="skip">${t.skip}</a>
@@ -80,34 +83,6 @@ function trio(heading, items, ordered) {
     <${tag}>${items.map(([head,text])=>`<li><h3>${head}</h3>${paragraphs([text])}</li>`).join('\n')}</${tag}>
   </section>`
 }
-function home(t) {
-  return `<div class="hero">
-    <div class="copy">
-      <p class="label">iPhone &amp; iPad · iOS 17+</p>
-      <h1>${t.tagline[0]} <em>${t.tagline[1]}</em></h1>
-      <p class="lead">${escape(t.intro)}</p>
-      <div class="actions">
-        <a class="cta" href="${route(t.lang,'rules')}">${t.guide} <span aria-hidden="true">→</span></a>
-        <a href="${route(t.lang,'support')}#nearby">${t.help}</a>
-      </div>
-    </div>
-    <div class="stage">
-      <div class="wood" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="phone"><img src="/assets/board-home-${t.lang}.png" alt="${t.screenshot}" width="1170" height="2532" fetchpriority="high"></div>
-    </div>
-  </div>
-  <section class="shelf">
-    <h2>${t.games}</h2>
-    <div class="collection">
-      ${boards.map((key,i) => `<a href="${route(t.lang,'rules')}#${key}">
-        <img src="/assets/${key}.svg" width="360" height="240" alt="">
-        <h3>${t.boards[i][0]} ${arrow}</h3>
-        <p>${t.boards[i][1]}</p>
-      </a>`).join('\n')}
-    </div>
-  </section>
-  ${trio(t.accessTitle,t.access,false)}`
-}
 function rules(t) {
   return `${title(t,t.ruleTitle,t.ruleIntro)}
   <div class="jump">${boards.map((key,i)=>`<a href="#${key}">${t.boards[i][0]}</a>`).join('')}</div>
@@ -154,7 +129,7 @@ function html(t, page, i) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#fcf9f1">
+  <meta name="theme-color" content="${page ? '#fcf9f1' : '#052f27'}">
   <title>${pageTitle}</title>
   <meta name="description" content="${desc}">
   <meta property="og:title" content="${pageTitle}">
@@ -166,12 +141,14 @@ function html(t, page, i) {
   <link rel="apple-touch-icon" href="/assets/icon.png">
   <link rel="canonical" href="${url}">
   ${[...locales,{lang:'x-default'}].map(l => `<link rel="alternate" hreflang="${l.lang}" href="${origin}${route(l.lang==='x-default'?'zh-Hans':l.lang,page)}">`).join('\n  ')}
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/site.css">${page ? '' : `
+  <link rel="stylesheet" href="/assets/home.css">
+  <script src="/assets/home.js" defer></script>`}
 </head>
 <body>
   ${header(t,page)}
-  <main id="main" class="wrap ${page || 'home'}">
-    ${[home,rules,support,privacy][i](t)}
+  <main id="main" class="${page ? 'wrap ' + page : 'home'}">
+    ${page ? ({rules, support, privacy})[page](t) : home(t, route, boards)}
   </main>
   ${footer(t)}
 </body>
@@ -181,8 +158,20 @@ function html(t, page, i) {
 
 const paths = []
 mkdirSync('public/assets', {recursive:true})
-for(const item of ['icon.png','site.css',...locales.map(l=>'board-home-'+l.lang+'.png')]){
+for(const item of ['icon.png','site.css','home.css','home.js']){
   copyFileSync('assets/'+item, 'public/assets/'+item)
+}
+// Read each source on every build, even when public/ still contains an older copy.
+const localizedArt = ['ipad.webp', 'iphone.webp', 'nearby.webp', 'nearby.mp4', 'vision.webp', 'vision.mp4']
+const homeAssets = [
+  'hero.webp',
+  ...boards.map(key => key + '.webp'),
+  ...locales.flatMap(t => localizedArt.map(item => t.lang + '-' + item))
+]
+mkdirSync('public/assets/home', { recursive: true })
+for (const file of homeAssets) copyFileSync('assets/home/' + file, 'public/assets/home/' + file)
+for (const t of locales) for (const film of ['nearby', 'vision']) {
+  writeFileSync(`public/assets/home/${t.lang}-${film}.vtt`, captions(t, film))
 }
 for(const [key,svg] of Object.entries(scenes)) writeFileSync('public/assets/'+key+'.svg',svg+'\n')
 for(const locale of locales) pages.forEach((page, i)=>{

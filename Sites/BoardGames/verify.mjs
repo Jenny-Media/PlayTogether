@@ -23,6 +23,16 @@ export function verify(origin, paths, email) {
   const sitemap = readFileSync('public/sitemap.xml', 'utf8')
   assert.equal(pages.size, 16)
   let links = 0
+  for (const name of ['site.css', 'home.css']) {
+    const stylesheet = '/assets/' + name
+    const css = readFileSync('public' + stylesheet, 'utf8')
+    for (const [, ref] of css.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/g)) {
+      const url = new URL(ref, origin + stylesheet)
+      assert.equal(url.origin, origin)
+      assert(existsSync('public' + url.pathname), ref)
+      links++
+    }
+  }
   for (const [lang, locale] of languages) {
     for (const section of ['', 'rules/', 'support/', 'privacy/']) {
       const path = '/' + section + locale
@@ -31,24 +41,46 @@ export function verify(origin, paths, email) {
       assert(html.includes('rel="canonical" href="'+origin+path+'"'), path)
       assert(sitemap.includes('<loc>'+origin+path+'</loc>'), path)
       assert.equal(html.match(/<h1>/g)?.length, 1)
-      assert.doesNotMatch(html, /\b(undefined|null|TODO)\b|<script\b|\son\w+=/)
+      assert.doesNotMatch(html, /\b(undefined|null|TODO)\b|\son\w+=/)
+      assert.deepEqual(html.match(/<script\b[^>]*>/g) ?? [], section ? [] : ['<script src="/assets/home.js" defer>'])
       for (const [l, suffix] of languages) {
         const target = '/' + section + suffix
         assert(html.includes('rel="alternate" hreflang="'+l+'" href="'+origin+target+'"'))
         assert(html.includes('lang="'+l+'" hreflang="'+l+'" href="'+target+'"'))
       }
-      if (!section || section==='rules/') {
+      if (section==='rules/') {
         for (const game of ['gomoku','go','xiangqi','checkers','junqi','chess'])
           assert(html.includes('src="/assets/'+game+'.svg"'))
       }
       if (!section) {
         assert(html.includes(dailyLimit[lang]), path+' missing free practice allowance')
         assert(html.includes(practice[lang][0]), path+' missing practice level count')
-        const image = '/assets/board-home-'+lang+'.png'
-        assert(html.includes(image))
-        const png = readFileSync('public'+image)
-        assert.equal(png.toString('ascii', 1, 4), 'PNG')
-        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1170, 2532], image)
+        for (const game of ['gomoku','go','xiangqi','checkers','junqi','chess']) {
+          assert(html.includes('src="/assets/home/'+game+'.webp"'))
+          assert(html.includes('data-game="'+game+'"'))
+          assert(html.includes('href="/rules/'+locale+'#'+game+'"'))
+        }
+        for (const device of ['ipad','iphone']) {
+          assert(html.includes('src="/assets/home/'+lang+'-'+device+'.webp"'))
+        }
+        assert.equal(html.match(/<video playsinline controls preload="none"/g)?.length, 2)
+        for (const film of ['nearby', 'vision']) {
+          const base = '/assets/home/'+lang+'-'+film
+          assert(html.includes('data-url="'+base+'.mp4"'))
+          assert(html.includes('data-poster="'+base+'.webp"'))
+          assert(html.includes('srclang="'+lang+'"'))
+          assert(html.includes('src="'+base+'.vtt"'))
+          const vtt = readFileSync('public'+base+'.vtt', 'utf8')
+          assert(vtt.startsWith('WEBVTT\n\n'))
+          assert.equal(vtt.match(/ --> /g)?.length, 5)
+          assert(vtt.includes(' --> 00:00:'+(film==='nearby'?'18':'12')+'.000'))
+          const video = readFileSync('public'+base+'.mp4')
+          assert.equal(video.toString('ascii', 4, 8), 'ftyp')
+          assert(video.indexOf('moov') > 0 && video.indexOf('moov') < video.indexOf('mdat'))
+        }
+        for (const [,id] of html.matchAll(/data-panel="([^"]+)"/g)) {
+          assert(html.includes('<dialog id="'+id+'"'))
+        }
       }
       if (section==='rules/') {
         assert.equal(html.match(/<figcaption>/g)?.length, 6)
@@ -76,7 +108,7 @@ export function verify(origin, paths, email) {
         assert(html.includes('href="mailto:'+email+'?subject=Board%20Games'))
       const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1])
       assert.equal(new Set(ids).size, ids.length)
-      for (const [, href] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+      for (const [, href] of html.matchAll(/\s(?:href|src|data-poster|data-url)="([^"]+)"/g)) {
         links++
         const u = new URL(href, origin+path)
         if (u.protocol==='mailto:') {
