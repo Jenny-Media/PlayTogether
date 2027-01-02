@@ -11,13 +11,14 @@ import XCTest
     private func launch(_ scene: String? = nil, compact: Bool = false, largestText: Bool = false,
                         denySpace: Bool = false, canDismiss: Bool = false,
                         confirm: Bool = false, savedGame: String? = nil,
-                        window: Bool? = nil, arguments: [String] = []) -> XCUIApplication {
+                        window: Bool? = nil, reduceMotion: Bool? = nil, arguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
                                "--isolated-practice", "--ui-test-host"]
         let run = UUID().uuidString
         app.launchEnvironment["BOARD_HOST_TEST"] = run
+        if let reduceMotion { app.launchEnvironment["BOARD_TEST_REDUCE_MOTION"] = String(reduceMotion) }
         if let window { app.launchArguments += ["-board.display.test." + run, window ? "window" : "free"] }
         if let savedGame {
             app.launchArguments.append("--sample-save")
@@ -910,7 +911,7 @@ import XCTest
     }
 
     func testFirstXiangqiLiftUsesNaturalPlacement() {
-        let app = launch("xiangqi", window: true, arguments: ["--practice-view"])
+        let app = launch("xiangqi", window: true, reduceMotion: false, arguments: ["--practice-view"])
         let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
         let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
         enterFreeBoard(app) { tap("switch-to-free", in: app) }
@@ -919,7 +920,7 @@ import XCTest
     }
 
     func testRepeatedXiangqiSwitchesKeepOnePlayableBoard() throws {
-        let app = launch("xiangqiTilt", window: true)
+        let app = launch("xiangqiTilt", window: true, reduceMotion: false)
         let run = try XCTUnwrap(app.launchEnvironment["BOARD_HOST_TEST"])
         let turn = app.staticTexts["xiangqi-turn"]
         XCTAssertTrue(turn.waitForExistence(timeout: 15))
@@ -948,8 +949,27 @@ import XCTest
         XCTAssertTrue(app.buttons["review-board"].isEnabled)
     }
 
+    func testReducedMotionXiangqiKeepsTheMoveWithoutEitherFlight() throws {
+        let app = launch("xiangqiTilt", window: true, reduceMotion: true)
+        let run = try XCTUnwrap(app.launchEnvironment["BOARD_HOST_TEST"])
+        let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
+        let land = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.landed.\(run)")
+        lift.isInverted = true
+        land.isInverted = true
+        switchDisplay("free", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "strip-window").count, 1)
+        tap("xq-point-6-4", in: app)
+        let target = app.buttons["xq-point-5-4"]
+        XCTAssertTrue(target.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        target.tap()
+        switchDisplay("window", in: app)
+        XCTAssertTrue(app.staticTexts["xiangqi-turn"].wait(for: \.label, toEqual: "黑方走棋", timeout: 5))
+        XCTAssertFalse(app.buttons["strip-window"].exists)
+        wait(for: [lift, land], timeout: 0.5)
+    }
+
     func testBlockedXiangqiLiftPlacesOnePlayableBoard() {
-        let app = launch("xiangqiTilt", window: true, arguments: ["--blocked-lift"])
+        let app = launch("xiangqiTilt", window: true, reduceMotion: false, arguments: ["--blocked-lift"])
         let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""
         let lift = XCTDarwinNotificationExpectation(notificationName: "media.jenny.BoardGames.lifted.\(run)")
         lift.isInverted = true
@@ -971,7 +991,7 @@ import XCTest
     func testAttachedStripGomoku() { checkAttachedStrip("gomoku") }
 
     private func checkAttachedStrip(_ title: String) {
-        let app = launch(title + "Tilt", window: true)
+        let app = launch(title + "Tilt", window: true, reduceMotion: false)
         // A direct fallback also shows all the controls. On the centered
         // fixture, require both flights to have actually finished.
         let run = app.launchEnvironment["BOARD_HOST_TEST"] ?? ""

@@ -412,6 +412,36 @@ final class YashiTests: XCTestCase {
     }
 
     @MainActor
+    func testBlockedAnimatedEntryRechecksRestoredZoomBeforeStationaryFallback() async throws {
+        let board = FreeBoardGeometry(title: .xiangqi, aspect: 9.6 / 10.6)
+        let rig = FreeBoardRig(geometry: board)
+        rig.place(head: matrix_identity_float4x4)
+        let start = rig.root.transform
+        let close = Transform(scale: .init(repeating: 0.85), translation: [0, 0, -0.70])
+        let cases: [(zoom: Float, depth: Float, needsReset: Bool)] = [(1.99, 1.16, true), (1.18, 0.63, false)]
+        for (zoom, depth, needsReset) in cases {
+            var saved = start
+            saved.scale = .init(repeating: zoom)
+            saved.translation.z = -depth
+            let pose = FreeBoardPose(geometry: board, origin: start, current: saved)
+            XCTAssertNotNil(pose.restored(for: board, origin: start, eye: .zero))
+            rig.carrier.isEnabled = false
+            rig.place(head: matrix_identity_float4x4, returning: pose)
+            let adjusted = rig.root.transform
+            XCTAssertNil(rig.windowTransform(close, eye: .zero))
+            XCTAssertEqual(length(adjusted.translation) > 1.25, needsReset)
+            let staged = await rig.prepareWindowEntry(.animated, restoring: true) { close }
+            XCTAssertFalse(staged)
+            XCTAssertFalse(rig.carrier.isEnabled)
+            let expected = needsReset ? start : adjusted
+            XCTAssertLessThan(distance(rig.root.position, expected.translation), 0.001)
+            XCTAssertEqual(rig.root.scale.x, expected.scale.x, accuracy: 0.001)
+            let fallback = try XCTUnwrap(rig.savedPose)
+            XCTAssertNotNil(fallback.restored(for: board, origin: start, eye: .zero))
+        }
+    }
+
+    @MainActor
     func testStationaryRestoreRechecksThePositionAfterMakingRoomForControls() throws {
         let board = FreeBoardGeometry(title: .xiangqi, aspect: 9.6 / 10.6)
         let rig = FreeBoardRig(geometry: board)

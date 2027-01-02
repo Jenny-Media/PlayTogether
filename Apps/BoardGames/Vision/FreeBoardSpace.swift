@@ -410,7 +410,7 @@ struct FreeBoardHost<WindowBoard: View, Resume: View>: View {
         }
         .task(id: space.windowRequest) {
             guard space.windowRequest == id, display == .window,
-                  await space.prepareReturn(id, animated: !reduceMotion),
+                  await space.prepareReturn(id, animated: !FreeBoardEntry.reducedMotion(reduceMotion)),
                   !Task.isCancelled else { return }
             space.leave(id) { await dismiss() }
         }

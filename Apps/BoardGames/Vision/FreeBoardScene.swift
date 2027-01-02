@@ -110,6 +110,16 @@ struct BoardFlight {
 enum FreeBoardEntry {
     case direct, stationary, animated
 
+    // Window and immersive scenes must use the same motion policy in UI tests.
+    @MainActor static func reducedMotion(_ system: Bool) -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if BoardAccess.isolatedHostFixture,
+           let value = ProcessInfo.processInfo.environment["BOARD_TEST_REDUCE_MOTION"],
+           let reduced = Bool(value) { return reduced }
+        #endif
+        return system
+    }
+
     init(placed: Bool, fromWindow: Bool, reduceMotion: Bool) {
         if placed || !fromWindow { self = .direct }
         else { self = reduceMotion ? .stationary : .animated }
@@ -553,9 +563,21 @@ struct BoardReveal {
         return aligned(with: window, eye: eye)
     }
 
+    func prepareWindowEntry(_ entry: FreeBoardEntry, restoring: Bool, window: () -> Transform?) async -> Bool {
+        // A reduced-motion cut needs a safe endpoint before staging. For a
+        // regular flight, preserve the zoom unless we actually need a cut.
+        if entry == .stationary, restoring { validateStationaryRestore() }
+        guard entry == .animated || window() != nil else { return false }
+        let ready = await prepareLift(window: window, stationary: entry == .stationary)
+        if !ready, entry == .animated, restoring, !carrier.isEnabled, !Task.isCancelled {
+            validateStationaryRestore()
+        }
+        return ready
+    }
+
     /// Allow the system reveal to settle. Never accumulate failures against
     /// one frozen eye pose. Only retire the source after a safe current sample.
-    func prepareLift(window: () -> Transform?, stationary: Bool) async -> Bool {
+    private func prepareLift(window: () -> Transform?, stationary: Bool) async -> Bool {
         #if DEBUG && targetEnvironment(simulator)
         // Exercise a rejected flight without moving the shared simulator's camera.
         if BoardAccess.isolatedHostFixture, ProcessInfo.processInfo.arguments.contains("--blocked-lift") {
@@ -997,7 +1019,7 @@ private struct FreeBoardView: View {
             }
             #endif
             let entry = FreeBoardEntry(placed: placed, fromWindow: space.enteringFromWindow,
-                                       reduceMotion: reduceMotion)
+                                       reduceMotion: FreeBoardEntry.reducedMotion(reduceMotion))
             if entry != .direct {
                 let measured = await rig.waitForSurface(projection)
                 guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
@@ -1016,9 +1038,6 @@ private struct FreeBoardView: View {
                 if entry != .direct {
                     entering = true
                     defer { entering = false }
-                    if entry == .stationary, space.returningPose != nil {
-                        rig.validateStationaryRestore()
-                    }
                     let current = {
                         owner == space.owner && request == space.reset && !space.covered &&
                         space.opened && space.board != nil
@@ -1030,8 +1049,7 @@ private struct FreeBoardView: View {
                     }
                     // Even without motion, prepare the set over its matching
                     // window so the wood and print are visible together.
-                    let stage = entry == .animated || window() != nil
-                    let ready = stage ? await rig.prepareLift(window: window, stationary: entry == .stationary) : false
+                    let ready = await rig.prepareWindowEntry(entry, restoring: space.returningPose != nil, window: window)
                     guard !Task.isCancelled, owner == space.owner, request == space.reset else { return }
                     let cut = ready && entry == .stationary && canPlace() && rig.aligned(with: window())
                     var finished = false
